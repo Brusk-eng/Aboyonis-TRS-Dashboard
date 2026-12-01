@@ -1,0 +1,41 @@
+// Postgres adapter for the Edge Functions (service role). Implements the interface documented in handler.js.
+// SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are injected by Supabase into every Edge Function.
+import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
+
+export function pgAdapter(env = Deno.env) {
+  const sb = createClient(env.get('SUPABASE_URL'), env.get('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false, autoRefreshToken: false } });
+  const must = ({ data, error }) => { if (error) throw new Error(error.message); return data; };
+  return {
+    async getUser(jwt) {
+      const { data, error } = await sb.auth.getUser(jwt);
+      return error || !data?.user ? null : { id: data.user.id, email: data.user.email };
+    },
+    getMember: async (cid, uid) => must(await sb.from('ops_members').select('*').eq('company_id', cid).eq('user_id', uid).maybeSingle()),
+    getMemberships: async (uid) => (must(await sb.from('ops_members').select('*, ops_companies(name)').eq('user_id', uid)) || [])
+      .map(({ ops_companies, ...m }) => ({ ...m, company_name: ops_companies?.name ?? null })),
+    getCompany: async (cid) => must(await sb.from('ops_companies').select('*').eq('id', cid).maybeSingle()),
+    createCompany: async (c) => must(await sb.from('ops_companies').insert(c)),
+    updateCompany: async (cid, patch) => must(await sb.from('ops_companies').update(Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined))).eq('id', cid)),
+    upsertMember: async (m) => must(await sb.from('ops_members').upsert(m, { onConflict: 'company_id,user_id' })),
+    listMembers: async (cid) => must(await sb.from('ops_members').select('*').eq('company_id', cid).order('created_at')),
+    removeMember: async (cid, uid) => must(await sb.from('ops_members').delete().eq('company_id', cid).eq('user_id', uid)),
+    async findOrCreateUser(email, password) {
+      const existing = must(await sb.rpc('ops_user_id_by_email', { p_email: email }));
+      if (existing) return { id: existing, created: false };
+      if (!password) return null;
+      const { data, error } = await sb.auth.admin.createUser({ email, password, email_confirm: true });
+      if (error) throw new Error(error.message);
+      return { id: data.user.id, created: true };
+    },
+    getLocks: async (cid) => (must(await sb.from('ops_locks').select('from_date,to_date').eq('company_id', cid)) || []).map((l) => ({ from: l.from_date, to: l.to_date })),
+    setLocks: async (cid, locks) => must(await sb.rpc('ops_set_locks', { p_company: cid, p_locks: locks })),
+    insertActions: async (cid, rows) => must(await sb.rpc('ops_insert_actions', { p_company: cid, p_rows: rows })),
+    listActions: async (cid, after, limit) => must(await sb.from('ops_actions').select('seq,id,device_id,type,payload,at,by_name').eq('company_id', cid).gt('seq', after).order('seq').limit(limit)) || [],
+    async maxSeq(cid) {
+      const rows = must(await sb.from('ops_actions').select('seq').eq('company_id', cid).order('seq', { ascending: false }).limit(1));
+      return rows?.[0]?.seq ?? 0;
+    },
+    getSnapshot: async (cid) => must(await sb.from('ops_snapshots').select('seq,snapshot').eq('company_id', cid).maybeSingle()),
+    putSnapshot: async (cid, seq, snapshot, uid) => must(await sb.from('ops_snapshots').upsert({ company_id: cid, seq, snapshot, updated_by: uid, updated_at: new Date().toISOString() })),
+  };
+}

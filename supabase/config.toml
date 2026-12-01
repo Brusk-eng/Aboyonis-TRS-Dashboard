@@ -1,0 +1,10 @@
+# Supabase CLI config for the ops.html cloud backend.
+project_id = "aboyonis-trs"
+
+# The functions verify the user's JWT themselves (supabase.auth.getUser) so that CORS preflight (OPTIONS) from
+# file://, WebView2 and intranet origins reaches them; unauthenticated calls get 401 from the handler.
+[functions.ops-sync]
+verify_jwt = false
+
+[functions.ops-admin]
+verify_jwt = false

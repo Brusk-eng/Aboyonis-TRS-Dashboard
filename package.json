@@ -13,7 +13,8 @@
     "license:issue": "node scripts/license.mjs issue",
     "cap:sync": "npm run build && npx cap sync",
     "build:ops": "node ops/build.mjs",
-    "test:ops": "node ops/build.mjs && node --test ops/tests/core.test.mjs ops/tests/e2e.test.mjs"
+    "test:ops": "node ops/build.mjs && node --test ops/tests/core.test.mjs ops/tests/cloud.test.mjs ops/tests/sql.test.mjs ops/tests/e2e.test.mjs ops/tests/cloud-e2e.test.mjs",
+    "deploy:supabase": "node scripts/deploy-supabase.mjs"
   },
   "dependencies": {
     "@capacitor/core": "^6.2.0",
@@ -24,6 +25,7 @@
   },
   "devDependencies": {
     "@capacitor/cli": "^6.2.0",
+    "@electric-sql/pglite": "^0.2.17",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
     "@vitejs/plugin-react": "^4.3.4",

@@ -107,6 +107,14 @@ const OpsCore = (() => {
       'p.daily': 'Daily', 'p.weekly': 'Weekly', 'p.semi-monthly-16-15': 'Semi-monthly (16th–15th)', 'p.semi-monthly-1-15': 'Semi-monthly (1–15 / 16–end)',
       'p.monthly': 'Monthly', 'p.custom': 'Custom',
       'sum.title': 'Timesheet summary', 'sum.pobTitle': 'POB by day',
+      'cloud.title': 'Company cloud', 'cloud.connect': 'Connect this device to the company cloud', 'cloud.url': 'Supabase project URL', 'cloud.anon': 'Public (anon) key',
+      'cloud.email': 'Email', 'cloud.password': 'Password', 'cloud.signin': 'Sign in', 'cloud.signup': 'Create admin account & connect', 'cloud.setup': 'Sign in & connect company',
+      'cloud.continueAs': 'Continue as {email}', 'cloud.disconnect': 'Disconnect this device from the cloud', 'cloud.pick': 'Choose company', 'cloud.noAccess': 'This account has no company access yet — ask your admin to invite it.',
+      'cloud.connected': 'Connected to the cloud', 'cloud.users': 'Cloud users & roles', 'cloud.invite': 'Invite / update user', 'cloud.tempPassword': 'Temporary password (8+)',
+      'cloud.link': 'Device connect link', 'cloud.linkHint': 'Open this link on a phone or PC (where ops.html is hosted) to connect it, then sign in.', 'cloud.reload': 'Re-download from cloud',
+      'cloud.rejected': '{n} change(s) refused by the server', 'cloud.reauth': 'Cloud session expired — sign in again', 'cloud.empMissing': 'Employee {id} not found in the company data',
+      'cloud.notice': 'Roles are enforced by the server: each user signs in with their own account.', 'cloud.as': 'Signed in as {email}', 'cloud.remove': 'Remove access', 'cloud.refused': 'Refused by server',
+      'cloud.mode': 'Cloud mode', 'cloud.loading': 'Connecting…',
       'empty.none': 'Nothing here yet.', 'grp.Rig': 'Rigs', 'grp.Dammam': 'Dammam', 'nav.s.dashboard': 'KPIs', 'nav.s.wbs': 'Jobs', 'nav.s.timesheet': 'Timesheet', 'nav.s.whatsapp': 'WhatsApp', 'nav.s.more': 'More',
     },
     ar: {
@@ -173,6 +181,14 @@ const OpsCore = (() => {
       'p.daily': 'يومي', 'p.weekly': 'أسبوعي', 'p.semi-monthly-16-15': 'نصف شهري (16 إلى 15)', 'p.semi-monthly-1-15': 'نصف شهري (1–15 / 16–نهاية الشهر)',
       'p.monthly': 'شهري', 'p.custom': 'مخصص',
       'sum.title': 'ملخص سجل الدوام', 'sum.pobTitle': 'الأفراد بالموقع يومياً',
+      'cloud.title': 'سحابة الشركة', 'cloud.connect': 'ربط هذا الجهاز بسحابة الشركة', 'cloud.url': 'رابط مشروع Supabase', 'cloud.anon': 'المفتاح العام (anon)',
+      'cloud.email': 'البريد الإلكتروني', 'cloud.password': 'كلمة المرور', 'cloud.signin': 'تسجيل الدخول', 'cloud.signup': 'إنشاء حساب المدير والربط', 'cloud.setup': 'تسجيل الدخول وربط الشركة',
+      'cloud.continueAs': 'المتابعة باسم {email}', 'cloud.disconnect': 'فصل هذا الجهاز عن السحابة', 'cloud.pick': 'اختر الشركة', 'cloud.noAccess': 'هذا الحساب ليس له صلاحية على أي شركة بعد — اطلب من المدير دعوته.',
+      'cloud.connected': 'تم الربط بالسحابة', 'cloud.users': 'مستخدمو السحابة والصلاحيات', 'cloud.invite': 'دعوة / تحديث مستخدم', 'cloud.tempPassword': 'كلمة مرور مؤقتة (8 أحرف أو أكثر)',
+      'cloud.link': 'رابط ربط الأجهزة', 'cloud.linkHint': 'افتح هذا الرابط على الجوال أو الكمبيوتر (حيث يُستضاف ops.html) لربطه ثم سجّل الدخول.', 'cloud.reload': 'إعادة التنزيل من السحابة',
+      'cloud.rejected': 'رفض الخادم {n} تغيير/تغييرات', 'cloud.reauth': 'انتهت جلسة السحابة — سجّل الدخول مرة أخرى', 'cloud.empMissing': 'الموظف {id} غير موجود في بيانات الشركة',
+      'cloud.notice': 'الصلاحيات يفرضها الخادم: كل مستخدم يدخل بحسابه الخاص.', 'cloud.as': 'مسجّل الدخول باسم {email}', 'cloud.remove': 'إزالة الصلاحية', 'cloud.refused': 'رفضه الخادم',
+      'cloud.mode': 'وضع السحابة', 'cloud.loading': 'جارٍ الاتصال…',
       'empty.none': 'لا توجد بيانات بعد.', 'grp.Rig': 'الحفارات', 'grp.Dammam': 'الدمام', 'nav.s.dashboard': 'المؤشرات', 'nav.s.wbs': 'المهام', 'nav.s.timesheet': 'الدوام', 'nav.s.whatsapp': 'واتساب', 'nav.s.more': 'المزيد',
     },
   };
@@ -241,7 +257,7 @@ const OpsCore = (() => {
   }
 
   function emptyData() {
-    return { employees: [], jobs: [], ts: {}, locks: [], outbox: [], audit: [], settings: { sync: { enabled: false, target: 'rest', url: '', token: '' }, wa: { mgmt: '', crew: {} } }, lastSync: null };
+    return { employees: [], jobs: [], ts: {}, locks: [], outbox: [], audit: [], settings: { sync: { enabled: false, target: 'rest', url: '', token: '' }, wa: { mgmt: '', crew: {} } }, lastSync: null, syncCursor: null, syncRejected: [], cloudUser: null };
   }
   const emptyDataWith = (employees) => ({ ...emptyData(), employees: clone(employees) });
   function initialState(company, data) {
@@ -443,7 +459,7 @@ const OpsCore = (() => {
 
   // ---------------------------------------------------------------- authorization
   const MGMT_WRITE = { supervisor: ['emp/save', 'emp/delete', 'job/save', 'job/delete', 'ts/set', 'ts/bulk', 'lock/add', 'lock/remove', 'import/apply', 'wa/save'], admin: '*' };
-  const LOCAL = new Set(['prefs/set', 'outbox/ack', 'sync/status']);
+  const LOCAL = new Set(['prefs/set', 'outbox/ack', 'sync/status', 'sync/reset']);
   function authorize(state, action, actor, today) {
     if (!actor || LOCAL.has(action.type)) return { ok: true };
     if (actor.role === 'mgmt') {
@@ -509,7 +525,7 @@ const OpsCore = (() => {
         }
         return { ok: true, n };
       }
-      case 'lock/add': data.locks.push({ from: p.from, to: p.to, by: action.by, at }); return { ok: true };
+      case 'lock/add': if (!data.locks.some((l) => l.from === p.from && l.to === p.to)) data.locks.push({ from: p.from, to: p.to, by: action.by, at }); return { ok: true };
       case 'lock/remove': data.locks = data.locks.filter((l) => !(l.from === p.from && l.to === p.to)); return { ok: true };
       case 'settings/save':
         data.settings = { ...data.settings, ...p, sync: { ...data.settings.sync, ...(p.sync || {}) }, wa: { ...data.settings.wa, ...(p.wa || {}), crew: { ...data.settings.wa.crew, ...(p.wa?.crew || {}) } } };
@@ -517,7 +533,20 @@ const OpsCore = (() => {
       case 'wa/save':
         data.settings.wa = { ...data.settings.wa, ...p, crew: { ...data.settings.wa.crew, ...(p.crew || {}) } };
         return { ok: true };
-      case 'outbox/ack': { const ids = new Set(p.ids); data.outbox = data.outbox.filter((a) => !ids.has(a.id)); data.lastSync = at; return { ok: true }; }
+      case 'outbox/ack': {
+        const ids = new Set(p.ids);
+        data.outbox = data.outbox.filter((a) => !ids.has(a.id));
+        data.lastSync = at;
+        if (p.cursor !== undefined && p.cursor !== null) data.syncCursor = p.cursor;
+        if (p.rejected?.length) data.syncRejected = [...p.rejected.map((r) => ({ ...r, at })), ...(data.syncRejected || [])].slice(0, 50);
+        return { ok: true };
+      }
+      case 'sync/reset': // switch of cloud user / re-download: drop pending local changes and the cursor
+        data.outbox = p.keepOutbox ? data.outbox : [];
+        data.syncCursor = p.cursor ?? null;
+        data.syncRejected = [];
+        if (p.cloudUser !== undefined) data.cloudUser = p.cloudUser;
+        return { ok: true };
       case 'import/apply': {
         for (const e of p.employees || []) upsert(data.employees, e);
         let n = (p.employees || []).length;
@@ -620,28 +649,56 @@ const OpsCore = (() => {
   }
 
   // ---------------------------------------------------------------- sync (REST / webhook / Power Automate / SharePoint via flow)
-  function createSync({ store, fetch: fetchImpl, deviceId, now = () => new Date() }) {
+  // target 'supabase': POST {url}/functions/v1/ops-sync with the signed-in user's JWT (authHeaders), cursor paging,
+  // snapshot on first pull, server-side rejections. Other targets: generic webhook body with optional bearer token.
+  function createSync({ store, fetch: fetchImpl, deviceId, now = () => new Date(), authHeaders }) {
     let failures = 0, nextRetryMs = 0, last = null, busy = false;
     async function flush({ force = false, online = true } = {}) {
-      const st = store.get();
-      const cfg = st.data[st.activeId].settings.sync;
+      const st0 = store.get();
+      const cfg = st0.data[st0.activeId].settings.sync;
       if (!cfg.enabled || !cfg.url) return (last = { ok: false, reason: 'disabled' });
       if (!online) return (last = { ok: false, reason: 'offline' });
       if (busy) return { ok: false, reason: 'busy' };
       if (!force && nextRetryMs && Date.now() < nextRetryMs) return { ok: false, reason: 'backoff' };
-      const outbox = st.data[st.activeId].outbox.slice(0, 200);
-      const body = { app: 'ops', schema: SCHEMA, target: cfg.target, companyId: st.activeId, company: L(st.companies[st.activeId].name, 'en'), deviceId: deviceId || store.deviceId, since: st.data[st.activeId].lastSync, sentAt: now().toISOString(), actions: outbox };
+      const sb = cfg.target === 'supabase';
+      const url = sb ? `${cfg.url.replace(/\/+$/, '')}/functions/v1/ops-sync` : cfg.url;
+      const dev = deviceId || store.deviceId;
       busy = true;
+      let sent = 0, received = 0;
+      const conflicts = [], rejected = [];
+      let role = null;
       try {
-        const res = await fetchImpl(cfg.url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(cfg.token ? { Authorization: `Bearer ${cfg.token}` } : {}) }, body: JSON.stringify(body) });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        let reply = {};
-        try { reply = (await res.json()) || {}; } catch { reply = {}; }
-        store.dispatch({ type: 'outbox/ack', payload: { ids: outbox.map((a) => a.id) } });
-        const remote = (reply.actions || []).filter((a) => a.deviceId !== (deviceId || store.deviceId));
-        const merged = remote.length ? store.applyRemote(remote) : { applied: 0, conflicts: [] };
+        let headers = { 'Content-Type': 'application/json' };
+        if (sb) {
+          try { headers = { ...headers, ...(await authHeaders()) }; } catch (e) { return (last = { ok: false, reason: 'auth', error: String(e.message || e) }); }
+        } else if (cfg.token) headers.Authorization = `Bearer ${cfg.token}`;
+        for (let page = 0; page < 20; page++) {
+          const st = store.get();
+          const cid = st.activeId;
+          const d = st.data[cid];
+          const outbox = page === 0 ? d.outbox.slice(0, 200) : [];
+          const body = { app: 'ops', schema: SCHEMA, target: cfg.target, companyId: cid, company: L(st.companies[cid].name, 'en'), deviceId: dev, since: sb ? d.syncCursor : d.lastSync, sentAt: now().toISOString(), actions: outbox };
+          const res = await fetchImpl(url, { method: 'POST', headers, body: JSON.stringify(body) });
+          if (res.status === 401 || res.status === 403) { let j = {}; try { j = await res.json(); } catch { /* ignore */ } return (last = { ok: false, reason: res.status === 401 ? 'auth' : 'forbidden', error: j.error || `HTTP ${res.status}` }); }
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          let reply = {};
+          try { reply = (await res.json()) || {}; } catch { reply = {}; }
+          if (reply.snapshot) {
+            const keep = { sync: { ...store.get().data[cid].settings.sync }, outbox: store.get().data[cid].outbox, cloudUser: store.get().data[cid].cloudUser };
+            const next = importSnapshot(store.get(), reply.snapshot, 'replace');
+            next.data[cid].settings.sync = keep.sync;
+            next.data[cid].outbox = keep.outbox;
+            next.data[cid].cloudUser = keep.cloudUser;
+            store.replace(next);
+          }
+          const remote = (reply.actions || []).filter((a) => reply.snapshot || a.deviceId !== dev);
+          if (remote.length) { const m = store.applyRemote(remote); received += m.applied; conflicts.push(...m.conflicts); }
+          store.dispatch({ type: 'outbox/ack', payload: { ids: outbox.map((a) => a.id), cursor: sb ? reply.cursor : undefined, rejected: reply.rejected || [] } });
+          sent += outbox.length; rejected.push(...(reply.rejected || [])); role = reply.role || role;
+          if (!(sb && reply.hasMore) && !(page === 0 && store.get().data[cid].outbox.length && outbox.length === 200)) break;
+        }
         failures = 0; nextRetryMs = 0;
-        return (last = { ok: true, sent: outbox.length, received: merged.applied, conflicts: merged.conflicts });
+        return (last = { ok: true, sent, received, conflicts, rejected, role });
       } catch (e) {
         failures++;
         const delay = Math.min(5000 * 2 ** (failures - 1), 300000);
@@ -899,6 +956,7 @@ const OpsCore = (() => {
     const data = clone(state.data[cid]);
     data.settings.sync = { ...data.settings.sync, token: '' }; // never export secrets
     data.outbox = [];
+    data.syncCursor = null; data.syncRejected = []; data.cloudUser = null; data.lastSync = null;
     return { app: 'ops', schema: SCHEMA, meta: { exportedAt: meta.at || new Date().toISOString(), exportedBy: meta.by || '', company: { id: co.id, name: co.name, colors: co.colors, logo: co.logo } }, company: co, data };
   }
   function importSnapshot(state, snap, mode = 'replace') {

@@ -249,6 +249,17 @@ How the queue works:
 
 ⚠️ **Honest boundary.** Without an endpoint, "shared live state" means *the same device* (and any device you move a snapshot to). Truly live sync across phones needs the endpoint. The UI says this plainly instead of implying cloud sync that isn't configured.
 
+### 5.4.1 As built: Supabase target
+
+The `supabase` sync target is implemented. It uses:
+- Supabase Auth accounts per user;
+- the Edge Functions `ops-sync` and `ops-admin`;
+- an append-only `ops_actions` log with a server cursor (`seq`, with inserts serialised per company);
+- a snapshot for new devices;
+- server-side role and lock checks (`supabase/functions/_shared/sync-logic.js`).
+
+Setup and deployment are described in `ops/README.md`.
+
 ### 5.5 Sharing tools
 
 These are available in both views:
