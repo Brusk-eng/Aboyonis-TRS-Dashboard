@@ -28,6 +28,22 @@ A white-label, bilingual (Arabic RTL / English LTR) operations system in **one H
 
 **Make it yours.** Go to **Settings → Company & brand**. Set the names in Arabic and English, the tagline, the logo (upload, URL or pasted SVG, with a monogram fallback) and the colours. Edit the lists, codes, periods and users there too, then press **Save**. **Settings → Company profiles** keeps several companies, each with its own data.
 
+## Hosted on GitHub Pages
+
+**Live app:** https://mohamedaboyonis.github.io/Aboyonis-TRS-Dashboard/ (forwards to `ops.html`, keeping connect links intact).
+
+`.github/workflows/pages.yml` publishes on every merge to `main` that touches `ops/`, or manually from **Actions → Deploy ops.html to GitHub Pages → Run workflow**. Each run:
+1. Checks that the committed `ops.html` matches its sources.
+2. Runs the unit tests.
+3. Publishes `ops.html`, `manifest.webmanifest`, `sw.js`, `icon.svg` and a forwarding `index.html`.
+
+**One-time setup:** repository **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+
+Notes:
+- The site is public: anyone with the address can open the app. With no cloud connection, each visitor's data stays in their own browser. Company data is shared only through the Supabase cloud, and that requires an invited account.
+- All Pages sites of the account share the browser origin `mohamedaboyonis.github.io`. The app's storage keys are prefixed `ops:`.
+- Over https the app installs as a PWA (Add to Home Screen / Install app) and works offline.
+
 ## What's inside
 
 | Management (`#/m/…`) | Technicians (`#/t/…`) |
@@ -134,7 +150,7 @@ Ineligible allowance flags are reported, not counted. The rate and the maximum p
 - **First pull:** a new device's first sync downloads the snapshot plus every change made since.
 - **Recovery:** **Re-download from cloud** rebuilds the local copy from the server.
 
-The `ops.html` file must be served over http(s) for the connect link to work on phones. GitHub Pages, SharePoint, any web server, or a WebView2 virtual host all work.
+The `ops.html` file must be served over http(s) for the connect link to work on phones. The GitHub Pages site above works, as do SharePoint, any web server or a WebView2 virtual host. Generate the connect link while using the hosted address, so phones receive the https link.
 
 ## Other sync targets (`/api/sync`, webhook, Power Automate, SharePoint)
 
