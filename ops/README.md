@@ -30,7 +30,7 @@ A white-label, bilingual (Arabic RTL / English LTR) operations system in **one H
 
 ## Hosted on GitHub Pages
 
-**Live app:** https://mohamedaboyonis.github.io/Aboyonis-TRS-Dashboard/ (forwards to `ops.html`; keep connect links intact).
+**Live app:** https://mohamedaboyonis.github.io/Aboyonis-TRS-Dashboard/ (forwards to `ops.html`, keeping connect links intact).
 
 `.github/workflows/pages.yml` publishes on every merge to `main` that touches `ops/`, or manually from **Actions → Deploy ops.html to GitHub Pages → Run workflow**. Each run:
 1. Checks that the committed `ops.html` matches its sources.
