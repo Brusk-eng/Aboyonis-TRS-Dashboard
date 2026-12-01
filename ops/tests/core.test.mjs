@@ -1,0 +1,425 @@
+// Unit tests for the ops-core engine (TDD: written before the implementation).
+// Run: npm run test:ops
+import { test, describe } from 'node:test';
+import assert from 'node:assert/strict';
+import { loadCore, memoryStorage } from './load-core.mjs';
+
+const C = loadCore();
+const NOW = new Date('2026-12-01T09:00:00Z');
+
+// ---------- fixture ----------
+function fixture() {
+  const company = C.defaultCompany({ name: { en: 'Acme Energy', ar: 'أكمي للطاقة' } });
+  const rig = company.lists.sites.find((s) => s.kind === 'Rig');
+  const dammam = company.lists.sites.find((s) => s.code === 'DMM');
+  const data = C.emptyData();
+  data.employees = [
+    { id: 'e1', empNo: 'E100', name: { en: 'Omar Hassan', ar: 'عمر حسن' }, role: 'Field', type: 'Consultant', site: rig.id, client: 'NESR', active: true },
+    { id: 'e2', empNo: 'E101', name: { en: 'Ali Saleh', ar: 'علي صالح' }, role: 'Field', type: 'Direct', site: rig.id, client: 'NESR', active: true },
+    { id: 'e3', empNo: 'E102', name: { en: 'Sami Nasser', ar: 'سامي ناصر' }, role: 'Workshop', type: 'Direct', site: dammam.id, active: true },
+    { id: 'e4', empNo: 'E103', name: { en: 'Fahad Ali', ar: 'فهد علي' }, role: 'Field', type: 'Direct', site: rig.id, active: true },
+    { id: 'e5', empNo: 'E104', name: { en: 'Yousef Amin', ar: 'يوسف أمين' }, role: 'Office', type: 'Direct', site: dammam.id, active: true },
+  ];
+  const set = (emp, date, entry) => { (data.ts[emp] ??= {})[date] = { at: '2026-12-01T00:00:00Z', ...entry }; };
+  const range = (from, n) => Array.from({ length: n }, (_, i) => C.D.add(from, i));
+  range('2026-11-16', 10).forEach((d, i) =>
+    set('e1', d, { c: 'P', site: rig.id, b: ['JPFS', ...(i < 5 ? ['FA'] : []), ...(i < 2 ? ['30'] : [])] }));
+  range('2026-11-26', 3).forEach((d) => set('e1', d, { c: 'AL', cty: 'OUT' }));
+  set('e1', '2026-11-29', { c: 'AL', cty: 'IN' });
+  set('e1', '2026-11-30', { c: 'UL', cty: 'OUT' });
+  set('e1', '2026-12-01', { c: 'UL', cty: 'IN' });
+  set('e1', '2026-12-02', { c: 'SL' });
+  set('e1', '2026-12-03', { c: 'OFF' });
+  set('e1', '2026-12-04', { c: 'OFF' });
+  set('e1', '2026-12-05', { c: 'AB' });
+  set('e1', '2026-12-06', { c: 'AL', b: ['JPFS'] }); // bonus on a leave day = invalid, AL defaults In-Country
+  // POB on 2026-11-20: e1 + e2 on rig, e3 at Dammam, e4 AL abroad, e5 UL in country
+  set('e2', '2026-11-20', { c: 'P', site: rig.id });
+  set('e3', '2026-11-20', { c: 'P', site: dammam.id, b: ['FA'] }); // FA not eligible at Dammam (not a rig)
+  set('e4', '2026-11-20', { c: 'AL', cty: 'OUT' });
+  set('e5', '2026-11-20', { c: 'UL', cty: 'IN' });
+  return { company, data, rig, dammam };
+}
+
+describe('Periods (M5)', () => {
+  const r = (type, anchor, opts) => { const p = C.period(type, anchor, opts); return [p.from, p.to, p.days.length]; };
+  test('16th–15th inside the year', () => assert.deepEqual(r('semi-monthly-16-15', '2026-12-01'), ['2026-11-16', '2026-12-15', 30]));
+  test('16th–15th across Dec → Jan', () => assert.deepEqual(r('semi-monthly-16-15', '2026-12-20'), ['2026-12-16', '2027-01-15', 31]));
+  test('16th–15th leap February', () => assert.deepEqual(r('semi-monthly-16-15', '2028-02-20'), ['2028-02-16', '2028-03-15', 29]));
+  test('16th–15th non-leap February', () => assert.deepEqual(r('semi-monthly-16-15', '2027-02-20'), ['2027-02-16', '2027-03-15', 28]));
+  test('anchor on the 15th belongs to the earlier cycle', () => assert.deepEqual(r('semi-monthly-16-15', '2027-01-15'), ['2026-12-16', '2027-01-15', 31]));
+  test('monthly leap', () => assert.deepEqual(r('monthly', '2028-02-10'), ['2028-02-01', '2028-02-29', 29]));
+  test('weekly from Sunday', () => assert.deepEqual(r('weekly', '2026-12-02', { weekStart: 0 }), ['2026-11-29', '2026-12-05', 7]));
+  test('1–15 / 16–end', () => assert.deepEqual(r('semi-monthly-1-15', '2026-12-20'), ['2026-12-16', '2026-12-31', 16]));
+  test('daily', () => assert.deepEqual(r('daily', '2026-12-01'), ['2026-12-01', '2026-12-01', 1]));
+  test('custom', () => assert.deepEqual(r('custom', '2026-12-01', { from: '2026-12-03', to: '2026-12-09' }), ['2026-12-03', '2026-12-09', 7]));
+  test('consultants default to 16th–15th, direct staff to monthly', () => {
+    const { company, data } = fixture();
+    assert.equal(C.periodForEmployee(company, data.employees[0], '2026-12-01').from, '2026-11-16');
+    assert.equal(C.periodForEmployee(company, data.employees[1], '2026-12-01').from, '2026-12-01');
+  });
+});
+
+describe('Timesheet totals (M1–M3)', () => {
+  const { company, data } = fixture();
+  const days = C.period('semi-monthly-16-15', '2026-12-01').days;
+  const t = C.totals(company, data, 'e1', days);
+  test('attendance code counts', () => assert.deepEqual(t.days, { P: 10, AL: 5, SL: 1, OFF: 2, AB: 1, UL: 2 }));
+  test('worked / paid / unpaid / recorded / blank', () => {
+    assert.equal(t.worked, 10);
+    assert.equal(t.paid, 18);
+    assert.equal(t.unpaid, 3);
+    assert.equal(t.recorded, 21);
+    assert.equal(t.blank, 9);
+  });
+  test('AL and UL in-country vs outside-country', () => {
+    assert.deepEqual(t.country, { AL: { IN: 2, OUT: 3 }, UL: { IN: 1, OUT: 1 } });
+  });
+  test('bonus counts with eligibility (bonus on a leave day is rejected)', () => {
+    assert.deepEqual(t.bonus, { JPFS: 10, 30: 2, FA: 5 });
+    assert.equal(t.bonusInvalid.length, 1);
+    assert.equal(t.bonusInvalid[0].date, '2026-12-06');
+  });
+  test('bonus amounts use rate and cap', () => {
+    const co = structuredClone(company);
+    co.lists.bonusCodes.find((b) => b.code === 'FA').rate = 50;
+    co.lists.bonusCodes.find((b) => b.code === 'FA').maxPerPeriod = 3;
+    const t2 = C.totals(co, data, 'e1', days);
+    assert.equal(t2.bonusAmount.FA, 150);
+  });
+  test('attendance rate = worked ÷ (worked + absent); leave, OFF and blanks excluded', () => assert.equal(t.attendanceRate, 10 / 11));
+  test('FA at a non-rig site is not eligible', () => {
+    const t3 = C.totals(company, data, 'e3', ['2026-11-20']);
+    assert.equal(t3.bonus.FA, 0);
+    assert.equal(t3.bonusInvalid.length, 1);
+  });
+});
+
+describe('POB (M4)', () => {
+  const { company, data, rig, dammam } = fixture();
+  const p = C.pob(company, data, '2026-11-20');
+  test('total and Rig vs Dammam', () => {
+    assert.equal(p.total, 3);
+    assert.equal(p.groups.Rig, 2);
+    assert.equal(p.groups.Dammam, 1);
+    assert.equal(p.bySite[rig.id], 2);
+    assert.equal(p.bySite[dammam.id], 1);
+  });
+  test('in-country POB and leave split', () => {
+    assert.equal(p.inCountry, 3);
+    assert.deepEqual(p.leave, { AL: { IN: 0, OUT: 1 }, UL: { IN: 1, OUT: 0 } });
+  });
+  test('period average and peak', () => {
+    const r = C.pobRange(company, data, ['2026-11-19', '2026-11-20']);
+    assert.equal(r.peak, 3);
+    assert.equal(r.peakDate, '2026-11-20');
+    assert.equal(r.avg, 2);
+  });
+});
+
+describe('KPIs & WBS (M6)', () => {
+  test('WBS code from pattern', () => {
+    assert.equal(C.wbsCode('{CLIENT}-{CONTRACT}-{SITE}-{SEQ:000}', { client: 'NESR', contract: 'C01', site: 'RIG101', seq: 7 }), 'NESR-C01-RIG101-007');
+  });
+  test('KPIs match the Excel dashboard formulas', () => {
+    const { company, data } = fixture();
+    data.jobs = [
+      { id: 'j1', wbs: 'A', client: 'NESR', site: 'x', sizes: ['7"'], status: 'Completed', start: '2026-11-17', revenue: 100, hours: 10, npt: 1, joints: 100, crew: [] },
+      { id: 'j2', wbs: 'B', client: 'GID', site: 'x', sizes: ['9 5/8"'], status: 'Completed', start: '2026-11-18', revenue: 300, hours: 20, npt: 2, joints: 200, crew: [] },
+      { id: 'j3', wbs: 'C', client: 'GID', site: 'x', sizes: ['7"'], status: 'In Progress', start: '2026-11-25', crew: [] },
+    ];
+    const k = C.kpis(company, data, C.period('semi-monthly-16-15', '2026-12-01').days);
+    assert.equal(k.activeJobs, 1);
+    assert.equal(k.revenue, 400);
+    assert.ok(Math.abs(k.completion - 2 / 3) < 1e-9);
+    assert.ok(Math.abs(k.nptPct - 0.1) < 1e-9);
+    assert.ok(Math.abs(k.jph - 300 / 27) < 1e-9);
+    assert.deepEqual(k.byClient.map((x) => [x.label, x.value]), [['GID', 300], ['NESR', 100]]);
+    assert.deepEqual(k.bySize.find((x) => x.label === '7"').value, 2);
+  });
+});
+
+describe('Cell codec & CSV (X1, X3)', () => {
+  test('encode/decode cell tokens', () => {
+    assert.equal(C.encodeCell({ c: 'AL', cty: 'OUT' }), 'AL@OUT');
+    assert.equal(C.encodeCell({ c: 'P', b: ['JPFS', 'FA'] }), 'P+JPFS+FA');
+    assert.deepEqual(C.decodeCell('P+JPFS+FA'), { c: 'P', b: ['JPFS', 'FA'] });
+    assert.deepEqual(C.decodeCell('ul@in'), { c: 'UL', cty: 'IN', b: [] });
+    assert.equal(C.decodeCell(''), null);
+  });
+  test('CSV has UTF-8 BOM, RFC 4180 quoting and formula-injection guard', () => {
+    const s = C.csv([['الاسم', 'ID'], ['محمد, علي', '=1+1'], ['line\nbreak', 'say "hi"']]);
+    assert.equal(s.charCodeAt(0), 0xfeff);
+    assert.ok(s.includes('"محمد, علي"'));
+    assert.ok(s.includes("'=1+1"));
+    assert.ok(s.includes('"say ""hi"""'));
+    assert.ok(s.includes('\r\n'));
+  });
+  test('CSV parse round-trips Arabic, strips BOM, detects ;', () => {
+    const rows = [['الاسم', 'رقم'], ['عمر "الكبير"', '0012'], ['a,b', '']];
+    assert.deepEqual(C.parseCsv(C.csv(rows)), rows);
+    assert.deepEqual(C.parseCsv('﻿a;b\r\n1;2\r\n'), [['a', 'b'], ['1', '2']]);
+  });
+});
+
+describe('Import / export (X2–X4)', () => {
+  test('employee import accepts Arabic headers and previews rejects', () => {
+    const { company, data } = fixture();
+    const pv = C.importEmployees(company, data, [
+      ['رقم الموظف', 'الاسم', 'الدور', 'نوع التوظيف'],
+      ['E900', 'سالم علي', 'Field', 'Consultant'],
+      ['E100', 'Omar H.', 'Field', 'Consultant'],
+      ['', 'بدون رقم', 'Field', 'Direct'],
+    ]);
+    assert.equal(pv.add.length, 1);
+    assert.equal(pv.update.length, 1);
+    assert.equal(pv.reject.length, 1);
+    assert.equal(pv.add[0].name.ar, 'سالم علي');
+  });
+  test('timesheet matrix import with validation', () => {
+    const { company, data } = fixture();
+    const pv = C.importTimesheet(company, data, [
+      ['Employee ID', 'Name', '2026-12-10', '2026-12-11', '2026-12-12'],
+      ['E101', 'Ali', 'P+JPFS', 'AL@OUT', 'ZZ'],
+      ['E999', 'Ghost', 'P', '', ''],
+    ]);
+    assert.equal(pv.entries.length, 2);
+    assert.deepEqual(pv.entries[1], { emp: 'e2', date: '2026-12-11', entry: { c: 'AL', cty: 'OUT', b: [] } });
+    assert.equal(pv.errors.length, 2);
+  });
+  test('timesheet long import (one row per day)', () => {
+    const { company, data } = fixture();
+    const pv = C.importTimesheet(company, data, [
+      ['رقم الموظف', 'التاريخ', 'الرمز', 'الدولة', 'البدلات'],
+      ['E102', '2026-12-10', 'P', '', 'FA'],
+    ]);
+    assert.deepEqual(pv.entries[0], { emp: 'e3', date: '2026-12-10', entry: { c: 'P', b: ['FA'] } });
+  });
+  test('timesheet export → import round-trip (matrix)', () => {
+    const { company, data } = fixture();
+    const days = C.period('semi-monthly-16-15', '2026-12-01').days;
+    const rows = C.timesheetMatrix(company, data, days, 'en');
+    const pv = C.importTimesheet(company, C.emptyDataWith(data.employees), C.parseCsv(C.csv(rows)));
+    const e1 = pv.entries.filter((x) => x.emp === 'e1');
+    assert.equal(e1.length, 21);
+    assert.deepEqual(e1.find((x) => x.date === '2026-11-26').entry, { c: 'AL', cty: 'OUT', b: [] });
+  });
+  test('SpreadsheetML: well-formed, branded title row, IDs as text, Arabic kept, parse round-trip', () => {
+    const { company } = fixture();
+    const xml = C.xls({ company, lang: 'ar', sheets: [{ name: 'الموظفين', title: 'تقرير', header: ['ID', 'الاسم'], rows: [['0012', 'عمر & "علي"']] }] });
+    assert.ok(xml.startsWith('<?xml version="1.0" encoding="UTF-8"?>'));
+    assert.ok(xml.includes('<Workbook'));
+    assert.ok(xml.includes('أكمي للطاقة'));
+    assert.ok(xml.includes('<Data ss:Type="String">0012</Data>'));
+    assert.ok(xml.includes('عمر &amp; &quot;علي&quot;'));
+    const sheets = C.parseXls(xml);
+    assert.deepEqual(sheets[0].rows.slice(-2), [['ID', 'الاسم'], ['0012', 'عمر & "علي"']]);
+  });
+  test('JSON snapshot carries brand metadata and round-trips (replace & merge)', () => {
+    const { company, data } = fixture();
+    const state = C.initialState(company, data);
+    const snap = C.snapshot(state, company.id, { by: 'tester', at: '2026-12-01T00:00:00Z' });
+    assert.equal(snap.app, 'ops');
+    assert.equal(snap.meta.company.name.en, 'Acme Energy');
+    const text = JSON.stringify(snap);
+    const fresh = C.initialState(C.defaultCompany(), C.emptyData());
+    const replaced = C.importSnapshot(fresh, JSON.parse(text), 'replace');
+    assert.deepEqual(replaced.data[company.id].ts, data.ts);
+    assert.equal(replaced.activeId, company.id);
+    // merge keeps the newer entry
+    const newer = structuredClone(snap);
+    newer.data.ts.e1['2026-11-16'] = { c: 'SL', at: '2026-12-02T00:00:00Z' };
+    const older = structuredClone(snap);
+    older.data.ts.e1['2026-11-17'] = { c: 'AB', at: '2025-01-01T00:00:00Z' };
+    let s2 = C.importSnapshot(state, newer, 'merge');
+    s2 = C.importSnapshot(s2, older, 'merge');
+    assert.equal(s2.data[company.id].ts.e1['2026-11-16'].c, 'SL');
+    assert.equal(s2.data[company.id].ts.e1['2026-11-17'].c, 'P');
+  });
+});
+
+describe('WhatsApp hub (two-way)', () => {
+  const { company, data, rig } = fixture();
+  const job = { id: 'j1', wbs: 'NESR-C01-RIG101-007', client: 'NESR', site: rig.id, sizes: ['9 5/8"', '7"'], status: 'In Progress', start: '2026-11-20', crew: [{ emp: 'e1', role: 'Supervisor' }, { emp: 'e2', role: 'Operator' }], notes: 'Pre-job safety meeting 06:00' };
+  data.jobs = [job];
+  test('phone normalization and wa.me link', () => {
+    assert.equal(C.WA.phone('+966 50-123 4567'), '966501234567');
+    assert.equal(C.WA.phone('00966501234567'), '966501234567');
+    const l = C.WA.link('+966 50 123 4567', 'مرحبا');
+    assert.equal(l.url, 'https://wa.me/966501234567?text=%D9%85%D8%B1%D8%AD%D8%A8%D8%A7');
+    assert.equal(l.copyFirst, false);
+  });
+  test('group links open the group and require copy-paste', () => {
+    const l = C.WA.link('https://chat.whatsapp.com/AbC123', 'x');
+    assert.equal(l.url, 'https://chat.whatsapp.com/AbC123');
+    assert.equal(l.copyFirst, true);
+  });
+  test('management → crew dispatch template', () => {
+    const msg = C.WA.mgmt.dispatch({ company, data, job, lang: 'en', date: '2026-12-01' });
+    const lines = msg.split('\n');
+    assert.ok(lines[0].includes('Acme Energy'));
+    for (const s of ['NESR-C01-RIG101-007', 'NESR', '9 5/8"', 'Omar Hassan', 'Ali Saleh', 'Pre-job safety meeting']) assert.ok(msg.includes(s), s);
+  });
+  test('management → crew timesheet reminder lists missing check-ins', () => {
+    const msg = C.WA.mgmt.reminder({ company, data, job, lang: 'en', date: '2026-12-07' });
+    assert.ok(msg.includes('Omar Hassan') && msg.includes('Ali Saleh'));
+  });
+  test('management → crew safety alert in Arabic', () => {
+    const msg = C.WA.mgmt.alert({ company, data, job, lang: 'ar', date: '2026-12-01', text: 'رياح قوية' });
+    assert.ok(msg.startsWith('🏢') && msg.includes('أكمي للطاقة') && msg.includes('رياح قوية'));
+  });
+  test('technician → management status includes name, ID, date, WBS, site, status and bonus codes', () => {
+    const msg = C.WA.tech.status({ company, data, emp: data.employees[0], job, date: '2026-11-16', lang: 'en' });
+    for (const s of ['Acme Energy', 'Omar Hassan', 'E100', '2026-11-16', 'NESR-C01-RIG101-007', rig.name.en, 'P', 'JPFS', 'FA', '30']) assert.ok(msg.includes(s), s);
+  });
+  test('technician → management delay/NPT report and request', () => {
+    const d = C.WA.tech.issue({ company, data, emp: data.employees[0], job, date: '2026-12-01', lang: 'ar', hours: 2.5, reason: 'عطل في الرافعة' });
+    assert.ok(d.includes('2.5') && d.includes('عطل في الرافعة') && d.includes('E100'));
+    const r = C.WA.tech.request({ company, data, emp: data.employees[0], job, date: '2026-12-01', lang: 'en', kind: 'Equipment', details: 'Spare tong dies 7"' });
+    assert.ok(r.includes('Equipment') && r.includes('Spare tong dies 7"'));
+  });
+});
+
+describe('Branding helpers (B2, B4)', () => {
+  test('ink colour follows luminance', () => {
+    assert.equal(C.Brand.ink('#334155'), '#FFFFFF');
+    assert.equal(C.Brand.ink('#F59E0B'), '#111827');
+    assert.ok(Math.abs(C.Brand.contrast('#000000', '#FFFFFF') - 21) < 0.01);
+  });
+  test('monogram fallback', () => {
+    const svg = C.Brand.monogram('Acme Energy Services', '#123456');
+    assert.ok(svg.startsWith('<svg') && svg.includes('>AE<') && svg.includes('#123456'));
+    assert.ok(C.Brand.monogram('أكمي للطاقة', '#123456').includes('>أل<'));
+  });
+  test('SVG sanitizer strips scripts and handlers', () => {
+    const s = C.Brand.sanitizeSvg('<svg onload="alert(1)"><script>alert(2)</script><a href="javascript:x"><rect onclick="y"/></a><foreignObject>z</foreignObject></svg>');
+    assert.ok(!/script|onload|onclick|javascript:|foreignObject/i.test(s));
+    assert.ok(s.startsWith('<svg'));
+  });
+  test('low-contrast brand colours are flagged', () => {
+    assert.equal(C.Brand.check({ primary: '#334155', accent: '#F59E0B' }).ok, true);
+    assert.equal(C.Brand.check({ primary: '#FFFF99', accent: '#F59E0B' }).ok, false);
+  });
+});
+
+describe('Store, roles & sync (R1–R3, S1–S4)', () => {
+  const mk = (storage) => C.createStore({ storage, deviceId: 'dev-1', now: () => NOW, initial: () => C.seed(NOW) });
+  test('seed is realistic and immediately usable', () => {
+    const s = C.seed(NOW);
+    const co = s.companies[s.activeId];
+    const d = s.data[s.activeId];
+    for (const c of ['NESR', 'SAPESCO', 'GID']) assert.ok(co.lists.clients.some((x) => x.code === c), c);
+    assert.ok(co.lists.sites.some((x) => x.code === 'DMM'));
+    assert.ok(co.lists.sizes.includes('2 3/8"') && co.lists.sizes.includes('30"'));
+    assert.deepEqual(co.lists.attendanceCodes.map((x) => x.code), ['P', 'AL', 'SL', 'OFF', 'AB', 'UL']);
+    assert.deepEqual(co.lists.bonusCodes.map((x) => x.code), ['JPFS', '30', 'FA']);
+    assert.ok(d.employees.length >= 12);
+    assert.ok(d.employees.some((e) => e.type === 'Consultant') && d.employees.some((e) => e.type === 'Direct'));
+    assert.ok(d.jobs.length >= 6);
+    assert.ok(C.pob(co, d, '2026-12-01').total > 0);
+    assert.ok(Object.keys(d.ts).length >= 10);
+  });
+  test('two stores on the same storage share state (management ↔ technician)', () => {
+    const storage = memoryStorage();
+    const mgmt = mk(storage);
+    const tech = mk(storage);
+    const id = mgmt.get().activeId;
+    const emp = mgmt.get().data[id].employees.find((e) => e.role === 'Field');
+    const r = tech.dispatch({ type: 'ts/set', payload: { emp: emp.id, date: '2026-12-01', entry: { c: 'SL' } } }, { role: 'tech', empId: emp.id });
+    assert.equal(r.ok, true);
+    mgmt.reload();
+    assert.equal(mgmt.get().data[id].ts[emp.id]['2026-12-01'].c, 'SL');
+    assert.ok(mgmt.get().data[id].outbox.length >= 1);
+  });
+  test('role guard: technicians only edit their own recent days; viewers are read-only; supervisors cannot rebrand', () => {
+    const store = mk(memoryStorage());
+    const id = store.get().activeId;
+    const [a, b] = store.get().data[id].employees;
+    const tech = { role: 'tech', empId: a.id };
+    assert.equal(store.dispatch({ type: 'ts/set', payload: { emp: b.id, date: '2026-12-01', entry: { c: 'P' } } }, tech).error, 'forbidden');
+    assert.equal(store.dispatch({ type: 'ts/set', payload: { emp: a.id, date: '2026-11-20', entry: { c: 'P' } } }, tech).error, 'window');
+    assert.equal(store.dispatch({ type: 'ts/set', payload: { emp: a.id, date: '2026-11-29', entry: { c: 'P' } } }, tech).ok, true);
+    assert.equal(store.dispatch({ type: 'job/save', payload: { id: 'x', wbs: 'X' } }, tech).error, 'forbidden');
+    assert.equal(store.dispatch({ type: 'emp/save', payload: a }, { role: 'mgmt', level: 'viewer' }).error, 'forbidden');
+    assert.equal(store.dispatch({ type: 'company/save', payload: store.get().companies[id] }, { role: 'mgmt', level: 'supervisor' }).error, 'forbidden');
+    assert.equal(store.dispatch({ type: 'job/save', payload: { id: 'x', wbs: 'X', crew: [], sizes: [] } }, { role: 'mgmt', level: 'supervisor' }).ok, true);
+  });
+  test('locked period rejects edits until unlocked', () => {
+    const store = mk(memoryStorage());
+    const id = store.get().activeId;
+    const e = store.get().data[id].employees[0];
+    const admin = { role: 'mgmt', level: 'admin' };
+    store.dispatch({ type: 'lock/add', payload: { from: '2026-11-16', to: '2026-11-30' } }, admin);
+    assert.equal(store.dispatch({ type: 'ts/set', payload: { emp: e.id, date: '2026-11-20', entry: { c: 'AB' } } }, admin).error, 'locked');
+    store.dispatch({ type: 'lock/remove', payload: { from: '2026-11-16', to: '2026-11-30' } }, admin);
+    assert.equal(store.dispatch({ type: 'ts/set', payload: { emp: e.id, date: '2026-11-20', entry: { c: 'AB' } } }, admin).ok, true);
+  });
+  test('company profiles keep separate data partitions (B3)', () => {
+    const store = mk(memoryStorage());
+    const admin = { role: 'mgmt', level: 'admin' };
+    const a = store.get().activeId;
+    const nEmp = store.get().data[a].employees.length;
+    const b = C.defaultCompany({ name: { en: 'Beta Co', ar: 'بيتا' } });
+    store.dispatch({ type: 'company/save', payload: b }, admin);
+    store.dispatch({ type: 'company/activate', payload: { id: b.id } }, admin);
+    assert.equal(store.get().activeId, b.id);
+    assert.equal(store.get().data[b.id].employees.length, 0);
+    assert.equal(store.get().data[a].employees.length, nEmp);
+  });
+  test('sync: batch payload, success clears outbox, failure backs off, offline queues', async () => {
+    const store = mk(memoryStorage());
+    const admin = { role: 'mgmt', level: 'admin' };
+    const id = store.get().activeId;
+    const e = store.get().data[id].employees[0];
+    store.dispatch({ type: 'settings/save', payload: { sync: { enabled: true, target: 'powerautomate', url: 'https://example.test/flow', token: 'secret' } } }, admin);
+    store.dispatch({ type: 'ts/set', payload: { emp: e.id, date: '2026-12-01', entry: { c: 'P' } } }, admin);
+    const calls = [];
+    let status = 500;
+    const sync = C.createSync({ store, deviceId: 'dev-1', now: () => NOW, fetch: async (url, init) => { calls.push({ url, init }); return { ok: status < 300, status, json: async () => ({ actions: [], serverTime: NOW.toISOString() }) }; } });
+    const r1 = await sync.flush();
+    assert.equal(r1.ok, false);
+    assert.ok(sync.status().nextRetryMs >= 5000);
+    assert.ok(store.get().data[id].outbox.length > 0);
+    status = 200;
+    const r2 = await sync.flush({ force: true });
+    assert.equal(r2.ok, true);
+    assert.equal(store.get().data[id].outbox.length, 0);
+    const body = JSON.parse(calls[1].init.body);
+    assert.equal(body.target, 'powerautomate');
+    assert.equal(body.companyId, id);
+    assert.equal(body.deviceId, 'dev-1');
+    assert.ok(body.actions.some((a) => a.type === 'ts/set'));
+    assert.equal(calls[1].init.headers.Authorization, 'Bearer secret');
+    assert.ok(!JSON.stringify(C.snapshot(store.get(), id, {})).includes('secret'), 'token never exported');
+    const off = await sync.flush({ online: false });
+    assert.equal(off.reason, 'offline');
+  });
+  test('remote actions merge last-writer-wins and respect locks', () => {
+    const store = mk(memoryStorage());
+    const admin = { role: 'mgmt', level: 'admin' };
+    const id = store.get().activeId;
+    const e = store.get().data[id].employees[0];
+    store.dispatch({ type: 'ts/set', payload: { emp: e.id, date: '2026-12-01', entry: { c: 'P' } } }, admin);
+    store.applyRemote([{ type: 'ts/set', at: '2020-01-01T00:00:00Z', payload: { emp: e.id, date: '2026-12-01', entry: { c: 'AB' } } }]);
+    assert.equal(store.get().data[id].ts[e.id]['2026-12-01'].c, 'P');
+    store.applyRemote([{ type: 'ts/set', at: '2030-01-01T00:00:00Z', payload: { emp: e.id, date: '2026-12-01', entry: { c: 'SL' } } }]);
+    assert.equal(store.get().data[id].ts[e.id]['2026-12-01'].c, 'SL');
+    store.dispatch({ type: 'lock/add', payload: { from: '2026-12-01', to: '2026-12-01' } }, admin);
+    const res = store.applyRemote([{ type: 'ts/set', at: '2031-01-01T00:00:00Z', payload: { emp: e.id, date: '2026-12-01', entry: { c: 'AB' } } }]);
+    assert.equal(res.conflicts.length, 1);
+    assert.equal(store.get().data[id].ts[e.id]['2026-12-01'].c, 'SL');
+  });
+});
+
+describe('i18n (U1)', () => {
+  test('Arabic and English dictionaries have identical keys', () => {
+    const en = Object.keys(C.I18N.en).sort();
+    const ar = Object.keys(C.I18N.ar).sort();
+    assert.deepEqual(ar.filter((k) => !en.includes(k)), []);
+    assert.deepEqual(en.filter((k) => !ar.includes(k)), []);
+  });
+  test('interpolation', () => {
+    assert.equal(C.t('en', 'test.hello', { name: 'Omar' }), 'Hello Omar');
+    assert.equal(C.t('ar', 'test.hello', { name: 'عمر' }), 'مرحبا عمر');
+  });
+});

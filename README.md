@@ -96,3 +96,9 @@ src/pages/*              one file per module
 scripts/license.mjs      vendor license tool
 supabase/schema.sql      cloud database with row-level security
 ```
+
+---
+
+## Integrated Operations Management System (`ops/ops.html`)
+
+A second, standalone deliverable sits next to the React app. It is a white-label, bilingual (Arabic/English) **single-file** system with a Management view and a Technicians view, sharing one live data store. It covers WBS, POB, timesheets (including 16th–15th cycles and AL/UL in- vs outside-country), a two-way WhatsApp hub, CSV/Excel/JSON import and export, and sync. Open `ops/ops.html` directly, or see [`ops/README.md`](ops/README.md).
