@@ -423,3 +423,67 @@ describe('i18n (U1)', () => {
     assert.equal(C.t('ar', 'test.hello', { name: 'عمر' }), 'مرحبا عمر');
   });
 });
+
+describe('Supabase sync client', () => {
+  const mk = () => C.createStore({ storage: memoryStorage(), deviceId: 'dev-A', now: () => NOW, initial: () => C.seed(NOW) });
+  const admin = { role: 'mgmt', level: 'admin' };
+  test('sends JWT + cursor, applies snapshot then actions, records rejections, pages with hasMore', async () => {
+    const store = mk();
+    const id = store.get().activeId;
+    store.dispatch({ type: 'settings/save', payload: { sync: { enabled: true, target: 'supabase', url: 'https://proj.supabase.co/' } } }, admin);
+    store.dispatch({ type: 'sync/reset', payload: { cloudUser: 'u1' } });
+    const e = store.get().data[id].employees[0];
+    store.dispatch({ type: 'ts/set', payload: { emp: e.id, date: '2026-12-01', entry: { c: 'AB' } } }, admin);
+    const sent = store.get().data[id].outbox.map((a) => a.id);
+    const snap = C.snapshot(store.get(), id, {});
+    snap.company.name = { en: 'From Cloud', ar: 'من السحابة' };
+    snap.data.employees = snap.data.employees.slice(0, 3);
+    const calls = [];
+    const replies = [
+      { snapshot: snap, actions: [{ id: 'r1', type: 'ts/set', payload: { emp: e.id, date: '2026-11-30', entry: { c: 'SL' } }, at: '2026-12-01T10:00:00Z', deviceId: 'dev-B' }], accepted: [], rejected: [{ id: sent[0], reason: 'locked' }], cursor: 7, hasMore: true },
+      { actions: [{ id: 'r2', type: 'ts/set', payload: { emp: e.id, date: '2026-11-29', entry: { c: 'OFF' } }, at: '2026-12-01T10:00:00Z', deviceId: 'dev-B' }], accepted: [], rejected: [], cursor: 9, hasMore: false },
+    ];
+    const sync = C.createSync({ store, deviceId: 'dev-A', now: () => NOW, authHeaders: async () => ({ Authorization: 'Bearer jwt-1', apikey: 'anon' }),
+      fetch: async (url, init) => { calls.push({ url, init: { ...init, body: JSON.parse(init.body) } }); return { ok: true, status: 200, json: async () => replies[calls.length - 1] }; } });
+    const r = await sync.flush({ force: true });
+    assert.equal(r.ok, true);
+    assert.equal(calls[0].url, 'https://proj.supabase.co/functions/v1/ops-sync');
+    assert.equal(calls[0].init.headers.Authorization, 'Bearer jwt-1');
+    assert.equal(calls[0].init.headers.apikey, 'anon');
+    assert.equal(calls[0].init.body.since, null);
+    assert.deepEqual(calls[0].init.body.actions.map((a) => a.id), sent);
+    assert.equal(calls[1].init.body.since, 7);
+    assert.equal(calls[1].init.body.actions.length, 0);
+    const d = store.get().data[id];
+    assert.equal(store.get().companies[id].name.en, 'From Cloud');
+    assert.equal(d.employees.length, 3);
+    assert.equal(d.ts[e.id]['2026-11-30'].c, 'SL');
+    assert.equal(d.ts[e.id]['2026-11-29'].c, 'OFF');
+    assert.equal(d.syncCursor, 9);
+    assert.equal(d.outbox.length, 0);
+    assert.equal(d.syncRejected[0].reason, 'locked');
+    assert.equal(d.settings.sync.target, 'supabase', 'local sync settings survive the snapshot');
+    assert.equal(d.cloudUser, 'u1');
+  });
+  test('401 is reported as an auth problem and keeps the outbox', async () => {
+    const store = mk();
+    const id = store.get().activeId;
+    store.dispatch({ type: 'settings/save', payload: { sync: { enabled: true, target: 'supabase', url: 'https://p.supabase.co' } } }, admin);
+    store.dispatch({ type: 'ts/set', payload: { emp: store.get().data[id].employees[0].id, date: '2026-12-01', entry: { c: 'P' } } }, admin);
+    const n = store.get().data[id].outbox.length;
+    const sync = C.createSync({ store, authHeaders: async () => ({ Authorization: 'Bearer x' }), fetch: async () => ({ ok: false, status: 401, json: async () => ({ error: 'unauthenticated' }) }) });
+    const r = await sync.flush({ force: true });
+    assert.equal(r.reason, 'auth');
+    assert.equal(store.get().data[id].outbox.length, n);
+    const noAuth = C.createSync({ store, authHeaders: async () => { throw new Error('signed-out'); }, fetch: async () => { throw new Error('should not call'); } });
+    assert.equal((await noAuth.flush({ force: true })).reason, 'auth');
+  });
+  test('snapshots never carry device sync state', () => {
+    const store = mk();
+    const id = store.get().activeId;
+    store.dispatch({ type: 'sync/reset', payload: { cloudUser: 'u9', cursor: 42 } });
+    const s = C.snapshot(store.get(), id, {});
+    assert.equal(s.data.syncCursor, null);
+    assert.equal(s.data.cloudUser, null);
+  });
+});

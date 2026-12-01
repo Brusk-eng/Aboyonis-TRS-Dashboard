@@ -79,7 +79,64 @@ Ineligible allowance flags are reported, not counted. The rate and the maximum p
 - Monthly, weekly or daily.
 - Custom.
 
-## Sync (`/api/sync`, webhook, Power Automate, SharePoint)
+## Cloud sync with Supabase (real user accounts)
+
+**What runs where**
+
+| Part | Location |
+|---|---|
+| Database | `supabase/migrations/*_ops_cloud_sync.sql` |
+| Edge Functions | `supabase/functions/ops-sync` (push/pull) and `ops-admin` (me / bootstrap / invite / members / remove) |
+| Shared server rules | `supabase/functions/_shared/` (the same files run on Supabase and in the tests) |
+
+**Database tables**
+
+| Table | Holds |
+|---|---|
+| `ops_companies` | One row per company |
+| `ops_members` | Who has access and their role: `admin` / `supervisor` / `viewer` / `tech` + employee ID |
+| `ops_actions` | Append-only change log |
+| `ops_snapshots` | Latest full company snapshot |
+| `ops_locks` | Locked periods |
+
+**How it is protected**
+- RLS lets members read only their own company.
+- Browsers can never write directly; every change goes through the functions.
+- The server checks every change:
+  - a technician may only edit **their own** timesheet, and only today and the last N days;
+  - a viewer can't write;
+  - a supervisor can't rebrand;
+  - locked periods are refused for everyone.
+
+  Refused changes are reported back to the device.
+
+### Go live (once)
+
+1. Create a Supabase project (free tier is fine) and a personal access token (Dashboard → Account → Access Tokens).
+2. Deploy:
+   ```bash
+   SUPABASE_ACCESS_TOKEN=sbp_… npm run deploy:supabase -- <project-ref> --autoconfirm
+   ```
+   This applies the SQL, deploys both functions and prints the **project URL** and **public anon key**. `--autoconfirm` turns off e-mail confirmation so the first admin can sign up from inside the app. Without it, create the admin user in the dashboard first.
+3. On the admin's device:
+   1. Open `ops.html` and sign in with the local admin PIN.
+   2. Go to **Import / Export → Sync** and set the target to **Supabase**.
+   3. Paste the URL and anon key, enter your e-mail and a password.
+   4. Click **Create admin account & connect**, or **Sign in & connect company** if the user already exists.
+
+   This creates the company in the cloud and uploads this device's data as the first snapshot.
+4. In **Settings → Cloud users & roles**, invite each person with an e-mail, a temporary password and a role. A technician is linked to their employee ID.
+5. Share the **device connect link** (copy, or WhatsApp) with every phone and PC. It fills in the URL and key. Then each person signs in with their own account.
+
+**How a cloud device works**
+- **Sign-in:** a cloud-connected device shows only the account sign-in; local PINs are no longer accepted there.
+- **Syncing:** changes go up within about 2 s. The device also syncs every 30 s and when it comes back online, and pulls other people's changes using a server cursor.
+- **First pull:** a new device's first sync downloads the snapshot plus every change made since.
+- **Recovery:** **Re-download from cloud** rebuilds the local copy from the server.
+
+The `ops.html` file must be served over http(s) for the connect link to work on phones. GitHub Pages, SharePoint, any web server, or a WebView2 virtual host all work.
+
+## Other sync targets (`/api/sync`, webhook, Power Automate, SharePoint)
 
 **Settings → Import/Export → Sync** (admin only). When sync is enabled:
 - Each change is queued in an outbox.
@@ -103,7 +160,7 @@ emp/save  emp/delete  job/save  job/delete  ts/set  ts/bulk  lock/add  lock/remo
 
 **SharePoint.** Use a Power Automate flow: *When an HTTP request is received* → *Apply to each* `actions` → *Create or update item* in a SharePoint list keyed on `emp + date`, or on job `id`. Respond with `{ "actions": [] }`, or with the rows changed since `since` so devices pull each other's edits.
 
-> ⚠️ Without an endpoint, data is shared **on this device** and through snapshot files. The management/technician split is a workflow guard in the browser, not a security boundary: real enforcement belongs on the server that receives the sync batches. The bearer token is never put into exports or snapshots.
+> ⚠️ Without a sync target, data is shared **on this device** and through snapshot files, and the local PIN split is only a workflow guard. With the Supabase target, roles are enforced by the server. For the generic targets, the receiving server must enforce them itself. Tokens and passwords are never put into exports or snapshots.
 
 ## WebView2 host (Windows desktop / Microsoft Store)
 
@@ -121,7 +178,8 @@ The file is generated, but it is committed so it can be deployed by simply copyi
 ```bash
 # edit ops/src/{shell.html, styles.css, core.js, ui.js}, then:
 npm run build:ops    # inlines the sources → ops/ops.html
-npm run test:ops     # build + 52 unit tests (core maths, IO, WhatsApp, store, sync) + 16 browser tests (Playwright/Chromium)
+npm run test:ops     # build + 95 tests: core maths/IO/WhatsApp/store/sync, server rules + Edge Function handlers,
+                     # SQL migration on real Postgres (PGlite), browser tests, and a two-device cloud sync test
 ```
 
 The unit tests load the exact `<script id="ops-core">` block from the built `ops.html`, so they test the shipped code. The browser tests need Playwright with Chromium (`npm i -D playwright && npx playwright install chromium` if it isn't already installed).
@@ -133,4 +191,5 @@ The unit tests load the exact `<script id="ops-core">` block from the built `ops
 | `src/ui.js` | Views, routing, events |
 | `src/styles.css` | Design tokens and components (DESIGN_SYSTEM.md) |
 | `manifest.webmanifest`, `sw.js`, `icon.svg` | PWA (used over http/https only) |
-| `tests/` | `core.test.mjs`, `e2e.test.mjs` |
+| `tests/` | `core.test.mjs`, `cloud.test.mjs` (server rules + functions), `sql.test.mjs` (migration on PGlite), `e2e.test.mjs`, `cloud-e2e.test.mjs` (admin PC + technician phone through a local stand-in for Supabase) |
+| `../supabase/` | Cloud backend: migration, Edge Functions, `config.toml`; deploy with `npm run deploy:supabase` |

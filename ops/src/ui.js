@@ -18,7 +18,54 @@
   try { channel = new BroadcastChannel('ops'); } catch { channel = null; }
   const store = C.createStore({ storage, channel, deviceId });
   window.addEventListener('storage', (e) => { if (e.key && e.key.startsWith('ops:v1')) store.reload(); });
-  const sync = C.createSync({ store, deviceId, fetch: (...a) => window.fetch(...a) });
+  // ---------------------------------------------------------------- cloud (Supabase Auth + Edge Functions)
+  const Cloud = {
+    pending: null, // set during first-time setup, before the device is switched to cloud mode
+    cfg: () => Cloud.pending || store.get().prefs.cloud || null,
+    base: () => String(Cloud.cfg()?.url || '').replace(/\/+$/, ''),
+    auth: () => { try { return JSON.parse(storage.getItem('ops:auth') || 'null'); } catch { return null; } },
+    saveAuth(r) { storage.setItem('ops:auth', JSON.stringify({ access_token: r.access_token, refresh_token: r.refresh_token, expires_at: Date.now() + (Number(r.expires_in) || 3600) * 1000, user: { id: r.user?.id, email: r.user?.email } })); },
+    async gotrue(path, body) {
+      const res = await fetch(`${Cloud.base()}/auth/v1/${path}`, { method: 'POST', headers: { apikey: Cloud.cfg().anonKey, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(j.error_description || j.msg || j.message || j.error || `HTTP ${res.status}`);
+      return j;
+    },
+    async signIn(email, password) { const r = await Cloud.gotrue('token?grant_type=password', { email, password }); Cloud.saveAuth(r); return r.user; },
+    async signUp(email, password) {
+      const r = await Cloud.gotrue('signup', { email, password });
+      if (!r.access_token) throw new Error('Confirm the account from the email Supabase sent, then use “Sign in & connect company”.');
+      Cloud.saveAuth(r); return r.user;
+    },
+    async token() {
+      const a = Cloud.auth();
+      if (!a?.refresh_token) throw new Error('signed-out');
+      if (a.expires_at - Date.now() > 60000) return a.access_token;
+      try { const r = await Cloud.gotrue('token?grant_type=refresh_token', { refresh_token: a.refresh_token }); Cloud.saveAuth(r); return r.access_token; } catch (e) {
+        const again = Cloud.auth(); // another tab may have refreshed already
+        if (again && again.access_token !== a.access_token && again.expires_at - Date.now() > 60000) return again.access_token;
+        throw e;
+      }
+    },
+    async headers() { return { Authorization: `Bearer ${await Cloud.token()}`, apikey: Cloud.cfg().anonKey }; },
+    async fn(name, body) {
+      const res = await fetch(`${Cloud.base()}/functions/v1/${name}`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(await Cloud.headers()) }, body: JSON.stringify(body) });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(j.error || `HTTP ${res.status}`);
+      return j;
+    },
+    signOut() { storage.removeItem('ops:auth'); },
+    link() { const c = Cloud.cfg(); return c ? `${location.href.split('#')[0]}#connect=${btoa(JSON.stringify({ u: c.url, k: c.anonKey }))}` : ''; },
+  };
+  const sync = C.createSync({ store, deviceId, fetch: (...a) => window.fetch(...a), authHeaders: () => Cloud.headers() });
+  // Device connect link: ops.html#connect=<base64 {u, k}> (the anon key is public by design)
+  if (location.hash.startsWith('#connect=')) {
+    try {
+      const c = JSON.parse(atob(decodeURIComponent(location.hash.slice(9))));
+      if (/^https:\/\/|^http:\/\/(localhost|127\.0\.0\.1)/.test(c.u) && c.k) store.dispatch({ type: 'prefs/set', payload: { cloud: { url: c.u, anonKey: c.k } } });
+    } catch { /* ignore malformed link */ }
+    history.replaceState(null, '', location.pathname + location.search);
+  }
   window.__ops = { store, sync }; // handy for debugging / WebView2 host integration
 
   // ---------------------------------------------------------------- session & ui state
@@ -36,8 +83,11 @@
     ci: { date: today(), draft: null, forDate: null },
     hist: { anchor: today() },
     io: { kind: 'timesheet', layout: 'matrix', mode: 'merge', file: null, preview: null },
-    coDraft: null, syncMsg: '',
+    coDraft: null, syncMsg: '', syncTarget: null,
+    cloud: { memberships: null, busy: false, members: null, membersLoading: false, error: '' },
+    form: {}, // controlled values for cloud / invite inputs so re-renders (e.g. live sync) never wipe typing
   };
+  const fv = (id, dflt = '') => esc(ui.form[id] ?? dflt);
 
   const st = () => store.get();
   const co = () => store.co();
@@ -155,6 +205,7 @@
     rendering = true;
     try {
       if (session?.role === 'tech' && !me()) setSession(null);
+      if (session && Cloud.cfg() && !session.cloud) setSession(null); // cloud devices sign in with server accounts only
       applyChrome();
       if (!guard()) return;
       const c = capture();
@@ -167,7 +218,28 @@
   store.subscribe(() => render());
 
   // ---------------------------------------------------------------- role / login screen
+  function viewCloudLogin() {
+    const c = co(), cl = Cloud.cfg(), a = Cloud.auth(), u = ui.cloud;
+    const host = (() => { try { return new URL(cl.url).host; } catch { return cl.url; } })();
+    return `<div class="role-screen"><div class="role-wrap">
+      <div class="row" style="justify-content:flex-end"><button class="btn ghost" data-action="toggle-lang">${T('ui.lang')}</button><button class="btn ghost icon" data-action="toggle-theme" aria-label="${T('ui.theme')}">${st().prefs.theme === 'dark' ? '☀' : '🌙'}</button></div>
+      <div class="role-brand" data-slot="role">${logo()}<div><h1 data-brand="name">${esc(L(c.name))}</h1><div class="muted" data-brand="tagline">${esc(L(c.tagline))}</div><div class="small muted">${T('app.sub')}</div></div></div>
+      <div class="login-box stack" data-testid="cloud-login">
+        <div class="row"><h2 class="grow">☁ ${T('cloud.title')}</h2><span class="badge info mono">${esc(host)}</span></div>
+        ${u.memberships && u.memberships.length > 1 ? `<label class="field"><span>${T('cloud.pick')}</span><select id="cloud-company">${u.memberships.map((m) => opt(m.company_id, `${C.L(m.company_name || { en: m.company_id }, lang())} · ${m.role}`)).join('')}</select></label>
+          <button class="btn primary big-cta" data-action="cloud-pick">${T('role.enter')}</button>` : `<form class="grid2" data-form="login" autocomplete="on">
+          <label class="field"><span>${T('cloud.email')}</span><input id="cloud-email" type="email" autocomplete="username" value="${fv('cloud-email', a?.user?.email || '')}"></label>
+          <label class="field"><span>${T('cloud.password')}</span><input id="cloud-password" type="password" autocomplete="current-password" value="${fv('cloud-password')}"></label>
+          <div class="span-all"><button class="btn primary big-cta" type="submit" data-action="cloud-login" ${u.busy ? 'disabled' : ''}>${u.busy ? T('cloud.loading') : T('cloud.signin')}</button></div></form>
+          ${a?.refresh_token ? `<button class="btn" data-action="cloud-resume" ${u.busy ? 'disabled' : ''}>↻ ${T('cloud.continueAs', { email: esc(a.user?.email || '') })}</button>` : ''}`}
+        ${u.error ? `<div class="lock-banner" role="alert">⚠ ${esc(u.error)}</div>` : ''}
+        <p class="small muted">🔐 ${T('cloud.notice')}</p>
+        <div><button class="btn ghost sm" data-action="cloud-disconnect">⏏ ${T('cloud.disconnect')}</button></div>
+      </div>
+    </div></div>`;
+  }
   function viewRole() {
+    if (Cloud.cfg()) return viewCloudLogin();
     const c = co();
     const techs = data().employees.filter((e) => e.active !== false);
     return `<div class="role-screen"><div class="role-wrap">
@@ -192,6 +264,10 @@
         <div class="field span-all"><button class="btn primary big-cta" type="submit" data-action="login-tech">${T('role.enter')}</button></div>
       </form>` : ''}
       <p class="muted small">🔐 ${T('role.demo')}</p>
+      <details class="login-box"><summary>☁ ${T('cloud.connect')}</summary>
+        <div class="grid2" style="margin-top:12px"><label class="field"><span>${T('cloud.url')}</span><input id="cloud-url" class="mono" placeholder="https://xxxx.supabase.co" value="${fv('cloud-url')}"></label>
+        <label class="field"><span>${T('cloud.anon')}</span><input id="cloud-key" class="mono" value="${fv('cloud-key')}"></label>
+        <div class="span-all"><button class="btn primary" data-action="cloud-connect">☁ ${T('cloud.connect')}</button></div></div></details>
     </div></div>`;
   }
 
@@ -200,7 +276,7 @@
     const d = data();
     const n = d.outbox.length;
     const on = d.settings.sync.enabled && d.settings.sync.url;
-    const label = !on ? `💾 ${T('sync.local')}${n ? ` · ${n}` : ''}` : n ? `⏳ ${T('sync.queue', { n })}` : `☁ ${T('sync.ok')}`;
+    const label = !on ? `💾 ${T('sync.local')}${n ? ` · ${n}` : ''}` : n ? `⏳ ${T('sync.queue', { n })}` : `☁ ${T('sync.ok')}${session?.cloud ? ` · ${esc(session.email)}` : ''}`;
     return `<span class="badge ${!on ? '' : n ? 'warn sync-pill queued' : 'good'} sync-pill hide-sm" title="${esc(ui.syncMsg || label)}">${label}</span>`;
   }
   function pageTitle() {
@@ -582,6 +658,7 @@
   // ---------------- import / export / sync
   function viewIO() {
     const d = data(), p = tsPeriod(), s = d.settings.sync;
+    const tgt = ui.syncTarget || s.target || 'rest';
     const ex = (what, fmt, label) => `<button class="btn" data-export="${what}:${fmt}">⬇ ${label}</button>`;
     const pv = ui.io.preview;
     return `${pageHead(T('nav.io'), `${T('ui.period')}: ${esc(p.from)} → ${esc(p.to)}`, tsToolbar(false))}
@@ -607,13 +684,18 @@
       ${isAdmin() ? `<section class="card stack"><h2>☁ ${T('sync.title')}</h2>
         <p class="small muted">ℹ ${T('sync.note')}</p>
         <div class="grid3">
-          <label class="field"><span>${T('sync.enabled')}</span><select id="sync-enabled">${opt('false', T('ui.no'), String(s.enabled))}${opt('true', T('ui.yes'), String(s.enabled))}</select></label>
-          <label class="field"><span>${T('sync.target')}</span><select id="sync-target">${[['rest', 'REST /api/sync'], ['webhook', 'Webhook'], ['powerautomate', 'Power Automate (HTTP)'], ['sharepoint', 'SharePoint List (via Power Automate)']].map(([v, l]) => opt(v, l, s.target)).join('')}</select></label>
-          <label class="field"><span>${T('sync.url')}</span><input id="sync-url" class="mono" value="${esc(s.url)}" placeholder="https://…/api/sync"></label>
-          <label class="field"><span>${T('sync.token')}</span><input id="sync-token" type="password" value="${esc(s.token)}" autocomplete="off"></label>
+          ${tgt === 'supabase' ? '' : `<label class="field"><span>${T('sync.enabled')}</span><select id="sync-enabled">${opt('false', T('ui.no'), String(s.enabled))}${opt('true', T('ui.yes'), String(s.enabled))}</select></label>`}
+          <label class="field"><span>${T('sync.target')}</span><select id="sync-target">${[['supabase', 'Supabase (cloud accounts)'], ['rest', 'REST /api/sync'], ['webhook', 'Webhook'], ['powerautomate', 'Power Automate (HTTP)'], ['sharepoint', 'SharePoint List (via Power Automate)']].map(([v, l]) => opt(v, l, tgt)).join('')}</select></label>
+          ${tgt === 'supabase' ? `<label class="field"><span>${T('cloud.url')}</span><input id="sync-url" class="mono" value="${fv('sync-url', s.target === 'supabase' ? s.url : Cloud.cfg()?.url || '')}" placeholder="https://xxxx.supabase.co" ${session.cloud ? 'disabled' : ''}></label>
+          <label class="field"><span>${T('cloud.anon')}</span><input id="sync-anon" class="mono" value="${fv('sync-anon', Cloud.cfg()?.anonKey || '')}" ${session.cloud ? 'disabled' : ''}></label>
+          ${session.cloud ? '' : `<label class="field"><span>${T('cloud.email')}</span><input id="cloud-email" type="email" autocomplete="username" value="${fv('cloud-email')}"></label><label class="field"><span>${T('cloud.password')}</span><input id="cloud-password" type="password" autocomplete="new-password" value="${fv('cloud-password')}"></label>`}`
+          : `<label class="field"><span>${T('sync.url')}</span><input id="sync-url" class="mono" value="${esc(s.target === 'supabase' ? '' : s.url)}" placeholder="https://…/api/sync"></label>
+          <label class="field"><span>${T('sync.token')}</span><input id="sync-token" type="password" value="${esc(s.token)}" autocomplete="off"></label>`}
         </div>
-        <div class="row"><button class="btn primary" data-action="sync-save">💾 ${T('ui.save')}</button><button class="btn" data-action="sync-now">⟳ ${T('sync.now')}</button>
+        ${tgt === 'supabase' && session.cloud ? `<p class="badge good">☁ ${T('cloud.as', { email: esc(session.email) })}</p>` : ''}
+        <div class="row">${tgt === 'supabase' ? (session.cloud ? `<button class="btn" data-action="cloud-reload">⤓ ${T('cloud.reload')}</button>` : `<button class="btn primary" data-action="cloud-setup">☁ ${T('cloud.setup')}</button><button class="btn" data-action="cloud-signup">＋ ${T('cloud.signup')}</button>`) : `<button class="btn primary" data-action="sync-save">💾 ${T('ui.save')}</button>`}<button class="btn" data-action="sync-now">⟳ ${T('sync.now')}</button>
           <span class="badge ${d.outbox.length ? 'warn' : 'good'}">${T('sync.queue', { n: d.outbox.length })}</span><span class="small muted">${esc(ui.syncMsg)}${d.lastSync ? ` · ${esc(d.lastSync)}` : ''}</span></div>
+        ${d.syncRejected?.length ? `<details><summary class="small">⚠ ${T('cloud.refused')}: ${d.syncRejected.length}</summary><ul class="small mono">${d.syncRejected.slice(0, 20).map((r) => `<li>${esc(r.reason)} · ${esc(r.id)}</li>`).join('')}</ul></details>` : ''}
       </section>` : ''}`;
   }
   function exportFile(what, fmt) {
@@ -745,7 +827,27 @@
         <div><button class="btn" data-action="user-add">＋ ${T('ui.add')}</button></div>
         <h3>${T('wa.mgmtNumber')}</h3><div class="row"><input id="wa-mgmt" class="mono grow" value="${esc(d.settings.wa.mgmt)}"><button class="btn" data-action="wa-mgmt-save">💾</button></div>
         <p class="small muted">${T('set.storage', { kb: Math.round(storageKb()) })}</p></section>` : ''}
+      ${isAdmin() && session.cloud ? cloudUsersPanel() : ''}
       ${isAdmin() ? `<div class="row no-print save-bar"><button class="btn" data-action="co-discard">${T('ui.cancel')}</button><button class="btn primary" data-action="save-company">💾 ${T('ui.save')}</button></div>` : ''}`;
+  }
+  function cloudUsersPanel() {
+    const u = ui.cloud, d = data();
+    if (!u.members && !u.membersLoading) { u.membersLoading = true; Cloud.fn('ops-admin', { action: 'members', companyId: co().id }).then((r) => { u.members = r.members; }).catch((e) => { u.error = e.message; u.members = []; }).finally(() => { u.membersLoading = false; render(); }); }
+    const emps = d.employees.filter((e) => e.active !== false);
+    return `<section class="card stack" data-testid="cloud-users"><h2>☁ ${T('cloud.users')}</h2>
+      <label class="field"><span>${T('cloud.link')}</span><div class="row"><input id="connect-link" class="mono grow" readonly value="${esc(Cloud.link())}"><button class="btn" data-action="cloud-copy-link">📋</button><button class="btn wa" data-action="cloud-wa-link">🟢</button></div><span class="small muted">${T('cloud.linkHint')}</span></label>
+      <div class="table-wrap"><table><thead><tr><th>${T('cloud.email')}</th><th>${T('f.role')}</th><th>${T('f.empNo')}</th><th></th></tr></thead><tbody>
+        ${(u.members || []).map((m) => `<tr><td>${esc(m.email || m.display_name)}</td><td><span class="badge">${esc(m.role)}</span></td><td class="mono">${esc(C.empById(d, m.emp_id)?.empNo || m.emp_id || '')}</td><td>${m.user_id === Cloud.auth()?.user?.id ? '' : `<button class="btn ghost sm" data-action="cloud-remove" data-id="${esc(m.user_id)}">✕ ${T('cloud.remove')}</button>`}</td></tr>`).join('') || `<tr><td colspan="4" class="muted">${u.membersLoading ? T('cloud.loading') : ''}</td></tr>`}
+      </tbody></table></div>
+      <h3>${T('cloud.invite')}</h3>
+      <div class="grid4">
+        <label class="field"><span>${T('cloud.email')}</span><input id="inv-email" type="email" value="${fv('inv-email')}"></label>
+        <label class="field"><span>${T('cloud.tempPassword')}</span><input id="inv-password" type="text" autocomplete="off" value="${fv('inv-password')}"></label>
+        <label class="field"><span>${T('f.role')}</span><select id="inv-role">${['tech', 'supervisor', 'viewer', 'admin'].map((r) => opt(r, r, ui.form['inv-role'] || 'tech')).join('')}</select></label>
+        <label class="field"><span>${T('f.empNo')} (tech)</span><select id="inv-emp">${opt('', '—', ui.form['inv-emp'])}${emps.map((e) => opt(e.id, `${e.empNo} · ${empName(e)}`, ui.form['inv-emp'])).join('')}</select></label>
+      </div>
+      <div class="row"><button class="btn primary" data-action="cloud-invite">✉ ${T('cloud.invite')}</button></div>
+    </section>`;
   }
   function storageKb() { let n = 0; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); n += (k.length + (localStorage.getItem(k) || '').length) * 2; } } catch { /* ignore */ } return n / 1024; }
   async function readLogoFile(file) {
@@ -878,7 +980,7 @@
       setSession({ role: 'tech', empId: e.id });
       ui.loginRole = null; ui.ci = { date: today(), draft: null, forDate: null }; ui.waT.dirty = false; location.hash = '#/t/home'; render();
     },
-    logout: () => { setSession(null); ui.modal = null; ui.editor = null; ui.sel = null; ui.coDraft = null; history.replaceState(null, '', location.pathname + location.search); render(); },
+    logout: () => { if (session?.cloud) Cloud.signOut(); ui.cloud = { memberships: null, busy: false, members: null, membersLoading: false, error: '' }; setSession(null); ui.modal = null; ui.editor = null; ui.sel = null; ui.coDraft = null; history.replaceState(null, '', location.pathname + location.search); render(); },
     'toggle-lang': () => { ui.wa.dirty = false; ui.waT.dirty = false; act('prefs/set', { lang: lang() === 'ar' ? 'en' : 'ar' }); },
     'toggle-theme': () => act('prefs/set', { theme: st().prefs.theme === 'dark' ? 'light' : 'dark' }),
     drawer: () => { ui.drawer = !ui.drawer; render(); },
@@ -890,6 +992,31 @@
         `🏖 AL ${T('cty.IN')}/${T('cty.OUT')}: ${p.leave.AL?.IN || 0}/${p.leave.AL?.OUT || 0} · UL: ${p.leave.UL?.IN || 0}/${p.leave.UL?.OUT || 0}`, `⏱ ${T('k.npt')}: ${pct(k.nptPct)} · ${T('k.completion')}: ${pct(k.completion)}`].join('\n');
       copy(text);
       window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
+    },
+    // cloud
+    'cloud-connect': () => {
+      const url = String(ui.form['cloud-url'] || '').trim(), anonKey = String(ui.form['cloud-key'] || '').trim();
+      if (!/^https:\/\/|^http:\/\/(localhost|127\.0\.0\.1)/.test(url) || !anonKey) return toast(`⚠ ${T('cloud.url')} / ${T('cloud.anon')}`, 'bad');
+      act('prefs/set', { cloud: { url: url.replace(/\/+$/, ''), anonKey } });
+    },
+    'cloud-disconnect': () => { if (!confirm(`${T('cloud.disconnect')}?`)) return; Cloud.signOut(); setSession(null); ui.cloud.memberships = null; act('prefs/set', { cloud: null }); },
+    'cloud-login': () => { const email = String(ui.form['cloud-email'] ?? $('#cloud-email').value).trim(), pw = String(ui.form['cloud-password'] ?? ''); cloudLogin(async () => Cloud.signIn(email, pw)); },
+    'cloud-resume': () => cloudLogin(async () => Cloud.auth().user),
+    'cloud-pick': () => { const m = ui.cloud.memberships.find((x) => x.company_id === $('#cloud-company').value); cloudLogin(async () => Cloud.auth().user, m); },
+    'cloud-setup': () => cloudSetup(false),
+    'cloud-signup': () => cloudSetup(true),
+    'cloud-reload': async () => { act('sync/reset', { keepOutbox: true, cloudUser: data().cloudUser }); await runSync(true); },
+    'cloud-copy-link': () => copy(Cloud.link()),
+    'cloud-wa-link': () => window.open(`https://wa.me/?text=${encodeURIComponent(`🏢 ${L(co().name)}\n☁ ${T('cloud.linkHint')}\n${Cloud.link()}`)}`, '_blank', 'noopener'),
+    'cloud-invite': async () => {
+      const f = ui.form;
+      const body = { action: 'invite', companyId: co().id, email: String(f['inv-email'] || '').trim(), password: f['inv-password'] || '', role: f['inv-role'] || 'tech', empId: f['inv-emp'] || undefined };
+      if (body.role === 'tech') body.displayName = empName(C.empById(data(), body.empId));
+      try { await Cloud.fn('ops-admin', body); toast(`✓ ${body.email}`); for (const k of ['inv-email', 'inv-password', 'inv-emp']) delete ui.form[k]; ui.cloud.members = null; render(); } catch (e) { toast(`⚠ ${e.message}`, 'bad'); }
+    },
+    'cloud-remove': async (el) => {
+      if (!confirm(`${T('cloud.remove')}?`)) return;
+      try { await Cloud.fn('ops-admin', { action: 'remove', companyId: co().id, userId: el.dataset.id }); ui.cloud.members = null; render(); } catch (e) { toast(`⚠ ${e.message}`, 'bad'); }
     },
     // WBS
     'wbs-view': (el) => { ui.wbsView = el.dataset.v; render(); },
@@ -1071,6 +1198,7 @@
     if (el.dataset.bonusf) { const [i, k] = el.dataset.bonusf.split(':'); const b = draft().lists.bonusCodes[Number(i)]; if (['requires', 'roles', 'siteKinds'].includes(k)) b[k] = v.split(',').map((s) => s.trim()).filter(Boolean); else if (k === 'rate') b.rate = Number(v) || 0; else if (k === 'maxPerPeriod') b.maxPerPeriod = v === '' ? null : Number(v); else setPath(b, k, v); return; }
     if (el.dataset.userf) { const [i, k] = el.dataset.userf.split(':'); draft().users[Number(i)][k] = v; return; }
     if (el.dataset.check && !live) { const [jid, i] = el.dataset.check.split(':'); const checks = C.clone(st().prefs.checks || {}); (checks[jid] ??= {})[i] = el.checked; act('prefs/set', { checks }); return; }
+    if (/^(cloud-(email|password|url|key)|sync-(url|anon)|inv-(email|password|role|emp))$/.test(id)) { ui.form[id] = v; return; }
     switch (id) {
       case 'co-primary': case 'co-accent': draft().colors[id === 'co-primary' ? 'primary' : 'accent'] = v.toUpperCase(); updateContrast(); return;
       case 'co-logo-file': if (!live && el.files[0]) readLogoFile(el.files[0]).then((lg) => { draft().logo = lg; refreshLogoPreview(); }).catch(() => toast('⚠ image', 'bad')); return;
@@ -1086,6 +1214,7 @@
       case 'import-file': if (!live) { ui.io.file = el.files[0] || null; ui.io.preview = null; } return;
       case 'import-kind': if (!live) { ui.io.kind = v; ui.io.preview = null; render(); } return;
       case 'import-mode': ui.io.mode = v; return;
+      case 'sync-target': if (!live) { ui.syncTarget = v; render(); } return;
       case 'ci-date': if (!live) { ui.ci.date = v; ui.ci.draft = null; render(); } return;
       case 'ci-site': ciDraft().site = v; if (!live) render(); return;
       case 'ci-note': ciDraft().note = v; return;
@@ -1126,11 +1255,73 @@
   });
   window.addEventListener('resize', () => { if (ui.editor) { ui.editor = null; renderEditor(); } });
 
+  // ---------------------------------------------------------------- cloud flows
+  const sessionFor = (m, user) => (m.role === 'tech' ? { role: 'tech', empId: m.emp_id, cloud: true, email: user.email } : { role: 'mgmt', level: m.role, name: m.display_name || user.email, cloud: true, email: user.email });
+  async function enterCompany(m, user) {
+    if (!store.get().companies[m.company_id]) store.dispatch({ type: 'company/save', payload: C.defaultCompany({ id: m.company_id, name: m.company_name || { en: m.company_id, ar: m.company_id } }) });
+    store.dispatch({ type: 'company/activate', payload: { id: m.company_id } });
+    if (data().cloudUser !== user.id) store.dispatch({ type: 'sync/reset', payload: { cloudUser: user.id } });
+    store.dispatch({ type: 'settings/save', payload: { sync: { enabled: true, target: 'supabase', url: Cloud.cfg().url, token: '' } } });
+    const r = await sync.flush({ force: true, online: navigator.onLine });
+    if (!r.ok && data().syncCursor === null) throw new Error(r.error || r.reason);
+    if (m.role === 'tech' && !C.empById(data(), m.emp_id)) throw new Error(T('cloud.empMissing', { id: m.emp_id }));
+    ui.cloud = { memberships: null, busy: false, members: null, membersLoading: false, error: '' };
+    delete ui.form['cloud-password'];
+    setSession(sessionFor(m, user));
+    location.hash = m.role === 'tech' ? '#/t/home' : '#/m/dashboard';
+    render();
+  }
+  async function cloudLogin(getUser, chosen) {
+    ui.cloud.busy = true; ui.cloud.error = ''; render();
+    try {
+      const user = await getUser();
+      const m = chosen || await (async () => {
+        const me = await Cloud.fn('ops-admin', { action: 'me' });
+        if (!me.memberships.length) throw new Error(T('cloud.noAccess'));
+        if (me.memberships.length > 1) { ui.cloud.memberships = me.memberships; return null; }
+        return me.memberships[0];
+      })();
+      if (m) await enterCompany(m, user);
+    } catch (e) { ui.cloud.error = e.message === 'signed-out' ? T('cloud.reauth') : e.message; }
+    ui.cloud.busy = false; render();
+  }
+  async function cloudSetup(signup) {
+    const f = ui.form;
+    const url = String(f['sync-url'] ?? $('#sync-url').value).trim().replace(/\/+$/, ''), anonKey = String(f['sync-anon'] ?? $('#sync-anon').value).trim();
+    const email = String(f['cloud-email'] || '').trim(), password = String(f['cloud-password'] || '');
+    if (!/^https:\/\/|^http:\/\/(localhost|127\.0\.0\.1)/.test(url) || !anonKey || !email || !password) return toast(`⚠ ${T('cloud.url')} · ${T('cloud.anon')} · ${T('cloud.email')} · ${T('cloud.password')}`, 'bad');
+    Cloud.pending = { url, anonKey };
+    const name = session.name;
+    try {
+      const user = signup ? await Cloud.signUp(email, password) : await Cloud.signIn(email, password);
+      const c = co();
+      const b = await Cloud.fn('ops-admin', { action: 'bootstrap', company: { id: c.id, name: c.name, settings: { techWindowDays: c.techWindowDays } }, displayName: name });
+      store.dispatch({ type: 'settings/save', payload: { sync: { enabled: true, target: 'supabase', url, token: '' } } });
+      if (!b.existing) {
+        const up = await Cloud.fn('ops-sync', { kind: 'snapshot', companyId: c.id, deviceId, snapshot: C.snapshot(st(), c.id, { by: email }) });
+        store.dispatch({ type: 'sync/reset', payload: { cloudUser: user.id, cursor: up.seq } });
+      } else { store.dispatch({ type: 'sync/reset', payload: { cloudUser: user.id } }); await sync.flush({ force: true, online: navigator.onLine }); }
+      setSession({ role: 'mgmt', level: 'admin', name, cloud: true, email: user.email });
+      Cloud.pending = null;
+      delete ui.form['cloud-password'];
+      store.dispatch({ type: 'prefs/set', payload: { cloud: { url, anonKey } } });
+      ui.syncTarget = 'supabase'; ui.syncMsg = T('cloud.connected');
+      toast(`☁ ${T('cloud.connected')}`);
+      render();
+    } catch (e) { Cloud.pending = null; Cloud.signOut(); toast(`⚠ ${e.message}`, 'bad'); }
+  }
+
   // ---------------------------------------------------------------- sync loop
   async function runSync(force = false) {
     const s = data().settings.sync;
     if (!s.enabled || !s.url) { if (force) toast(T('sync.local')); return; }
     const r = await sync.flush({ force, online: navigator.onLine });
+    if (r.reason === 'auth') { ui.syncMsg = T('cloud.reauth'); if (force) toast(T('cloud.reauth'), 'bad'); render(); return; }
+    if (r.ok && r.rejected?.length) toast(`⚠ ${T('cloud.rejected', { n: r.rejected.length })}`, 'bad');
+    if (r.ok && session?.cloud && r.role) {
+      const want = r.role === 'tech' ? 'tech' : 'mgmt';
+      if (want !== session.role || (want === 'mgmt' && r.role !== session.level)) { setSession(null); toast(T('cloud.reauth'), 'bad'); }
+    }
     ui.syncMsg = r.ok ? `${T('sync.ok')} · ↑${r.sent} ↓${r.received}${r.conflicts?.length ? ` · ⚠ ${r.conflicts.length}` : ''}` : r.reason === 'offline' ? T('sync.offline') : r.reason === 'error' ? T('sync.fail', { s: Math.round((r.retryInMs || 0) / 1000) }) : ui.syncMsg;
     if (force) toast(ui.syncMsg || r.reason, r.ok ? '' : 'bad');
     render();
