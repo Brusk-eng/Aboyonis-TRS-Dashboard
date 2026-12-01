@@ -1,0 +1,1135 @@
+/* =====================================================================================
+ * ops-core — pure logic for the Integrated Operations Management System.
+ * No DOM access at load time. Loaded by the browser (window.OpsCore) and by Node tests.
+ * Sections: utils · i18n · model/defaults · periods · timesheet maths · POB · KPIs/WBS ·
+ *           auth · reducer/store · sync · IO (CSV/XLS/JSON) · WhatsApp · branding · seed
+ * ===================================================================================== */
+const OpsCore = (() => {
+  'use strict';
+  const SCHEMA = 1;
+
+  // ---------------------------------------------------------------- utils
+  const clone = (x) => JSON.parse(JSON.stringify(x));
+  const uid = (p = 'id') => `${p}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+  const isObj = (x) => x && typeof x === 'object' && !Array.isArray(x);
+  const sum = (arr, f = (x) => x) => arr.reduce((a, x) => a + (Number(f(x)) || 0), 0);
+  const groupSum = (items, key, val) => {
+    const m = new Map();
+    for (const it of items) {
+      const ks = [].concat(key(it)).filter((k) => k !== undefined && k !== null && k !== '');
+      for (const k of ks) m.set(k, (m.get(k) || 0) + val(it));
+    }
+    return [...m].map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value || String(a.label).localeCompare(String(b.label)));
+  };
+
+  // Dates are ISO 'YYYY-MM-DD' strings handled in UTC (no DST / timezone off-by-one).
+  const D = {
+    parse: (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)); },
+    fmt: (dt) => dt.toISOString().slice(0, 10),
+    add: (s, n) => { const d = D.parse(s); d.setUTCDate(d.getUTCDate() + n); return D.fmt(d); },
+    diff: (a, b) => Math.round((D.parse(b) - D.parse(a)) / 86400000),
+    dow: (s) => D.parse(s).getUTCDay(),
+    today: (now = new Date()) => {
+      const d = new Date(now);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    },
+    range: (from, to) => { const out = []; for (let d = from; d <= to; d = D.add(d, 1)) out.push(d); return out; },
+    lastDay: (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate(), // m = 1..12
+    ym: (s) => s.split('-').map(Number),
+    valid: (s) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && D.fmt(D.parse(s)) === s,
+  };
+  const pad2 = (n) => String(n).padStart(2, '0');
+  const iso = (y, m, d) => `${y}-${pad2(m)}-${pad2(d)}`;
+
+  // ---------------------------------------------------------------- i18n
+  const I18N = {
+    en: {
+      'test.hello': 'Hello {name}',
+      'app.title': 'Operations Management', 'app.sub': 'Integrated Operations Management System',
+      'role.pick': 'Choose your workspace', 'role.mgmt': 'Management', 'role.mgmt.sub': 'KPIs, WBS, POB, timesheets, export & sync',
+      'role.tech': 'Technicians', 'role.tech.sub': 'My job brief, daily check-in, WhatsApp report',
+      'role.pin': 'PIN', 'role.enter': 'Enter', 'role.badpin': 'Wrong user or PIN', 'role.user': 'User',
+      'role.emp': 'Your name / employee ID', 'role.switch': 'Switch workspace', 'role.demo': 'Demo PINs: admin 1234 · supervisor 2222 · viewer 3333 · technicians 0000',
+      'nav.dashboard': 'Dashboard', 'nav.wbs': 'WBS & Jobs', 'nav.pob': 'POB', 'nav.timesheet': 'Timesheet', 'nav.summary': 'Summary',
+      'nav.people': 'People', 'nav.whatsapp': 'WhatsApp', 'nav.io': 'Import / Export', 'nav.settings': 'Settings',
+      'nav.home': 'My Job', 'nav.checkin': 'Check-in', 'nav.history': 'History', 'nav.report': 'Report',
+      'ui.lang': 'العربية', 'ui.theme': 'Theme', 'ui.dark': 'Dark', 'ui.light': 'Light', 'ui.save': 'Save', 'ui.cancel': 'Cancel',
+      'ui.delete': 'Delete', 'ui.edit': 'Edit', 'ui.add': 'Add', 'ui.close': 'Close', 'ui.search': 'Search name or ID…', 'ui.all': 'All',
+      'ui.print': 'Print / PDF', 'ui.copy': 'Copy', 'ui.copied': 'Copied to clipboard', 'ui.share': 'Share', 'ui.saved': 'Saved',
+      'ui.none': 'None', 'ui.yes': 'Yes', 'ui.no': 'No', 'ui.table': 'Table', 'ui.chart': 'Chart', 'ui.from': 'From', 'ui.to': 'To',
+      'ui.period': 'Period', 'ui.today': 'Today', 'ui.filters': 'Filters', 'ui.total': 'Total', 'ui.notes': 'Notes', 'ui.status': 'Status',
+      'ui.readonly': 'Read-only access', 'ui.generated': 'Generated {at} by {by}', 'ui.page': 'Confidential',
+      'f.role': 'Role', 'f.type': 'Employment type', 'f.site': 'Site / Rig', 'f.client': 'Client', 'f.contract': 'Contract', 'f.size': 'Size',
+      'f.sizes': 'Sizes', 'f.empNo': 'Employee ID', 'f.name': 'Name', 'f.nameEn': 'Name (English)', 'f.nameAr': 'Name (Arabic)', 'f.mobile': 'Mobile',
+      'f.nationality': 'Nationality', 'f.pin': 'PIN', 'f.active': 'Active', 'f.date': 'Date', 'f.code': 'Code', 'f.country': 'Country',
+      'f.bonus': 'Allowances', 'f.wbs': 'WBS', 'f.start': 'Start', 'f.end': 'End', 'f.crew': 'Crew', 'f.equipment': 'Equipment',
+      'f.safety': 'Safety notes', 'f.revenue': 'Revenue', 'f.hours': 'Job hours', 'f.npt': 'NPT hours', 'f.joints': 'Joints', 'f.whatsapp': 'WhatsApp number / group link',
+      'k.activeJobs': 'Active jobs', 'k.pobToday': 'POB today', 'k.rigDammam': 'Rig · Dammam', 'k.alInOut': 'Annual leave In / Out', 'k.ulInOut': 'Unpaid leave In / Out',
+      'k.attendance': 'Attendance rate', 'k.utilization': 'Utilization', 'k.completion': 'Completion', 'k.npt': 'NPT %', 'k.jph': 'Joints / hr', 'k.revenue': 'Revenue',
+      'k.byClient': 'Revenue by client', 'k.bySite': 'Jobs by site / rig', 'k.bySize': 'Jobs by size', 'k.byCrew': 'P-days by crew member', 'k.pobTrend': 'POB per day',
+      'k.inCountry': 'In-Country', 'k.outCountry': 'Outside-Country', 'k.peak': 'Peak', 'k.avg': 'Average',
+      'code.P': 'Present', 'code.AL': 'Annual leave', 'code.SL': 'Sick leave', 'code.OFF': 'Day off', 'code.AB': 'Absent', 'code.UL': 'Unpaid leave',
+      'cty.IN': 'In-Country', 'cty.OUT': 'Outside-Country',
+      'status.Planned': 'Planned', 'status.Mobilizing': 'Mobilizing', 'status.In Progress': 'In Progress', 'status.Standby': 'Standby', 'status.Completed': 'Completed', 'status.Cancelled': 'Cancelled',
+      'wbs.new': 'New job', 'wbs.board': 'Board', 'wbs.schedule': 'Schedule', 'wbs.conflict': 'Same person on two sites', 'wbs.move': 'Move to',
+      'ts.lock': 'Lock period', 'ts.unlock': 'Unlock', 'ts.locked': 'Locked by {by} · {at}', 'ts.clear': 'Clear', 'ts.fill': 'Fill selection',
+      'ts.blank': 'Blank', 'ts.worked': 'Worked', 'ts.paid': 'Paid', 'ts.unpaid': 'Unpaid', 'ts.rate': 'Attendance', 'ts.invalid': 'Ineligible allowance ignored',
+      'ts.legend': 'Legend', 'ts.select': 'Click a cell to edit · Shift+click to select a range · type a code letter',
+      'ci.title': 'Daily check-in', 'ci.where': 'Location', 'ci.save': 'Save check-in', 'ci.saved': 'Saved · queued for sync', 'ci.locked': 'This day is locked',
+      'ci.window': 'You can only edit today and the previous {n} days', 'ci.forbidden': 'Not allowed',
+      'brief.title': 'Active assignment', 'brief.none': 'No active assignment', 'brief.checklist': 'Equipment checklist', 'brief.call': 'Call',
+      'wa.hub': 'WhatsApp hub', 'wa.toCrew': 'Management → Crew', 'wa.toMgmt': 'Technician → Management', 'wa.template': 'Template', 'wa.recipient': 'Recipient',
+      'wa.preview': 'Message preview (editable)', 'wa.send': 'Open WhatsApp', 'wa.group': 'Group links cannot pre-fill text: the message was copied, paste it in the group.',
+      'wa.noNumber': 'Add a WhatsApp number first', 'wa.mgmtNumber': 'Management WhatsApp number', 'wa.crewNumbers': 'Crew / supervisor numbers for this job',
+      'wa.t.dispatch': 'Job / WBS dispatch', 'wa.t.reminder': 'Timesheet / attendance reminder', 'wa.t.alert': 'Operational / safety alert',
+      'wa.t.status': 'Daily status check-in', 'wa.t.issue': 'Delay / issue / NPT report', 'wa.t.request': 'Support / equipment / leave request',
+      'wa.h.dispatch': 'JOB DISPATCH', 'wa.h.reminder': 'TIMESHEET REMINDER', 'wa.h.alert': 'OPERATIONAL / SAFETY ALERT', 'wa.h.status': 'DAILY STATUS',
+      'wa.h.issue': 'DELAY / NPT REPORT', 'wa.h.request': 'REQUEST', 'wa.l.job': 'Job', 'wa.l.client': 'Client', 'wa.l.site': 'Site', 'wa.l.sizes': 'Sizes',
+      'wa.l.dates': 'Dates', 'wa.l.crew': 'Crew', 'wa.l.notes': 'Notes', 'wa.l.missing': 'Please submit your check-in for', 'wa.l.status': 'Status',
+      'wa.l.bonus': 'Allowances', 'wa.l.period': 'Period', 'wa.l.npt': 'NPT hours', 'wa.l.reason': 'Reason', 'wa.l.kind': 'Type', 'wa.l.details': 'Details',
+      'wa.l.emp': 'Technician', 'wa.l.date': 'Date', 'wa.l.alert': 'Alert', 'wa.l.all': 'All crew checked in ✅', 'wa.kind.Support': 'Support',
+      'wa.kind.Equipment': 'Equipment', 'wa.kind.Leave': 'Leave', 'wa.reason': 'Reason / description', 'wa.hours': 'NPT hours', 'wa.alertText': 'Alert text',
+      'io.export': 'Export', 'io.import': 'Import', 'io.employees': 'Employees', 'io.timesheet': 'Timesheet', 'io.combined': 'Combined (employees + timesheet)',
+      'io.summary': 'Summary', 'io.jobs': 'Jobs / WBS', 'io.snapshot': 'Snapshot (JSON)', 'io.csv': 'CSV (UTF-8)', 'io.xls': 'Excel (.xls)', 'io.layout': 'Layout',
+      'io.matrix': 'Matrix (day columns)', 'io.long': 'Long (row per day)', 'io.preview': 'Import preview', 'io.add': 'New', 'io.update': 'Update', 'io.reject': 'Rejected',
+      'io.apply': 'Apply import', 'io.replace': 'Replace all', 'io.merge': 'Merge (newest wins)', 'io.done': 'Import applied: {n} records',
+      'sync.title': 'Sync', 'sync.enabled': 'Enable sync', 'sync.target': 'Target', 'sync.url': 'Endpoint URL', 'sync.token': 'Bearer token',
+      'sync.now': 'Sync now', 'sync.queue': '{n} changes queued', 'sync.ok': 'Synced', 'sync.fail': 'Sync failed — retry in {s}s', 'sync.offline': 'Offline — queued',
+      'sync.local': 'Local only', 'sync.note': 'Without an endpoint, data is shared on this device (and by snapshot). Roles are enforced by the server, not this file.',
+      'set.company': 'Company & brand', 'set.profiles': 'Company profiles', 'set.newProfile': 'New company', 'set.activate': 'Activate',
+      'set.nameEn': 'Company name (English)', 'set.nameAr': 'Company name (Arabic)', 'set.taglineEn': 'Tagline (English)', 'set.taglineAr': 'Tagline (Arabic)',
+      'set.logo': 'Logo', 'set.logoUpload': 'Upload image', 'set.logoUrl': 'Logo URL', 'set.logoSvg': 'Paste SVG', 'set.logoNone': 'Use monogram',
+      'set.primary': 'Primary color', 'set.accent': 'Accent color', 'set.reset': 'Reset colors', 'set.contrast': 'Low contrast — text stays readable, but the brand color may be hard to see',
+      'set.lists': 'Lists', 'set.clients': 'Clients / contracts', 'set.sites': 'Sites / rigs / locations', 'set.roles': 'Roles', 'set.types': 'Employment types',
+      'set.sizes': 'Pipe / item sizes', 'set.codes': 'Attendance codes', 'set.bonus': 'Allowance codes', 'set.periods': 'Pay / billing periods',
+      'set.periodFor': 'Period for {type}', 'set.homeCountry': 'Home country (ISO)', 'set.users': 'Management users', 'set.techWindow': 'Technician edit window (days back)',
+      'set.wbsPattern': 'WBS code pattern', 'set.onePerLine': 'One per line', 'set.storage': 'Storage used: {kb} KB',
+      'p.daily': 'Daily', 'p.weekly': 'Weekly', 'p.semi-monthly-16-15': 'Semi-monthly (16th–15th)', 'p.semi-monthly-1-15': 'Semi-monthly (1–15 / 16–end)',
+      'p.monthly': 'Monthly', 'p.custom': 'Custom',
+      'sum.title': 'Timesheet summary', 'sum.pobTitle': 'POB by day',
+      'empty.none': 'Nothing here yet.', 'grp.Rig': 'Rigs', 'grp.Dammam': 'Dammam', 'nav.s.dashboard': 'KPIs', 'nav.s.wbs': 'Jobs', 'nav.s.timesheet': 'Timesheet', 'nav.s.whatsapp': 'WhatsApp', 'nav.s.more': 'More',
+    },
+    ar: {
+      'test.hello': 'مرحبا {name}',
+      'app.title': 'إدارة العمليات', 'app.sub': 'نظام إدارة العمليات المتكامل',
+      'role.pick': 'اختر مساحة العمل', 'role.mgmt': 'الإدارة', 'role.mgmt.sub': 'المؤشرات، هيكل العمل، الأفراد بالموقع، الدوام، التصدير والمزامنة',
+      'role.tech': 'الفنيون', 'role.tech.sub': 'مهمتي، تسجيل الحضور اليومي، تقرير واتساب',
+      'role.pin': 'الرمز السري', 'role.enter': 'دخول', 'role.badpin': 'المستخدم أو الرمز غير صحيح', 'role.user': 'المستخدم',
+      'role.emp': 'اسمك / رقمك الوظيفي', 'role.switch': 'تبديل مساحة العمل', 'role.demo': 'رموز تجريبية: المدير 1234 · المشرف 2222 · المشاهد 3333 · الفنيون 0000',
+      'nav.dashboard': 'لوحة المؤشرات', 'nav.wbs': 'هيكل العمل والمهام', 'nav.pob': 'الأفراد بالموقع', 'nav.timesheet': 'سجل الدوام', 'nav.summary': 'الملخص',
+      'nav.people': 'الموظفون', 'nav.whatsapp': 'واتساب', 'nav.io': 'استيراد / تصدير', 'nav.settings': 'الإعدادات',
+      'nav.home': 'مهمتي', 'nav.checkin': 'تسجيل الحضور', 'nav.history': 'السجل', 'nav.report': 'تقرير',
+      'ui.lang': 'English', 'ui.theme': 'المظهر', 'ui.dark': 'داكن', 'ui.light': 'فاتح', 'ui.save': 'حفظ', 'ui.cancel': 'إلغاء',
+      'ui.delete': 'حذف', 'ui.edit': 'تعديل', 'ui.add': 'إضافة', 'ui.close': 'إغلاق', 'ui.search': 'ابحث بالاسم أو الرقم…', 'ui.all': 'الكل',
+      'ui.print': 'طباعة / PDF', 'ui.copy': 'نسخ', 'ui.copied': 'تم النسخ', 'ui.share': 'مشاركة', 'ui.saved': 'تم الحفظ',
+      'ui.none': 'لا يوجد', 'ui.yes': 'نعم', 'ui.no': 'لا', 'ui.table': 'جدول', 'ui.chart': 'رسم', 'ui.from': 'من', 'ui.to': 'إلى',
+      'ui.period': 'الفترة', 'ui.today': 'اليوم', 'ui.filters': 'عوامل التصفية', 'ui.total': 'الإجمالي', 'ui.notes': 'ملاحظات', 'ui.status': 'الحالة',
+      'ui.readonly': 'صلاحية عرض فقط', 'ui.generated': 'أُنشئ {at} بواسطة {by}', 'ui.page': 'سري',
+      'f.role': 'الدور', 'f.type': 'نوع التوظيف', 'f.site': 'الموقع / الحفار', 'f.client': 'العميل', 'f.contract': 'العقد', 'f.size': 'المقاس',
+      'f.sizes': 'المقاسات', 'f.empNo': 'رقم الموظف', 'f.name': 'الاسم', 'f.nameEn': 'الاسم (إنجليزي)', 'f.nameAr': 'الاسم (عربي)', 'f.mobile': 'الجوال',
+      'f.nationality': 'الجنسية', 'f.pin': 'الرمز السري', 'f.active': 'نشط', 'f.date': 'التاريخ', 'f.code': 'الرمز', 'f.country': 'الدولة',
+      'f.bonus': 'البدلات', 'f.wbs': 'رمز هيكل العمل', 'f.start': 'البداية', 'f.end': 'النهاية', 'f.crew': 'الطاقم', 'f.equipment': 'المعدات',
+      'f.safety': 'ملاحظات السلامة', 'f.revenue': 'الإيراد', 'f.hours': 'ساعات العمل', 'f.npt': 'ساعات التوقف', 'f.joints': 'عدد الوصلات', 'f.whatsapp': 'رقم واتساب / رابط مجموعة',
+      'k.activeJobs': 'المهام النشطة', 'k.pobToday': 'الأفراد بالموقع اليوم', 'k.rigDammam': 'الحفار · الدمام', 'k.alInOut': 'إجازة سنوية داخل / خارج', 'k.ulInOut': 'إجازة بدون راتب داخل / خارج',
+      'k.attendance': 'نسبة الحضور', 'k.utilization': 'نسبة الاستغلال', 'k.completion': 'نسبة الإنجاز', 'k.npt': 'نسبة التوقف', 'k.jph': 'وصلة / ساعة', 'k.revenue': 'الإيراد',
+      'k.byClient': 'الإيراد حسب العميل', 'k.bySite': 'المهام حسب الموقع', 'k.bySize': 'المهام حسب المقاس', 'k.byCrew': 'أيام الحضور لكل فرد', 'k.pobTrend': 'الأفراد بالموقع يومياً',
+      'k.inCountry': 'داخل المملكة', 'k.outCountry': 'خارج المملكة', 'k.peak': 'الأعلى', 'k.avg': 'المتوسط',
+      'code.P': 'حاضر', 'code.AL': 'إجازة سنوية', 'code.SL': 'إجازة مرضية', 'code.OFF': 'راحة', 'code.AB': 'غياب', 'code.UL': 'إجازة بدون راتب',
+      'cty.IN': 'داخل المملكة', 'cty.OUT': 'خارج المملكة',
+      'status.Planned': 'مخطط', 'status.Mobilizing': 'قيد التحرك', 'status.In Progress': 'قيد التنفيذ', 'status.Standby': 'انتظار', 'status.Completed': 'مكتمل', 'status.Cancelled': 'ملغى',
+      'wbs.new': 'مهمة جديدة', 'wbs.board': 'اللوحة', 'wbs.schedule': 'الجدول الزمني', 'wbs.conflict': 'نفس الشخص في موقعين', 'wbs.move': 'نقل إلى',
+      'ts.lock': 'قفل الفترة', 'ts.unlock': 'فتح', 'ts.locked': 'مقفلة بواسطة {by} · {at}', 'ts.clear': 'مسح', 'ts.fill': 'تعبئة التحديد',
+      'ts.blank': 'فارغ', 'ts.worked': 'أيام العمل', 'ts.paid': 'مدفوعة', 'ts.unpaid': 'غير مدفوعة', 'ts.rate': 'الحضور', 'ts.invalid': 'بدل غير مستحق تم تجاهله',
+      'ts.legend': 'دليل الرموز', 'ts.select': 'اضغط على خلية للتعديل · Shift للتحديد المتعدد · اكتب حرف الرمز',
+      'ci.title': 'تسجيل الحضور اليومي', 'ci.where': 'الموقع', 'ci.save': 'حفظ التسجيل', 'ci.saved': 'تم الحفظ · بانتظار المزامنة', 'ci.locked': 'هذا اليوم مقفل',
+      'ci.window': 'يمكنك تعديل اليوم وآخر {n} أيام فقط', 'ci.forbidden': 'غير مسموح',
+      'brief.title': 'المهمة الحالية', 'brief.none': 'لا توجد مهمة حالية', 'brief.checklist': 'قائمة فحص المعدات', 'brief.call': 'اتصال',
+      'wa.hub': 'مركز واتساب', 'wa.toCrew': 'الإدارة ← الطاقم', 'wa.toMgmt': 'الفني ← الإدارة', 'wa.template': 'القالب', 'wa.recipient': 'المستلم',
+      'wa.preview': 'معاينة الرسالة (قابلة للتعديل)', 'wa.send': 'فتح واتساب', 'wa.group': 'روابط المجموعات لا تدعم تعبئة النص: تم نسخ الرسالة، الصقها في المجموعة.',
+      'wa.noNumber': 'أضف رقم واتساب أولاً', 'wa.mgmtNumber': 'رقم واتساب الإدارة', 'wa.crewNumbers': 'أرقام الطاقم / المشرف لهذه المهمة',
+      'wa.t.dispatch': 'إرسال مهمة / هيكل عمل', 'wa.t.reminder': 'تذكير بسجل الدوام', 'wa.t.alert': 'تنبيه تشغيلي / سلامة',
+      'wa.t.status': 'تسجيل الحالة اليومية', 'wa.t.issue': 'تقرير تأخير / مشكلة / توقف', 'wa.t.request': 'طلب دعم / معدات / إجازة',
+      'wa.h.dispatch': 'إرسال مهمة', 'wa.h.reminder': 'تذكير سجل الدوام', 'wa.h.alert': 'تنبيه تشغيلي / سلامة', 'wa.h.status': 'الحالة اليومية',
+      'wa.h.issue': 'تقرير تأخير / توقف', 'wa.h.request': 'طلب', 'wa.l.job': 'المهمة', 'wa.l.client': 'العميل', 'wa.l.site': 'الموقع', 'wa.l.sizes': 'المقاسات',
+      'wa.l.dates': 'التواريخ', 'wa.l.crew': 'الطاقم', 'wa.l.notes': 'ملاحظات', 'wa.l.missing': 'يرجى تسجيل الحضور لـ', 'wa.l.status': 'الحالة',
+      'wa.l.bonus': 'البدلات', 'wa.l.period': 'الفترة', 'wa.l.npt': 'ساعات التوقف', 'wa.l.reason': 'السبب', 'wa.l.kind': 'النوع', 'wa.l.details': 'التفاصيل',
+      'wa.l.emp': 'الفني', 'wa.l.date': 'التاريخ', 'wa.l.alert': 'التنبيه', 'wa.l.all': 'جميع أفراد الطاقم سجلوا ✅', 'wa.kind.Support': 'دعم',
+      'wa.kind.Equipment': 'معدات', 'wa.kind.Leave': 'إجازة', 'wa.reason': 'السبب / الوصف', 'wa.hours': 'ساعات التوقف', 'wa.alertText': 'نص التنبيه',
+      'io.export': 'تصدير', 'io.import': 'استيراد', 'io.employees': 'الموظفون', 'io.timesheet': 'سجل الدوام', 'io.combined': 'مدمج (الموظفون + الدوام)',
+      'io.summary': 'الملخص', 'io.jobs': 'المهام / هيكل العمل', 'io.snapshot': 'نسخة كاملة (JSON)', 'io.csv': 'CSV (UTF-8)', 'io.xls': 'Excel (.xls)', 'io.layout': 'التنسيق',
+      'io.matrix': 'مصفوفة (عمود لكل يوم)', 'io.long': 'طولي (صف لكل يوم)', 'io.preview': 'معاينة الاستيراد', 'io.add': 'جديد', 'io.update': 'تحديث', 'io.reject': 'مرفوض',
+      'io.apply': 'تطبيق الاستيراد', 'io.replace': 'استبدال الكل', 'io.merge': 'دمج (الأحدث يفوز)', 'io.done': 'تم الاستيراد: {n} سجل',
+      'sync.title': 'المزامنة', 'sync.enabled': 'تفعيل المزامنة', 'sync.target': 'الوجهة', 'sync.url': 'رابط الخدمة', 'sync.token': 'رمز الدخول',
+      'sync.now': 'مزامنة الآن', 'sync.queue': '{n} تغييرات بالانتظار', 'sync.ok': 'تمت المزامنة', 'sync.fail': 'فشلت المزامنة — إعادة المحاولة بعد {s} ث', 'sync.offline': 'غير متصل — بالانتظار',
+      'sync.local': 'محلي فقط', 'sync.note': 'بدون خادم، تتم مشاركة البيانات على هذا الجهاز (وعبر النسخ). الصلاحيات يفرضها الخادم وليس هذا الملف.',
+      'set.company': 'الشركة والهوية', 'set.profiles': 'ملفات الشركات', 'set.newProfile': 'شركة جديدة', 'set.activate': 'تفعيل',
+      'set.nameEn': 'اسم الشركة (إنجليزي)', 'set.nameAr': 'اسم الشركة (عربي)', 'set.taglineEn': 'الشعار النصي (إنجليزي)', 'set.taglineAr': 'الشعار النصي (عربي)',
+      'set.logo': 'الشعار', 'set.logoUpload': 'رفع صورة', 'set.logoUrl': 'رابط الشعار', 'set.logoSvg': 'لصق SVG', 'set.logoNone': 'استخدام الأحرف الأولى',
+      'set.primary': 'اللون الأساسي', 'set.accent': 'اللون الثانوي', 'set.reset': 'استعادة الألوان', 'set.contrast': 'تباين منخفض — النص يبقى مقروءاً لكن لون الهوية قد لا يظهر بوضوح',
+      'set.lists': 'القوائم', 'set.clients': 'العملاء / العقود', 'set.sites': 'المواقع / الحفارات', 'set.roles': 'الأدوار', 'set.types': 'أنواع التوظيف',
+      'set.sizes': 'مقاسات الأنابيب / المواد', 'set.codes': 'رموز الحضور', 'set.bonus': 'رموز البدلات', 'set.periods': 'فترات الرواتب / الفوترة',
+      'set.periodFor': 'الفترة لـ {type}', 'set.homeCountry': 'الدولة الأساسية (ISO)', 'set.users': 'مستخدمو الإدارة', 'set.techWindow': 'أيام التعديل المسموحة للفني',
+      'set.wbsPattern': 'نمط رمز هيكل العمل', 'set.onePerLine': 'عنصر في كل سطر', 'set.storage': 'المساحة المستخدمة: {kb} ك.ب',
+      'p.daily': 'يومي', 'p.weekly': 'أسبوعي', 'p.semi-monthly-16-15': 'نصف شهري (16 إلى 15)', 'p.semi-monthly-1-15': 'نصف شهري (1–15 / 16–نهاية الشهر)',
+      'p.monthly': 'شهري', 'p.custom': 'مخصص',
+      'sum.title': 'ملخص سجل الدوام', 'sum.pobTitle': 'الأفراد بالموقع يومياً',
+      'empty.none': 'لا توجد بيانات بعد.', 'grp.Rig': 'الحفارات', 'grp.Dammam': 'الدمام', 'nav.s.dashboard': 'المؤشرات', 'nav.s.wbs': 'المهام', 'nav.s.timesheet': 'الدوام', 'nav.s.whatsapp': 'واتساب', 'nav.s.more': 'المزيد',
+    },
+  };
+  const t = (lang, key, vars) => {
+    let s = (I18N[lang] && I18N[lang][key]) ?? I18N.en[key] ?? key;
+    if (vars) for (const [k, v] of Object.entries(vars)) s = s.split(`{${k}}`).join(String(v));
+    return s;
+  };
+  const L = (obj, lang) => (obj == null ? '' : typeof obj === 'string' ? obj : obj[lang] || obj.en || obj.ar || '');
+
+  // ---------------------------------------------------------------- model / defaults
+  const DEFAULT_COLORS = { primary: '#334155', accent: '#F59E0B' };
+  const ATTENDANCE = [
+    { code: 'P', worked: true, paid: true, pob: true, trackCountry: false, family: 'worked' },
+    { code: 'AL', worked: false, paid: true, pob: false, trackCountry: true, family: 'leave' },
+    { code: 'SL', worked: false, paid: true, pob: false, trackCountry: false, family: 'leave' },
+    { code: 'OFF', worked: false, paid: true, pob: false, trackCountry: false, family: 'off' },
+    { code: 'AB', worked: false, paid: false, pob: false, trackCountry: false, family: 'unpaid' },
+    { code: 'UL', worked: false, paid: false, pob: false, trackCountry: true, family: 'unpaid-leave' },
+  ];
+  const SIZES = ['2 3/8"', '2 7/8"', '3 1/2"', '4"', '4 1/2"', '5"', '5 1/2"', '6 5/8"', '7"', '7 5/8"', '8 5/8"', '9 5/8"', '10 3/4"', '11 3/4"', '13 3/8"', '16"', '18 5/8"', '20"', '24"', '26"', '30"'];
+  const JOB_STATUSES = ['Planned', 'Mobilizing', 'In Progress', 'Standby', 'Completed', 'Cancelled'];
+
+  function defaultCompany(over = {}) {
+    const id = over.id || uid('co');
+    return {
+      id,
+      name: { en: 'Your Company', ar: 'شركتك' },
+      tagline: { en: 'Tubular Running Services', ar: 'خدمات تنزيل الأنابيب' },
+      logo: { kind: 'monogram', src: '' },
+      colors: { ...DEFAULT_COLORS },
+      homeCountry: 'SA',
+      wbsPattern: '{CLIENT}-{CONTRACT}-{SITE}-{SEQ:000}',
+      techWindowDays: 2,
+      lists: {
+        clients: [
+          { id: 'cl_nesr', code: 'NESR', name: { en: 'NESR', ar: 'نيسر' }, contracts: [{ id: 'ct_nesr1', code: 'C01', name: 'TRS Frame 2025-28' }] },
+          { id: 'cl_sapesco', code: 'SAPESCO', name: { en: 'SAPESCO', ar: 'سابيسكو' }, contracts: [{ id: 'ct_sap1', code: 'C02', name: 'Casing & Tubing Call-off' }] },
+          { id: 'cl_gid', code: 'GID', name: { en: 'GID', ar: 'جي آي دي' }, contracts: [{ id: 'ct_gid1', code: 'C03', name: 'Workover TRS' }] },
+        ],
+        sites: [
+          { id: 'st_rig101', code: 'RIG101', name: { en: 'Rig 101', ar: 'حفار 101' }, kind: 'Rig', group: 'Rig', country: 'SA' },
+          { id: 'st_rig205', code: 'RIG205', name: { en: 'Rig 205', ar: 'حفار 205' }, kind: 'Rig', group: 'Rig', country: 'SA' },
+          { id: 'st_rig310', code: 'RIG310', name: { en: 'Rig 310', ar: 'حفار 310' }, kind: 'Rig', group: 'Rig', country: 'SA' },
+          { id: 'st_dmm', code: 'DMM', name: { en: 'Dammam Base', ar: 'قاعدة الدمام' }, kind: 'Base', group: 'Dammam', country: 'SA' },
+        ],
+        roles: ['Office', 'Workshop', 'Field'],
+        employmentTypes: ['Direct', 'Consultant'],
+        attendanceCodes: clone(ATTENDANCE),
+        bonusCodes: [
+          { code: 'JPFS', name: { en: 'Job performance field service', ar: 'بدل أداء خدمة ميدانية' }, requires: ['P'], roles: ['Field'], siteKinds: [], rate: 0, currency: 'SAR', maxPerPeriod: null },
+          { code: '30', name: { en: '30 allowance', ar: 'بدل 30' }, requires: ['P'], roles: [], siteKinds: [], rate: 0, currency: 'SAR', maxPerPeriod: null },
+          { code: 'FA', name: { en: 'Field allowance', ar: 'بدل ميداني' }, requires: ['P'], roles: [], siteKinds: ['Rig'], rate: 0, currency: 'SAR', maxPerPeriod: null },
+        ],
+        sizes: [...SIZES],
+        periods: { byType: { Direct: 'monthly', Consultant: 'semi-monthly-16-15' }, default: 'semi-monthly-16-15', weekStart: 0 },
+      },
+      users: [
+        { id: 'u_admin', name: 'Admin', level: 'admin', pin: '1234' },
+        { id: 'u_sup', name: 'Supervisor', level: 'supervisor', pin: '2222' },
+        { id: 'u_view', name: 'Viewer', level: 'viewer', pin: '3333' },
+      ],
+      ...over,
+      ...(over.name ? { name: { ...{ en: 'Your Company', ar: 'شركتك' }, ...over.name } } : {}),
+    };
+  }
+
+  function emptyData() {
+    return { employees: [], jobs: [], ts: {}, locks: [], outbox: [], audit: [], settings: { sync: { enabled: false, target: 'rest', url: '', token: '' }, wa: { mgmt: '', crew: {} } }, lastSync: null };
+  }
+  const emptyDataWith = (employees) => ({ ...emptyData(), employees: clone(employees) });
+  function initialState(company, data) {
+    return { schema: SCHEMA, activeId: company.id, companies: { [company.id]: company }, data: { [company.id]: data || emptyData() }, prefs: { lang: 'ar', theme: 'light' } };
+  }
+
+  const codeDef = (co, c) => co.lists.attendanceCodes.find((x) => x.code === c);
+  const siteOf = (co, id) => co.lists.sites.find((s) => s.id === id || s.code === id);
+  const empById = (data, id) => data.employees.find((e) => e.id === id);
+
+  // ---------------------------------------------------------------- periods
+  function period(type, anchor, opts = {}) {
+    const [y, m, d] = D.ym(anchor);
+    let from, to;
+    switch (type) {
+      case 'daily': from = to = anchor; break;
+      case 'weekly': {
+        const ws = opts.weekStart ?? 0;
+        from = D.add(anchor, -((D.dow(anchor) - ws + 7) % 7)); to = D.add(from, 6); break;
+      }
+      case 'monthly': from = iso(y, m, 1); to = iso(y, m, D.lastDay(y, m)); break;
+      case 'semi-monthly-1-15':
+        if (d <= 15) { from = iso(y, m, 1); to = iso(y, m, 15); } else { from = iso(y, m, 16); to = iso(y, m, D.lastDay(y, m)); }
+        break;
+      case 'semi-monthly-16-15': {
+        // 16th of month M → 15th of month M+1 (inclusive)
+        let sy = y, sm = m;
+        if (d <= 15) { sm = m - 1; if (sm === 0) { sm = 12; sy = y - 1; } }
+        from = iso(sy, sm, 16);
+        const ey = sm === 12 ? sy + 1 : sy, em = sm === 12 ? 1 : sm + 1;
+        to = iso(ey, em, 15);
+        break;
+      }
+      case 'custom': from = opts.from || anchor; to = opts.to || anchor; if (to < from) [from, to] = [to, from]; break;
+      default: throw new Error(`Unknown period type: ${type}`);
+    }
+    return { type, from, to, days: D.range(from, to) };
+  }
+  const shiftPeriod = (p, dir, opts) => (p.type === 'custom' ? period('custom', p.from, { from: D.add(p.from, dir * p.days.length), to: D.add(p.to, dir * p.days.length) })
+    : period(p.type, dir > 0 ? D.add(p.to, 1) : D.add(p.from, -1), opts));
+  function periodForEmployee(co, emp, anchor) {
+    const pt = co.lists.periods;
+    return period(pt.byType?.[emp.type] || pt.default || 'monthly', anchor, { weekStart: pt.weekStart });
+  }
+
+  // ---------------------------------------------------------------- timesheet maths
+  function entryCountry(co, entry) {
+    if (entry.cty === 'IN' || entry.cty === 'OUT') return entry.cty;
+    const s = entry.site && siteOf(co, entry.site);
+    if (s && s.country) return s.country === co.homeCountry ? 'IN' : 'OUT';
+    return 'IN';
+  }
+  function bonusEligible(co, emp, entry, b) {
+    const def = co.lists.bonusCodes.find((x) => x.code === b);
+    if (!def) return { ok: false, reason: 'unknown' };
+    if (def.requires?.length && !def.requires.includes(entry.c)) return { ok: false, reason: 'code' };
+    if (def.roles?.length && emp && !def.roles.includes(emp.role)) return { ok: false, reason: 'role' };
+    if (def.siteKinds?.length) {
+      const s = siteOf(co, entry.site || emp?.site);
+      if (!s || !def.siteKinds.includes(s.kind)) return { ok: false, reason: 'site' };
+    }
+    return { ok: true };
+  }
+  function totals(co, data, empId, days) {
+    const emp = empById(data, empId);
+    const codes = co.lists.attendanceCodes;
+    const out = {
+      days: Object.fromEntries(codes.map((c) => [c.code, 0])),
+      worked: 0, paid: 0, unpaid: 0, recorded: 0, blank: 0,
+      country: {}, bonus: Object.fromEntries(co.lists.bonusCodes.map((b) => [b.code, 0])), bonusAmount: {}, bonusInvalid: [], attendanceRate: null,
+    };
+    for (const c of codes) if (c.trackCountry) out.country[c.code] = { IN: 0, OUT: 0 };
+    const row = data.ts[empId] || {};
+    for (const d of days) {
+      const e = row[d];
+      const def = e && codeDef(co, e.c);
+      if (!def) { out.blank++; continue; }
+      out.days[def.code]++;
+      out.recorded++;
+      if (def.worked) out.worked++;
+      if (def.paid) out.paid++; else out.unpaid++;
+      if (def.trackCountry) out.country[def.code][entryCountry(co, e)]++;
+      for (const b of e.b || []) {
+        const el = bonusEligible(co, emp, e, b);
+        if (el.ok) out.bonus[b]++; else out.bonusInvalid.push({ date: d, code: b, reason: el.reason });
+      }
+    }
+    for (const b of co.lists.bonusCodes) {
+      const n = b.maxPerPeriod ? Math.min(out.bonus[b.code], b.maxPerPeriod) : out.bonus[b.code];
+      out.bonusAmount[b.code] = n * (Number(b.rate) || 0);
+    }
+    // Attendance = worked ÷ (worked + absent). Leave and OFF are excused; blank days are flagged (out.blank), never counted as absence.
+    const absent = codes.filter((c) => !c.worked && !c.paid && !c.trackCountry).reduce((a, c) => a + out.days[c.code], 0);
+    out.expected = out.worked + absent;
+    out.attendanceRate = out.expected > 0 ? out.worked / out.expected : null;
+    return out;
+  }
+
+  // ---------------------------------------------------------------- POB
+  function pob(co, data, date) {
+    const r = { date, total: 0, groups: {}, bySite: {}, inCountry: 0, outCountry: 0, leave: {} };
+    for (const c of co.lists.attendanceCodes) if (c.trackCountry) r.leave[c.code] = { IN: 0, OUT: 0 };
+    for (const s of co.lists.sites) { r.groups[s.group || s.kind] ??= 0; r.bySite[s.id] = 0; }
+    for (const e of data.employees) {
+      if (e.active === false) continue;
+      const en = data.ts[e.id]?.[date];
+      const def = en && codeDef(co, en.c);
+      if (!def) continue;
+      if (def.pob) {
+        const s = siteOf(co, en.site || e.site);
+        r.total++;
+        if (s) {
+          r.bySite[s.id] = (r.bySite[s.id] || 0) + 1;
+          const g = s.group || s.kind;
+          r.groups[g] = (r.groups[g] || 0) + 1;
+          if (s.country === co.homeCountry) r.inCountry++; else r.outCountry++;
+        } else r.inCountry++;
+      }
+      if (def.trackCountry) r.leave[def.code][entryCountry(co, en)]++;
+    }
+    return r;
+  }
+  function pobRange(co, data, days) {
+    const series = days.map((d) => pob(co, data, d));
+    let peak = 0, peakDate = null;
+    for (const s of series) if (s.total > peak) { peak = s.total; peakDate = s.date; }
+    return { series, peak, peakDate, avg: series.length ? sum(series, (s) => s.total) / series.length : 0 };
+  }
+
+  // ---------------------------------------------------------------- KPIs / WBS
+  function wbsCode(pattern, ctx) {
+    return pattern.replace(/\{(CLIENT|CONTRACT|SITE|SEQ)(?::(0+))?\}/g, (_, k, z) => {
+      const v = ctx[k.toLowerCase()] ?? '';
+      return k === 'SEQ' && z ? String(v).padStart(z.length, '0') : String(v);
+    });
+  }
+  function nextWbs(co, data, { client, contract, site }) {
+    const cl = co.lists.clients.find((c) => c.code === client || c.id === client);
+    const ct = cl?.contracts?.find((c) => c.id === contract || c.code === contract);
+    const st = siteOf(co, site);
+    const base = { client: cl?.code || 'X', contract: ct?.code || 'C00', site: st?.code || 'SITE' };
+    for (let seq = 1; seq < 10000; seq++) {
+      const code = wbsCode(co.wbsPattern, { ...base, seq });
+      if (!data.jobs.some((j) => j.wbs === code)) return code;
+    }
+    return uid('WBS');
+  }
+  const jobInRange = (j, days) => { const a = days[0], b = days[days.length - 1]; return (j.start || '') <= b && (j.end || j.start || '9999') >= a; };
+  function kpis(co, data, days) {
+    const jobs = data.jobs.filter((j) => j.status !== 'Cancelled' && jobInRange(j, days));
+    const completed = jobs.filter((j) => j.status === 'Completed');
+    const inProg = jobs.filter((j) => j.status === 'In Progress');
+    const hours = sum(jobs, (j) => j.hours), npt = sum(jobs, (j) => j.npt), joints = sum(jobs, (j) => j.joints);
+    let pDays = 0, pOnJobs = 0, attNum = 0, attDen = 0;
+    const crew = new Map();
+    for (const e of data.employees) {
+      const tt = totals(co, data, e.id, days);
+      pDays += tt.worked;
+      attNum += tt.worked; attDen += tt.expected;
+      if (tt.worked) crew.set(L(e.name, 'en'), tt.worked);
+      for (const d of days) {
+        const en = data.ts[e.id]?.[d];
+        if (en?.c === 'P' && data.jobs.some((j) => j.status !== 'Cancelled' && (j.crew || []).some((c) => c.emp === e.id) && d >= j.start && d <= (j.end || '9999'))) pOnJobs++;
+      }
+    }
+    const activeJobs = data.jobs.filter((j) => ['Mobilizing', 'In Progress', 'Standby'].includes(j.status)).length;
+    return {
+      jobs: jobs.length, activeJobs, completed: completed.length,
+      completion: completed.length + inProg.length ? completed.length / (completed.length + inProg.length) : null,
+      revenue: sum(jobs, (j) => j.revenue), hours, npt, joints,
+      nptPct: hours ? npt / hours : null,
+      jph: hours - npt > 0 ? joints / (hours - npt) : null,
+      utilization: pDays ? pOnJobs / pDays : null,
+      attendanceRate: attDen ? attNum / attDen : null,
+      byClient: groupSum(jobs, (j) => j.client, (j) => Number(j.revenue) || 0).filter((x) => x.value > 0),
+      bySite: groupSum(jobs, (j) => L(siteOf(co, j.site)?.name, 'en') || j.site, () => 1),
+      bySize: groupSum(jobs, (j) => j.sizes || [], () => 1),
+      byCrew: [...crew].map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value),
+    };
+  }
+  function conflicts(co, data, days) {
+    const out = [];
+    for (const d of days) {
+      const seen = new Map();
+      for (const j of data.jobs) {
+        if (['Cancelled', 'Completed'].includes(j.status) || !(d >= j.start && d <= (j.end || '9999'))) continue;
+        for (const c of j.crew || []) {
+          if (seen.has(c.emp) && seen.get(c.emp).site !== j.site) out.push({ date: d, emp: c.emp, jobs: [seen.get(c.emp).wbs, j.wbs] });
+          else seen.set(c.emp, j);
+        }
+      }
+    }
+    return out;
+  }
+  const activeJobFor = (data, empId, date) => data.jobs
+    .filter((j) => !['Cancelled', 'Completed'].includes(j.status) && (j.crew || []).some((c) => c.emp === empId))
+    .sort((a, b) => (Math.abs(D.diff(a.start, date)) - Math.abs(D.diff(b.start, date))))
+    .find((j) => date >= D.add(j.start, -14) && date <= (j.end || '9999')) || null;
+
+  // ---------------------------------------------------------------- authorization
+  const MGMT_WRITE = { supervisor: ['emp/save', 'emp/delete', 'job/save', 'job/delete', 'ts/set', 'ts/bulk', 'lock/add', 'lock/remove', 'import/apply', 'wa/save'], admin: '*' };
+  const LOCAL = new Set(['prefs/set', 'outbox/ack', 'sync/status']);
+  function authorize(state, action, actor, today) {
+    if (!actor || LOCAL.has(action.type)) return { ok: true };
+    if (actor.role === 'mgmt') {
+      if (actor.level === 'admin') return { ok: true };
+      const allowed = MGMT_WRITE[actor.level];
+      return allowed && allowed.includes(action.type) ? { ok: true } : { ok: false, error: 'forbidden' };
+    }
+    if (actor.role === 'tech') {
+      if (action.type !== 'ts/set' || action.payload.emp !== actor.empId) return { ok: false, error: 'forbidden' };
+      const co = state.companies[state.activeId];
+      const back = D.diff(action.payload.date, today);
+      if (back < 0 || back > (co.techWindowDays ?? 2)) return { ok: false, error: 'window' };
+      return { ok: true };
+    }
+    return { ok: false, error: 'forbidden' };
+  }
+  const isLocked = (data, date) => data.locks.some((l) => date >= l.from && date <= l.to);
+
+  // ---------------------------------------------------------------- reducer
+  function reduce(state, action) {
+    const s = state;
+    const cid = s.activeId;
+    const data = s.data[cid];
+    const p = action.payload || {};
+    const at = action.at;
+    const upsert = (arr, item) => { const i = arr.findIndex((x) => x.id === item.id); if (i >= 0) arr[i] = item; else arr.push(item); };
+    switch (action.type) {
+      case 'company/save': {
+        const co = { ...p, updatedAt: at };
+        s.companies[co.id] = co;
+        s.data[co.id] ??= emptyData();
+        return { ok: true };
+      }
+      case 'company/activate':
+        if (!s.companies[p.id]) return { ok: false, error: 'missing' };
+        s.activeId = p.id; s.data[p.id] ??= emptyData(); return { ok: true };
+      case 'company/delete':
+        if (Object.keys(s.companies).length <= 1) return { ok: false, error: 'last' };
+        delete s.companies[p.id]; delete s.data[p.id];
+        if (s.activeId === p.id) s.activeId = Object.keys(s.companies)[0];
+        return { ok: true };
+      case 'prefs/set': Object.assign(s.prefs, p); return { ok: true };
+      case 'emp/save': upsert(data.employees, { ...p, updatedAt: at }); return { ok: true };
+      case 'emp/delete': data.employees = data.employees.filter((e) => e.id !== p.id); delete data.ts[p.id]; return { ok: true };
+      case 'job/save':
+        if (p.wbs && data.jobs.some((j) => j.wbs === p.wbs && j.id !== p.id)) return { ok: false, error: 'duplicate' };
+        upsert(data.jobs, { crew: [], sizes: [], equipment: [], ...p, updatedAt: at }); return { ok: true };
+      case 'job/delete': data.jobs = data.jobs.filter((j) => j.id !== p.id); return { ok: true };
+      case 'ts/set': {
+        if (isLocked(data, p.date)) return { ok: false, error: 'locked' };
+        const row = (data.ts[p.emp] ??= {});
+        if (!p.entry) delete row[p.date];
+        else row[p.date] = { ...p.entry, b: [...(p.entry.b || [])], at, by: action.by };
+        return { ok: true };
+      }
+      case 'ts/bulk': {
+        let n = 0;
+        for (const it of p.items) {
+          if (isLocked(data, it.date)) continue;
+          const row = (data.ts[it.emp] ??= {});
+          if (!it.entry) delete row[it.date]; else row[it.date] = { ...it.entry, b: [...(it.entry.b || [])], at, by: action.by };
+          n++;
+        }
+        return { ok: true, n };
+      }
+      case 'lock/add': data.locks.push({ from: p.from, to: p.to, by: action.by, at }); return { ok: true };
+      case 'lock/remove': data.locks = data.locks.filter((l) => !(l.from === p.from && l.to === p.to)); return { ok: true };
+      case 'settings/save':
+        data.settings = { ...data.settings, ...p, sync: { ...data.settings.sync, ...(p.sync || {}) }, wa: { ...data.settings.wa, ...(p.wa || {}), crew: { ...data.settings.wa.crew, ...(p.wa?.crew || {}) } } };
+        return { ok: true };
+      case 'wa/save':
+        data.settings.wa = { ...data.settings.wa, ...p, crew: { ...data.settings.wa.crew, ...(p.crew || {}) } };
+        return { ok: true };
+      case 'outbox/ack': { const ids = new Set(p.ids); data.outbox = data.outbox.filter((a) => !ids.has(a.id)); data.lastSync = at; return { ok: true }; }
+      case 'import/apply': {
+        for (const e of p.employees || []) upsert(data.employees, e);
+        let n = (p.employees || []).length;
+        for (const it of p.entries || []) {
+          if (isLocked(data, it.date)) continue;
+          (data.ts[it.emp] ??= {})[it.date] = { ...it.entry, at, by: action.by }; n++;
+        }
+        return { ok: true, n };
+      }
+      default: return { ok: false, error: 'unknown-action' };
+    }
+  }
+
+  // ---------------------------------------------------------------- store (localStorage-compatible + broadcast)
+  const KEY_GLOBAL = 'ops:v1:global';
+  const keyCo = (id) => `ops:v1:co:${id}`;
+  const SYNCED = new Set(['emp/save', 'emp/delete', 'job/save', 'job/delete', 'ts/set', 'ts/bulk', 'lock/add', 'lock/remove', 'import/apply', 'company/save']);
+
+  function readState(storage) {
+    const g = storage.getItem(KEY_GLOBAL);
+    if (!g) return null;
+    const glob = JSON.parse(g);
+    const st = { schema: glob.schema, activeId: glob.activeId, companies: glob.companies, prefs: glob.prefs || { lang: 'ar', theme: 'light' }, data: {} };
+    for (const id of Object.keys(st.companies)) {
+      const raw = storage.getItem(keyCo(id));
+      st.data[id] = raw ? { ...emptyData(), ...JSON.parse(raw) } : emptyData();
+    }
+    return migrate(st);
+  }
+  function writeState(storage, st, onlyCo) {
+    storage.setItem(KEY_GLOBAL, JSON.stringify({ schema: st.schema, activeId: st.activeId, companies: st.companies, prefs: st.prefs }));
+    for (const id of onlyCo ? [onlyCo] : Object.keys(st.data)) storage.setItem(keyCo(id), JSON.stringify(st.data[id]));
+  }
+  function migrate(st) {
+    if (!st.schema) st.schema = 1;
+    // future: if (st.schema === 1) { …; st.schema = 2; }
+    return st;
+  }
+
+  function createStore({ storage, channel, deviceId = uid('dev'), now = () => new Date(), initial = () => seed(now()) } = {}) {
+    let state = (storage && readState(storage)) || initial();
+    if (storage && !storage.getItem(KEY_GLOBAL)) writeState(storage, state);
+    const subs = new Set();
+    const notify = (meta) => subs.forEach((f) => f(state, meta));
+    const persist = (cid) => {
+      if (!storage) return;
+      try { writeState(storage, state, cid); } catch (e) { notify({ error: 'quota', detail: String(e) }); throw e; }
+      channel?.postMessage?.({ type: 'changed', deviceId });
+    };
+    function dispatch(action, actor) {
+      const a = { id: action.id || uid('act'), at: action.at || now().toISOString(), by: action.by || actor?.name || actor?.empId || 'system', deviceId, ...action };
+      const today = D.today(now());
+      const auth = authorize(state, a, actor, today);
+      if (!auth.ok) return auth;
+      const next = clone(state);
+      const res = reduce(next, a);
+      if (!res.ok) return res;
+      const cid = next.activeId;
+      if (SYNCED.has(a.type)) {
+        next.data[cid].outbox.push({ id: a.id, type: a.type, payload: a.payload, at: a.at, by: a.by, deviceId });
+        next.data[cid].audit.unshift({ at: a.at, by: a.by, type: a.type });
+        next.data[cid].audit.length = Math.min(next.data[cid].audit.length, 1000);
+      }
+      state = next;
+      persist(a.type.startsWith('company/') || a.type === 'prefs/set' ? undefined : cid);
+      notify({ action: a });
+      return { ...res, ok: true, action: a };
+    }
+    function applyRemote(actions) {
+      const next = clone(state);
+      const data = next.data[next.activeId];
+      const conflictsOut = [];
+      let applied = 0;
+      for (const a of actions) {
+        if (a.type === 'ts/set') {
+          const cur = data.ts[a.payload.emp]?.[a.payload.date];
+          if (isLocked(data, a.payload.date)) { conflictsOut.push({ action: a, reason: 'locked' }); continue; }
+          if (cur && cur.at && cur.at >= a.at) continue;
+          const r = reduce(next, a); if (r.ok) applied++;
+        } else if (['emp/save', 'job/save'].includes(a.type)) {
+          const arr = a.type === 'emp/save' ? data.employees : data.jobs;
+          const cur = arr.find((x) => x.id === a.payload.id);
+          if (cur && cur.updatedAt && cur.updatedAt >= a.at) continue;
+          if (reduce(next, a).ok) applied++;
+        } else if (reduce(next, a).ok) applied++;
+      }
+      state = next;
+      persist(next.activeId);
+      notify({ remote: true });
+      return { applied, conflicts: conflictsOut };
+    }
+    function replace(next) { state = migrate(clone(next)); persist(); notify({ replaced: true }); }
+    function reload() { if (storage) { const s = readState(storage); if (s) { state = s; notify({ reloaded: true }); } } }
+    if (channel) channel.onmessage = (ev) => { if (ev?.data?.type === 'changed' && ev.data.deviceId !== deviceId) reload(); };
+    return {
+      get: () => state, dispatch, applyRemote, replace, reload, deviceId,
+      subscribe: (f) => { subs.add(f); return () => subs.delete(f); },
+      co: () => state.companies[state.activeId], data: () => state.data[state.activeId],
+    };
+  }
+
+  // ---------------------------------------------------------------- sync (REST / webhook / Power Automate / SharePoint via flow)
+  function createSync({ store, fetch: fetchImpl, deviceId, now = () => new Date() }) {
+    let failures = 0, nextRetryMs = 0, last = null, busy = false;
+    async function flush({ force = false, online = true } = {}) {
+      const st = store.get();
+      const cfg = st.data[st.activeId].settings.sync;
+      if (!cfg.enabled || !cfg.url) return (last = { ok: false, reason: 'disabled' });
+      if (!online) return (last = { ok: false, reason: 'offline' });
+      if (busy) return { ok: false, reason: 'busy' };
+      if (!force && nextRetryMs && Date.now() < nextRetryMs) return { ok: false, reason: 'backoff' };
+      const outbox = st.data[st.activeId].outbox.slice(0, 200);
+      const body = { app: 'ops', schema: SCHEMA, target: cfg.target, companyId: st.activeId, company: L(st.companies[st.activeId].name, 'en'), deviceId: deviceId || store.deviceId, since: st.data[st.activeId].lastSync, sentAt: now().toISOString(), actions: outbox };
+      busy = true;
+      try {
+        const res = await fetchImpl(cfg.url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(cfg.token ? { Authorization: `Bearer ${cfg.token}` } : {}) }, body: JSON.stringify(body) });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        let reply = {};
+        try { reply = (await res.json()) || {}; } catch { reply = {}; }
+        store.dispatch({ type: 'outbox/ack', payload: { ids: outbox.map((a) => a.id) } });
+        const remote = (reply.actions || []).filter((a) => a.deviceId !== (deviceId || store.deviceId));
+        const merged = remote.length ? store.applyRemote(remote) : { applied: 0, conflicts: [] };
+        failures = 0; nextRetryMs = 0;
+        return (last = { ok: true, sent: outbox.length, received: merged.applied, conflicts: merged.conflicts });
+      } catch (e) {
+        failures++;
+        const delay = Math.min(5000 * 2 ** (failures - 1), 300000);
+        nextRetryMs = Date.now() + delay;
+        return (last = { ok: false, reason: 'error', error: String(e.message || e), retryInMs: delay });
+      } finally { busy = false; }
+    }
+    return { flush, status: () => ({ failures, nextRetryMs: nextRetryMs ? Math.max(0, nextRetryMs - Date.now()) : 0, last }) };
+  }
+
+  // ---------------------------------------------------------------- IO: CSV
+  const INJECT = /^[=+\-@\t\r]/;
+  const csvCell = (v) => {
+    let s = v == null ? '' : String(v);
+    if (INJECT.test(s) && !/^-?\d+(\.\d+)?$/.test(s)) s = `'${s}`;
+    return /[",\r\n;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const csv = (rows, { bom = true } = {}) => (bom ? '﻿' : '') + rows.map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
+  function parseCsv(text) {
+    let s = String(text);
+    if (s.charCodeAt(0) === 0xfeff) s = s.slice(1);
+    const first = s.split(/\r?\n/, 1)[0] || '';
+    const count = (ch) => (first.match(new RegExp(`\\${ch}`, 'g')) || []).length;
+    const sep = count(';') > count(',') ? ';' : count('\t') > count(',') ? '\t' : ',';
+    const rows = []; let row = [], cell = '', q = false;
+    for (let i = 0; i < s.length; i++) {
+      const ch = s[i];
+      if (q) {
+        if (ch === '"') { if (s[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += ch;
+      } else if (ch === '"') q = true;
+      else if (ch === sep) { row.push(cell); cell = ''; }
+      else if (ch === '\n' || ch === '\r') { if (ch === '\r' && s[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; }
+      else cell += ch;
+    }
+    if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+    return rows.filter((r) => r.some((c) => c !== '')).map((r) => r.map((c) => (c.startsWith("'") && INJECT.test(c.slice(1)) ? c.slice(1) : c)));
+  }
+
+  // ---------------------------------------------------------------- IO: SpreadsheetML (.xls) — opens natively in Excel, UTF-8 safe
+  const xmlEsc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const xmlUnesc = (s) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#10;/g, '\n').replace(/&amp;/g, '&');
+  function xls({ company, lang = 'en', sheets }) {
+    const ink = Brand.ink(company.colors.primary);
+    const head = `<?xml version="1.0" encoding="UTF-8"?>\n<?mso-application progid="Excel.Sheet"?>\n<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet" xmlns:x="urn:schemas-microsoft-com:office:excel">\n<Styles>
+<Style ss:ID="brand"><Font ss:Bold="1" ss:Size="14" ss:Color="${ink}"/><Interior ss:Color="${company.colors.primary}" ss:Pattern="Solid"/></Style>
+<Style ss:ID="title"><Font ss:Bold="1" ss:Size="11"/></Style>
+<Style ss:ID="hdr"><Font ss:Bold="1"/><Interior ss:Color="#E9EDF2" ss:Pattern="Solid"/><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1"/></Borders></Style>
+<Style ss:ID="txt"><NumberFormat ss:Format="@"/></Style>
+</Styles>\n`;
+    const body = sheets.map((sh) => {
+      const cols = Math.max(sh.header?.length || 0, ...sh.rows.map((r) => r.length), 1);
+      const cell = (v, style) => {
+        const num = typeof v === 'number' && Number.isFinite(v);
+        return `<Cell${style ? ` ss:StyleID="${style}"` : ''}><Data ss:Type="${num ? 'Number' : 'String'}">${xmlEsc(v)}</Data></Cell>`;
+      };
+      const rows = [
+        `<Row ss:Height="22">${cell(`${L(company.name, lang)} — ${L(company.name, lang === 'ar' ? 'en' : 'ar')}`, 'brand')}${'<Cell ss:StyleID="brand"/>'.repeat(cols - 1)}</Row>`,
+        `<Row>${cell(sh.title || sh.name, 'title')}</Row>`,
+        '<Row/>',
+        ...(sh.header ? [`<Row>${sh.header.map((h) => cell(h, 'hdr')).join('')}</Row>`] : []),
+        ...sh.rows.map((r) => `<Row>${r.map((v) => cell(v, typeof v === 'number' ? '' : 'txt')).join('')}</Row>`),
+      ];
+      const frozen = sh.header ? 4 : 3;
+      return `<Worksheet ss:Name="${xmlEsc(String(sh.name).slice(0, 31))}">\n<Table>${'<Column ss:Width="90"/>'.repeat(Math.min(cols, 2))}\n${rows.join('\n')}\n</Table>\n<WorksheetOptions xmlns="urn:schemas-microsoft-com:office:excel"><FreezePanes/><FrozenNoSplit/><SplitHorizontal>${frozen}</SplitHorizontal><TopRowBottomPane>${frozen}</TopRowBottomPane>${lang === 'ar' ? '<DisplayRightToLeft/>' : ''}</WorksheetOptions>\n</Worksheet>`;
+    }).join('\n');
+    return `${head}${body}\n</Workbook>\n`;
+  }
+  function parseXls(text) {
+    const sheets = [];
+    const wsRe = /<Worksheet[^>]*ss:Name="([^"]*)"[^>]*>([\s\S]*?)<\/Worksheet>/g;
+    let m;
+    while ((m = wsRe.exec(text))) {
+      const rows = [];
+      const rowRe = /<Row\b[^>]*?(?:\/>|>([\s\S]*?)<\/Row>)/g;
+      let r;
+      while ((r = rowRe.exec(m[2]))) {
+        const cells = [];
+        const cellRe = /<Cell\b([^>]*?)(?:\/>|>([\s\S]*?)<\/Cell>)/g;
+        let c;
+        while ((c = cellRe.exec(r[1] || ''))) {
+          const idx = /ss:Index="(\d+)"/.exec(c[1]);
+          if (idx) while (cells.length < Number(idx[1]) - 1) cells.push('');
+          const d = /<Data[^>]*>([\s\S]*?)<\/Data>/.exec(c[2] || '');
+          cells.push(d ? xmlUnesc(d[1]) : '');
+        }
+        rows.push(cells);
+      }
+      sheets.push({ name: xmlUnesc(m[1]), rows });
+    }
+    return sheets;
+  }
+  // Strip the branded preamble (title rows) before importing
+  function tableFromSheet(rows) {
+    const i = rows.findIndex((r) => r.filter((c) => c !== '').length >= 2);
+    return i >= 0 ? rows.slice(i).filter((r) => r.some((c) => c !== '')) : [];
+  }
+
+  // ---------------------------------------------------------------- IO: tables (export) & import
+  function encodeCell(e) {
+    if (!e || !e.c) return '';
+    return `${e.c}${e.cty ? `@${e.cty}` : ''}${(e.b || []).map((b) => `+${b}`).join('')}`;
+  }
+  function decodeCell(s) {
+    const str = String(s ?? '').trim();
+    if (!str) return null;
+    const [head, ...bonus] = str.split('+').map((x) => x.trim()).filter(Boolean);
+    const [c, cty] = head.split('@');
+    const out = { c: c.toUpperCase() };
+    if (cty) out.cty = cty.toUpperCase();
+    out.b = bonus.map((b) => b.toUpperCase());
+    return out;
+  }
+  const HEADER_ALIASES = {
+    empNo: ['employee id', 'emp id', 'id', 'emp no', 'employee no', 'رقم الموظف', 'الرقم الوظيفي', 'الرقم'],
+    name: ['name', 'employee', 'full name', 'الاسم', 'اسم الموظف'],
+    nameEn: ['name (english)', 'name en', 'english name', 'الاسم (إنجليزي)'],
+    nameAr: ['name (arabic)', 'name ar', 'arabic name', 'الاسم (عربي)', 'الاسم بالعربي'],
+    role: ['role', 'department', 'الدور', 'القسم'],
+    type: ['employment type', 'type', 'نوع التوظيف', 'النوع'],
+    site: ['site', 'site / rig', 'rig', 'location', 'الموقع', 'الموقع / الحفار', 'الحفار'],
+    client: ['client', 'العميل'],
+    mobile: ['mobile', 'phone', 'whatsapp', 'الجوال', 'الهاتف'],
+    nationality: ['nationality', 'الجنسية'],
+    date: ['date', 'التاريخ'],
+    code: ['code', 'attendance', 'status', 'الرمز', 'الحالة'],
+    country: ['country', 'in/out', 'الدولة'],
+    bonus: ['allowances', 'bonus', 'bonus codes', 'البدلات'],
+  };
+  const norm = (s) => String(s ?? '').trim().toLowerCase();
+  function mapHeader(header) {
+    const idx = {};
+    header.forEach((h, i) => {
+      const n = norm(h);
+      for (const [k, al] of Object.entries(HEADER_ALIASES)) if (idx[k] === undefined && al.includes(n)) idx[k] = i;
+    });
+    return idx;
+  }
+  const hasArabic = (s) => /[؀-ۿ]/.test(s);
+
+  function importEmployees(co, data, rows) {
+    const table = tableFromSheet(rows);
+    const [header, ...body] = table;
+    const h = mapHeader(header || []);
+    const pv = { add: [], update: [], reject: [] };
+    body.forEach((r, i) => {
+      const get = (k) => (h[k] !== undefined ? String(r[h[k]] ?? '').trim() : '');
+      const empNo = get('empNo');
+      if (!empNo) return pv.reject.push({ row: i + 2, reason: 'missing employee ID' });
+      const nm = get('name');
+      const name = { en: get('nameEn') || (nm && !hasArabic(nm) ? nm : ''), ar: get('nameAr') || (hasArabic(nm) ? nm : '') };
+      if (!name.en && !name.ar) return pv.reject.push({ row: i + 2, reason: 'missing name' });
+      const role = get('role'), type = get('type');
+      if (role && !co.lists.roles.includes(role)) return pv.reject.push({ row: i + 2, reason: `unknown role ${role}` });
+      if (type && !co.lists.employmentTypes.includes(type)) return pv.reject.push({ row: i + 2, reason: `unknown type ${type}` });
+      const site = get('site') ? siteOf(co, co.lists.sites.find((s) => [s.code, s.name.en, s.name.ar].includes(get('site')))?.id || get('site')) : null;
+      const existing = data.employees.find((e) => e.empNo === empNo);
+      const emp = {
+        ...(existing || { id: uid('emp'), active: true }), empNo,
+        name: { en: name.en || existing?.name?.en || '', ar: name.ar || existing?.name?.ar || '' },
+        role: role || existing?.role || 'Field', type: type || existing?.type || 'Direct',
+        site: site?.id || existing?.site || '', client: get('client') || existing?.client || '',
+        mobile: get('mobile') || existing?.mobile || '', nationality: get('nationality') || existing?.nationality || '',
+      };
+      (existing ? pv.update : pv.add).push(emp);
+    });
+    return pv;
+  }
+
+  function importTimesheet(co, data, rows) {
+    const table = tableFromSheet(rows);
+    const [header, ...body] = table;
+    const h = mapHeader(header || []);
+    const pv = { entries: [], errors: [] };
+    const byNo = new Map(data.employees.map((e) => [e.empNo, e]));
+    const validCodes = new Set(co.lists.attendanceCodes.map((c) => c.code));
+    const validBonus = new Set(co.lists.bonusCodes.map((b) => b.code));
+    const check = (cell, rowNo, date) => {
+      const e = decodeCell(cell);
+      if (!e) return null;
+      if (!validCodes.has(e.c)) { pv.errors.push({ row: rowNo, date, reason: `unknown code ${e.c}` }); return null; }
+      if (e.cty && !['IN', 'OUT'].includes(e.cty)) { pv.errors.push({ row: rowNo, date, reason: `bad country ${e.cty}` }); return null; }
+      const bad = e.b.find((b) => !validBonus.has(b));
+      if (bad) { pv.errors.push({ row: rowNo, date, reason: `unknown allowance ${bad}` }); return null; }
+      return e;
+    };
+    const dateCols = (header || []).map((x, i) => [String(x).trim(), i]).filter(([x]) => D.valid(x));
+    if (dateCols.length) {
+      body.forEach((r, i) => {
+        const emp = byNo.get(String(r[h.empNo ?? 0] ?? '').trim());
+        if (!emp) return pv.errors.push({ row: i + 2, reason: `unknown employee ${r[h.empNo ?? 0]}` });
+        for (const [date, ci] of dateCols) {
+          const e = check(r[ci], i + 2, date);
+          if (e) pv.entries.push({ emp: emp.id, date, entry: e });
+        }
+      });
+    } else if (h.date !== undefined && h.code !== undefined) {
+      body.forEach((r, i) => {
+        const emp = byNo.get(String(r[h.empNo ?? 0] ?? '').trim());
+        if (!emp) return pv.errors.push({ row: i + 2, reason: `unknown employee ${r[h.empNo ?? 0]}` });
+        const date = String(r[h.date] ?? '').trim();
+        if (!D.valid(date)) return pv.errors.push({ row: i + 2, reason: `bad date ${date}` });
+        let cell = String(r[h.code] ?? '').trim();
+        const cty = h.country !== undefined ? String(r[h.country] ?? '').trim().toUpperCase() : '';
+        if (cty && !cell.includes('@')) cell += `@${cty}`;
+        const bon = h.bonus !== undefined ? String(r[h.bonus] ?? '').split(/[+,; ]+/).filter(Boolean) : [];
+        if (bon.length) cell += bon.map((b) => `+${b}`).join('');
+        const e = check(cell, i + 2, date);
+        if (e) pv.entries.push({ emp: emp.id, date, entry: e });
+      });
+    } else pv.errors.push({ row: 1, reason: 'no date columns or Date/Code columns found' });
+    return pv;
+  }
+
+  // exports — all built from the same Calc functions as the screens
+  const empName = (e, lang) => L(e.name, lang);
+  function employeesTable(co, data, lang = 'en') {
+    const H = lang === 'ar'
+      ? ['رقم الموظف', 'الاسم (إنجليزي)', 'الاسم (عربي)', 'الدور', 'نوع التوظيف', 'الموقع', 'العميل', 'الجوال', 'الجنسية', 'نشط']
+      : ['Employee ID', 'Name (English)', 'Name (Arabic)', 'Role', 'Employment type', 'Site', 'Client', 'Mobile', 'Nationality', 'Active'];
+    return [H, ...data.employees.map((e) => [e.empNo, e.name.en, e.name.ar, e.role, e.type, siteOf(co, e.site)?.code || '', e.client || '', e.mobile || '', e.nationality || '', e.active === false ? 'No' : 'Yes'])];
+  }
+  function timesheetMatrix(co, data, days, lang = 'en', emps = data.employees) {
+    return [[lang === 'ar' ? 'رقم الموظف' : 'Employee ID', lang === 'ar' ? 'الاسم' : 'Name', ...days], ...emps.map((e) => [e.empNo, empName(e, lang), ...days.map((d) => encodeCell(data.ts[e.id]?.[d]))])];
+  }
+  function timesheetLong(co, data, days, lang = 'en', emps = data.employees) {
+    const H = lang === 'ar' ? ['رقم الموظف', 'الاسم', 'التاريخ', 'الرمز', 'الدولة', 'البدلات', 'الموقع'] : ['Employee ID', 'Name', 'Date', 'Code', 'Country', 'Allowances', 'Site'];
+    const rows = [H];
+    for (const e of emps) for (const d of days) {
+      const en = data.ts[e.id]?.[d];
+      if (en) rows.push([e.empNo, empName(e, lang), d, en.c, codeDef(co, en.c)?.trackCountry ? entryCountry(co, en) : '', (en.b || []).join('+'), siteOf(co, en.site)?.code || '']);
+    }
+    return rows;
+  }
+  function summaryTable(co, data, days, lang = 'en', emps = data.employees) {
+    const codes = co.lists.attendanceCodes.map((c) => c.code);
+    const bonus = co.lists.bonusCodes.map((b) => b.code);
+    const H = [lang === 'ar' ? 'رقم الموظف' : 'Employee ID', lang === 'ar' ? 'الاسم' : 'Name', lang === 'ar' ? 'النوع' : 'Type', ...codes, 'AL IN', 'AL OUT', 'UL IN', 'UL OUT',
+      t(lang, 'ts.worked'), t(lang, 'ts.paid'), t(lang, 'ts.unpaid'), t(lang, 'ts.blank'), ...bonus, t(lang, 'ts.rate')];
+    const rows = emps.map((e) => {
+      const tt = totals(co, data, e.id, days);
+      return [e.empNo, empName(e, lang), e.type, ...codes.map((c) => tt.days[c]), tt.country.AL?.IN ?? 0, tt.country.AL?.OUT ?? 0, tt.country.UL?.IN ?? 0, tt.country.UL?.OUT ?? 0,
+        tt.worked, tt.paid, tt.unpaid, tt.blank, ...bonus.map((b) => tt.bonus[b]), tt.attendanceRate === null ? '' : Math.round(tt.attendanceRate * 1000) / 10];
+    });
+    return [H, ...rows];
+  }
+  function jobsTable(co, data, lang = 'en') {
+    const H = ['WBS', 'Client', 'Contract', 'Site', 'Sizes', 'Status', 'Start', 'End', 'Crew', 'Revenue', 'Hours', 'NPT', 'Joints'];
+    return [H, ...data.jobs.map((j) => [j.wbs, j.client, j.contract || '', siteOf(co, j.site)?.code || '', (j.sizes || []).join(' / '), j.status, j.start || '', j.end || '',
+      (j.crew || []).map((c) => empName(empById(data, c.emp) || { name: { en: c.emp } }, lang)).join('; '), j.revenue ?? '', j.hours ?? '', j.npt ?? '', j.joints ?? ''])];
+  }
+
+  // ---------------------------------------------------------------- snapshot
+  function snapshot(state, cid, meta = {}) {
+    const co = clone(state.companies[cid]);
+    const data = clone(state.data[cid]);
+    data.settings.sync = { ...data.settings.sync, token: '' }; // never export secrets
+    data.outbox = [];
+    return { app: 'ops', schema: SCHEMA, meta: { exportedAt: meta.at || new Date().toISOString(), exportedBy: meta.by || '', company: { id: co.id, name: co.name, colors: co.colors, logo: co.logo } }, company: co, data };
+  }
+  function importSnapshot(state, snap, mode = 'replace') {
+    if (!snap || snap.app !== 'ops' || !snap.company || !snap.data) throw new Error('Not an ops snapshot');
+    const s = clone(state);
+    const id = snap.company.id;
+    const incoming = { ...emptyData(), ...clone(snap.data) };
+    if (mode === 'replace' || !s.data[id]) {
+      const keepToken = s.data[id]?.settings?.sync?.token || '';
+      s.companies[id] = clone(snap.company);
+      s.data[id] = incoming;
+      s.data[id].settings.sync.token = keepToken;
+    } else {
+      const cur = s.data[id];
+      s.companies[id] = (snap.company.updatedAt || '') > (s.companies[id].updatedAt || '') ? clone(snap.company) : s.companies[id];
+      const mergeArr = (a, b) => { const m = new Map(a.map((x) => [x.id, x])); for (const x of b) { const c = m.get(x.id); if (!c || (x.updatedAt || '') > (c.updatedAt || '')) m.set(x.id, x); } return [...m.values()]; };
+      cur.employees = mergeArr(cur.employees, incoming.employees);
+      cur.jobs = mergeArr(cur.jobs, incoming.jobs);
+      for (const [emp, row] of Object.entries(incoming.ts)) {
+        const r = (cur.ts[emp] ??= {});
+        for (const [d, e] of Object.entries(row)) if (!r[d] || (e.at || '') > (r[d].at || '')) r[d] = e;
+      }
+      for (const l of incoming.locks) if (!cur.locks.some((x) => x.from === l.from && x.to === l.to)) cur.locks.push(l);
+    }
+    s.activeId = id;
+    return migrate(s);
+  }
+
+  // ---------------------------------------------------------------- WhatsApp hub
+  const FSI = '⁨', PDI = '⁩';
+  const iso2 = (x) => `${FSI}${x}${PDI}`; // isolate IDs/numbers inside Arabic text
+  const WA = {
+    phone: (n) => { let d = String(n || '').replace(/[^\d]/g, ''); if (d.startsWith('00')) d = d.slice(2); return d; },
+    isGroup: (s) => /chat\.whatsapp\.com\//i.test(String(s || '')),
+    link(target, text) {
+      if (WA.isGroup(target)) return { url: String(target).trim(), copyFirst: true };
+      const p = WA.phone(target);
+      return { url: `https://wa.me/${p}?text=${encodeURIComponent(text)}`, copyFirst: false, missing: !p };
+    },
+  };
+  const header = (co, lang, key) => `🏢 ${L(co.name, lang)}\n*${t(lang, key)}*`;
+  const crewLines = (co, data, job, lang) => (job.crew || []).map((c) => { const e = empById(data, c.emp); return `• ${e ? empName(e, lang) : c.emp}${e ? ` (${iso2(e.empNo)})` : ''}${c.role ? ` — ${c.role}` : ''}`; });
+  const jobBlock = (co, data, job, lang) => {
+    if (!job) return [];
+    const s = siteOf(co, job.site);
+    return [
+      `🔧 ${t(lang, 'wa.l.job')}: ${iso2(job.wbs)}`,
+      `🏷 ${t(lang, 'wa.l.client')}: ${job.client || '—'}${job.contract ? ` · ${job.contract}` : ''}`,
+      `📍 ${t(lang, 'wa.l.site')}: ${s ? L(s.name, lang) : '—'}`,
+      `📐 ${t(lang, 'wa.l.sizes')}: ${(job.sizes || []).map(iso2).join(', ') || '—'}`,
+      `🗓 ${t(lang, 'wa.l.dates')}: ${iso2(job.start || '—')} → ${iso2(job.end || '…')}`,
+    ];
+  };
+  const codeLabel = (co, lang, c) => `${c} (${t(lang, `code.${c}`)})`;
+  WA.mgmt = {
+    dispatch: ({ company: co, data, job, lang = 'en' }) => [header(co, lang, 'wa.h.dispatch'), ...jobBlock(co, data, job, lang),
+      `👷 ${t(lang, 'wa.l.crew')}:`, ...crewLines(co, data, job, lang),
+      ...(job.equipment?.length ? [`🧰 ${t(lang, 'f.equipment')}: ${job.equipment.map((x) => x.name || x).join(', ')}`] : []),
+      ...(job.notes ? [`📝 ${t(lang, 'wa.l.notes')}: ${job.notes}`] : []), ...(job.safety ? [`⚠️ ${t(lang, 'f.safety')}: ${job.safety}`] : [])].join('\n'),
+    reminder: ({ company: co, data, job, lang = 'en', date }) => {
+      const missing = (job.crew || []).map((c) => empById(data, c.emp)).filter((e) => e && !data.ts[e.id]?.[date]);
+      return [header(co, lang, 'wa.h.reminder'), `🔧 ${t(lang, 'wa.l.job')}: ${iso2(job.wbs)}`, `🗓 ${t(lang, 'wa.l.date')}: ${iso2(date)}`,
+        ...(missing.length ? [`${t(lang, 'wa.l.missing')} ${iso2(date)}:`, ...missing.map((e) => `• ${empName(e, lang)} (${iso2(e.empNo)})`)] : [t(lang, 'wa.l.all')])].join('\n');
+    },
+    alert: ({ company: co, data, job, lang = 'en', date, text }) => [header(co, lang, 'wa.h.alert'), `🚨 ${t(lang, 'wa.l.alert')}: ${text || ''}`,
+      ...jobBlock(co, data, job, lang).slice(0, 3), `🗓 ${t(lang, 'wa.l.date')}: ${iso2(date)}`, ...(job?.safety ? [`⚠️ ${job.safety}`] : [])].join('\n'),
+  };
+  const techHead = (co, data, emp, job, lang, key, date) => {
+    const s = siteOf(co, data.ts[emp.id]?.[date]?.site || job?.site || emp.site);
+    return [header(co, lang, key), `👷 ${t(lang, 'wa.l.emp')}: ${empName(emp, lang)} (${iso2(emp.empNo)}) — ${emp.role}`, `🗓 ${t(lang, 'wa.l.date')}: ${iso2(date)}`,
+      ...(job ? [`🔧 ${t(lang, 'wa.l.job')}: ${iso2(job.wbs)}${job.client ? ` · ${job.client}` : ''}`] : []), `📍 ${t(lang, 'wa.l.site')}: ${s ? L(s.name, lang) : '—'}`];
+  };
+  WA.tech = {
+    status: ({ company: co, data, emp, job, date, lang = 'en' }) => {
+      const e = data.ts[emp.id]?.[date];
+      const def = e && codeDef(co, e.c);
+      const p = periodForEmployee(co, emp, date);
+      const tt = totals(co, data, emp.id, p.days);
+      const lines = techHead(co, data, emp, job, lang, 'wa.h.status', date);
+      lines.push(`✅ ${t(lang, 'wa.l.status')}: ${e ? codeLabel(co, lang, e.c) : '—'}${def?.trackCountry ? ` · ${t(lang, `cty.${entryCountry(co, e)}`)}` : ''}`);
+      if (e?.b?.length) lines.push(`💰 ${t(lang, 'wa.l.bonus')}: ${e.b.map(iso2).join(' + ')}`);
+      lines.push(`📊 ${t(lang, 'wa.l.period')} ${iso2(p.from)} → ${iso2(p.to)}: ${co.lists.attendanceCodes.map((c) => `${c.code} ${tt.days[c.code]}`).join(' · ')}`);
+      if (e?.note) lines.push(`📝 ${e.note}`);
+      return lines.join('\n');
+    },
+    issue: ({ company: co, data, emp, job, date, lang = 'en', hours, reason }) => [...techHead(co, data, emp, job, lang, 'wa.h.issue', date),
+      `⏱ ${t(lang, 'wa.l.npt')}: ${iso2(hours ?? 0)}`, `❗ ${t(lang, 'wa.l.reason')}: ${reason || '—'}`].join('\n'),
+    request: ({ company: co, data, emp, job, date, lang = 'en', kind, details }) => [...techHead(co, data, emp, job, lang, 'wa.h.request', date),
+      `📌 ${t(lang, 'wa.l.kind')}: ${kind}${I18N[lang][`wa.kind.${kind}`] && lang !== 'en' ? ` (${t(lang, `wa.kind.${kind}`)})` : ''}`, `📝 ${t(lang, 'wa.l.details')}: ${details || '—'}`].join('\n'),
+  };
+
+  // ---------------------------------------------------------------- branding
+  const Brand = {
+    rgb: (hex) => { let h = String(hex).replace('#', ''); if (h.length === 3) h = h.split('').map((c) => c + c).join(''); const n = parseInt(h, 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; },
+    lum: (hex) => { const [r, g, b] = Brand.rgb(hex).map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; },
+    contrast: (a, b) => { const [x, y] = [Brand.lum(a), Brand.lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); },
+    ink: (bg) => (Brand.contrast('#FFFFFF', bg) >= 4.5 ? '#FFFFFF' : '#111827'),
+    hex: (r, g, b) => `#${[r, g, b].map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('')}`.toUpperCase(),
+    mix: (a, b, w) => { const A = Brand.rgb(a), B = Brand.rgb(b); return Brand.hex(...A.map((v, i) => v * (1 - w) + B[i] * w)); },
+    // Make a brand colour usable as text/marks on a surface (≥ 3:1) by stepping toward white/black.
+    onSurface: (c, surface) => { let x = c; const toward = Brand.lum(surface) < 0.2 ? '#FFFFFF' : '#000000'; for (let i = 0; i < 20 && Brand.contrast(x, surface) < 3; i++) x = Brand.mix(x, toward, 0.08); return x; },
+    // Flag a brand colour that would be nearly invisible on the light surface (it is auto-stepped on dark).
+    check: ({ primary, accent }) => {
+      const issues = [['primary', primary], ['accent', accent]].filter(([, c]) => Brand.contrast(c, '#FFFFFF') < 1.6).map(([k]) => k);
+      return { ok: issues.length === 0, issues };
+    },
+    initials: (name) => {
+      const words = String(name || '').replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter(Boolean);
+      return (words.length >= 2 ? words[0][0] + words[1][0] : (words[0] || '?').slice(0, 2)).toUpperCase();
+    },
+    monogram: (name, color) => {
+      const ini = Brand.initials(name);
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="${xmlEsc(name)}"><rect width="64" height="64" rx="14" fill="${color}"/><text x="32" y="41" text-anchor="middle" font-family="Inter,Cairo,system-ui,sans-serif" font-size="${ini.length > 1 ? 24 : 30}" font-weight="700" fill="${Brand.ink(color)}">${xmlEsc(ini)}</text></svg>`;
+    },
+    sanitizeSvg: (s) => String(s || '')
+      .replace(/<script[\s\S]*?<\/script\s*>/gi, '').replace(/<script[^>]*\/?>/gi, '')
+      .replace(/<foreignObject[\s\S]*?<\/foreignObject\s*>/gi, '')
+      .replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+      .replace(/(href|xlink:href)\s*=\s*("|')\s*javascript:[^"']*\2/gi, '')
+      .replace(/javascript:/gi, '')
+      .replace(/^[\s\S]*?(<svg)/i, '$1'),
+    vars: (co, theme) => {
+      const surf = theme === 'dark' ? '#161B22' : '#FFFFFF';
+      const { primary, accent } = co.colors;
+      return {
+        '--brand-primary': primary, '--brand-accent': accent, '--brand-primary-ink': Brand.ink(primary), '--brand-accent-ink': Brand.ink(accent),
+        '--brand-primary-on-surface': Brand.onSurface(primary, surf), '--brand-accent-on-surface': Brand.onSurface(accent, surf),
+      };
+    },
+    logoSrc: (co, lang = 'en') => {
+      const lg = co.logo || {};
+      if (lg.kind === 'upload' && lg.src) return lg.src;
+      if (lg.kind === 'url' && lg.src) return lg.src;
+      if (lg.kind === 'svg' && lg.src) return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(Brand.sanitizeSvg(lg.src))}`;
+      return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(Brand.monogram(L(co.name, 'en') || L(co.name, lang), co.colors.primary))}`;
+    },
+  };
+
+  // ---------------------------------------------------------------- seed (realistic, deterministic, relative to "now")
+  function seed(now = new Date()) {
+    const today = D.today(now);
+    const co = defaultCompany({ id: 'co_demo', name: { en: 'Aboyonis TRS', ar: 'أبويونس لخدمات تنزيل الأنابيب' }, tagline: { en: 'Tubular Running Services · Eastern Province', ar: 'خدمات تنزيل الأنابيب · المنطقة الشرقية' }, colors: { primary: '#1F3A5F', accent: '#F59E0B' } });
+    const data = emptyData();
+    let rnd = 20251116;
+    const rand = () => { rnd = (rnd * 1103515245 + 12345) % 2147483648; return rnd / 2147483648; };
+    const people = [
+      ['E1001', 'Khalid Al-Qahtani', 'خالد القحطاني', 'Field', 'Direct', 'st_rig101', 'NESR', 'Saudi'],
+      ['E1002', 'Omar Hassan', 'عمر حسن', 'Field', 'Consultant', 'st_rig101', 'NESR', 'Egyptian'],
+      ['E1003', 'Yousef Al-Dossary', 'يوسف الدوسري', 'Field', 'Direct', 'st_rig101', 'NESR', 'Saudi'],
+      ['E1004', 'Mahmoud Saleh', 'محمود صالح', 'Field', 'Consultant', 'st_rig205', 'SAPESCO', 'Egyptian'],
+      ['E1005', 'Faisal Al-Mutairi', 'فيصل المطيري', 'Field', 'Direct', 'st_rig205', 'SAPESCO', 'Saudi'],
+      ['E1006', 'Rami Nasser', 'رامي ناصر', 'Field', 'Consultant', 'st_rig205', 'SAPESCO', 'Jordanian'],
+      ['E1007', 'Hassan Ibrahim', 'حسن إبراهيم', 'Field', 'Consultant', 'st_rig310', 'GID', 'Egyptian'],
+      ['E1008', 'Abdullah Al-Shehri', 'عبدالله الشهري', 'Field', 'Direct', 'st_rig310', 'GID', 'Saudi'],
+      ['E1009', 'Tariq Mansour', 'طارق منصور', 'Field', 'Consultant', 'st_rig310', 'GID', 'Sudanese'],
+      ['E1010', 'Sami Ibrahim', 'سامي إبراهيم', 'Workshop', 'Direct', 'st_dmm', '', 'Egyptian'],
+      ['E1011', 'Majed Al-Harbi', 'ماجد الحربي', 'Workshop', 'Direct', 'st_dmm', '', 'Saudi'],
+      ['E1012', 'Ahmed Fathy', 'أحمد فتحي', 'Workshop', 'Consultant', 'st_dmm', '', 'Egyptian'],
+      ['E1013', 'Nora Al-Zahrani', 'نورة الزهراني', 'Office', 'Direct', 'st_dmm', '', 'Saudi'],
+      ['E1014', 'Mohamed Aboyonis', 'محمد أبويونس', 'Office', 'Direct', 'st_dmm', '', 'Egyptian'],
+    ];
+    data.employees = people.map(([empNo, en, ar, role, type, site, client, nat], i) => ({
+      id: `emp_${empNo}`, empNo, name: { en, ar }, role, type, site, client, nationality: nat, mobile: `+9665${String(50000000 + i * 1234567).slice(0, 8)}`, pin: '0000', active: true,
+    }));
+    const E = (no) => `emp_${no}`;
+    const cur = period('semi-monthly-16-15', today);
+    const prevStart = D.add(cur.from, -1);
+    const prev = period('semi-monthly-16-15', prevStart);
+    const job = (wbs, client, contract, site, sizes, status, startOff, endOff, crew, extra = {}) => ({
+      id: `job_${wbs}`, wbs, client, contract, site, sizes, status, start: D.add(today, startOff), end: endOff === null ? '' : D.add(today, endOff),
+      crew: crew.map(([no, role]) => ({ emp: E(no), role })),
+      equipment: [{ name: 'Power tong 14"', done: false }, { name: 'CRT 500T', done: false }, { name: 'Torque-turn system', done: false }, { name: 'Elevators & slips', done: false }],
+      notes: '', safety: 'H2S area — personal monitors mandatory. Pre-job safety meeting 06:00.', ...extra,
+    });
+    data.jobs = [
+      job('NESR-C01-RIG101-001', 'NESR', 'C01', 'st_rig101', ['13 3/8"', '9 5/8"'], 'In Progress', -6, 3, [['E1001', 'Supervisor'], ['E1002', 'CRT Operator'], ['E1003', 'Tong Operator']], { notes: 'Run 9 5/8" casing after 13 3/8" cement job.' }),
+      job('SAPESCO-C02-RIG205-001', 'SAPESCO', 'C02', 'st_rig205', ['7"', '4 1/2"'], 'In Progress', -3, 4, [['E1004', 'Supervisor'], ['E1005', 'Tong Operator'], ['E1006', 'Helper']], { notes: '7" liner + 4 1/2" tubing completion.' }),
+      job('GID-C03-RIG310-001', 'GID', 'C03', 'st_rig310', ['2 7/8"', '3 1/2"'], 'Mobilizing', 1, 6, [['E1007', 'Supervisor'], ['E1008', 'Tong Operator'], ['E1009', 'Helper']], { notes: 'Workover — pull & run 3 1/2" tubing.' }),
+      job('NESR-C01-RIG101-002', 'NESR', 'C01', 'st_rig101', ['20"', '30"'], 'Completed', -24, -18, [['E1001', 'Supervisor'], ['E1003', 'Tong Operator']], { revenue: 48500, hours: 41, npt: 3.5, joints: 96 }),
+      job('SAPESCO-C02-RIG205-002', 'SAPESCO', 'C02', 'st_rig205', ['9 5/8"'], 'Completed', -16, -12, [['E1004', 'Supervisor'], ['E1005', 'Tong Operator']], { revenue: 36200, hours: 33, npt: 1.5, joints: 182 }),
+      job('GID-C03-RIG310-002', 'GID', 'C03', 'st_rig310', ['2 3/8"'], 'Completed', -11, -9, [['E1007', 'Supervisor'], ['E1009', 'Helper']], { revenue: 18900, hours: 22, npt: 0, joints: 240 }),
+      job('NESR-C01-RIG101-003', 'NESR', 'C01', 'st_rig101', ['7"'], 'Planned', 5, 9, [['E1002', 'CRT Operator'], ['E1003', 'Tong Operator']], { notes: '7" liner run on drill pipe.' }),
+      job('GID-C03-DMM-001', 'GID', 'C03', 'st_dmm', ['5 1/2"'], 'Standby', -2, null, [['E1010', 'Workshop'], ['E1011', 'Workshop']], { notes: 'Tool preparation & pressure test at Dammam base.', safety: 'Pressure test exclusion zone.' }),
+    ];
+    for (const j of data.jobs) for (const eq of j.equipment) eq.done = j.status === 'Completed';
+    // Timesheets: previous + current cycle up to yesterday (today left for the check-in demo)
+    const days = D.range(prev.from, D.add(today, -1));
+    const rotation = (i, d) => (D.diff(prev.from, d) + i * 3) % 28; // 21 on / 7 off style rotation per person
+    data.employees.forEach((e, i) => {
+      const row = (data.ts[e.id] = {});
+      for (const d of days) {
+        let entry;
+        const r = rotation(i, d);
+        if (e.role === 'Field') {
+          if (r < 21) entry = { c: 'P', site: e.site, b: ['JPFS', 'FA', ...(rand() < 0.15 ? ['30'] : [])] };
+          else entry = { c: 'OFF' };
+        } else {
+          const w = D.dow(d);
+          entry = w === 5 || w === 6 ? { c: 'OFF' } : { c: 'P', site: e.site, b: rand() < 0.1 ? ['30'] : [] };
+        }
+        row[d] = { ...entry, at: `${d}T18:00:00.000Z`, by: 'seed' };
+      }
+    });
+    const put = (no, from, n, entry) => { for (let k = 0; k < n; k++) { const d = D.add(today, from + k); if (d < today) data.ts[E(no)][d] = { ...entry, b: entry.b || [], at: `${d}T18:00:00.000Z`, by: 'seed' }; } };
+    put('E1006', -12, 7, { c: 'AL', cty: 'OUT' });   // annual leave abroad
+    put('E1011', -9, 3, { c: 'AL', cty: 'IN' });     // annual leave in country
+    put('E1008', -5, 2, { c: 'SL' });
+    put('E1009', -15, 4, { c: 'UL', cty: 'OUT' });   // unpaid leave abroad
+    put('E1012', -4, 1, { c: 'UL', cty: 'IN' });
+    put('E1005', -7, 1, { c: 'AB' });
+    // today: some crew already checked in so POB today > 0
+    for (const no of ['E1001', 'E1002', 'E1004', 'E1005', 'E1010', 'E1013']) {
+      const e = data.employees.find((x) => x.empNo === no);
+      data.ts[e.id][today] = { c: 'P', site: e.site, b: e.role === 'Field' ? ['JPFS', 'FA'] : [], at: `${today}T05:30:00.000Z`, by: 'seed' };
+    }
+    data.locks = [{ from: prev.from, to: prev.to, by: 'Admin', at: `${D.add(prev.to, 2)}T08:00:00.000Z` }];
+    data.settings.wa = { mgmt: '+966500000000', crew: { [`job_NESR-C01-RIG101-001`]: '+966500000001', [`job_SAPESCO-C02-RIG205-001`]: 'https://chat.whatsapp.com/DemoGroupLink' } };
+    const st = initialState(co, data);
+    st.prefs = { lang: 'ar', theme: 'light' };
+    return st;
+  }
+
+  return {
+    SCHEMA, D, I18N, t, L, clone, uid, JOB_STATUSES, SIZES, DEFAULT_COLORS,
+    defaultCompany, emptyData, emptyDataWith, initialState, siteOf, empById, codeDef,
+    period, shiftPeriod, periodForEmployee, totals, bonusEligible, entryCountry, pob, pobRange,
+    wbsCode, nextWbs, kpis, conflicts, activeJobFor, authorize, isLocked, reduce, createStore, readState, createSync,
+    csv, parseCsv, xls, parseXls, tableFromSheet, encodeCell, decodeCell, importEmployees, importTimesheet,
+    employeesTable, timesheetMatrix, timesheetLong, summaryTable, jobsTable, snapshot, importSnapshot,
+    WA, Brand, seed, KEY_GLOBAL,
+  };
+})();
+if (typeof window !== 'undefined') window.OpsCore = OpsCore;
+if (typeof module !== 'undefined') module.exports = OpsCore;

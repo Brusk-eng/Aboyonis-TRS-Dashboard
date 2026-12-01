@@ -1,0 +1,14 @@
+{
+  "name": "Integrated Operations Management",
+  "short_name": "Ops",
+  "description": "White-label operations management: management & technician views, WBS, POB, timesheets, WhatsApp hub, export & sync.",
+  "start_url": "./ops.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0E1116",
+  "theme_color": "#334155",
+  "lang": "ar",
+  "dir": "auto",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

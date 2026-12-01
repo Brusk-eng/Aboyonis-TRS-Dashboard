@@ -11,7 +11,9 @@
     "typecheck": "tsc -b",
     "license:keys": "node scripts/license.mjs keys",
     "license:issue": "node scripts/license.mjs issue",
-    "cap:sync": "npm run build && npx cap sync"
+    "cap:sync": "npm run build && npx cap sync",
+    "build:ops": "node ops/build.mjs",
+    "test:ops": "node ops/build.mjs && node --test ops/tests/core.test.mjs ops/tests/e2e.test.mjs"
   },
   "dependencies": {
     "@capacitor/core": "^6.2.0",

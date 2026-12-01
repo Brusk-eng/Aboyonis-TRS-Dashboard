@@ -120,6 +120,7 @@ ops.html
 └─ manifest + SW registration  (skipped automatically under file:// and WebView2 virtual host)
 ```
 
+- **Source layout (as built).** Developers edit `ops/src/{shell.html, styles.css, core.js, ui.js}`. `npm run build:ops` inlines them into the single committed `ops/ops.html`. Deployment stays copy-one-file; the build step exists only for development.
 - **Testability.** `ops-core` exposes `window.OpsCore` and also has a `module.exports` guard. The test runner extracts that script block from `ops.html` and runs it in Node, so the unit tests exercise the exact production code with no duplicated copy.
 - **No framework.** A small `h()`/template-string renderer with keyed list updates, and event delegation on `[data-action]`. This keeps the file roughly 150–250 KB, opens instantly and has no CDN dependency at runtime.
 - **External assets:** only Google Fonts (optional, section 3 of DESIGN_SYSTEM.md). If fonts are offline, system fallbacks apply and the layout does not change.
@@ -300,7 +301,7 @@ AL_in, AL_out      = AL days split by location country == homeCountry
 UL_in, UL_out      = same for UL
 bonus[b]           = count of days carrying bonus b (only if eligible on that day; ineligible flags → validation error, not counted)
 bonusAmount[b]     = bonus[b] × rate[b]  (capped by maxPerPeriod)
-attendanceRate     = worked / (periodDays − OFF − AL − SL − UL)   (guard ÷0 → null, shown "—")
+attendanceRate     = worked / (worked + AB)                      (leave, OFF and blank days excluded; ÷0 → null, shown "—")
 ```
 
 ### 6.4 POB (persons on board)
