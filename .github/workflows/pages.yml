@@ -22,6 +22,16 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
+      - name: Check Pages is set to deploy from GitHub Actions (prevents racing the branch/Jekyll build)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          type=$(gh api "repos/${GITHUB_REPOSITORY}/pages" --jq .build_type 2>/dev/null || echo missing)
+          echo "Pages build_type: $type"
+          if [ "$type" != "workflow" ]; then
+            echo "::error title=GitHub Pages source::Pages source is '$type'. Set Settings → Pages → Build and deployment → Source: GitHub Actions. Otherwise GitHub's branch build publishes the repository README and races this deployment."
+            exit 1
+          fi
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
@@ -36,6 +46,9 @@ jobs:
         run: |
           mkdir -p _site
           cp ops/ops.html ops/manifest.webmanifest ops/sw.js ops/icon.svg _site/
+          # stamp the published copy with the commit so the smoke test can prove the live site is this build
+          sed -i "0,/<meta charset=\"utf-8\">/s||<meta charset=\"utf-8\">\n<meta name=\"ops-build\" content=\"${GITHUB_SHA}\">|" _site/ops.html
+          grep -q "name=\"ops-build\" content=\"${GITHUB_SHA}\"" _site/ops.html
           cat > _site/index.html <<'HTML'
           <!doctype html><meta charset="utf-8"><title>Operations</title>
           <meta http-equiv="refresh" content="0; url=ops.html">
@@ -58,3 +71,19 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+      - name: Smoke test — the live site serves this exact build
+        env:
+          URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          for i in $(seq 1 24); do
+            page=$(curl -fsSL "${URL}ops.html?v=${GITHUB_SHA}-${i}" || true)
+            if [[ "$page" == *"name=\"ops-build\" content=\"${GITHUB_SHA}\""* ]]; then
+              root=$(curl -fsSL "${URL}?v=${GITHUB_SHA}" || true)
+              [[ "$root" == *"ops.html"* ]] || { echo "::error::${URL} does not forward to ops.html"; exit 1; }
+              echo "✅ ${URL}ops.html serves ${GITHUB_SHA}"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::${URL}ops.html is not serving ${GITHUB_SHA} after 2 minutes (another Pages publisher may have overwritten it)"
+          exit 1
