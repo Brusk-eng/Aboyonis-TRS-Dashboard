@@ -127,6 +127,9 @@ input[type="color"] { padding: 2px; width: 64px; height: 40px; }
 .code-AB { background: var(--code-ab); color: var(--code-ab-ink); }
 .code-AB::after { content: "✕"; position: absolute; top: -6px; inset-inline-end: -5px; font-size: 8px; background: var(--surface-card); color: var(--bad); border-radius: 50%; width: 11px; height: 11px; display: grid; place-items: center; }
 .code-UL { background: transparent; color: var(--code-ul); border: 1.5px dashed var(--code-ul); }
+.code-preview { font-size: var(--fs-small); color: var(--text-secondary); }
+.code-preview b { font: 700 1.05rem var(--font-mono); color: var(--text-primary); background: var(--brand-accent-soft); border: 1px solid var(--brand-accent); border-radius: 8px; padding: 1px 10px; margin-inline-start: 4px; }
+.chip.has-allow { box-shadow: inset 0 -3px 0 var(--brand-accent); }
 .cty { font: 700 .55rem/1 var(--font-mono); color: var(--text-secondary); vertical-align: super; margin-inline-start: 1px; }
 .dots { display: flex; gap: 2px; justify-content: center; margin-top: 2px; }
 .dots i { font: 700 .5rem/1 var(--font-mono); font-style: normal; color: var(--text-secondary); border: 1px solid var(--brand-accent); border-radius: 3px; padding: 0 2px; }
@@ -249,7 +252,7 @@ table.matrix.locked td.cell { opacity: .6; cursor: not-allowed; }
 .code-grid button small { font: 600 var(--fs-micro) var(--font-ui); color: var(--text-secondary); }
 .code-grid button[aria-pressed="true"], .bonus-grid button[aria-pressed="true"] { border-color: var(--brand-primary-on-surface); background: var(--brand-primary-soft); box-shadow: inset 0 0 0 1.5px var(--brand-primary-on-surface); }
 .bonus-grid { display: flex; gap: 6px; flex-wrap: wrap; }
-.bonus-grid button { padding: 0 14px; }
+.bonus-grid button { padding: 0 14px; font-family: var(--font-ui); font-weight: 700; }
 .bonus-grid button:disabled { opacity: .4; cursor: not-allowed; }
 .fillbar { position: sticky; bottom: 0; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; padding: var(--space-2); background: var(--surface-raised); border-top: 1px solid var(--border); }
 
@@ -377,7 +380,7 @@ dl.kv dt { color: var(--text-muted); font-size: var(--fs-small); } dl.kv dd { ma
  * ===================================================================================== */
 const OpsCore = (() => {
   'use strict';
-  const SCHEMA = 1;
+  const SCHEMA = 2;
 
   // ---------------------------------------------------------------- utils
   const clone = (x) => JSON.parse(JSON.stringify(x));
@@ -486,6 +489,7 @@ const OpsCore = (() => {
       'cloud.rejected': '{n} change(s) refused by the server', 'cloud.reauth': 'Cloud session expired — sign in again', 'cloud.empMissing': 'Employee {id} not found in the company data',
       'cloud.notice': 'Roles are enforced by the server: each user signs in with their own account.', 'cloud.as': 'Signed in as {email}', 'cloud.remove': 'Remove access', 'cloud.refused': 'Refused by server',
       'cloud.mode': 'Cloud mode', 'cloud.loading': 'Connecting…',
+      'set.codesTitle': 'Codes & symbols', 'set.codesHelp': 'Each company chooses its own symbols. Data is stored by fixed keys, so renaming a symbol never changes past records — only how they are shown and exported.', 'set.key': 'Key', 'set.symbol': 'Symbol', 'set.combos': 'Combinations (status + allowances → one day code)', 'set.addCombo': 'Add combination', 'set.aliases': 'Import aliases (other spellings → your symbol), one per line: ALIAS = SYMBOL', 'ci.code': 'Day code',
       'empty.none': 'Nothing here yet.', 'grp.Rig': 'Rigs', 'grp.Dammam': 'Dammam', 'nav.s.dashboard': 'KPIs', 'nav.s.wbs': 'Jobs', 'nav.s.timesheet': 'Timesheet', 'nav.s.whatsapp': 'WhatsApp', 'nav.s.more': 'More',
     },
     ar: {
@@ -560,6 +564,7 @@ const OpsCore = (() => {
       'cloud.rejected': 'رفض الخادم {n} تغيير/تغييرات', 'cloud.reauth': 'انتهت جلسة السحابة — سجّل الدخول مرة أخرى', 'cloud.empMissing': 'الموظف {id} غير موجود في بيانات الشركة',
       'cloud.notice': 'الصلاحيات يفرضها الخادم: كل مستخدم يدخل بحسابه الخاص.', 'cloud.as': 'مسجّل الدخول باسم {email}', 'cloud.remove': 'إزالة الصلاحية', 'cloud.refused': 'رفضه الخادم',
       'cloud.mode': 'وضع السحابة', 'cloud.loading': 'جارٍ الاتصال…',
+      'set.codesTitle': 'الرموز والاختصارات', 'set.codesHelp': 'كل شركة تختار رموزها. البيانات تُحفظ بمفاتيح ثابتة، لذلك تغيير الرمز لا يغيّر السجلات السابقة — فقط طريقة عرضها وتصديرها.', 'set.key': 'المفتاح', 'set.symbol': 'الرمز', 'set.combos': 'التركيبات (الحالة + البدلات ← رمز يوم واحد)', 'set.addCombo': 'إضافة تركيبة', 'set.aliases': 'أسماء بديلة للاستيراد (تهجئة أخرى ← رمزك)، سطر لكل واحدة: البديل = الرمز', 'ci.code': 'رمز اليوم',
       'empty.none': 'لا توجد بيانات بعد.', 'grp.Rig': 'الحفارات', 'grp.Dammam': 'الدمام', 'nav.s.dashboard': 'المؤشرات', 'nav.s.wbs': 'المهام', 'nav.s.timesheet': 'الدوام', 'nav.s.whatsapp': 'واتساب', 'nav.s.more': 'المزيد',
     },
   };
@@ -573,16 +578,32 @@ const OpsCore = (() => {
   // ---------------------------------------------------------------- model / defaults
   const DEFAULT_COLORS = { primary: '#334155', accent: '#F59E0B' };
   const ATTENDANCE = [
-    { code: 'P', worked: true, paid: true, pob: true, trackCountry: false, family: 'worked' },
-    { code: 'AL', worked: false, paid: true, pob: false, trackCountry: true, family: 'leave' },
-    { code: 'SL', worked: false, paid: true, pob: false, trackCountry: false, family: 'leave' },
-    { code: 'OFF', worked: false, paid: true, pob: false, trackCountry: false, family: 'off' },
-    { code: 'AB', worked: false, paid: false, pob: false, trackCountry: false, family: 'unpaid' },
-    { code: 'UL', worked: false, paid: false, pob: false, trackCountry: true, family: 'unpaid-leave' },
+    { code: 'P', symbol: 'P', worked: true, paid: true, pob: true, trackCountry: false, family: 'worked' },
+    { code: 'AL', symbol: 'AL', worked: false, paid: true, pob: false, trackCountry: true, family: 'leave' },
+    { code: 'SL', symbol: 'SL', worked: false, paid: true, pob: false, trackCountry: false, family: 'leave' },
+    { code: 'OFF', symbol: 'OFF', worked: false, paid: true, pob: false, trackCountry: false, family: 'off' },
+    { code: 'AB', symbol: 'AB', worked: false, paid: false, pob: false, trackCountry: false, family: 'unpaid' },
+    { code: 'UL', symbol: 'UL', worked: false, paid: false, pob: false, trackCountry: true, family: 'unpaid-leave' },
   ];
   const SIZES = ['2 3/8"', '2 7/8"', '3 1/2"', '4"', '4 1/2"', '5"', '5 1/2"', '6 5/8"', '7"', '7 5/8"', '8 5/8"', '9 5/8"', '10 3/4"', '11 3/4"', '13 3/8"', '16"', '18 5/8"', '20"', '24"', '26"', '30"'];
   const JOB_STATUSES = ['Planned', 'Mobilizing', 'In Progress', 'Standby', 'Completed', 'Cancelled'];
 
+  // ---- Per-company code scheme. Data stores stable keys (status c: 'P'…, allowances b: ['BONUS','FOOD']);
+  // every company chooses its own SYMBOLS for statuses, allowances and combinations (e.g. P+BONUS+FOOD → 'JBFS' or 'BF').
+  function defaultScheme() {
+    return {
+      bonusCodes: [
+        { code: 'BONUS', symbol: '30', name: { en: 'Rig bonus (30)', ar: 'بدل الحفار (30)' }, requires: ['P'], roles: [], siteKinds: ['Rig'], rate: 0, currency: 'SAR', maxPerPeriod: null },
+        { code: 'FOOD', symbol: 'FA', name: { en: 'Food allowance', ar: 'بدل الطعام' }, requires: ['P'], roles: [], siteKinds: [], rate: 0, currency: 'SAR', maxPerPeriod: null },
+      ],
+      combos: [
+        { status: 'P', allowances: ['BONUS', 'FOOD'], symbol: 'JBFS' },
+        { status: 'P', allowances: ['BONUS'], symbol: '30' },
+        { status: 'P', allowances: ['FOOD'], symbol: 'FA' },
+      ],
+      aliases: { JPFS: 'JBFS', A: 'AB', V: 'AL' },
+    };
+  }
   function defaultCompany(over = {}) {
     const id = over.id || uid('co');
     return {
@@ -609,11 +630,7 @@ const OpsCore = (() => {
         roles: ['Office', 'Workshop', 'Field'],
         employmentTypes: ['Direct', 'Consultant'],
         attendanceCodes: clone(ATTENDANCE),
-        bonusCodes: [
-          { code: 'JPFS', name: { en: 'Job performance field service', ar: 'بدل أداء خدمة ميدانية' }, requires: ['P'], roles: ['Field'], siteKinds: [], rate: 0, currency: 'SAR', maxPerPeriod: null },
-          { code: '30', name: { en: '30 allowance', ar: 'بدل 30' }, requires: ['P'], roles: [], siteKinds: [], rate: 0, currency: 'SAR', maxPerPeriod: null },
-          { code: 'FA', name: { en: 'Field allowance', ar: 'بدل ميداني' }, requires: ['P'], roles: [], siteKinds: ['Rig'], rate: 0, currency: 'SAR', maxPerPeriod: null },
-        ],
+        ...defaultScheme(),
         sizes: [...SIZES],
         periods: { byType: { Direct: 'monthly', Consultant: 'semi-monthly-16-15' }, default: 'semi-monthly-16-15', weekStart: 0 },
       },
@@ -636,6 +653,55 @@ const OpsCore = (() => {
   }
 
   const codeDef = (co, c) => co.lists.attendanceCodes.find((x) => x.code === c);
+  const statusSym = (co, c) => codeDef(co, c)?.symbol || c;
+  const allowDef = (co, k) => co.lists.bonusCodes.find((x) => x.code === k);
+  const allowSym = (co, k) => allowDef(co, k)?.symbol || k;
+  const sameSet = (a, b) => a.length === b.length && [...a].sort().every((x, i) => x === [...b].sort()[i]);
+  /** Single company code for a day, e.g. {c:'P', b:['BONUS','FOOD']} → 'JBFS' (per the company's scheme). */
+  function companyCode(co, e) {
+    if (!e || !e.c) return '';
+    const b = e.b || [];
+    const combo = (co.lists.combos || []).find((x) => x.status === e.c && sameSet(x.allowances, b));
+    if (combo) return combo.symbol;
+    return [statusSym(co, e.c), ...b.map((k) => allowSym(co, k))].join('+');
+  }
+  /** Parse one company symbol (or alias / key) → {c, b} or null. Case-insensitive. */
+  function parseCompanyCode(co, raw) {
+    let s = String(raw ?? '').trim().toUpperCase();
+    if (!s) return null;
+    const aliases = Object.fromEntries(Object.entries(co.lists.aliases || {}).map(([k, v]) => [k.toUpperCase(), String(v).toUpperCase()]));
+    if (aliases[s]) s = aliases[s];
+    const combo = (co.lists.combos || []).find((x) => String(x.symbol).toUpperCase() === s);
+    if (combo) return { c: combo.status, b: [...combo.allowances] };
+    const st = co.lists.attendanceCodes.find((x) => String(x.symbol || x.code).toUpperCase() === s) || co.lists.attendanceCodes.find((x) => x.code.toUpperCase() === s);
+    return st ? { c: st.code, b: [] } : null;
+  }
+  /** Map an allowance token (symbol, key, alias or legacy OPS code) → allowance keys. */
+  function parseAllowance(co, raw) {
+    const s = String(raw ?? '').trim().toUpperCase();
+    if (!s) return [];
+    const def = co.lists.bonusCodes.find((x) => String(x.symbol).toUpperCase() === s || x.code.toUpperCase() === s);
+    if (def) return [def.code];
+    const viaCombo = parseCompanyCode(co, s);
+    if (viaCombo && viaCombo.b.length) return viaCombo.b;
+    return LEGACY_ALLOW[s] ? [...LEGACY_ALLOW[s]] : null;
+  }
+  const LEGACY_ALLOW = { JPFS: ['BONUS', 'FOOD'], JBFS: ['BONUS', 'FOOD'], 30: ['BONUS'], FA: ['FOOD'] };
+  const ALLOW_ORDER = ['BONUS', 'FOOD'];
+  const normAllow = (b) => [...new Set((b || []).flatMap((k) => LEGACY_ALLOW[String(k).toUpperCase()] || [k]))]
+    .sort((x, y) => (ALLOW_ORDER.indexOf(x) + 1 || 99) - (ALLOW_ORDER.indexOf(y) + 1 || 99));
+  /** Problems in a company's scheme (duplicate symbols, unknown references). */
+  function checkScheme(co) {
+    const out = [], seen = new Map();
+    const add = (sym, where) => { const k = String(sym || '').trim().toUpperCase(); if (!k) out.push(`empty symbol (${where})`); else if (seen.has(k)) out.push(`duplicate symbol ${sym} (${seen.get(k)} / ${where})`); else seen.set(k, where); };
+    co.lists.attendanceCodes.forEach((c) => add(c.symbol || c.code, `status ${c.code}`));
+    (co.lists.combos || []).forEach((x, i) => {
+      add(x.symbol, `combination ${i + 1}`);
+      if (!codeDef(co, x.status)) out.push(`combination ${i + 1}: unknown status ${x.status}`);
+      x.allowances.forEach((k) => { if (!allowDef(co, k)) out.push(`combination ${i + 1}: unknown allowance ${k}`); });
+    });
+    return out;
+  }
   const siteOf = (co, id) => co.lists.sites.find((s) => s.id === id || s.code === id);
   const empById = (data, id) => data.employees.find((e) => e.id === id);
 
@@ -699,6 +765,7 @@ const OpsCore = (() => {
       days: Object.fromEntries(codes.map((c) => [c.code, 0])),
       worked: 0, paid: 0, unpaid: 0, recorded: 0, blank: 0,
       country: {}, bonus: Object.fromEntries(co.lists.bonusCodes.map((b) => [b.code, 0])), bonusAmount: {}, bonusInvalid: [], attendanceRate: null,
+      symbols: {}, // counts by company code (e.g. JBFS / 30 / FA / P / AL…) — the FTS summary columns
     };
     for (const c of codes) if (c.trackCountry) out.country[c.code] = { IN: 0, OUT: 0 };
     const row = data.ts[empId] || {};
@@ -711,10 +778,13 @@ const OpsCore = (() => {
       if (def.worked) out.worked++;
       if (def.paid) out.paid++; else out.unpaid++;
       if (def.trackCountry) out.country[def.code][entryCountry(co, e)]++;
+      const ok = [];
       for (const b of e.b || []) {
         const el = bonusEligible(co, emp, e, b);
-        if (el.ok) out.bonus[b]++; else out.bonusInvalid.push({ date: d, code: b, reason: el.reason });
+        if (el.ok) { out.bonus[b] = (out.bonus[b] || 0) + 1; ok.push(b); } else out.bonusInvalid.push({ date: d, code: b, reason: el.reason });
       }
+      const sym = companyCode(co, { c: e.c, b: ok });
+      out.symbols[sym] = (out.symbols[sym] || 0) + 1;
     }
     for (const b of co.lists.bonusCodes) {
       const n = b.maxPerPeriod ? Math.min(out.bonus[b.code], b.maxPerPeriod) : out.bonus[b.code];
@@ -883,7 +953,7 @@ const OpsCore = (() => {
         if (isLocked(data, p.date)) return { ok: false, error: 'locked' };
         const row = (data.ts[p.emp] ??= {});
         if (!p.entry) delete row[p.date];
-        else row[p.date] = { ...p.entry, b: [...(p.entry.b || [])], at, by: action.by };
+        else row[p.date] = { ...p.entry, b: normAllow(p.entry.b), at, by: action.by };
         return { ok: true };
       }
       case 'ts/bulk': {
@@ -891,7 +961,7 @@ const OpsCore = (() => {
         for (const it of p.items) {
           if (isLocked(data, it.date)) continue;
           const row = (data.ts[it.emp] ??= {});
-          if (!it.entry) delete row[it.date]; else row[it.date] = { ...it.entry, b: [...(it.entry.b || [])], at, by: action.by };
+          if (!it.entry) delete row[it.date]; else row[it.date] = { ...it.entry, b: normAllow(it.entry.b), at, by: action.by };
           n++;
         }
         return { ok: true, n };
@@ -923,7 +993,7 @@ const OpsCore = (() => {
         let n = (p.employees || []).length;
         for (const it of p.entries || []) {
           if (isLocked(data, it.date)) continue;
-          (data.ts[it.emp] ??= {})[it.date] = { ...it.entry, at, by: action.by }; n++;
+          (data.ts[it.emp] ??= {})[it.date] = { ...it.entry, b: normAllow(it.entry.b), at, by: action.by }; n++;
         }
         return { ok: true, n };
       }
@@ -951,9 +1021,33 @@ const OpsCore = (() => {
     storage.setItem(KEY_GLOBAL, JSON.stringify({ schema: st.schema, activeId: st.activeId, companies: st.companies, prefs: st.prefs }));
     for (const id of onlyCo ? [onlyCo] : Object.keys(st.data)) storage.setItem(keyCo(id), JSON.stringify(st.data[id]));
   }
+  function migrateCompany(co) {
+    const L0 = co.lists;
+    const old = L0.bonusCodes || [];
+    if (!old.some((b) => b.code === 'BONUS' || b.code === 'FOOD')) {
+      const sch = defaultScheme();
+      const rate = (code) => old.find((b) => b.code === code);
+      for (const [key, from] of [['BONUS', '30'], ['FOOD', 'FA']]) {
+        const o = rate(from), d = sch.bonusCodes.find((b) => b.code === key);
+        if (o) Object.assign(d, { rate: o.rate ?? 0, currency: o.currency || d.currency, maxPerPeriod: o.maxPerPeriod ?? null });
+      }
+      L0.bonusCodes = sch.bonusCodes;
+    }
+    L0.bonusCodes.forEach((b) => { b.symbol ??= b.code; });
+    if (!Array.isArray(L0.combos)) L0.combos = defaultScheme().combos;
+    if (!L0.aliases || typeof L0.aliases !== 'object') L0.aliases = defaultScheme().aliases;
+    L0.attendanceCodes.forEach((c) => { c.symbol ??= c.code; });
+    return co;
+  }
   function migrate(st) {
     if (!st.schema) st.schema = 1;
-    // future: if (st.schema === 1) { …; st.schema = 2; }
+    if (st.schema < 2) {
+      // v1 → v2: allowances become BONUS / FOOD with per-company symbols; legacy JPFS = bonus + food.
+      for (const co of Object.values(st.companies || {})) migrateCompany(co);
+      for (const d of Object.values(st.data || {})) for (const row of Object.values(d.ts || {})) for (const e of Object.values(row)) if (e && e.b) e.b = normAllow(e.b);
+      st.schema = 2;
+    }
+    for (const co of Object.values(st.companies || {})) migrateCompany(co); // fills new fields on partially-shaped profiles
     return st;
   }
 
@@ -1168,18 +1262,36 @@ const OpsCore = (() => {
   }
 
   // ---------------------------------------------------------------- IO: tables (export) & import
-  function encodeCell(e) {
+  // Cell token = company code [@IN|@OUT], e.g. 'JBFS', 'AL@OUT'. Without a company: raw keys (legacy).
+  function encodeCell(e, co) {
     if (!e || !e.c) return '';
-    return `${e.c}${e.cty ? `@${e.cty}` : ''}${(e.b || []).map((b) => `+${b}`).join('')}`;
+    if (!co) return `${e.c}${e.cty ? `@${e.cty}` : ''}${(e.b || []).map((b) => `+${b}`).join('')}`;
+    return `${companyCode(co, e)}${e.cty ? `@${e.cty}` : ''}`;
   }
-  function decodeCell(s) {
+  function decodeCell(s, co) {
     const str = String(s ?? '').trim();
     if (!str) return null;
-    const [head, ...bonus] = str.split('+').map((x) => x.trim()).filter(Boolean);
-    const [c, cty] = head.split('@');
-    const out = { c: c.toUpperCase() };
-    if (cty) out.cty = cty.toUpperCase();
-    out.b = bonus.map((b) => b.toUpperCase());
+    let [head, rest = ''] = str.split('@');
+    let cty = '', extra = [];
+    if (rest) { const [c2, ...more] = rest.split('+'); cty = c2.trim().toUpperCase(); extra = more; }
+    const [first, ...more] = head.split('+').map((x) => x.trim()).filter(Boolean);
+    const tokens = [...more, ...extra].map((x) => x.trim()).filter(Boolean);
+    if (!co) {
+      const out = { c: first.toUpperCase() };
+      if (cty) out.cty = cty;
+      out.b = tokens.map((b) => b.toUpperCase());
+      return out;
+    }
+    const base = parseCompanyCode(co, first) || { c: first.toUpperCase(), b: [], unknown: true };
+    let b = [...base.b];
+    for (const tk of tokens) { const k = parseAllowance(co, tk); if (k === null) return { c: base.c, b, badAllowance: tk }; b.push(...k); }
+    b = [...new Set(b)];
+    const order = co.lists.bonusCodes.map((x) => x.code);
+    b.sort((x, y) => order.indexOf(x) - order.indexOf(y));
+    const out = { c: base.c };
+    if (cty) out.cty = cty;
+    out.b = b;
+    if (base.unknown) out.unknown = true;
     return out;
   }
   const HEADER_ALIASES = {
@@ -1247,9 +1359,10 @@ const OpsCore = (() => {
     const validCodes = new Set(co.lists.attendanceCodes.map((c) => c.code));
     const validBonus = new Set(co.lists.bonusCodes.map((b) => b.code));
     const check = (cell, rowNo, date) => {
-      const e = decodeCell(cell);
+      const e = decodeCell(cell, co);
       if (!e) return null;
-      if (!validCodes.has(e.c)) { pv.errors.push({ row: rowNo, date, reason: `unknown code ${e.c}` }); return null; }
+      if (e.unknown || !validCodes.has(e.c)) { pv.errors.push({ row: rowNo, date, reason: `unknown code ${String(cell).trim()}` }); return null; }
+      if (e.badAllowance) { pv.errors.push({ row: rowNo, date, reason: `unknown allowance ${e.badAllowance}` }); return null; }
       if (e.cty && !['IN', 'OUT'].includes(e.cty)) { pv.errors.push({ row: rowNo, date, reason: `bad country ${e.cty}` }); return null; }
       const bad = e.b.find((b) => !validBonus.has(b));
       if (bad) { pv.errors.push({ row: rowNo, date, reason: `unknown allowance ${bad}` }); return null; }
@@ -1292,26 +1405,35 @@ const OpsCore = (() => {
     return [H, ...data.employees.map((e) => [e.empNo, e.name.en, e.name.ar, e.role, e.type, siteOf(co, e.site)?.code || '', e.client || '', e.mobile || '', e.nationality || '', e.active === false ? 'No' : 'Yes'])];
   }
   function timesheetMatrix(co, data, days, lang = 'en', emps = data.employees) {
-    return [[lang === 'ar' ? 'رقم الموظف' : 'Employee ID', lang === 'ar' ? 'الاسم' : 'Name', ...days], ...emps.map((e) => [e.empNo, empName(e, lang), ...days.map((d) => encodeCell(data.ts[e.id]?.[d]))])];
+    return [[lang === 'ar' ? 'رقم الموظف' : 'Employee ID', lang === 'ar' ? 'الاسم' : 'Name', ...days], ...emps.map((e) => [e.empNo, empName(e, lang), ...days.map((d) => encodeCell(data.ts[e.id]?.[d], co))])];
   }
   function timesheetLong(co, data, days, lang = 'en', emps = data.employees) {
     const H = lang === 'ar' ? ['رقم الموظف', 'الاسم', 'التاريخ', 'الرمز', 'الدولة', 'البدلات', 'الموقع'] : ['Employee ID', 'Name', 'Date', 'Code', 'Country', 'Allowances', 'Site'];
     const rows = [H];
     for (const e of emps) for (const d of days) {
       const en = data.ts[e.id]?.[d];
-      if (en) rows.push([e.empNo, empName(e, lang), d, en.c, codeDef(co, en.c)?.trackCountry ? entryCountry(co, en) : '', (en.b || []).join('+'), siteOf(co, en.site)?.code || '']);
+      if (en) rows.push([e.empNo, empName(e, lang), d, companyCode(co, en), codeDef(co, en.c)?.trackCountry ? entryCountry(co, en) : '', '', siteOf(co, en.site)?.code || '']);
     }
     return rows;
   }
+  /** Company-code columns in a stable order: each status symbol followed by its combinations (P, JBFS, 30, FA, AL, …). */
+  function symbolColumns(co) {
+    const out = [];
+    for (const c of co.lists.attendanceCodes) {
+      out.push(c.symbol || c.code);
+      for (const x of co.lists.combos || []) if (x.status === c.code && !out.includes(x.symbol)) out.push(x.symbol);
+    }
+    return out;
+  }
   function summaryTable(co, data, days, lang = 'en', emps = data.employees) {
-    const codes = co.lists.attendanceCodes.map((c) => c.code);
-    const bonus = co.lists.bonusCodes.map((b) => b.code);
-    const H = [lang === 'ar' ? 'رقم الموظف' : 'Employee ID', lang === 'ar' ? 'الاسم' : 'Name', lang === 'ar' ? 'النوع' : 'Type', ...codes, 'AL IN', 'AL OUT', 'UL IN', 'UL OUT',
-      t(lang, 'ts.worked'), t(lang, 'ts.paid'), t(lang, 'ts.unpaid'), t(lang, 'ts.blank'), ...bonus, t(lang, 'ts.rate')];
+    const codes = symbolColumns(co);
+    const bonus = co.lists.bonusCodes;
+    const H = [lang === 'ar' ? 'رقم الموظف' : 'Employee ID', lang === 'ar' ? 'الاسم' : 'Name', lang === 'ar' ? 'النوع' : 'Type', ...codes, `${statusSym(co, 'AL')} IN`, `${statusSym(co, 'AL')} OUT`, `${statusSym(co, 'UL')} IN`, `${statusSym(co, 'UL')} OUT`,
+      t(lang, 'ts.worked'), t(lang, 'ts.paid'), t(lang, 'ts.unpaid'), t(lang, 'ts.blank'), ...bonus.map((b) => `${b.symbol} (${L(b.name, lang)})`), t(lang, 'ts.rate')];
     const rows = emps.map((e) => {
       const tt = totals(co, data, e.id, days);
-      return [e.empNo, empName(e, lang), e.type, ...codes.map((c) => tt.days[c]), tt.country.AL?.IN ?? 0, tt.country.AL?.OUT ?? 0, tt.country.UL?.IN ?? 0, tt.country.UL?.OUT ?? 0,
-        tt.worked, tt.paid, tt.unpaid, tt.blank, ...bonus.map((b) => tt.bonus[b]), tt.attendanceRate === null ? '' : Math.round(tt.attendanceRate * 1000) / 10];
+      return [e.empNo, empName(e, lang), e.type, ...codes.map((c) => tt.symbols[c] || 0), tt.country.AL?.IN ?? 0, tt.country.AL?.OUT ?? 0, tt.country.UL?.IN ?? 0, tt.country.UL?.OUT ?? 0,
+        tt.worked, tt.paid, tt.unpaid, tt.blank, ...bonus.map((b) => tt.bonus[b.code] || 0), tt.attendanceRate === null ? '' : Math.round(tt.attendanceRate * 1000) / 10];
     });
     return [H, ...rows];
   }
@@ -1407,9 +1529,9 @@ const OpsCore = (() => {
       const p = periodForEmployee(co, emp, date);
       const tt = totals(co, data, emp.id, p.days);
       const lines = techHead(co, data, emp, job, lang, 'wa.h.status', date);
-      lines.push(`✅ ${t(lang, 'wa.l.status')}: ${e ? codeLabel(co, lang, e.c) : '—'}${def?.trackCountry ? ` · ${t(lang, `cty.${entryCountry(co, e)}`)}` : ''}`);
-      if (e?.b?.length) lines.push(`💰 ${t(lang, 'wa.l.bonus')}: ${e.b.map(iso2).join(' + ')}`);
-      lines.push(`📊 ${t(lang, 'wa.l.period')} ${iso2(p.from)} → ${iso2(p.to)}: ${co.lists.attendanceCodes.map((c) => `${c.code} ${tt.days[c.code]}`).join(' · ')}`);
+      lines.push(`✅ ${t(lang, 'wa.l.status')}: ${e ? `${iso2(companyCode(co, e))} (${t(lang, `code.${e.c}`)})` : '—'}${def?.trackCountry ? ` · ${t(lang, `cty.${entryCountry(co, e)}`)}` : ''}`);
+      if (e?.b?.length) lines.push(`💰 ${t(lang, 'wa.l.bonus')}: ${e.b.map((k) => `${iso2(allowSym(co, k))} ${L(allowDef(co, k)?.name, lang)}`).join(' + ')}`);
+      lines.push(`📊 ${t(lang, 'wa.l.period')} ${iso2(p.from)} → ${iso2(p.to)}: ${symbolColumns(co).filter((x) => tt.symbols[x]).map((x) => `${iso2(x)} ${tt.symbols[x]}`).join(' · ') || '—'}`);
       if (e?.note) lines.push(`📝 ${e.note}`);
       return lines.join('\n');
     },
@@ -1522,11 +1644,11 @@ const OpsCore = (() => {
         let entry;
         const r = rotation(i, d);
         if (e.role === 'Field') {
-          if (r < 21) entry = { c: 'P', site: e.site, b: ['JPFS', 'FA', ...(rand() < 0.15 ? ['30'] : [])] };
+          if (r < 21) { const x = rand(); entry = { c: 'P', site: e.site, b: x < 0.6 ? ['BONUS', 'FOOD'] : x < 0.8 ? ['BONUS'] : ['FOOD'] }; }
           else entry = { c: 'OFF' };
         } else {
           const w = D.dow(d);
-          entry = w === 5 || w === 6 ? { c: 'OFF' } : { c: 'P', site: e.site, b: rand() < 0.1 ? ['30'] : [] };
+          entry = w === 5 || w === 6 ? { c: 'OFF' } : { c: 'P', site: e.site, b: rand() < 0.3 ? ['FOOD'] : [] };
         }
         row[d] = { ...entry, at: `${d}T18:00:00.000Z`, by: 'seed' };
       }
@@ -1541,7 +1663,7 @@ const OpsCore = (() => {
     // today: some crew already checked in so POB today > 0
     for (const no of ['E1001', 'E1002', 'E1004', 'E1005', 'E1010', 'E1013']) {
       const e = data.employees.find((x) => x.empNo === no);
-      data.ts[e.id][today] = { c: 'P', site: e.site, b: e.role === 'Field' ? ['JPFS', 'FA'] : [], at: `${today}T05:30:00.000Z`, by: 'seed' };
+      data.ts[e.id][today] = { c: 'P', site: e.site, b: e.role === 'Field' ? ['BONUS', 'FOOD'] : [], at: `${today}T05:30:00.000Z`, by: 'seed' };
     }
     data.locks = [{ from: prev.from, to: prev.to, by: 'Admin', at: `${D.add(prev.to, 2)}T08:00:00.000Z` }];
     data.settings.wa = { mgmt: '+966500000000', crew: { [`job_NESR-C01-RIG101-001`]: '+966500000001', [`job_SAPESCO-C02-RIG205-001`]: 'https://chat.whatsapp.com/DemoGroupLink' } };
@@ -1554,6 +1676,7 @@ const OpsCore = (() => {
     SCHEMA, D, I18N, t, L, clone, uid, JOB_STATUSES, SIZES, DEFAULT_COLORS,
     defaultCompany, emptyData, emptyDataWith, initialState, siteOf, empById, codeDef,
     period, shiftPeriod, periodForEmployee, totals, bonusEligible, entryCountry, pob, pobRange,
+    defaultScheme, companyCode, parseCompanyCode, parseAllowance, checkScheme, symbolColumns, statusSym, allowSym, migrate, normAllow,
     wbsCode, nextWbs, kpis, conflicts, activeJobFor, authorize, isLocked, reduce, createStore, readState, createSync,
     csv, parseCsv, xls, parseXls, tableFromSheet, encodeCell, decodeCell, importEmployees, importTimesheet,
     employeesTable, timesheetMatrix, timesheetLong, summaryTable, jobsTable, snapshot, importSnapshot,
@@ -1890,8 +2013,10 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
   }
   const pageHead = (title, sub, tools = '') => `<div class="page-head"><div><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div>${tools ? `<div class="toolbar no-print">${tools}</div>` : ''}</div>`;
   const opt = (v, label, cur) => `<option value="${esc(v)}" ${String(v) === String(cur ?? '') ? 'selected' : ''}>${esc(label)}</option>`;
-  const chip = (e) => (e ? `<span class="chip code-${esc(e.c)}">${esc(e.c)}${e.cty ? `<span class="cty">${e.cty === 'OUT' ? '✈' : '🏠'}</span>` : ''}</span>` : '');
-  const dots = (e) => (e?.b?.length ? `<span class="dots">${e.b.map((b) => `<i>${esc(b === 'JPFS' ? 'J' : b === 'FA' ? 'F' : b)}</i>`).join('')}</span>` : '');
+  const chip = (e) => (e ? `<span class="chip code-${esc(e.c)}${e.b?.length ? ' has-allow' : ''}">${esc(C.companyCode(co(), e))}${e.cty ? `<span class="cty">${e.cty === 'OUT' ? '✈' : '🏠'}</span>` : ''}</span>` : '');
+  const allowLabel = (b) => `${esc(b.symbol)} · ${esc(L(b.name))}`;
+  const codePreview = (e) => `<div class="code-preview" aria-live="polite">${T('ci.code')}: <b data-testid="code-preview">${e?.c ? esc(C.companyCode(co(), e)) : '—'}</b></div>`;
+  const dots = () => '';
   const kpi = (key, label, value, hint = '') => `<div class="kpi" data-kpi="${key}"><div class="kpi-label">${label}</div><div class="kpi-value">${value}</div>${hint ? `<div class="kpi-hint">${hint}</div>` : ''}</div>`;
   const bars = (rows, fmt = (x) => n1(x)) => {
     if (!rows.length) return `<div class="empty">${T('empty.none')}</div>`;
@@ -2068,8 +2193,10 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
   }
   function legend() {
     const c = co();
+    const comboTxt = (x) => [codeT(x.status), ...x.allowances.map((k) => L(c.lists.bonusCodes.find((b) => b.code === k)?.name))].join(' + ');
     return `<div class="legend"><b>${T('ts.legend')}:</b>${c.lists.attendanceCodes.map((x) => `<span>${chip({ c: x.code })} ${esc(codeT(x.code))}</span>`).join('')}
-      <span>🏠 ${T('cty.IN')}</span><span>✈ ${T('cty.OUT')}</span>${c.lists.bonusCodes.map((b) => `<span><span class="bonus-tag">${esc(b.code)}</span> ${esc(L(b.name))}</span>`).join('')}
+      ${(c.lists.combos || []).map((x) => `<span>${chip({ c: x.status, b: x.allowances })} ${esc(comboTxt(x))}</span>`).join('')}
+      <span>🏠 ${T('cty.IN')}</span><span>✈ ${T('cty.OUT')}</span>
       <span class="muted no-print">· ${T('ts.select')} (P · L=AL · S=SL · O=OFF · B=AB · U=UL)</span></div>`;
   }
   function viewTimesheet() {
@@ -2116,10 +2243,11 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
     const top = Math.min(ed.y, window.innerHeight - 440);
     root.innerHTML = `<div class="cell-editor" style="left:${left}px;top:${Math.max(12, top)}px" role="dialog" aria-label="${esc(empName(e))} ${esc(ed.date)}">
       <div class="row"><b class="grow">${esc(empName(e))} <span class="mono muted">${esc(e?.empNo)}</span></b><span class="mono small">${esc(ed.date)}</span></div>
-      <div class="code-grid">${c.lists.attendanceCodes.map((x) => `<button type="button" data-set-code="${x.code}" data-action="ed-code" aria-pressed="${dr.c === x.code}">${x.code}<br><small>${esc(codeT(x.code))}</small></button>`).join('')}</div>
+      <div class="code-grid">${c.lists.attendanceCodes.map((x) => `<button type="button" data-set-code="${x.code}" data-action="ed-code" aria-pressed="${dr.c === x.code}">${esc(x.symbol || x.code)}<br><small>${esc(codeT(x.code))}</small></button>`).join('')}</div>
       ${def?.trackCountry ? `<div class="seg" role="group" aria-label="${T('f.country')}">${['IN', 'OUT'].map((v) => `<button type="button" data-set-cty="${v}" data-action="ed-cty" aria-pressed="${(dr.cty || C.entryCountry(c, dr)) === v}">${v === 'IN' ? '🏠' : '✈'} ${T(`cty.${v}`)}</button>`).join('')}</div>` : ''}
       ${dr.c === 'P' ? `<label class="field"><span>${T('f.site')}</span><select id="ed-site">${c.lists.sites.map((s) => opt(s.id, L(s.name), dr.site || e?.site)).join('')}</select></label>` : ''}
-      <div class="bonus-grid">${c.lists.bonusCodes.map((b) => { const ok = dr.c && C.bonusEligible(c, e, { ...dr, site: dr.site || e?.site }, b.code).ok; return `<button type="button" data-set-bonus="${b.code}" data-action="ed-bonus" aria-pressed="${dr.b.includes(b.code)}" ${ok ? '' : 'disabled'}>${b.code}</button>`; }).join('')}</div>
+      <div class="bonus-grid">${c.lists.bonusCodes.map((b) => { const ok = dr.c && C.bonusEligible(c, e, { ...dr, site: dr.site || e?.site }, b.code).ok; return `<button type="button" data-set-bonus="${b.code}" data-action="ed-bonus" aria-pressed="${dr.b.includes(b.code)}" ${ok ? '' : 'disabled'}>${allowLabel(b)}</button>`; }).join('')}</div>
+      ${codePreview(dr)}
       <input id="ed-note" placeholder="${T('ui.notes')}" value="${esc(dr.note)}">
       <div class="row" style="justify-content:space-between"><button class="btn danger sm" data-action="cell-clear">${T('ts.clear')}</button><div class="row"><button class="btn sm" data-action="cell-cancel">${T('ui.cancel')}</button><button class="btn primary sm" data-action="cell-save">${T('ui.save')}</button></div></div>
     </div>`;
@@ -2136,11 +2264,13 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
   // ---------------- summary
   function viewSummary() {
     const c = co(), d = data(), p = tsPeriod(), emps = tsEmployees();
-    const codes = c.lists.attendanceCodes.map((x) => x.code), bonus = c.lists.bonusCodes.map((x) => x.code);
+    const codes = C.symbolColumns(c), bonus = c.lists.bonusCodes.map((x) => `allow:${x.code}`);
     const cols = [...codes, 'AL_IN', 'AL_OUT', 'UL_IN', 'UL_OUT', 'worked', 'paid', 'unpaid', 'blank', ...bonus, 'rate'];
-    const head = { AL_IN: 'AL 🏠', AL_OUT: 'AL ✈', UL_IN: 'UL 🏠', UL_OUT: 'UL ✈', worked: T('ts.worked'), paid: T('ts.paid'), unpaid: T('ts.unpaid'), blank: T('ts.blank'), rate: T('ts.rate') };
+    const sAL = C.statusSym(c, 'AL'), sUL = C.statusSym(c, 'UL');
+    const head = { AL_IN: `${sAL} 🏠`, AL_OUT: `${sAL} ✈`, UL_IN: `${sUL} 🏠`, UL_OUT: `${sUL} ✈`, worked: T('ts.worked'), paid: T('ts.paid'), unpaid: T('ts.unpaid'), blank: T('ts.blank'), rate: T('ts.rate'),
+      ...Object.fromEntries(c.lists.bonusCodes.map((b) => [`allow:${b.code}`, `Σ ${b.symbol}`])) };
     const tot = Object.fromEntries(cols.map((k) => [k, 0]));
-    const val = (tt, k) => (codes.includes(k) ? tt.days[k] : k === 'AL_IN' ? tt.country.AL?.IN ?? 0 : k === 'AL_OUT' ? tt.country.AL?.OUT ?? 0 : k === 'UL_IN' ? tt.country.UL?.IN ?? 0 : k === 'UL_OUT' ? tt.country.UL?.OUT ?? 0
+    const val = (tt, k) => (codes.includes(k) ? tt.symbols[k] || 0 : k.startsWith('allow:') ? tt.bonus[k.slice(6)] || 0 : k === 'AL_IN' ? tt.country.AL?.IN ?? 0 : k === 'AL_OUT' ? tt.country.AL?.OUT ?? 0 : k === 'UL_IN' ? tt.country.UL?.IN ?? 0 : k === 'UL_OUT' ? tt.country.UL?.OUT ?? 0
       : bonus.includes(k) ? tt.bonus[k] : k === 'rate' ? null : tt[k]);
     let invalid = 0;
     const rows = emps.map((e) => {
@@ -2380,13 +2510,25 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
         <h3>${T('set.periods')}</h3>
         <div class="grid4">${dr.lists.employmentTypes.map((tp) => `<label class="field"><span>${T('set.periodFor', { type: esc(tp) })}</span><select data-period="${esc(tp)}" ${dis}>${['semi-monthly-16-15', 'semi-monthly-1-15', 'monthly', 'weekly', 'daily'].map((x) => opt(x, T(`p.${x}`), dr.lists.periods.byType[tp] || dr.lists.periods.default)).join('')}</select></label>`).join('')}
           <label class="field"><span>${T('ui.period')} (default)</span><select data-period="__default" ${dis}>${['semi-monthly-16-15', 'semi-monthly-1-15', 'monthly', 'weekly', 'daily'].map((x) => opt(x, T(`p.${x}`), dr.lists.periods.default)).join('')}</select></label></div>
-        <h3>${T('set.codes')}</h3>
-        <div class="table-wrap"><table><thead><tr><th>${T('f.code')}</th><th>worked</th><th>paid</th><th>POB</th><th>🏠/✈</th></tr></thead><tbody>${dr.lists.attendanceCodes.map((x, i) => `<tr><td>${chip({ c: x.code })} ${esc(codeT(x.code))}</td>${['worked', 'paid', 'pob', 'trackCountry'].map((k) => `<td><input type="checkbox" data-codeflag="${i}:${k}" ${x[k] ? 'checked' : ''} ${dis}></td>`).join('')}</tr>`).join('')}</tbody></table></div>
-        <h3>${T('set.bonus')}</h3>
-        <div class="table-wrap"><table><thead><tr><th>${T('f.code')}</th><th>EN</th><th>AR</th><th>requires</th><th>${T('set.roles')}</th><th>site kinds</th><th>rate</th><th>max</th></tr></thead><tbody>${dr.lists.bonusCodes.map((b, i) => `<tr><td><span class="bonus-tag">${esc(b.code)}</span></td>
+        <h3>🔣 ${T('set.codesTitle')}</h3>
+        <p class="small muted">${T('set.codesHelp')}</p>
+        ${(() => { const w = C.checkScheme(dr); return w.length ? `<div class="lock-banner" data-testid="scheme-warnings">⚠ ${w.map(esc).join(' · ')}</div>` : ''; })()}
+        <div class="table-wrap"><table><thead><tr><th>${T('set.key')}</th><th>${T('set.symbol')}</th><th>${T('f.name')}</th><th>worked</th><th>paid</th><th>POB</th><th>🏠/✈</th></tr></thead><tbody>${dr.lists.attendanceCodes.map((x, i) => `<tr><td class="mono">${esc(x.code)}</td>
+          <td><input data-codesym="${i}" class="mono" style="max-width:90px" value="${esc(x.symbol || x.code)}" ${dis}></td><td>${esc(codeT(x.code))}</td>${['worked', 'paid', 'pob', 'trackCountry'].map((k) => `<td><input type="checkbox" data-codeflag="${i}:${k}" ${x[k] ? 'checked' : ''} ${dis}></td>`).join('')}</tr>`).join('')}</tbody></table></div>
+        <h3>💰 ${T('set.bonus')}</h3>
+        <div class="table-wrap"><table><thead><tr><th>${T('set.key')}</th><th>${T('set.symbol')}</th><th>EN</th><th>AR</th><th>requires</th><th>${T('set.roles')}</th><th>site kinds</th><th>rate</th><th>max</th></tr></thead><tbody>${dr.lists.bonusCodes.map((b, i) => `<tr><td class="mono">${esc(b.code)}</td>
+          <td><input data-bonusf="${i}:symbol" class="mono" style="max-width:90px" value="${esc(b.symbol)}" ${dis}></td>
           <td><input data-bonusf="${i}:name.en" value="${esc(b.name.en)}" ${dis}></td><td><input data-bonusf="${i}:name.ar" dir="rtl" value="${esc(b.name.ar)}" ${dis}></td>
           <td><input data-bonusf="${i}:requires" class="mono" value="${esc(b.requires.join(','))}" ${dis}></td><td><input data-bonusf="${i}:roles" value="${esc(b.roles.join(','))}" ${dis}></td><td><input data-bonusf="${i}:siteKinds" value="${esc(b.siteKinds.join(','))}" ${dis}></td>
           <td><input data-bonusf="${i}:rate" type="number" step="any" value="${esc(b.rate)}" ${dis}></td><td><input data-bonusf="${i}:maxPerPeriod" type="number" value="${esc(b.maxPerPeriod ?? '')}" ${dis}></td></tr>`).join('')}</tbody></table></div>
+        <h3>🧩 ${T('set.combos')}</h3>
+        <div class="table-wrap"><table><thead><tr><th>${T('f.code')}</th>${dr.lists.bonusCodes.map((b) => `<th>+ ${esc(b.symbol)}</th>`).join('')}<th>= ${T('set.symbol')}</th><th></th></tr></thead><tbody>${(dr.lists.combos || []).map((x, i) => `<tr>
+          <td><select data-combof="${i}:status" ${dis}>${dr.lists.attendanceCodes.map((cd) => opt(cd.code, `${cd.symbol || cd.code} · ${codeT(cd.code)}`, x.status)).join('')}</select></td>
+          ${dr.lists.bonusCodes.map((b) => `<td><input type="checkbox" data-combof="${i}:allow:${esc(b.code)}" ${x.allowances.includes(b.code) ? 'checked' : ''} ${dis}></td>`).join('')}
+          <td><input data-combof="${i}:symbol" class="mono" style="max-width:100px" value="${esc(x.symbol)}" ${dis}></td>
+          <td>${ro ? '' : `<button class="btn ghost sm" data-action="combo-del" data-i="${i}">✕</button>`}</td></tr>`).join('')}</tbody></table></div>
+        ${ro ? '' : `<div><button class="btn sm" data-action="combo-add">＋ ${T('set.addCombo')}</button></div>`}
+        <label class="field"><span>${T('set.aliases')}</span><textarea data-aliases class="mono" style="min-height:70px" ${dis}>${esc(Object.entries(dr.lists.aliases || {}).map(([k, v]) => `${k} = ${v}`).join('\n'))}</textarea></label>
       </section>
       ${isAdmin() ? `<section class="card stack"><h2>🔐 ${T('set.users')}</h2><div class="table-wrap"><table><tbody>${dr.users.map((u, i) => `<tr><td><input data-userf="${i}:name" value="${esc(u.name)}"></td><td><select data-userf="${i}:level">${['admin', 'supervisor', 'viewer'].map((l) => opt(l, l, u.level)).join('')}</select></td><td><input data-userf="${i}:pin" value="${esc(u.pin)}" inputmode="numeric" class="mono"></td><td><button class="btn ghost sm" data-action="user-del" data-i="${i}">✕</button></td></tr>`).join('')}</tbody></table></div>
         <div><button class="btn" data-action="user-add">＋ ${T('ui.add')}</button></div>
@@ -2466,11 +2608,12 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
       <section class="card stack">
         <label class="field"><span>${T('f.date')}</span><select id="ci-date">${dates.map((x) => opt(x, `${fmtDate(x)}${x === today() ? ` · ${T('ui.today')}` : ''}`, ui.ci.date)).join('')}</select></label>
         ${locked ? `<div class="lock-banner">🔒 ${T('ci.locked')}</div>` : ''}
-        <div class="checkin-codes" role="group" aria-label="${T('f.code')}">${c.lists.attendanceCodes.map((x) => `<button type="button" data-action="ci-code" data-code="${x.code}" aria-pressed="${dr.c === x.code}"><b>${x.code}</b><small>${esc(codeT(x.code))}</small></button>`).join('')}</div>
+        <div class="checkin-codes" role="group" aria-label="${T('f.code')}">${c.lists.attendanceCodes.map((x) => `<button type="button" data-action="ci-code" data-code="${x.code}" aria-pressed="${dr.c === x.code}"><b>${esc(x.symbol || x.code)}</b><small>${esc(codeT(x.code))}</small></button>`).join('')}</div>
         <div class="field"><span>📍 ${T('ci.where')}</span>
           <div class="seg" role="group">${['IN', 'OUT'].map((v) => `<button type="button" data-action="ci-cty" data-cty="${v}" aria-pressed="${(dr.cty || C.entryCountry(c, dr)) === v}">${v === 'IN' ? '🏠' : '✈'} ${T(`cty.${v}`)}</button>`).join('')}</div>
           ${!def || def.pob ? `<select id="ci-site">${c.lists.sites.map((s) => opt(s.id, L(s.name), dr.site || e.site)).join('')}</select>` : ''}</div>
-        <div class="field"><span>💰 ${T('f.bonus')}</span><div class="bonus-grid tech-bonus">${c.lists.bonusCodes.map((b) => { const ok = dr.c && C.bonusEligible(c, e, { ...dr, site: dr.site || e.site }, b.code).ok; return `<button type="button" data-action="ci-bonus" data-bonus="${b.code}" aria-pressed="${dr.b.includes(b.code)}" ${ok ? '' : 'disabled'} title="${esc(L(b.name))}">${esc(b.code)}</button>`; }).join('')}</div></div>
+        <div class="field"><span>💰 ${T('f.bonus')}</span><div class="bonus-grid tech-bonus">${c.lists.bonusCodes.map((b) => { const ok = dr.c && C.bonusEligible(c, e, { ...dr, site: dr.site || e.site }, b.code).ok; return `<button type="button" data-action="ci-bonus" data-bonus="${b.code}" aria-pressed="${dr.b.includes(b.code)}" ${ok ? '' : 'disabled'} title="${esc(L(b.name))}">${allowLabel(b)}</button>`; }).join('')}</div></div>
+        ${codePreview(dr)}
         <label class="field"><span>${T('ui.notes')}</span><textarea id="ci-note" style="min-height:60px">${esc(dr.note)}</textarea></label>
         <button class="btn accent big-cta" data-action="checkin-save" ${dr.c && !locked ? '' : 'disabled'}>💾 ${T('ci.save')}</button>
         <a class="btn wa big-cta" href="#/t/report">💬 ${T('wa.t.status')}</a>
@@ -2485,10 +2628,10 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
       <section class="card"><div class="cal">${Array.from({ length: 7 }, (_, i) => `<div class="h">${esc(dowShort(C.D.add(p.from, i - lead)))}</div>`).join('')}${'<div></div>'.repeat(lead)}
         ${p.days.map((x) => { const en = d.ts[e.id]?.[x]; return `<div class="d ${x === today() ? 'today' : ''}"><span class="muted">${x.slice(8)}</span>${chip(en)}${dots(en)}</div>`; }).join('')}</div></section>
       <section class="card"><h2>${T('ui.total')}</h2><div class="totals" style="margin-top:12px">
-        ${c.lists.attendanceCodes.map((x) => box(x.code, `${x.code} · ${esc(codeT(x.code))}`, tt.days[x.code])).join('')}
-        ${box('AL_IN', 'AL 🏠', tt.country.AL?.IN ?? 0)}${box('AL_OUT', 'AL ✈', tt.country.AL?.OUT ?? 0)}${box('UL_IN', 'UL 🏠', tt.country.UL?.IN ?? 0)}${box('UL_OUT', 'UL ✈', tt.country.UL?.OUT ?? 0)}
+        ${C.symbolColumns(c).map((x) => box(x, esc(x), tt.symbols[x] || 0)).join('')}
+        ${box('AL_IN', `${esc(C.statusSym(c, 'AL'))} 🏠`, tt.country.AL?.IN ?? 0)}${box('AL_OUT', `${esc(C.statusSym(c, 'AL'))} ✈`, tt.country.AL?.OUT ?? 0)}${box('UL_IN', `${esc(C.statusSym(c, 'UL'))} 🏠`, tt.country.UL?.IN ?? 0)}${box('UL_OUT', `${esc(C.statusSym(c, 'UL'))} ✈`, tt.country.UL?.OUT ?? 0)}
         ${box('worked', T('ts.worked'), tt.worked)}${box('paid', T('ts.paid'), tt.paid)}${box('unpaid', T('ts.unpaid'), tt.unpaid)}${box('blank', T('ts.blank'), tt.blank)}
-        ${c.lists.bonusCodes.map((b) => box(b.code, esc(b.code), tt.bonus[b.code])).join('')}${box('rate', T('ts.rate'), pct(tt.attendanceRate))}
+        ${c.lists.bonusCodes.map((b) => box(`allow:${b.code}`, `Σ ${esc(b.symbol)} · ${esc(L(b.name))}`, tt.bonus[b.code] || 0)).join('')}${box('rate', T('ts.rate'), pct(tt.attendanceRate))}
       </div></section>`;
   }
   const TECH_TEMPLATES = ['status', 'issue', 'request'];
@@ -2703,7 +2846,11 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
     'reset-colors': () => { const dr = draft(); dr.colors = { ...C.DEFAULT_COLORS }; $('#co-primary').value = dr.colors.primary; $('#co-accent').value = dr.colors.accent; updateContrast(); },
     'user-add': () => { draft().users.push({ id: C.uid('u'), name: 'User', level: 'supervisor', pin: '0000' }); render(); },
     'user-del': (el) => { const dr = draft(); if (dr.users.filter((u) => u.level === 'admin').length <= 1 && dr.users[el.dataset.i].level === 'admin') return toast('⚠ admin', 'bad'); dr.users.splice(Number(el.dataset.i), 1); render(); },
+    'combo-add': () => { draft().lists.combos.push({ status: 'P', allowances: [], symbol: '' }); render(); },
+    'combo-del': (el) => { draft().lists.combos.splice(Number(el.dataset.i), 1); render(); },
     'save-company': () => {
+      const problems = C.checkScheme(draft());
+      if (problems.length) { render(); return toast(`⚠ ${problems.join(' · ')}`, 'bad'); }
       const dr = draft();
       if (!dr.name.en && !dr.name.ar) return toast(`⚠ ${T('set.nameEn')}`, 'bad');
       dr.colors = { primary: dr.colors.primary.toUpperCase(), accent: dr.colors.accent.toUpperCase() };
@@ -2759,8 +2906,15 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
     if (el.dataset.d) { setPath(draft(), el.dataset.d, el.dataset.num !== undefined ? Number(v) : el.dataset.d === 'homeCountry' || el.dataset.d === 'currency' ? v.toUpperCase() : v); return; }
     if (el.dataset.list && !live) { const dr = draft(); dr.lists[el.dataset.list] = el.dataset.list === 'clients' ? parseClients(v, dr.lists.clients) : el.dataset.list === 'sites' ? parseSites(v, dr.lists.sites) : v.split('\n').map((s) => s.trim()).filter(Boolean); return; }
     if (el.dataset.period && !live) { const dr = draft(); if (el.dataset.period === '__default') dr.lists.periods.default = v; else dr.lists.periods.byType[el.dataset.period] = v; return; }
+    if (el.dataset.codesym !== undefined) { draft().lists.attendanceCodes[Number(el.dataset.codesym)].symbol = v.trim().toUpperCase(); return; }
+    if (el.dataset.combof) {
+      const [i, k, key] = el.dataset.combof.split(':'); const x = draft().lists.combos[Number(i)];
+      if (k === 'symbol') x.symbol = v.trim().toUpperCase(); else if (k === 'status') x.status = v; else if (k === 'allow') x.allowances = el.checked ? [...new Set([...x.allowances, key])] : x.allowances.filter((a) => a !== key);
+      return;
+    }
+    if (el.dataset.aliases !== undefined && !live) { draft().lists.aliases = Object.fromEntries(v.split('\n').map((l) => l.split('=').map((t) => t.trim().toUpperCase())).filter((p) => p[0] && p[1])); return; }
     if (el.dataset.codeflag) { const [i, k] = el.dataset.codeflag.split(':'); draft().lists.attendanceCodes[Number(i)][k] = el.checked; return; }
-    if (el.dataset.bonusf) { const [i, k] = el.dataset.bonusf.split(':'); const b = draft().lists.bonusCodes[Number(i)]; if (['requires', 'roles', 'siteKinds'].includes(k)) b[k] = v.split(',').map((s) => s.trim()).filter(Boolean); else if (k === 'rate') b.rate = Number(v) || 0; else if (k === 'maxPerPeriod') b.maxPerPeriod = v === '' ? null : Number(v); else setPath(b, k, v); return; }
+    if (el.dataset.bonusf) { const [i, k] = el.dataset.bonusf.split(':'); const b = draft().lists.bonusCodes[Number(i)]; if (['requires', 'roles', 'siteKinds'].includes(k)) b[k] = v.split(',').map((s) => s.trim()).filter(Boolean); else if (k === 'symbol') b.symbol = v.trim().toUpperCase(); else if (k === 'rate') b.rate = Number(v) || 0; else if (k === 'maxPerPeriod') b.maxPerPeriod = v === '' ? null : Number(v); else setPath(b, k, v); return; }
     if (el.dataset.userf) { const [i, k] = el.dataset.userf.split(':'); draft().users[Number(i)][k] = v; return; }
     if (el.dataset.check && !live) { const [jid, i] = el.dataset.check.split(':'); const checks = C.clone(st().prefs.checks || {}); (checks[jid] ??= {})[i] = el.checked; act('prefs/set', { checks }); return; }
     if (/^(cloud-(email|password|url|key)|sync-(url|anon)|inv-(email|password|role|emp))$/.test(id)) { ui.form[id] = v; return; }

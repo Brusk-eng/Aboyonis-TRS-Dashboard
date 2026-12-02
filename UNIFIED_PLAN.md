@@ -308,3 +308,71 @@ All existing 95 tests keep passing; those affected by the code-meaning change ar
 3. **Field-Time-Sheet repo/site:** after launch, replace it with a redirect plus "import my data" page (recommended), or keep both apps running?
 4. **Name of the unified app** (white-label default title): keep "Operations Management", or e.g. "TRS Field Ops"?
 5. Confirm the **employee company ID is unique** and can be the primary key, as in FTS.
+
+---
+
+## 11. Addendum (2 Dec) — third source: **TRS Company Dashboard** (uploaded `TRS-Company-Dashboard_1.html`, 392 KB)
+
+### 11.1 Audit ("CD")
+
+| Group | Pages / features |
+|---|---|
+| **Company** | **Overview:** fleet KPIs, attention list (overdue / due soon / not reported), current vs next size mix, 6-month crew-days chart. **Rig Fleet:** per well/rig: field area (URD-1, URD-2, URD-SG, ARM-D/W, KHAFJI, CALL-OUT), activity, current size, started, next size, target date, days to target, flag `OVERDUE / DUE SOON / ON TRACK / WORKING / N/A`, timing `STARTING TODAY / WORKING TODAY / REQUESTED / NOT REPORTED`, crew on it. **Sizes:** rigs by size. **Job History:** durations and KPIs. **Reference:** directory |
+| **Crew** | **Crew Dashboard:** status counts Ready / On Rig / Workshop / Vacation, manual override. **Sign In / Out:** attendance via a generated technician sign-in page + code. **Rig Job Log:** WBS, rig, client, size, start→end, days, crew, plus a **TBM / toolbox-meeting** form per job with templates and print. **Service Tickets:** PDF parse via pdf.js + OCR via tesseract, loaded on demand. **Rig Timesheet:** days per job assignment per technician per month. **Workshop Log** and **Workshop Timesheet**. **Move Days:** a crew member on **2+ WBS on the same day** earns a move bonus. **Workforce:** statuses + vacation schedule read from an Excel file |
+| Reports / sync | Daily report (text / HTML / print / WhatsApp); Google Apps Script relay (publish / pull, viewer links); Power Automate flows; live-linked local Excel via the File System Access API |
+| Notes | Client-side gate passcode (`0000`), which is not security. It contains **real technician names and a personal SharePoint link**: these are **not** copied into the repo or the public site. Seed data stays fictional; real data arrives by import |
+
+### 11.2 Configurable symbols per company (requested 2 Dec): **built in this PR**
+
+Companies use different symbols for the same things (the FTS `30` / `FA` / `JBFS`, another company's `B` / `F` / `BF`, `V` vs `AL`…). So the scheme is now **data, not code**:
+
+- **Stored keys never change:** statuses `P AL SL OFF AB UL` (and custom), allowances **`BONUS`** and **`FOOD`** (more can be added).
+- **Each company sets** (Settings → **Codes & symbols**):
+  - a symbol per status (e.g. AL → `V`);
+  - a symbol per allowance (BONUS → `30`, FOOD → `FA`);
+  - **combinations**, i.e. status + allowances → one day code (P+BONUS+FOOD → `JBFS`, P+BONUS → `30`, P+FOOD → `FA`);
+  - **import aliases** (`JPFS = JBFS`, `A = AB`, `V = AL`).
+- Renaming a symbol changes only **display and export** (matrix, legend, Summary/History columns, CSV/Excel, WhatsApp); past records are untouched.
+- Duplicate or empty symbols block saving with a clear message.
+- **Migration v1 → v2** runs automatically (stored data, snapshots and actions from older devices): OPS `JPFS` → BONUS + FOOD, `30` → BONUS, `FA` → FOOD; rates carried over.
+- **Answers question 1 of §10:** JBFS = 30 + Food is now the default combination, and any company can change it.
+
+### 11.3 Where CD features land in the unified navigation
+
+| CD feature | Unified location |
+|---|---|
+| Overview, Rig Fleet (flags, timing, target dates), Sizes, Job History, Reference | **Operations → Fleet** (new tab next to Jobs board / Dispatch / Rigs & WBS); Dashboard gets the attention list + size mix |
+| Rig Job Log + TBM | Jobs (OPS) gains a **TBM / toolbox-meeting** section per job with printable templates |
+| Rig Timesheet (days per assignment) and **Move Days bonus** | Derived from the daily timesheet: days per job/WBS per person, and **Move Day = 2+ WBS on one day**, as a third configurable allowance (`MOVE`, own symbol and rate) |
+| Crew Dashboard statuses (Ready / On Rig / Workshop / Vacation) | **People** status column + Dashboard counts, derived from today's entries with manual override |
+| Workshop Log / Timesheet | Jobs with site kind *Workshop* + the same timesheet |
+| Sign In / Out page | Technician **Check-in** (already a separate view with its own sign-in) |
+| Service Tickets (PDF / OCR) | **Data → Import → Service ticket**, with pdf.js / tesseract loaded only when used |
+| Vacation file, local-Excel live link, Google Sheets relay | Data → Import / Sync: vacation import → AL entries; the relay is replaced by the Supabase cloud (already built), with a whole-state JSON push/pull for existing flows |
+| Daily report | **Executive / daily report** (print, copy, WhatsApp) on the Dashboard |
+
+### 11.4 Delivery in increments (each with tests and its own pull request)
+
+1. ✅ **Per-company code scheme** (this PR): core, migration, Settings editor, matrix / legend / check-in / summary / history / exports / WhatsApp, 102 tests passing.
+2. **FTS core:**
+   - dual-row matrix (code + WBS) with brush;
+   - range entry form;
+   - period presets and the global filter bar;
+   - rigs registry with WBS → rig;
+   - Dispatch with message threads (IndexedDB attachments) and push-to-timesheet;
+   - Analytics (by size / client / crew activity).
+3. **Import / export:**
+   - company Excel workbook (dual rows, 38-column months, totals);
+   - SheetJS loaded on demand;
+   - "Import from FieldTime on this browser";
+   - FTS whole-state JSON.
+4. **CD fleet & crew:**
+   - Fleet tracker (flags / timing / targets), Sizes, Job History;
+   - crew statuses;
+   - Move Days allowance;
+   - TBM;
+   - daily / executive report;
+   - vacation import.
+5. **Service tickets** (PDF / OCR, on demand) and final polish, including screenshots in both languages.
+
+The remaining §10 questions (2–5) still apply; the defaults in this plan are used unless you say otherwise.
