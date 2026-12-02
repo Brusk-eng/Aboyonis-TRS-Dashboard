@@ -6,7 +6,7 @@
  * ===================================================================================== */
 const OpsCore = (() => {
   'use strict';
-  const SCHEMA = 1;
+  const SCHEMA = 2;
 
   // ---------------------------------------------------------------- utils
   const clone = (x) => JSON.parse(JSON.stringify(x));
@@ -115,6 +115,7 @@ const OpsCore = (() => {
       'cloud.rejected': '{n} change(s) refused by the server', 'cloud.reauth': 'Cloud session expired — sign in again', 'cloud.empMissing': 'Employee {id} not found in the company data',
       'cloud.notice': 'Roles are enforced by the server: each user signs in with their own account.', 'cloud.as': 'Signed in as {email}', 'cloud.remove': 'Remove access', 'cloud.refused': 'Refused by server',
       'cloud.mode': 'Cloud mode', 'cloud.loading': 'Connecting…',
+      'set.codesTitle': 'Codes & symbols', 'set.codesHelp': 'Each company chooses its own symbols. Data is stored by fixed keys, so renaming a symbol never changes past records — only how they are shown and exported.', 'set.key': 'Key', 'set.symbol': 'Symbol', 'set.combos': 'Combinations (status + allowances → one day code)', 'set.addCombo': 'Add combination', 'set.aliases': 'Import aliases (other spellings → your symbol), one per line: ALIAS = SYMBOL', 'ci.code': 'Day code',
       'empty.none': 'Nothing here yet.', 'grp.Rig': 'Rigs', 'grp.Dammam': 'Dammam', 'nav.s.dashboard': 'KPIs', 'nav.s.wbs': 'Jobs', 'nav.s.timesheet': 'Timesheet', 'nav.s.whatsapp': 'WhatsApp', 'nav.s.more': 'More',
     },
     ar: {
@@ -189,6 +190,7 @@ const OpsCore = (() => {
       'cloud.rejected': 'رفض الخادم {n} تغيير/تغييرات', 'cloud.reauth': 'انتهت جلسة السحابة — سجّل الدخول مرة أخرى', 'cloud.empMissing': 'الموظف {id} غير موجود في بيانات الشركة',
       'cloud.notice': 'الصلاحيات يفرضها الخادم: كل مستخدم يدخل بحسابه الخاص.', 'cloud.as': 'مسجّل الدخول باسم {email}', 'cloud.remove': 'إزالة الصلاحية', 'cloud.refused': 'رفضه الخادم',
       'cloud.mode': 'وضع السحابة', 'cloud.loading': 'جارٍ الاتصال…',
+      'set.codesTitle': 'الرموز والاختصارات', 'set.codesHelp': 'كل شركة تختار رموزها. البيانات تُحفظ بمفاتيح ثابتة، لذلك تغيير الرمز لا يغيّر السجلات السابقة — فقط طريقة عرضها وتصديرها.', 'set.key': 'المفتاح', 'set.symbol': 'الرمز', 'set.combos': 'التركيبات (الحالة + البدلات ← رمز يوم واحد)', 'set.addCombo': 'إضافة تركيبة', 'set.aliases': 'أسماء بديلة للاستيراد (تهجئة أخرى ← رمزك)، سطر لكل واحدة: البديل = الرمز', 'ci.code': 'رمز اليوم',
       'empty.none': 'لا توجد بيانات بعد.', 'grp.Rig': 'الحفارات', 'grp.Dammam': 'الدمام', 'nav.s.dashboard': 'المؤشرات', 'nav.s.wbs': 'المهام', 'nav.s.timesheet': 'الدوام', 'nav.s.whatsapp': 'واتساب', 'nav.s.more': 'المزيد',
     },
   };
@@ -202,16 +204,32 @@ const OpsCore = (() => {
   // ---------------------------------------------------------------- model / defaults
   const DEFAULT_COLORS = { primary: '#334155', accent: '#F59E0B' };
   const ATTENDANCE = [
-    { code: 'P', worked: true, paid: true, pob: true, trackCountry: false, family: 'worked' },
-    { code: 'AL', worked: false, paid: true, pob: false, trackCountry: true, family: 'leave' },
-    { code: 'SL', worked: false, paid: true, pob: false, trackCountry: false, family: 'leave' },
-    { code: 'OFF', worked: false, paid: true, pob: false, trackCountry: false, family: 'off' },
-    { code: 'AB', worked: false, paid: false, pob: false, trackCountry: false, family: 'unpaid' },
-    { code: 'UL', worked: false, paid: false, pob: false, trackCountry: true, family: 'unpaid-leave' },
+    { code: 'P', symbol: 'P', worked: true, paid: true, pob: true, trackCountry: false, family: 'worked' },
+    { code: 'AL', symbol: 'AL', worked: false, paid: true, pob: false, trackCountry: true, family: 'leave' },
+    { code: 'SL', symbol: 'SL', worked: false, paid: true, pob: false, trackCountry: false, family: 'leave' },
+    { code: 'OFF', symbol: 'OFF', worked: false, paid: true, pob: false, trackCountry: false, family: 'off' },
+    { code: 'AB', symbol: 'AB', worked: false, paid: false, pob: false, trackCountry: false, family: 'unpaid' },
+    { code: 'UL', symbol: 'UL', worked: false, paid: false, pob: false, trackCountry: true, family: 'unpaid-leave' },
   ];
   const SIZES = ['2 3/8"', '2 7/8"', '3 1/2"', '4"', '4 1/2"', '5"', '5 1/2"', '6 5/8"', '7"', '7 5/8"', '8 5/8"', '9 5/8"', '10 3/4"', '11 3/4"', '13 3/8"', '16"', '18 5/8"', '20"', '24"', '26"', '30"'];
   const JOB_STATUSES = ['Planned', 'Mobilizing', 'In Progress', 'Standby', 'Completed', 'Cancelled'];
 
+  // ---- Per-company code scheme. Data stores stable keys (status c: 'P'…, allowances b: ['BONUS','FOOD']);
+  // every company chooses its own SYMBOLS for statuses, allowances and combinations (e.g. P+BONUS+FOOD → 'JBFS' or 'BF').
+  function defaultScheme() {
+    return {
+      bonusCodes: [
+        { code: 'BONUS', symbol: '30', name: { en: 'Rig bonus (30)', ar: 'بدل الحفار (30)' }, requires: ['P'], roles: [], siteKinds: ['Rig'], rate: 0, currency: 'SAR', maxPerPeriod: null },
+        { code: 'FOOD', symbol: 'FA', name: { en: 'Food allowance', ar: 'بدل الطعام' }, requires: ['P'], roles: [], siteKinds: [], rate: 0, currency: 'SAR', maxPerPeriod: null },
+      ],
+      combos: [
+        { status: 'P', allowances: ['BONUS', 'FOOD'], symbol: 'JBFS' },
+        { status: 'P', allowances: ['BONUS'], symbol: '30' },
+        { status: 'P', allowances: ['FOOD'], symbol: 'FA' },
+      ],
+      aliases: { JPFS: 'JBFS', A: 'AB', V: 'AL' },
+    };
+  }
   function defaultCompany(over = {}) {
     const id = over.id || uid('co');
     return {
@@ -238,11 +256,7 @@ const OpsCore = (() => {
         roles: ['Office', 'Workshop', 'Field'],
         employmentTypes: ['Direct', 'Consultant'],
         attendanceCodes: clone(ATTENDANCE),
-        bonusCodes: [
-          { code: 'JPFS', name: { en: 'Job performance field service', ar: 'بدل أداء خدمة ميدانية' }, requires: ['P'], roles: ['Field'], siteKinds: [], rate: 0, currency: 'SAR', maxPerPeriod: null },
-          { code: '30', name: { en: '30 allowance', ar: 'بدل 30' }, requires: ['P'], roles: [], siteKinds: [], rate: 0, currency: 'SAR', maxPerPeriod: null },
-          { code: 'FA', name: { en: 'Field allowance', ar: 'بدل ميداني' }, requires: ['P'], roles: [], siteKinds: ['Rig'], rate: 0, currency: 'SAR', maxPerPeriod: null },
-        ],
+        ...defaultScheme(),
         sizes: [...SIZES],
         periods: { byType: { Direct: 'monthly', Consultant: 'semi-monthly-16-15' }, default: 'semi-monthly-16-15', weekStart: 0 },
       },
@@ -265,6 +279,55 @@ const OpsCore = (() => {
   }
 
   const codeDef = (co, c) => co.lists.attendanceCodes.find((x) => x.code === c);
+  const statusSym = (co, c) => codeDef(co, c)?.symbol || c;
+  const allowDef = (co, k) => co.lists.bonusCodes.find((x) => x.code === k);
+  const allowSym = (co, k) => allowDef(co, k)?.symbol || k;
+  const sameSet = (a, b) => a.length === b.length && [...a].sort().every((x, i) => x === [...b].sort()[i]);
+  /** Single company code for a day, e.g. {c:'P', b:['BONUS','FOOD']} → 'JBFS' (per the company's scheme). */
+  function companyCode(co, e) {
+    if (!e || !e.c) return '';
+    const b = e.b || [];
+    const combo = (co.lists.combos || []).find((x) => x.status === e.c && sameSet(x.allowances, b));
+    if (combo) return combo.symbol;
+    return [statusSym(co, e.c), ...b.map((k) => allowSym(co, k))].join('+');
+  }
+  /** Parse one company symbol (or alias / key) → {c, b} or null. Case-insensitive. */
+  function parseCompanyCode(co, raw) {
+    let s = String(raw ?? '').trim().toUpperCase();
+    if (!s) return null;
+    const aliases = Object.fromEntries(Object.entries(co.lists.aliases || {}).map(([k, v]) => [k.toUpperCase(), String(v).toUpperCase()]));
+    if (aliases[s]) s = aliases[s];
+    const combo = (co.lists.combos || []).find((x) => String(x.symbol).toUpperCase() === s);
+    if (combo) return { c: combo.status, b: [...combo.allowances] };
+    const st = co.lists.attendanceCodes.find((x) => String(x.symbol || x.code).toUpperCase() === s) || co.lists.attendanceCodes.find((x) => x.code.toUpperCase() === s);
+    return st ? { c: st.code, b: [] } : null;
+  }
+  /** Map an allowance token (symbol, key, alias or legacy OPS code) → allowance keys. */
+  function parseAllowance(co, raw) {
+    const s = String(raw ?? '').trim().toUpperCase();
+    if (!s) return [];
+    const def = co.lists.bonusCodes.find((x) => String(x.symbol).toUpperCase() === s || x.code.toUpperCase() === s);
+    if (def) return [def.code];
+    const viaCombo = parseCompanyCode(co, s);
+    if (viaCombo && viaCombo.b.length) return viaCombo.b;
+    return LEGACY_ALLOW[s] ? [...LEGACY_ALLOW[s]] : null;
+  }
+  const LEGACY_ALLOW = { JPFS: ['BONUS', 'FOOD'], JBFS: ['BONUS', 'FOOD'], 30: ['BONUS'], FA: ['FOOD'] };
+  const ALLOW_ORDER = ['BONUS', 'FOOD'];
+  const normAllow = (b) => [...new Set((b || []).flatMap((k) => LEGACY_ALLOW[String(k).toUpperCase()] || [k]))]
+    .sort((x, y) => (ALLOW_ORDER.indexOf(x) + 1 || 99) - (ALLOW_ORDER.indexOf(y) + 1 || 99));
+  /** Problems in a company's scheme (duplicate symbols, unknown references). */
+  function checkScheme(co) {
+    const out = [], seen = new Map();
+    const add = (sym, where) => { const k = String(sym || '').trim().toUpperCase(); if (!k) out.push(`empty symbol (${where})`); else if (seen.has(k)) out.push(`duplicate symbol ${sym} (${seen.get(k)} / ${where})`); else seen.set(k, where); };
+    co.lists.attendanceCodes.forEach((c) => add(c.symbol || c.code, `status ${c.code}`));
+    (co.lists.combos || []).forEach((x, i) => {
+      add(x.symbol, `combination ${i + 1}`);
+      if (!codeDef(co, x.status)) out.push(`combination ${i + 1}: unknown status ${x.status}`);
+      x.allowances.forEach((k) => { if (!allowDef(co, k)) out.push(`combination ${i + 1}: unknown allowance ${k}`); });
+    });
+    return out;
+  }
   const siteOf = (co, id) => co.lists.sites.find((s) => s.id === id || s.code === id);
   const empById = (data, id) => data.employees.find((e) => e.id === id);
 
@@ -328,6 +391,7 @@ const OpsCore = (() => {
       days: Object.fromEntries(codes.map((c) => [c.code, 0])),
       worked: 0, paid: 0, unpaid: 0, recorded: 0, blank: 0,
       country: {}, bonus: Object.fromEntries(co.lists.bonusCodes.map((b) => [b.code, 0])), bonusAmount: {}, bonusInvalid: [], attendanceRate: null,
+      symbols: {}, // counts by company code (e.g. JBFS / 30 / FA / P / AL…) — the FTS summary columns
     };
     for (const c of codes) if (c.trackCountry) out.country[c.code] = { IN: 0, OUT: 0 };
     const row = data.ts[empId] || {};
@@ -340,10 +404,13 @@ const OpsCore = (() => {
       if (def.worked) out.worked++;
       if (def.paid) out.paid++; else out.unpaid++;
       if (def.trackCountry) out.country[def.code][entryCountry(co, e)]++;
+      const ok = [];
       for (const b of e.b || []) {
         const el = bonusEligible(co, emp, e, b);
-        if (el.ok) out.bonus[b]++; else out.bonusInvalid.push({ date: d, code: b, reason: el.reason });
+        if (el.ok) { out.bonus[b] = (out.bonus[b] || 0) + 1; ok.push(b); } else out.bonusInvalid.push({ date: d, code: b, reason: el.reason });
       }
+      const sym = companyCode(co, { c: e.c, b: ok });
+      out.symbols[sym] = (out.symbols[sym] || 0) + 1;
     }
     for (const b of co.lists.bonusCodes) {
       const n = b.maxPerPeriod ? Math.min(out.bonus[b.code], b.maxPerPeriod) : out.bonus[b.code];
@@ -512,7 +579,7 @@ const OpsCore = (() => {
         if (isLocked(data, p.date)) return { ok: false, error: 'locked' };
         const row = (data.ts[p.emp] ??= {});
         if (!p.entry) delete row[p.date];
-        else row[p.date] = { ...p.entry, b: [...(p.entry.b || [])], at, by: action.by };
+        else row[p.date] = { ...p.entry, b: normAllow(p.entry.b), at, by: action.by };
         return { ok: true };
       }
       case 'ts/bulk': {
@@ -520,7 +587,7 @@ const OpsCore = (() => {
         for (const it of p.items) {
           if (isLocked(data, it.date)) continue;
           const row = (data.ts[it.emp] ??= {});
-          if (!it.entry) delete row[it.date]; else row[it.date] = { ...it.entry, b: [...(it.entry.b || [])], at, by: action.by };
+          if (!it.entry) delete row[it.date]; else row[it.date] = { ...it.entry, b: normAllow(it.entry.b), at, by: action.by };
           n++;
         }
         return { ok: true, n };
@@ -552,7 +619,7 @@ const OpsCore = (() => {
         let n = (p.employees || []).length;
         for (const it of p.entries || []) {
           if (isLocked(data, it.date)) continue;
-          (data.ts[it.emp] ??= {})[it.date] = { ...it.entry, at, by: action.by }; n++;
+          (data.ts[it.emp] ??= {})[it.date] = { ...it.entry, b: normAllow(it.entry.b), at, by: action.by }; n++;
         }
         return { ok: true, n };
       }
@@ -580,9 +647,33 @@ const OpsCore = (() => {
     storage.setItem(KEY_GLOBAL, JSON.stringify({ schema: st.schema, activeId: st.activeId, companies: st.companies, prefs: st.prefs }));
     for (const id of onlyCo ? [onlyCo] : Object.keys(st.data)) storage.setItem(keyCo(id), JSON.stringify(st.data[id]));
   }
+  function migrateCompany(co) {
+    const L0 = co.lists;
+    const old = L0.bonusCodes || [];
+    if (!old.some((b) => b.code === 'BONUS' || b.code === 'FOOD')) {
+      const sch = defaultScheme();
+      const rate = (code) => old.find((b) => b.code === code);
+      for (const [key, from] of [['BONUS', '30'], ['FOOD', 'FA']]) {
+        const o = rate(from), d = sch.bonusCodes.find((b) => b.code === key);
+        if (o) Object.assign(d, { rate: o.rate ?? 0, currency: o.currency || d.currency, maxPerPeriod: o.maxPerPeriod ?? null });
+      }
+      L0.bonusCodes = sch.bonusCodes;
+    }
+    L0.bonusCodes.forEach((b) => { b.symbol ??= b.code; });
+    if (!Array.isArray(L0.combos)) L0.combos = defaultScheme().combos;
+    if (!L0.aliases || typeof L0.aliases !== 'object') L0.aliases = defaultScheme().aliases;
+    L0.attendanceCodes.forEach((c) => { c.symbol ??= c.code; });
+    return co;
+  }
   function migrate(st) {
     if (!st.schema) st.schema = 1;
-    // future: if (st.schema === 1) { …; st.schema = 2; }
+    if (st.schema < 2) {
+      // v1 → v2: allowances become BONUS / FOOD with per-company symbols; legacy JPFS = bonus + food.
+      for (const co of Object.values(st.companies || {})) migrateCompany(co);
+      for (const d of Object.values(st.data || {})) for (const row of Object.values(d.ts || {})) for (const e of Object.values(row)) if (e && e.b) e.b = normAllow(e.b);
+      st.schema = 2;
+    }
+    for (const co of Object.values(st.companies || {})) migrateCompany(co); // fills new fields on partially-shaped profiles
     return st;
   }
 
@@ -797,18 +888,36 @@ const OpsCore = (() => {
   }
 
   // ---------------------------------------------------------------- IO: tables (export) & import
-  function encodeCell(e) {
+  // Cell token = company code [@IN|@OUT], e.g. 'JBFS', 'AL@OUT'. Without a company: raw keys (legacy).
+  function encodeCell(e, co) {
     if (!e || !e.c) return '';
-    return `${e.c}${e.cty ? `@${e.cty}` : ''}${(e.b || []).map((b) => `+${b}`).join('')}`;
+    if (!co) return `${e.c}${e.cty ? `@${e.cty}` : ''}${(e.b || []).map((b) => `+${b}`).join('')}`;
+    return `${companyCode(co, e)}${e.cty ? `@${e.cty}` : ''}`;
   }
-  function decodeCell(s) {
+  function decodeCell(s, co) {
     const str = String(s ?? '').trim();
     if (!str) return null;
-    const [head, ...bonus] = str.split('+').map((x) => x.trim()).filter(Boolean);
-    const [c, cty] = head.split('@');
-    const out = { c: c.toUpperCase() };
-    if (cty) out.cty = cty.toUpperCase();
-    out.b = bonus.map((b) => b.toUpperCase());
+    let [head, rest = ''] = str.split('@');
+    let cty = '', extra = [];
+    if (rest) { const [c2, ...more] = rest.split('+'); cty = c2.trim().toUpperCase(); extra = more; }
+    const [first, ...more] = head.split('+').map((x) => x.trim()).filter(Boolean);
+    const tokens = [...more, ...extra].map((x) => x.trim()).filter(Boolean);
+    if (!co) {
+      const out = { c: first.toUpperCase() };
+      if (cty) out.cty = cty;
+      out.b = tokens.map((b) => b.toUpperCase());
+      return out;
+    }
+    const base = parseCompanyCode(co, first) || { c: first.toUpperCase(), b: [], unknown: true };
+    let b = [...base.b];
+    for (const tk of tokens) { const k = parseAllowance(co, tk); if (k === null) return { c: base.c, b, badAllowance: tk }; b.push(...k); }
+    b = [...new Set(b)];
+    const order = co.lists.bonusCodes.map((x) => x.code);
+    b.sort((x, y) => order.indexOf(x) - order.indexOf(y));
+    const out = { c: base.c };
+    if (cty) out.cty = cty;
+    out.b = b;
+    if (base.unknown) out.unknown = true;
     return out;
   }
   const HEADER_ALIASES = {
@@ -876,9 +985,10 @@ const OpsCore = (() => {
     const validCodes = new Set(co.lists.attendanceCodes.map((c) => c.code));
     const validBonus = new Set(co.lists.bonusCodes.map((b) => b.code));
     const check = (cell, rowNo, date) => {
-      const e = decodeCell(cell);
+      const e = decodeCell(cell, co);
       if (!e) return null;
-      if (!validCodes.has(e.c)) { pv.errors.push({ row: rowNo, date, reason: `unknown code ${e.c}` }); return null; }
+      if (e.unknown || !validCodes.has(e.c)) { pv.errors.push({ row: rowNo, date, reason: `unknown code ${String(cell).trim()}` }); return null; }
+      if (e.badAllowance) { pv.errors.push({ row: rowNo, date, reason: `unknown allowance ${e.badAllowance}` }); return null; }
       if (e.cty && !['IN', 'OUT'].includes(e.cty)) { pv.errors.push({ row: rowNo, date, reason: `bad country ${e.cty}` }); return null; }
       const bad = e.b.find((b) => !validBonus.has(b));
       if (bad) { pv.errors.push({ row: rowNo, date, reason: `unknown allowance ${bad}` }); return null; }
@@ -921,26 +1031,35 @@ const OpsCore = (() => {
     return [H, ...data.employees.map((e) => [e.empNo, e.name.en, e.name.ar, e.role, e.type, siteOf(co, e.site)?.code || '', e.client || '', e.mobile || '', e.nationality || '', e.active === false ? 'No' : 'Yes'])];
   }
   function timesheetMatrix(co, data, days, lang = 'en', emps = data.employees) {
-    return [[lang === 'ar' ? 'رقم الموظف' : 'Employee ID', lang === 'ar' ? 'الاسم' : 'Name', ...days], ...emps.map((e) => [e.empNo, empName(e, lang), ...days.map((d) => encodeCell(data.ts[e.id]?.[d]))])];
+    return [[lang === 'ar' ? 'رقم الموظف' : 'Employee ID', lang === 'ar' ? 'الاسم' : 'Name', ...days], ...emps.map((e) => [e.empNo, empName(e, lang), ...days.map((d) => encodeCell(data.ts[e.id]?.[d], co))])];
   }
   function timesheetLong(co, data, days, lang = 'en', emps = data.employees) {
     const H = lang === 'ar' ? ['رقم الموظف', 'الاسم', 'التاريخ', 'الرمز', 'الدولة', 'البدلات', 'الموقع'] : ['Employee ID', 'Name', 'Date', 'Code', 'Country', 'Allowances', 'Site'];
     const rows = [H];
     for (const e of emps) for (const d of days) {
       const en = data.ts[e.id]?.[d];
-      if (en) rows.push([e.empNo, empName(e, lang), d, en.c, codeDef(co, en.c)?.trackCountry ? entryCountry(co, en) : '', (en.b || []).join('+'), siteOf(co, en.site)?.code || '']);
+      if (en) rows.push([e.empNo, empName(e, lang), d, companyCode(co, en), codeDef(co, en.c)?.trackCountry ? entryCountry(co, en) : '', '', siteOf(co, en.site)?.code || '']);
     }
     return rows;
   }
+  /** Company-code columns in a stable order: each status symbol followed by its combinations (P, JBFS, 30, FA, AL, …). */
+  function symbolColumns(co) {
+    const out = [];
+    for (const c of co.lists.attendanceCodes) {
+      out.push(c.symbol || c.code);
+      for (const x of co.lists.combos || []) if (x.status === c.code && !out.includes(x.symbol)) out.push(x.symbol);
+    }
+    return out;
+  }
   function summaryTable(co, data, days, lang = 'en', emps = data.employees) {
-    const codes = co.lists.attendanceCodes.map((c) => c.code);
-    const bonus = co.lists.bonusCodes.map((b) => b.code);
-    const H = [lang === 'ar' ? 'رقم الموظف' : 'Employee ID', lang === 'ar' ? 'الاسم' : 'Name', lang === 'ar' ? 'النوع' : 'Type', ...codes, 'AL IN', 'AL OUT', 'UL IN', 'UL OUT',
-      t(lang, 'ts.worked'), t(lang, 'ts.paid'), t(lang, 'ts.unpaid'), t(lang, 'ts.blank'), ...bonus, t(lang, 'ts.rate')];
+    const codes = symbolColumns(co);
+    const bonus = co.lists.bonusCodes;
+    const H = [lang === 'ar' ? 'رقم الموظف' : 'Employee ID', lang === 'ar' ? 'الاسم' : 'Name', lang === 'ar' ? 'النوع' : 'Type', ...codes, `${statusSym(co, 'AL')} IN`, `${statusSym(co, 'AL')} OUT`, `${statusSym(co, 'UL')} IN`, `${statusSym(co, 'UL')} OUT`,
+      t(lang, 'ts.worked'), t(lang, 'ts.paid'), t(lang, 'ts.unpaid'), t(lang, 'ts.blank'), ...bonus.map((b) => `${b.symbol} (${L(b.name, lang)})`), t(lang, 'ts.rate')];
     const rows = emps.map((e) => {
       const tt = totals(co, data, e.id, days);
-      return [e.empNo, empName(e, lang), e.type, ...codes.map((c) => tt.days[c]), tt.country.AL?.IN ?? 0, tt.country.AL?.OUT ?? 0, tt.country.UL?.IN ?? 0, tt.country.UL?.OUT ?? 0,
-        tt.worked, tt.paid, tt.unpaid, tt.blank, ...bonus.map((b) => tt.bonus[b]), tt.attendanceRate === null ? '' : Math.round(tt.attendanceRate * 1000) / 10];
+      return [e.empNo, empName(e, lang), e.type, ...codes.map((c) => tt.symbols[c] || 0), tt.country.AL?.IN ?? 0, tt.country.AL?.OUT ?? 0, tt.country.UL?.IN ?? 0, tt.country.UL?.OUT ?? 0,
+        tt.worked, tt.paid, tt.unpaid, tt.blank, ...bonus.map((b) => tt.bonus[b.code] || 0), tt.attendanceRate === null ? '' : Math.round(tt.attendanceRate * 1000) / 10];
     });
     return [H, ...rows];
   }
@@ -1036,9 +1155,9 @@ const OpsCore = (() => {
       const p = periodForEmployee(co, emp, date);
       const tt = totals(co, data, emp.id, p.days);
       const lines = techHead(co, data, emp, job, lang, 'wa.h.status', date);
-      lines.push(`✅ ${t(lang, 'wa.l.status')}: ${e ? codeLabel(co, lang, e.c) : '—'}${def?.trackCountry ? ` · ${t(lang, `cty.${entryCountry(co, e)}`)}` : ''}`);
-      if (e?.b?.length) lines.push(`💰 ${t(lang, 'wa.l.bonus')}: ${e.b.map(iso2).join(' + ')}`);
-      lines.push(`📊 ${t(lang, 'wa.l.period')} ${iso2(p.from)} → ${iso2(p.to)}: ${co.lists.attendanceCodes.map((c) => `${c.code} ${tt.days[c.code]}`).join(' · ')}`);
+      lines.push(`✅ ${t(lang, 'wa.l.status')}: ${e ? `${iso2(companyCode(co, e))} (${t(lang, `code.${e.c}`)})` : '—'}${def?.trackCountry ? ` · ${t(lang, `cty.${entryCountry(co, e)}`)}` : ''}`);
+      if (e?.b?.length) lines.push(`💰 ${t(lang, 'wa.l.bonus')}: ${e.b.map((k) => `${iso2(allowSym(co, k))} ${L(allowDef(co, k)?.name, lang)}`).join(' + ')}`);
+      lines.push(`📊 ${t(lang, 'wa.l.period')} ${iso2(p.from)} → ${iso2(p.to)}: ${symbolColumns(co).filter((x) => tt.symbols[x]).map((x) => `${iso2(x)} ${tt.symbols[x]}`).join(' · ') || '—'}`);
       if (e?.note) lines.push(`📝 ${e.note}`);
       return lines.join('\n');
     },
@@ -1151,11 +1270,11 @@ const OpsCore = (() => {
         let entry;
         const r = rotation(i, d);
         if (e.role === 'Field') {
-          if (r < 21) entry = { c: 'P', site: e.site, b: ['JPFS', 'FA', ...(rand() < 0.15 ? ['30'] : [])] };
+          if (r < 21) { const x = rand(); entry = { c: 'P', site: e.site, b: x < 0.6 ? ['BONUS', 'FOOD'] : x < 0.8 ? ['BONUS'] : ['FOOD'] }; }
           else entry = { c: 'OFF' };
         } else {
           const w = D.dow(d);
-          entry = w === 5 || w === 6 ? { c: 'OFF' } : { c: 'P', site: e.site, b: rand() < 0.1 ? ['30'] : [] };
+          entry = w === 5 || w === 6 ? { c: 'OFF' } : { c: 'P', site: e.site, b: rand() < 0.3 ? ['FOOD'] : [] };
         }
         row[d] = { ...entry, at: `${d}T18:00:00.000Z`, by: 'seed' };
       }
@@ -1170,7 +1289,7 @@ const OpsCore = (() => {
     // today: some crew already checked in so POB today > 0
     for (const no of ['E1001', 'E1002', 'E1004', 'E1005', 'E1010', 'E1013']) {
       const e = data.employees.find((x) => x.empNo === no);
-      data.ts[e.id][today] = { c: 'P', site: e.site, b: e.role === 'Field' ? ['JPFS', 'FA'] : [], at: `${today}T05:30:00.000Z`, by: 'seed' };
+      data.ts[e.id][today] = { c: 'P', site: e.site, b: e.role === 'Field' ? ['BONUS', 'FOOD'] : [], at: `${today}T05:30:00.000Z`, by: 'seed' };
     }
     data.locks = [{ from: prev.from, to: prev.to, by: 'Admin', at: `${D.add(prev.to, 2)}T08:00:00.000Z` }];
     data.settings.wa = { mgmt: '+966500000000', crew: { [`job_NESR-C01-RIG101-001`]: '+966500000001', [`job_SAPESCO-C02-RIG205-001`]: 'https://chat.whatsapp.com/DemoGroupLink' } };
@@ -1183,6 +1302,7 @@ const OpsCore = (() => {
     SCHEMA, D, I18N, t, L, clone, uid, JOB_STATUSES, SIZES, DEFAULT_COLORS,
     defaultCompany, emptyData, emptyDataWith, initialState, siteOf, empById, codeDef,
     period, shiftPeriod, periodForEmployee, totals, bonusEligible, entryCountry, pob, pobRange,
+    defaultScheme, companyCode, parseCompanyCode, parseAllowance, checkScheme, symbolColumns, statusSym, allowSym, migrate, normAllow,
     wbsCode, nextWbs, kpis, conflicts, activeJobFor, authorize, isLocked, reduce, createStore, readState, createSync,
     csv, parseCsv, xls, parseXls, tableFromSheet, encodeCell, decodeCell, importEmployees, importTimesheet,
     employeesTable, timesheetMatrix, timesheetLong, summaryTable, jobsTable, snapshot, importSnapshot,

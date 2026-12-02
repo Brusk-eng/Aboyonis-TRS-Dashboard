@@ -181,8 +181,9 @@ describe('Roles & shared state (R1, S1, S2)', () => {
     assert.ok(pobBefore);
     await go(page, '#/t/checkin');
     await page.click('[data-code=P]');
-    await page.click('[data-bonus=JPFS]');
-    await page.click('[data-bonus=FA]');
+    await page.click('[data-bonus=BONUS]');
+    await page.click('[data-bonus=FOOD]');
+    assert.equal((await page.textContent('[data-testid=code-preview]')).trim(), 'JBFS');
     await page.click('[data-action=checkin-save]');
     await page.waitForSelector('.toast');
     await page.click('[data-action=logout]');
@@ -190,7 +191,7 @@ describe('Roles & shared state (R1, S1, S2)', () => {
     await go(page, '#/m/timesheet');
     const d = await today(page);
     const cell = await page.textContent(`td[data-emp="emp_E1003"][data-date="${d}"]`);
-    assert.match(cell, /P/);
+    assert.equal(cell.trim(), 'JBFS', 'P + bonus + food shows as the company code');
     await ctx.close();
   });
 
@@ -271,6 +272,32 @@ describe('Timesheet grid, summary & import (M7, X1, X3)', () => {
   });
 });
 
+describe('Per-company code symbols (UI)', () => {
+  test('renaming the bonus/food symbols in Settings changes the matrix, legend and CSV export', async () => {
+    const { ctx, page, errors } = await open();
+    await loginMgmt(page);
+    await go(page, '#/m/settings');
+    await page.fill('[data-bonusf="0:symbol"]', 'B');
+    await page.fill('[data-bonusf="1:symbol"]', 'F');
+    await page.fill('[data-combof="0:symbol"]', 'BF');
+    await page.fill('[data-combof="1:symbol"]', 'B');
+    await page.fill('[data-combof="2:symbol"]', 'F');
+    await page.click('[data-action=save-company]');
+    await page.waitForTimeout(200);
+    await go(page, '#/m/timesheet');
+    const d = await today(page);
+    const cell = (await page.textContent(`td[data-emp="emp_E1001"][data-date="${d}"]`)).trim();
+    assert.equal(cell, 'BF', 'P + bonus + food shows the company symbol');
+    assert.match(await page.textContent('.legend'), /BF/);
+    await go(page, '#/m/io');
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('[data-export="timesheet:csv"]')]);
+    const csv = readFileSync(await dl.path(), 'utf8');
+    assert.ok(csv.includes(',BF') && !csv.includes('JBFS'));
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+});
+
 describe('Two-way WhatsApp hub', () => {
   test('management → crew dispatch opens wa.me with the job brief', async () => {
     const { ctx, page } = await open();
@@ -297,7 +324,7 @@ describe('Two-way WhatsApp hub', () => {
     await go(page, '#/t/report');
     await page.selectOption('#wa-template', 'status');
     const text = await page.inputValue('#wa-text');
-    for (const s of ['E1001', 'NESR-C01-RIG101-001', 'JPFS']) assert.ok(text.includes(s), s);
+    for (const s of ['E1001', 'NESR-C01-RIG101-001', 'JBFS']) assert.ok(text.includes(s), s);
     await page.click('[data-action=wa-send]');
     const opened = await page.evaluate(() => window.__opened);
     assert.match(opened[0], /^https:\/\/wa\.me\/966500000000\?text=/);

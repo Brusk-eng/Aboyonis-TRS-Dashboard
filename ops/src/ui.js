@@ -325,8 +325,10 @@
   }
   const pageHead = (title, sub, tools = '') => `<div class="page-head"><div><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div>${tools ? `<div class="toolbar no-print">${tools}</div>` : ''}</div>`;
   const opt = (v, label, cur) => `<option value="${esc(v)}" ${String(v) === String(cur ?? '') ? 'selected' : ''}>${esc(label)}</option>`;
-  const chip = (e) => (e ? `<span class="chip code-${esc(e.c)}">${esc(e.c)}${e.cty ? `<span class="cty">${e.cty === 'OUT' ? '✈' : '🏠'}</span>` : ''}</span>` : '');
-  const dots = (e) => (e?.b?.length ? `<span class="dots">${e.b.map((b) => `<i>${esc(b === 'JPFS' ? 'J' : b === 'FA' ? 'F' : b)}</i>`).join('')}</span>` : '');
+  const chip = (e) => (e ? `<span class="chip code-${esc(e.c)}${e.b?.length ? ' has-allow' : ''}">${esc(C.companyCode(co(), e))}${e.cty ? `<span class="cty">${e.cty === 'OUT' ? '✈' : '🏠'}</span>` : ''}</span>` : '');
+  const allowLabel = (b) => `${esc(b.symbol)} · ${esc(L(b.name))}`;
+  const codePreview = (e) => `<div class="code-preview" aria-live="polite">${T('ci.code')}: <b data-testid="code-preview">${e?.c ? esc(C.companyCode(co(), e)) : '—'}</b></div>`;
+  const dots = () => '';
   const kpi = (key, label, value, hint = '') => `<div class="kpi" data-kpi="${key}"><div class="kpi-label">${label}</div><div class="kpi-value">${value}</div>${hint ? `<div class="kpi-hint">${hint}</div>` : ''}</div>`;
   const bars = (rows, fmt = (x) => n1(x)) => {
     if (!rows.length) return `<div class="empty">${T('empty.none')}</div>`;
@@ -503,8 +505,10 @@
   }
   function legend() {
     const c = co();
+    const comboTxt = (x) => [codeT(x.status), ...x.allowances.map((k) => L(c.lists.bonusCodes.find((b) => b.code === k)?.name))].join(' + ');
     return `<div class="legend"><b>${T('ts.legend')}:</b>${c.lists.attendanceCodes.map((x) => `<span>${chip({ c: x.code })} ${esc(codeT(x.code))}</span>`).join('')}
-      <span>🏠 ${T('cty.IN')}</span><span>✈ ${T('cty.OUT')}</span>${c.lists.bonusCodes.map((b) => `<span><span class="bonus-tag">${esc(b.code)}</span> ${esc(L(b.name))}</span>`).join('')}
+      ${(c.lists.combos || []).map((x) => `<span>${chip({ c: x.status, b: x.allowances })} ${esc(comboTxt(x))}</span>`).join('')}
+      <span>🏠 ${T('cty.IN')}</span><span>✈ ${T('cty.OUT')}</span>
       <span class="muted no-print">· ${T('ts.select')} (P · L=AL · S=SL · O=OFF · B=AB · U=UL)</span></div>`;
   }
   function viewTimesheet() {
@@ -551,10 +555,11 @@
     const top = Math.min(ed.y, window.innerHeight - 440);
     root.innerHTML = `<div class="cell-editor" style="left:${left}px;top:${Math.max(12, top)}px" role="dialog" aria-label="${esc(empName(e))} ${esc(ed.date)}">
       <div class="row"><b class="grow">${esc(empName(e))} <span class="mono muted">${esc(e?.empNo)}</span></b><span class="mono small">${esc(ed.date)}</span></div>
-      <div class="code-grid">${c.lists.attendanceCodes.map((x) => `<button type="button" data-set-code="${x.code}" data-action="ed-code" aria-pressed="${dr.c === x.code}">${x.code}<br><small>${esc(codeT(x.code))}</small></button>`).join('')}</div>
+      <div class="code-grid">${c.lists.attendanceCodes.map((x) => `<button type="button" data-set-code="${x.code}" data-action="ed-code" aria-pressed="${dr.c === x.code}">${esc(x.symbol || x.code)}<br><small>${esc(codeT(x.code))}</small></button>`).join('')}</div>
       ${def?.trackCountry ? `<div class="seg" role="group" aria-label="${T('f.country')}">${['IN', 'OUT'].map((v) => `<button type="button" data-set-cty="${v}" data-action="ed-cty" aria-pressed="${(dr.cty || C.entryCountry(c, dr)) === v}">${v === 'IN' ? '🏠' : '✈'} ${T(`cty.${v}`)}</button>`).join('')}</div>` : ''}
       ${dr.c === 'P' ? `<label class="field"><span>${T('f.site')}</span><select id="ed-site">${c.lists.sites.map((s) => opt(s.id, L(s.name), dr.site || e?.site)).join('')}</select></label>` : ''}
-      <div class="bonus-grid">${c.lists.bonusCodes.map((b) => { const ok = dr.c && C.bonusEligible(c, e, { ...dr, site: dr.site || e?.site }, b.code).ok; return `<button type="button" data-set-bonus="${b.code}" data-action="ed-bonus" aria-pressed="${dr.b.includes(b.code)}" ${ok ? '' : 'disabled'}>${b.code}</button>`; }).join('')}</div>
+      <div class="bonus-grid">${c.lists.bonusCodes.map((b) => { const ok = dr.c && C.bonusEligible(c, e, { ...dr, site: dr.site || e?.site }, b.code).ok; return `<button type="button" data-set-bonus="${b.code}" data-action="ed-bonus" aria-pressed="${dr.b.includes(b.code)}" ${ok ? '' : 'disabled'}>${allowLabel(b)}</button>`; }).join('')}</div>
+      ${codePreview(dr)}
       <input id="ed-note" placeholder="${T('ui.notes')}" value="${esc(dr.note)}">
       <div class="row" style="justify-content:space-between"><button class="btn danger sm" data-action="cell-clear">${T('ts.clear')}</button><div class="row"><button class="btn sm" data-action="cell-cancel">${T('ui.cancel')}</button><button class="btn primary sm" data-action="cell-save">${T('ui.save')}</button></div></div>
     </div>`;
@@ -571,11 +576,13 @@
   // ---------------- summary
   function viewSummary() {
     const c = co(), d = data(), p = tsPeriod(), emps = tsEmployees();
-    const codes = c.lists.attendanceCodes.map((x) => x.code), bonus = c.lists.bonusCodes.map((x) => x.code);
+    const codes = C.symbolColumns(c), bonus = c.lists.bonusCodes.map((x) => `allow:${x.code}`);
     const cols = [...codes, 'AL_IN', 'AL_OUT', 'UL_IN', 'UL_OUT', 'worked', 'paid', 'unpaid', 'blank', ...bonus, 'rate'];
-    const head = { AL_IN: 'AL 🏠', AL_OUT: 'AL ✈', UL_IN: 'UL 🏠', UL_OUT: 'UL ✈', worked: T('ts.worked'), paid: T('ts.paid'), unpaid: T('ts.unpaid'), blank: T('ts.blank'), rate: T('ts.rate') };
+    const sAL = C.statusSym(c, 'AL'), sUL = C.statusSym(c, 'UL');
+    const head = { AL_IN: `${sAL} 🏠`, AL_OUT: `${sAL} ✈`, UL_IN: `${sUL} 🏠`, UL_OUT: `${sUL} ✈`, worked: T('ts.worked'), paid: T('ts.paid'), unpaid: T('ts.unpaid'), blank: T('ts.blank'), rate: T('ts.rate'),
+      ...Object.fromEntries(c.lists.bonusCodes.map((b) => [`allow:${b.code}`, `Σ ${b.symbol}`])) };
     const tot = Object.fromEntries(cols.map((k) => [k, 0]));
-    const val = (tt, k) => (codes.includes(k) ? tt.days[k] : k === 'AL_IN' ? tt.country.AL?.IN ?? 0 : k === 'AL_OUT' ? tt.country.AL?.OUT ?? 0 : k === 'UL_IN' ? tt.country.UL?.IN ?? 0 : k === 'UL_OUT' ? tt.country.UL?.OUT ?? 0
+    const val = (tt, k) => (codes.includes(k) ? tt.symbols[k] || 0 : k.startsWith('allow:') ? tt.bonus[k.slice(6)] || 0 : k === 'AL_IN' ? tt.country.AL?.IN ?? 0 : k === 'AL_OUT' ? tt.country.AL?.OUT ?? 0 : k === 'UL_IN' ? tt.country.UL?.IN ?? 0 : k === 'UL_OUT' ? tt.country.UL?.OUT ?? 0
       : bonus.includes(k) ? tt.bonus[k] : k === 'rate' ? null : tt[k]);
     let invalid = 0;
     const rows = emps.map((e) => {
@@ -815,13 +822,25 @@
         <h3>${T('set.periods')}</h3>
         <div class="grid4">${dr.lists.employmentTypes.map((tp) => `<label class="field"><span>${T('set.periodFor', { type: esc(tp) })}</span><select data-period="${esc(tp)}" ${dis}>${['semi-monthly-16-15', 'semi-monthly-1-15', 'monthly', 'weekly', 'daily'].map((x) => opt(x, T(`p.${x}`), dr.lists.periods.byType[tp] || dr.lists.periods.default)).join('')}</select></label>`).join('')}
           <label class="field"><span>${T('ui.period')} (default)</span><select data-period="__default" ${dis}>${['semi-monthly-16-15', 'semi-monthly-1-15', 'monthly', 'weekly', 'daily'].map((x) => opt(x, T(`p.${x}`), dr.lists.periods.default)).join('')}</select></label></div>
-        <h3>${T('set.codes')}</h3>
-        <div class="table-wrap"><table><thead><tr><th>${T('f.code')}</th><th>worked</th><th>paid</th><th>POB</th><th>🏠/✈</th></tr></thead><tbody>${dr.lists.attendanceCodes.map((x, i) => `<tr><td>${chip({ c: x.code })} ${esc(codeT(x.code))}</td>${['worked', 'paid', 'pob', 'trackCountry'].map((k) => `<td><input type="checkbox" data-codeflag="${i}:${k}" ${x[k] ? 'checked' : ''} ${dis}></td>`).join('')}</tr>`).join('')}</tbody></table></div>
-        <h3>${T('set.bonus')}</h3>
-        <div class="table-wrap"><table><thead><tr><th>${T('f.code')}</th><th>EN</th><th>AR</th><th>requires</th><th>${T('set.roles')}</th><th>site kinds</th><th>rate</th><th>max</th></tr></thead><tbody>${dr.lists.bonusCodes.map((b, i) => `<tr><td><span class="bonus-tag">${esc(b.code)}</span></td>
+        <h3>🔣 ${T('set.codesTitle')}</h3>
+        <p class="small muted">${T('set.codesHelp')}</p>
+        ${(() => { const w = C.checkScheme(dr); return w.length ? `<div class="lock-banner" data-testid="scheme-warnings">⚠ ${w.map(esc).join(' · ')}</div>` : ''; })()}
+        <div class="table-wrap"><table><thead><tr><th>${T('set.key')}</th><th>${T('set.symbol')}</th><th>${T('f.name')}</th><th>worked</th><th>paid</th><th>POB</th><th>🏠/✈</th></tr></thead><tbody>${dr.lists.attendanceCodes.map((x, i) => `<tr><td class="mono">${esc(x.code)}</td>
+          <td><input data-codesym="${i}" class="mono" style="max-width:90px" value="${esc(x.symbol || x.code)}" ${dis}></td><td>${esc(codeT(x.code))}</td>${['worked', 'paid', 'pob', 'trackCountry'].map((k) => `<td><input type="checkbox" data-codeflag="${i}:${k}" ${x[k] ? 'checked' : ''} ${dis}></td>`).join('')}</tr>`).join('')}</tbody></table></div>
+        <h3>💰 ${T('set.bonus')}</h3>
+        <div class="table-wrap"><table><thead><tr><th>${T('set.key')}</th><th>${T('set.symbol')}</th><th>EN</th><th>AR</th><th>requires</th><th>${T('set.roles')}</th><th>site kinds</th><th>rate</th><th>max</th></tr></thead><tbody>${dr.lists.bonusCodes.map((b, i) => `<tr><td class="mono">${esc(b.code)}</td>
+          <td><input data-bonusf="${i}:symbol" class="mono" style="max-width:90px" value="${esc(b.symbol)}" ${dis}></td>
           <td><input data-bonusf="${i}:name.en" value="${esc(b.name.en)}" ${dis}></td><td><input data-bonusf="${i}:name.ar" dir="rtl" value="${esc(b.name.ar)}" ${dis}></td>
           <td><input data-bonusf="${i}:requires" class="mono" value="${esc(b.requires.join(','))}" ${dis}></td><td><input data-bonusf="${i}:roles" value="${esc(b.roles.join(','))}" ${dis}></td><td><input data-bonusf="${i}:siteKinds" value="${esc(b.siteKinds.join(','))}" ${dis}></td>
           <td><input data-bonusf="${i}:rate" type="number" step="any" value="${esc(b.rate)}" ${dis}></td><td><input data-bonusf="${i}:maxPerPeriod" type="number" value="${esc(b.maxPerPeriod ?? '')}" ${dis}></td></tr>`).join('')}</tbody></table></div>
+        <h3>🧩 ${T('set.combos')}</h3>
+        <div class="table-wrap"><table><thead><tr><th>${T('f.code')}</th>${dr.lists.bonusCodes.map((b) => `<th>+ ${esc(b.symbol)}</th>`).join('')}<th>= ${T('set.symbol')}</th><th></th></tr></thead><tbody>${(dr.lists.combos || []).map((x, i) => `<tr>
+          <td><select data-combof="${i}:status" ${dis}>${dr.lists.attendanceCodes.map((cd) => opt(cd.code, `${cd.symbol || cd.code} · ${codeT(cd.code)}`, x.status)).join('')}</select></td>
+          ${dr.lists.bonusCodes.map((b) => `<td><input type="checkbox" data-combof="${i}:allow:${esc(b.code)}" ${x.allowances.includes(b.code) ? 'checked' : ''} ${dis}></td>`).join('')}
+          <td><input data-combof="${i}:symbol" class="mono" style="max-width:100px" value="${esc(x.symbol)}" ${dis}></td>
+          <td>${ro ? '' : `<button class="btn ghost sm" data-action="combo-del" data-i="${i}">✕</button>`}</td></tr>`).join('')}</tbody></table></div>
+        ${ro ? '' : `<div><button class="btn sm" data-action="combo-add">＋ ${T('set.addCombo')}</button></div>`}
+        <label class="field"><span>${T('set.aliases')}</span><textarea data-aliases class="mono" style="min-height:70px" ${dis}>${esc(Object.entries(dr.lists.aliases || {}).map(([k, v]) => `${k} = ${v}`).join('\n'))}</textarea></label>
       </section>
       ${isAdmin() ? `<section class="card stack"><h2>🔐 ${T('set.users')}</h2><div class="table-wrap"><table><tbody>${dr.users.map((u, i) => `<tr><td><input data-userf="${i}:name" value="${esc(u.name)}"></td><td><select data-userf="${i}:level">${['admin', 'supervisor', 'viewer'].map((l) => opt(l, l, u.level)).join('')}</select></td><td><input data-userf="${i}:pin" value="${esc(u.pin)}" inputmode="numeric" class="mono"></td><td><button class="btn ghost sm" data-action="user-del" data-i="${i}">✕</button></td></tr>`).join('')}</tbody></table></div>
         <div><button class="btn" data-action="user-add">＋ ${T('ui.add')}</button></div>
@@ -901,11 +920,12 @@
       <section class="card stack">
         <label class="field"><span>${T('f.date')}</span><select id="ci-date">${dates.map((x) => opt(x, `${fmtDate(x)}${x === today() ? ` · ${T('ui.today')}` : ''}`, ui.ci.date)).join('')}</select></label>
         ${locked ? `<div class="lock-banner">🔒 ${T('ci.locked')}</div>` : ''}
-        <div class="checkin-codes" role="group" aria-label="${T('f.code')}">${c.lists.attendanceCodes.map((x) => `<button type="button" data-action="ci-code" data-code="${x.code}" aria-pressed="${dr.c === x.code}"><b>${x.code}</b><small>${esc(codeT(x.code))}</small></button>`).join('')}</div>
+        <div class="checkin-codes" role="group" aria-label="${T('f.code')}">${c.lists.attendanceCodes.map((x) => `<button type="button" data-action="ci-code" data-code="${x.code}" aria-pressed="${dr.c === x.code}"><b>${esc(x.symbol || x.code)}</b><small>${esc(codeT(x.code))}</small></button>`).join('')}</div>
         <div class="field"><span>📍 ${T('ci.where')}</span>
           <div class="seg" role="group">${['IN', 'OUT'].map((v) => `<button type="button" data-action="ci-cty" data-cty="${v}" aria-pressed="${(dr.cty || C.entryCountry(c, dr)) === v}">${v === 'IN' ? '🏠' : '✈'} ${T(`cty.${v}`)}</button>`).join('')}</div>
           ${!def || def.pob ? `<select id="ci-site">${c.lists.sites.map((s) => opt(s.id, L(s.name), dr.site || e.site)).join('')}</select>` : ''}</div>
-        <div class="field"><span>💰 ${T('f.bonus')}</span><div class="bonus-grid tech-bonus">${c.lists.bonusCodes.map((b) => { const ok = dr.c && C.bonusEligible(c, e, { ...dr, site: dr.site || e.site }, b.code).ok; return `<button type="button" data-action="ci-bonus" data-bonus="${b.code}" aria-pressed="${dr.b.includes(b.code)}" ${ok ? '' : 'disabled'} title="${esc(L(b.name))}">${esc(b.code)}</button>`; }).join('')}</div></div>
+        <div class="field"><span>💰 ${T('f.bonus')}</span><div class="bonus-grid tech-bonus">${c.lists.bonusCodes.map((b) => { const ok = dr.c && C.bonusEligible(c, e, { ...dr, site: dr.site || e.site }, b.code).ok; return `<button type="button" data-action="ci-bonus" data-bonus="${b.code}" aria-pressed="${dr.b.includes(b.code)}" ${ok ? '' : 'disabled'} title="${esc(L(b.name))}">${allowLabel(b)}</button>`; }).join('')}</div></div>
+        ${codePreview(dr)}
         <label class="field"><span>${T('ui.notes')}</span><textarea id="ci-note" style="min-height:60px">${esc(dr.note)}</textarea></label>
         <button class="btn accent big-cta" data-action="checkin-save" ${dr.c && !locked ? '' : 'disabled'}>💾 ${T('ci.save')}</button>
         <a class="btn wa big-cta" href="#/t/report">💬 ${T('wa.t.status')}</a>
@@ -920,10 +940,10 @@
       <section class="card"><div class="cal">${Array.from({ length: 7 }, (_, i) => `<div class="h">${esc(dowShort(C.D.add(p.from, i - lead)))}</div>`).join('')}${'<div></div>'.repeat(lead)}
         ${p.days.map((x) => { const en = d.ts[e.id]?.[x]; return `<div class="d ${x === today() ? 'today' : ''}"><span class="muted">${x.slice(8)}</span>${chip(en)}${dots(en)}</div>`; }).join('')}</div></section>
       <section class="card"><h2>${T('ui.total')}</h2><div class="totals" style="margin-top:12px">
-        ${c.lists.attendanceCodes.map((x) => box(x.code, `${x.code} · ${esc(codeT(x.code))}`, tt.days[x.code])).join('')}
-        ${box('AL_IN', 'AL 🏠', tt.country.AL?.IN ?? 0)}${box('AL_OUT', 'AL ✈', tt.country.AL?.OUT ?? 0)}${box('UL_IN', 'UL 🏠', tt.country.UL?.IN ?? 0)}${box('UL_OUT', 'UL ✈', tt.country.UL?.OUT ?? 0)}
+        ${C.symbolColumns(c).map((x) => box(x, esc(x), tt.symbols[x] || 0)).join('')}
+        ${box('AL_IN', `${esc(C.statusSym(c, 'AL'))} 🏠`, tt.country.AL?.IN ?? 0)}${box('AL_OUT', `${esc(C.statusSym(c, 'AL'))} ✈`, tt.country.AL?.OUT ?? 0)}${box('UL_IN', `${esc(C.statusSym(c, 'UL'))} 🏠`, tt.country.UL?.IN ?? 0)}${box('UL_OUT', `${esc(C.statusSym(c, 'UL'))} ✈`, tt.country.UL?.OUT ?? 0)}
         ${box('worked', T('ts.worked'), tt.worked)}${box('paid', T('ts.paid'), tt.paid)}${box('unpaid', T('ts.unpaid'), tt.unpaid)}${box('blank', T('ts.blank'), tt.blank)}
-        ${c.lists.bonusCodes.map((b) => box(b.code, esc(b.code), tt.bonus[b.code])).join('')}${box('rate', T('ts.rate'), pct(tt.attendanceRate))}
+        ${c.lists.bonusCodes.map((b) => box(`allow:${b.code}`, `Σ ${esc(b.symbol)} · ${esc(L(b.name))}`, tt.bonus[b.code] || 0)).join('')}${box('rate', T('ts.rate'), pct(tt.attendanceRate))}
       </div></section>`;
   }
   const TECH_TEMPLATES = ['status', 'issue', 'request'];
@@ -1138,7 +1158,11 @@
     'reset-colors': () => { const dr = draft(); dr.colors = { ...C.DEFAULT_COLORS }; $('#co-primary').value = dr.colors.primary; $('#co-accent').value = dr.colors.accent; updateContrast(); },
     'user-add': () => { draft().users.push({ id: C.uid('u'), name: 'User', level: 'supervisor', pin: '0000' }); render(); },
     'user-del': (el) => { const dr = draft(); if (dr.users.filter((u) => u.level === 'admin').length <= 1 && dr.users[el.dataset.i].level === 'admin') return toast('⚠ admin', 'bad'); dr.users.splice(Number(el.dataset.i), 1); render(); },
+    'combo-add': () => { draft().lists.combos.push({ status: 'P', allowances: [], symbol: '' }); render(); },
+    'combo-del': (el) => { draft().lists.combos.splice(Number(el.dataset.i), 1); render(); },
     'save-company': () => {
+      const problems = C.checkScheme(draft());
+      if (problems.length) { render(); return toast(`⚠ ${problems.join(' · ')}`, 'bad'); }
       const dr = draft();
       if (!dr.name.en && !dr.name.ar) return toast(`⚠ ${T('set.nameEn')}`, 'bad');
       dr.colors = { primary: dr.colors.primary.toUpperCase(), accent: dr.colors.accent.toUpperCase() };
@@ -1194,8 +1218,15 @@
     if (el.dataset.d) { setPath(draft(), el.dataset.d, el.dataset.num !== undefined ? Number(v) : el.dataset.d === 'homeCountry' || el.dataset.d === 'currency' ? v.toUpperCase() : v); return; }
     if (el.dataset.list && !live) { const dr = draft(); dr.lists[el.dataset.list] = el.dataset.list === 'clients' ? parseClients(v, dr.lists.clients) : el.dataset.list === 'sites' ? parseSites(v, dr.lists.sites) : v.split('\n').map((s) => s.trim()).filter(Boolean); return; }
     if (el.dataset.period && !live) { const dr = draft(); if (el.dataset.period === '__default') dr.lists.periods.default = v; else dr.lists.periods.byType[el.dataset.period] = v; return; }
+    if (el.dataset.codesym !== undefined) { draft().lists.attendanceCodes[Number(el.dataset.codesym)].symbol = v.trim().toUpperCase(); return; }
+    if (el.dataset.combof) {
+      const [i, k, key] = el.dataset.combof.split(':'); const x = draft().lists.combos[Number(i)];
+      if (k === 'symbol') x.symbol = v.trim().toUpperCase(); else if (k === 'status') x.status = v; else if (k === 'allow') x.allowances = el.checked ? [...new Set([...x.allowances, key])] : x.allowances.filter((a) => a !== key);
+      return;
+    }
+    if (el.dataset.aliases !== undefined && !live) { draft().lists.aliases = Object.fromEntries(v.split('\n').map((l) => l.split('=').map((t) => t.trim().toUpperCase())).filter((p) => p[0] && p[1])); return; }
     if (el.dataset.codeflag) { const [i, k] = el.dataset.codeflag.split(':'); draft().lists.attendanceCodes[Number(i)][k] = el.checked; return; }
-    if (el.dataset.bonusf) { const [i, k] = el.dataset.bonusf.split(':'); const b = draft().lists.bonusCodes[Number(i)]; if (['requires', 'roles', 'siteKinds'].includes(k)) b[k] = v.split(',').map((s) => s.trim()).filter(Boolean); else if (k === 'rate') b.rate = Number(v) || 0; else if (k === 'maxPerPeriod') b.maxPerPeriod = v === '' ? null : Number(v); else setPath(b, k, v); return; }
+    if (el.dataset.bonusf) { const [i, k] = el.dataset.bonusf.split(':'); const b = draft().lists.bonusCodes[Number(i)]; if (['requires', 'roles', 'siteKinds'].includes(k)) b[k] = v.split(',').map((s) => s.trim()).filter(Boolean); else if (k === 'symbol') b.symbol = v.trim().toUpperCase(); else if (k === 'rate') b.rate = Number(v) || 0; else if (k === 'maxPerPeriod') b.maxPerPeriod = v === '' ? null : Number(v); else setPath(b, k, v); return; }
     if (el.dataset.userf) { const [i, k] = el.dataset.userf.split(':'); draft().users[Number(i)][k] = v; return; }
     if (el.dataset.check && !live) { const [jid, i] = el.dataset.check.split(':'); const checks = C.clone(st().prefs.checks || {}); (checks[jid] ??= {})[i] = el.checked; act('prefs/set', { checks }); return; }
     if (/^(cloud-(email|password|url|key)|sync-(url|anon)|inv-(email|password|role|emp))$/.test(id)) { ui.form[id] = v; return; }

@@ -23,7 +23,7 @@ function fixture() {
   const set = (emp, date, entry) => { (data.ts[emp] ??= {})[date] = { at: '2026-12-01T00:00:00Z', ...entry }; };
   const range = (from, n) => Array.from({ length: n }, (_, i) => C.D.add(from, i));
   range('2026-11-16', 10).forEach((d, i) =>
-    set('e1', d, { c: 'P', site: rig.id, b: ['JPFS', ...(i < 5 ? ['FA'] : []), ...(i < 2 ? ['30'] : [])] }));
+    set('e1', d, { c: 'P', site: rig.id, b: i < 2 ? ['BONUS', 'FOOD'] : i < 5 ? ['FOOD'] : i < 8 ? ['BONUS'] : [] })); // 2×JBFS, 3×FA, 3×30, 2×P
   range('2026-11-26', 3).forEach((d) => set('e1', d, { c: 'AL', cty: 'OUT' }));
   set('e1', '2026-11-29', { c: 'AL', cty: 'IN' });
   set('e1', '2026-11-30', { c: 'UL', cty: 'OUT' });
@@ -32,10 +32,10 @@ function fixture() {
   set('e1', '2026-12-03', { c: 'OFF' });
   set('e1', '2026-12-04', { c: 'OFF' });
   set('e1', '2026-12-05', { c: 'AB' });
-  set('e1', '2026-12-06', { c: 'AL', b: ['JPFS'] }); // bonus on a leave day = invalid, AL defaults In-Country
+  set('e1', '2026-12-06', { c: 'AL', b: ['BONUS'] }); // bonus on a leave day = invalid, AL defaults In-Country
   // POB on 2026-11-20: e1 + e2 on rig, e3 at Dammam, e4 AL abroad, e5 UL in country
   set('e2', '2026-11-20', { c: 'P', site: rig.id });
-  set('e3', '2026-11-20', { c: 'P', site: dammam.id, b: ['FA'] }); // FA not eligible at Dammam (not a rig)
+  set('e3', '2026-11-20', { c: 'P', site: dammam.id, b: ['BONUS'] }); // rig bonus not eligible at Dammam (not a rig)
   set('e4', '2026-11-20', { c: 'AL', cty: 'OUT' });
   set('e5', '2026-11-20', { c: 'UL', cty: 'IN' });
   return { company, data, rig, dammam };
@@ -76,21 +76,24 @@ describe('Timesheet totals (M1–M3)', () => {
     assert.deepEqual(t.country, { AL: { IN: 2, OUT: 3 }, UL: { IN: 1, OUT: 1 } });
   });
   test('bonus counts with eligibility (bonus on a leave day is rejected)', () => {
-    assert.deepEqual(t.bonus, { JPFS: 10, 30: 2, FA: 5 });
+    assert.deepEqual(t.bonus, { BONUS: 5, FOOD: 5 });
     assert.equal(t.bonusInvalid.length, 1);
     assert.equal(t.bonusInvalid[0].date, '2026-12-06');
   });
   test('bonus amounts use rate and cap', () => {
     const co = structuredClone(company);
-    co.lists.bonusCodes.find((b) => b.code === 'FA').rate = 50;
-    co.lists.bonusCodes.find((b) => b.code === 'FA').maxPerPeriod = 3;
+    co.lists.bonusCodes.find((b) => b.code === 'FOOD').rate = 50;
+    co.lists.bonusCodes.find((b) => b.code === 'FOOD').maxPerPeriod = 3;
     const t2 = C.totals(co, data, 'e1', days);
-    assert.equal(t2.bonusAmount.FA, 150);
+    assert.equal(t2.bonusAmount.FOOD, 150);
   });
   test('attendance rate = worked ÷ (worked + absent); leave, OFF and blanks excluded', () => assert.equal(t.attendanceRate, 10 / 11));
-  test('FA at a non-rig site is not eligible', () => {
+  test('company codes per day (FTS columns): JBFS / FA / 30 / P', () => {
+    assert.deepEqual(t.symbols, { JBFS: 2, FA: 3, 30: 3, P: 2, AL: 5, UL: 2, SL: 1, OFF: 2, AB: 1 });
+  });
+  test('rig bonus at a non-rig site is not eligible', () => {
     const t3 = C.totals(company, data, 'e3', ['2026-11-20']);
-    assert.equal(t3.bonus.FA, 0);
+    assert.equal(t3.bonus.BONUS, 0);
     assert.equal(t3.bonusInvalid.length, 1);
   });
 });
@@ -140,12 +143,21 @@ describe('KPIs & WBS (M6)', () => {
 });
 
 describe('Cell codec & CSV (X1, X3)', () => {
-  test('encode/decode cell tokens', () => {
-    assert.equal(C.encodeCell({ c: 'AL', cty: 'OUT' }), 'AL@OUT');
-    assert.equal(C.encodeCell({ c: 'P', b: ['JPFS', 'FA'] }), 'P+JPFS+FA');
-    assert.deepEqual(C.decodeCell('P+JPFS+FA'), { c: 'P', b: ['JPFS', 'FA'] });
-    assert.deepEqual(C.decodeCell('ul@in'), { c: 'UL', cty: 'IN', b: [] });
-    assert.equal(C.decodeCell(''), null);
+  test('encode/decode cell tokens with the company code scheme', () => {
+    const co = C.defaultCompany();
+    assert.equal(C.encodeCell({ c: 'AL', cty: 'OUT' }, co), 'AL@OUT');
+    assert.equal(C.encodeCell({ c: 'P', b: ['BONUS', 'FOOD'] }, co), 'JBFS');
+    assert.equal(C.encodeCell({ c: 'P', b: ['FOOD'] }, co), 'FA');
+    assert.equal(C.encodeCell({ c: 'P', b: ['BONUS'] }, co), '30');
+    assert.equal(C.encodeCell({ c: 'P', b: [] }, co), 'P');
+    assert.deepEqual(C.decodeCell('JBFS', co), { c: 'P', b: ['BONUS', 'FOOD'] });
+    assert.deepEqual(C.decodeCell('jpfs', co), { c: 'P', b: ['BONUS', 'FOOD'] }, 'alias');
+    assert.deepEqual(C.decodeCell('30', co), { c: 'P', b: ['BONUS'] });
+    assert.deepEqual(C.decodeCell('A', co), { c: 'AB', b: [] }, 'alias A → AB');
+    assert.deepEqual(C.decodeCell('V', co), { c: 'AL', b: [] }, 'alias V → AL');
+    assert.deepEqual(C.decodeCell('P+JPFS+FA', co), { c: 'P', b: ['BONUS', 'FOOD'] }, 'legacy OPS token');
+    assert.deepEqual(C.decodeCell('ul@in', co), { c: 'UL', cty: 'IN', b: [] });
+    assert.equal(C.decodeCell('', co), null);
   });
   test('CSV has UTF-8 BOM, RFC 4180 quoting and formula-injection guard', () => {
     const s = C.csv([['الاسم', 'ID'], ['محمد, علي', '=1+1'], ['line\nbreak', 'say "hi"']]);
@@ -193,7 +205,7 @@ describe('Import / export (X2–X4)', () => {
       ['رقم الموظف', 'التاريخ', 'الرمز', 'الدولة', 'البدلات'],
       ['E102', '2026-12-10', 'P', '', 'FA'],
     ]);
-    assert.deepEqual(pv.entries[0], { emp: 'e3', date: '2026-12-10', entry: { c: 'P', b: ['FA'] } });
+    assert.deepEqual(pv.entries[0], { emp: 'e3', date: '2026-12-10', entry: { c: 'P', b: ['FOOD'] } });
   });
   test('timesheet export → import round-trip (matrix)', () => {
     const { company, data } = fixture();
@@ -270,7 +282,7 @@ describe('WhatsApp hub (two-way)', () => {
   });
   test('technician → management status includes name, ID, date, WBS, site, status and bonus codes', () => {
     const msg = C.WA.tech.status({ company, data, emp: data.employees[0], job, date: '2026-11-16', lang: 'en' });
-    for (const s of ['Acme Energy', 'Omar Hassan', 'E100', '2026-11-16', 'NESR-C01-RIG101-007', rig.name.en, 'P', 'JPFS', 'FA', '30']) assert.ok(msg.includes(s), s);
+    for (const s of ['Acme Energy', 'Omar Hassan', 'E100', '2026-11-16', 'NESR-C01-RIG101-007', rig.name.en, 'JBFS']) assert.ok(msg.includes(s), s);
   });
   test('technician → management delay/NPT report and request', () => {
     const d = C.WA.tech.issue({ company, data, emp: data.employees[0], job, date: '2026-12-01', lang: 'ar', hours: 2.5, reason: 'عطل في الرافعة' });
@@ -312,7 +324,8 @@ describe('Store, roles & sync (R1–R3, S1–S4)', () => {
     assert.ok(co.lists.sites.some((x) => x.code === 'DMM'));
     assert.ok(co.lists.sizes.includes('2 3/8"') && co.lists.sizes.includes('30"'));
     assert.deepEqual(co.lists.attendanceCodes.map((x) => x.code), ['P', 'AL', 'SL', 'OFF', 'AB', 'UL']);
-    assert.deepEqual(co.lists.bonusCodes.map((x) => x.code), ['JPFS', '30', 'FA']);
+    assert.deepEqual(co.lists.bonusCodes.map((x) => [x.code, x.symbol]), [['BONUS', '30'], ['FOOD', 'FA']]);
+    assert.ok(co.lists.combos.some((x) => x.symbol === 'JBFS'));
     assert.ok(d.employees.length >= 12);
     assert.ok(d.employees.some((e) => e.type === 'Consultant') && d.employees.some((e) => e.type === 'Direct'));
     assert.ok(d.jobs.length >= 6);
@@ -485,5 +498,69 @@ describe('Supabase sync client', () => {
     const s = C.snapshot(store.get(), id, {});
     assert.equal(s.data.syncCursor, null);
     assert.equal(s.data.cloudUser, null);
+  });
+});
+
+describe('Per-company code scheme (symbols for status, bonus, food and combinations)', () => {
+  const custom = () => {
+    const co = C.defaultCompany({ name: { en: 'Other Co', ar: 'أخرى' } });
+    co.lists.bonusCodes.find((b) => b.code === 'BONUS').symbol = 'B';
+    co.lists.bonusCodes.find((b) => b.code === 'FOOD').symbol = 'F';
+    co.lists.combos = [{ status: 'P', allowances: ['BONUS', 'FOOD'], symbol: 'BF' }, { status: 'P', allowances: ['BONUS'], symbol: 'B' }, { status: 'P', allowances: ['FOOD'], symbol: 'F' }];
+    co.lists.attendanceCodes.find((c) => c.code === 'AL').symbol = 'V';
+    co.lists.aliases = { JBFS: 'BF', '30': 'B', FA: 'F' };
+    return co;
+  };
+  test('renaming symbols changes display/export only — stored data is untouched', () => {
+    const co = custom();
+    const e = { c: 'P', b: ['BONUS', 'FOOD'] };
+    assert.equal(C.companyCode(co, e), 'BF');
+    assert.equal(C.companyCode(co, { c: 'AL', cty: 'OUT' }), 'V');
+    assert.equal(C.encodeCell({ c: 'AL', cty: 'OUT' }, co), 'V@OUT');
+    assert.deepEqual(C.decodeCell('BF', co), { c: 'P', b: ['BONUS', 'FOOD'] });
+    assert.deepEqual(C.decodeCell('JBFS', co), { c: 'P', b: ['BONUS', 'FOOD'] }, 'other company spelling via alias');
+    assert.deepEqual(C.decodeCell('V@OUT', co), { c: 'AL', cty: 'OUT', b: [] });
+    assert.deepEqual(e, { c: 'P', b: ['BONUS', 'FOOD'] });
+  });
+  test('scheme validation catches duplicate symbols', () => {
+    const co = custom();
+    assert.deepEqual(C.checkScheme(co), []);
+    co.lists.combos[1].symbol = 'F';
+    assert.ok(C.checkScheme(co).some((x) => x.includes('F')));
+  });
+  test('Excel matrix round-trip under a custom scheme', () => {
+    const co = custom();
+    const data = C.emptyData();
+    data.employees = [{ id: 'e1', empNo: '9964', name: { en: 'A', ar: '' }, role: 'Field', type: 'Direct', site: co.lists.sites[0].id, active: true }];
+    data.ts.e1 = { '2026-12-01': { c: 'P', b: ['BONUS', 'FOOD'], site: co.lists.sites[0].id }, '2026-12-02': { c: 'AL', cty: 'OUT', b: [] }, '2026-12-03': { c: 'P', b: ['FOOD'] } };
+    const rows = C.timesheetMatrix(co, data, ['2026-12-01', '2026-12-02', '2026-12-03'], 'en');
+    assert.deepEqual(rows[1].slice(2), ['BF', 'V@OUT', 'F']);
+    const pv = C.importTimesheet(co, C.emptyDataWith(data.employees), rows);
+    assert.deepEqual(pv.errors, []);
+    assert.deepEqual(pv.entries.map((x) => C.companyCode(co, x.entry)), ['BF', 'V', 'F']);
+  });
+  test('schema v1 data migrates: JPFS→bonus+food, 30→bonus, FA→food; old scheme replaced', () => {
+    const v1 = C.seed(new Date('2026-12-01T09:00:00Z'));
+    const id = v1.activeId;
+    v1.schema = 1;
+    v1.companies[id].lists.bonusCodes = [{ code: 'JPFS', requires: ['P'] }, { code: '30', requires: ['P'], rate: 7 }, { code: 'FA', requires: ['P'] }];
+    delete v1.companies[id].lists.combos;
+    const emp = v1.data[id].employees[0].id;
+    v1.data[id].ts[emp] = { '2026-11-20': { c: 'P', b: ['JPFS'] }, '2026-11-21': { c: 'P', b: ['30'] }, '2026-11-22': { c: 'P', b: ['FA', 'JPFS'] } };
+    const m = C.migrate(JSON.parse(JSON.stringify(v1)));
+    assert.equal(m.schema, C.SCHEMA);
+    const row = m.data[id].ts[emp];
+    assert.deepEqual(row['2026-11-20'].b, ['BONUS', 'FOOD']);
+    assert.deepEqual(row['2026-11-21'].b, ['BONUS']);
+    assert.deepEqual(row['2026-11-22'].b, ['BONUS', 'FOOD']);
+    assert.equal(m.companies[id].lists.bonusCodes.find((b) => b.code === 'BONUS').rate, 7, 'rate carried over');
+    assert.ok(m.companies[id].lists.combos.length >= 3);
+  });
+  test('remote actions from older devices are normalised on arrival', () => {
+    const store = C.createStore({ storage: memoryStorage(), deviceId: 'd', now: () => NOW, initial: () => C.seed(NOW) });
+    const id = store.get().activeId;
+    const e = store.get().data[id].employees[0].id;
+    store.applyRemote([{ type: 'ts/set', at: '2030-01-01T00:00:00Z', payload: { emp: e, date: '2026-12-01', entry: { c: 'P', b: ['JPFS'] } } }]);
+    assert.deepEqual(store.get().data[id].ts[e]['2026-12-01'].b, ['BONUS', 'FOOD']);
   });
 });
