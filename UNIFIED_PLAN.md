@@ -353,8 +353,8 @@ Companies use different symbols for the same things (the FTS `30` / `FA` / `JBFS
 
 ### 11.4 Delivery in increments (each with tests and its own pull request)
 
-1. ✅ **Per-company code scheme** (this PR): core, migration, Settings editor, matrix / legend / check-in / summary / history / exports / WhatsApp, 102 tests passing.
-2. **FTS core:**
+1. ✅ **Per-company code scheme** (PR #7): core, migration, Settings editor, matrix / legend / check-in / summary / history / exports / WhatsApp, 102 tests passing.
+2. ✅ **FTS core** (step-2 PR, 116 tests passing):
    - dual-row matrix (code + WBS) with brush;
    - range entry form;
    - period presets and the global filter bar;
