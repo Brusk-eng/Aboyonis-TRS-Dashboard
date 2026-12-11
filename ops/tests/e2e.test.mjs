@@ -989,3 +989,125 @@ describe('PWA (P1)', () => {
     await ctx.close();
   });
 });
+
+// ---------------- Step 7: the old timesheet site's last features, done better
+describe('Step 7 — jobs import, POB Excel, jump to day, one-click PDF (UI)', () => {
+  const C = (() => { const m = {}; new Function('window', 'module', readFileSync(OPS_HTML, 'utf8').match(/<script id="ops-core">([\s\S]*?)<\/script>/)[1] + '\nmodule.exports = OpsCore;')({}, m); return m.exports; })();
+
+  test('jobs from a CSV: columns matched by header, mapping can be changed, preview, apply with crew days', async () => {
+    const { ctx, page, errors } = await open();
+    await loginMgmt(page);
+    await go(page, '#/m/io');
+    await page.selectOption('#import-kind', 'jobs');
+    // the template downloads with the expected headers
+    const [tpl] = await Promise.all([page.waitForEvent('download'), page.click('[data-testid=jobs-template]')]);
+    const [tsheet] = await C.Xlsx.read(readFileSync(await tpl.path()));
+    assert.deepEqual(tsheet.rows[0].slice(0, 3), ['WBS', 'Site', 'Client']);
+    const csv = 'Job No,Rig Name,Customer,Casing Size,Status,Start Date,End Date,Technicians,Amount\r\n'
+      + '7001,RIG205,CLB,9 5/8,open,2027-03-01,2027-03-02,E1007; Employee 8,"15,000"\r\n'
+      + '7001,,,7,,,,E1009,\r\n';
+    await page.setInputFiles('#import-file', { name: 'jobs.csv', mimeType: 'text/csv', buffer: Buffer.from(csv, 'utf8') });
+    await page.click('[data-action=import-preview]');
+    await page.waitForSelector('[data-testid=jobs-preview]');
+    assert.equal(await page.inputValue('[data-testid=jm-wbs]'), '0');
+    assert.equal(await page.inputValue('[data-testid=jm-crew]'), '7');
+    assert.match(await page.textContent('[data-testid=jobs-preview-table]'), /205/);
+    // turn the site column off → the preview follows
+    await page.selectOption('[data-testid=jm-site]', '');
+    await page.waitForTimeout(100);
+    assert.equal(await page.inputValue('[data-testid=jm-site]'), '');
+    await page.selectOption('[data-testid=jm-site]', '1');
+    await page.check('#jobs-ts');
+    await page.waitForTimeout(100);
+    assert.match(await page.textContent('[data-testid=jobs-preview]'), /6/); // 3 crew × 2 days
+    await page.click('[data-action=import-apply]');
+    await page.waitForTimeout(150);
+    const r = await page.evaluate(() => {
+      const d = window.__ops.store.data(), j = d.jobs.find((x) => x.wbs === '7001');
+      return { n: d.jobs.filter((x) => x.wbs === '7001').length, site: j?.site, client: j?.client, sizes: j?.sizes, status: j?.status, revenue: j?.revenue, crew: (j?.crew || []).map((c) => c.emp), day: d.ts.emp_E1009?.['2027-03-02']?.c };
+    });
+    assert.deepEqual(r, { n: 1, site: 'st_rig205', client: 'CLB', sizes: ['9 5/8"', '7"'], status: 'In Progress', revenue: 15000, crew: ['emp_E1007', 'emp_E1008', 'emp_E1009'], day: 'P' });
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('POB Excel: three sheets whose totals match the POB page', async () => {
+    const { ctx, page, errors } = await open();
+    await loginMgmt(page);
+    await go(page, '#/m/pob');
+    const d = await today(page);
+    const total = await page.evaluate((x) => OpsCore.pob(window.__ops.store.co(), window.__ops.store.data(), x).total, d);
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('[data-testid=pob-xlsx]')]);
+    assert.match(dl.suggestedFilename(), new RegExp(`_POB_${d}\\.xlsx$`));
+    const sheets = await C.Xlsx.read(readFileSync(await dl.path()));
+    assert.deepEqual(sheets.map((s) => s.name), [`POB ${d}`, 'By site', 'By day']);
+    const people = sheets[0].rows.slice(3);
+    assert.equal(people.filter((r) => r[5] === 'Yes').length, total);
+    const bySite = sheets[1].rows;
+    assert.equal(Number(bySite[bySite.length - 1][3]), total);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('jump to day: the chosen day lands right after the sticky ID / name columns (English and Arabic)', async () => {
+    const { ctx, page, errors } = await open({ viewport: { width: 1000, height: 800 } });
+    await loginMgmt(page);
+    await go(page, '#/m/timesheet');
+    await page.selectOption('#ts-type', 'monthly');
+    await page.waitForSelector('[data-testid=jumpbar]');
+    const check = async () => page.evaluate(() => {
+      const mw = document.querySelector('.matrix-wrap'), box = mw.getBoundingClientRect();
+      const s1 = mw.querySelector('thead th.sticky-1').getBoundingClientRect(), s2 = mw.querySelector('thead th.sticky-2').getBoundingClientRect();
+      const val = document.querySelector('#ts-jump').value, th = mw.querySelector(`thead th[data-day="${val}"]`).getBoundingClientRect();
+      const rtl = getComputedStyle(mw).direction === 'rtl';
+      const edge = rtl ? Math.min(s1.left, s2.left) : Math.max(s1.right, s2.right);
+      return { val, visible: th.left >= box.left - 1 && th.right <= box.right + 1, gap: Math.round(rtl ? edge - th.right : th.left - edge), flashed: !!mw.querySelector('.jumped') };
+    });
+    const last = await page.evaluate(() => [...document.querySelectorAll('#ts-jump option')].pop().value);
+    await page.selectOption('#ts-jump', last);
+    let r = await check();
+    assert.equal(r.val, last);
+    assert.ok(r.visible, 'the day is in view');
+    assert.ok(r.flashed, 'the column is highlighted');
+    await page.click('[data-action=ts-jump-edge][data-edge=first]');
+    r = await check();
+    assert.ok(r.visible && Math.abs(r.gap) <= 2, `first day sits right after the sticky columns (gap ${r.gap})`);
+    // Arabic (right-to-left)
+    await page.evaluate(() => document.querySelector('.topbar [data-action=toggle-lang]').click());
+    await page.waitForTimeout(150);
+    const mid = await page.evaluate(() => document.querySelectorAll('#ts-jump option')[10].value);
+    await page.selectOption('#ts-jump', mid);
+    r = await check();
+    assert.ok(r.visible && Math.abs(r.gap) <= 2, `RTL: day sits right after the sticky columns (gap ${r.gap})`);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('one-click PDF: library loads on use (SHA-384 checked), a real PDF downloads; offline falls back to Print', async () => {
+    const { ctx, page, errors } = await open();
+    const hits = await routeCdn(ctx);
+    await loginMgmt(page);
+    await go(page, '#/m/timesheet');
+    assert.equal(hits.length, 0, 'nothing is downloaded before PDF is pressed');
+    const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), page.click('.page-head [data-action=pdf]')]);
+    assert.match(dl.suggestedFilename(), /_timesheet_\d{4}-\d{2}-\d{2}\.pdf$/);
+    const pdf = readFileSync(await dl.path());
+    assert.equal(pdf.subarray(0, 5).toString('latin1'), '%PDF-');
+    assert.ok(pdf.length > 20000, 'the page image is in the PDF');
+    assert.ok(hits.some((h) => h.includes('html2pdf.js@0.14.0/dist/html2pdf.bundle.min.js')));
+    assert.equal(await page.locator('.pdf-holder, .pdf-sheet').count(), 0, 'the off-screen copy is removed');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+    // no internet (library cannot load) → message, then Print
+    const o = await open();
+    await o.ctx.route('https://cdn.jsdelivr.net/npm/**', (route) => route.fulfill({ status: 503, body: '' }));
+    await o.page.addInitScript(() => {});
+    await loginMgmt(o.page);
+    await o.page.evaluate(() => { window.__printed = 0; window.print = () => { window.__printed++; }; });
+    await go(o.page, '#/m/pob');
+    await o.page.click('.page-head [data-action=pdf]');
+    await o.page.waitForFunction(() => window.__printed === 1, null, { timeout: 5000 });
+    assert.match(await o.page.textContent('.toasts'), /PDF/);
+    await o.ctx.close();
+  });
+});

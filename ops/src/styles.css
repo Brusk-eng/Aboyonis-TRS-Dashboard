@@ -404,3 +404,29 @@ select.sm { min-height: 30px; padding: 2px 6px; font-size: .8rem; width: auto; }
 .setup { border-inline-start: 4px solid var(--brand-accent); margin-bottom: var(--space-4); }
 .setup ol { list-style: none; padding: 0; margin: var(--space-2) 0 var(--space-3); display: grid; gap: var(--space-1); }
 .setup li.done { color: var(--text-muted); text-decoration: line-through; }
+
+/* ============ Jump to day (timesheet) ============ */
+.jumpbar { margin-block: var(--space-2); }
+@keyframes jumpflash { 0%, 60% { box-shadow: inset 0 0 0 2px var(--brand-accent); background: var(--brand-primary-soft); } 100% { box-shadow: none; } }
+table.matrix .jumped { animation: jumpflash 1.8s ease-out; }
+@media (prefers-reduced-motion: reduce) { table.matrix .jumped { animation: none; box-shadow: inset 0 0 0 2px var(--brand-accent); } }
+
+/* ============ Jobs import: column mapping ============ */
+.jobmap { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--space-2) var(--space-3); }
+.jobmap .field select { width: 100%; }
+.jobmap .req::after { content: ' *'; color: var(--status-bad, #c0392b); }
+
+/* ============ One-click PDF: an off-screen copy of the page, styled like print ============ */
+.pdf-holder { position: absolute; top: 0; left: -30000px; z-index: -1; overflow: hidden; height: 0; }
+.pdf-sheet { background: #fff; color: #111; padding: 0;
+  --surface-bg: #fff; --surface-card: #fff; --surface-raised: #F3F5F8; --surface-sunken: #EEF1F5; --border: #C9D1DB; --text-primary: #111; --text-secondary: #333; --text-muted: #555; color-scheme: light; }
+.pdf-sheet main { padding: 0 !important; animation: none !important; width: auto !important; max-width: none !important; }
+.pdf-sheet .report-head, .pdf-sheet .no-print, .pdf-sheet .toolbar, .pdf-sheet .fillbar, .pdf-sheet .cell-editor, .pdf-sheet button.btn, .pdf-sheet a.btn, .pdf-sheet .jumpbar { display: none !important; }
+.pdf-sheet .print-header { display: flex; align-items: center; gap: 12px; padding: 10px 14px; margin-bottom: 10px; background: var(--brand-primary); color: var(--brand-primary-ink); border-radius: 8px; }
+.pdf-sheet .print-header .logo-plate { width: 44px; height: 44px; }
+.pdf-sheet .print-footer { display: flex; align-items: center; gap: 8px; margin-top: 12px; padding-top: 6px; border-top: 1px solid #999; font-size: 8pt; color: #444; }
+.pdf-sheet .print-footer .logo-plate { width: 18px; height: 18px; border-radius: 4px; }
+.pdf-sheet .card, .pdf-sheet .kpi { box-shadow: none; }
+.pdf-sheet .matrix-wrap, .pdf-sheet .table-wrap { overflow: visible !important; max-height: none !important; }
+.pdf-sheet table.matrix .sticky-1, .pdf-sheet table.matrix .sticky-2, .pdf-sheet th { position: static !important; box-shadow: none !important; }
+.pdf-sheet table.matrix .jumped, .pdf-sheet table.matrix .today { animation: none; }

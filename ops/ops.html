@@ -417,6 +417,32 @@ select.sm { min-height: 30px; padding: 2px 6px; font-size: .8rem; width: auto; }
 .setup { border-inline-start: 4px solid var(--brand-accent); margin-bottom: var(--space-4); }
 .setup ol { list-style: none; padding: 0; margin: var(--space-2) 0 var(--space-3); display: grid; gap: var(--space-1); }
 .setup li.done { color: var(--text-muted); text-decoration: line-through; }
+
+/* ============ Jump to day (timesheet) ============ */
+.jumpbar { margin-block: var(--space-2); }
+@keyframes jumpflash { 0%, 60% { box-shadow: inset 0 0 0 2px var(--brand-accent); background: var(--brand-primary-soft); } 100% { box-shadow: none; } }
+table.matrix .jumped { animation: jumpflash 1.8s ease-out; }
+@media (prefers-reduced-motion: reduce) { table.matrix .jumped { animation: none; box-shadow: inset 0 0 0 2px var(--brand-accent); } }
+
+/* ============ Jobs import: column mapping ============ */
+.jobmap { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--space-2) var(--space-3); }
+.jobmap .field select { width: 100%; }
+.jobmap .req::after { content: ' *'; color: var(--status-bad, #c0392b); }
+
+/* ============ One-click PDF: an off-screen copy of the page, styled like print ============ */
+.pdf-holder { position: absolute; top: 0; left: -30000px; z-index: -1; overflow: hidden; height: 0; }
+.pdf-sheet { background: #fff; color: #111; padding: 0;
+  --surface-bg: #fff; --surface-card: #fff; --surface-raised: #F3F5F8; --surface-sunken: #EEF1F5; --border: #C9D1DB; --text-primary: #111; --text-secondary: #333; --text-muted: #555; color-scheme: light; }
+.pdf-sheet main { padding: 0 !important; animation: none !important; width: auto !important; max-width: none !important; }
+.pdf-sheet .report-head, .pdf-sheet .no-print, .pdf-sheet .toolbar, .pdf-sheet .fillbar, .pdf-sheet .cell-editor, .pdf-sheet button.btn, .pdf-sheet a.btn, .pdf-sheet .jumpbar { display: none !important; }
+.pdf-sheet .print-header { display: flex; align-items: center; gap: 12px; padding: 10px 14px; margin-bottom: 10px; background: var(--brand-primary); color: var(--brand-primary-ink); border-radius: 8px; }
+.pdf-sheet .print-header .logo-plate { width: 44px; height: 44px; }
+.pdf-sheet .print-footer { display: flex; align-items: center; gap: 8px; margin-top: 12px; padding-top: 6px; border-top: 1px solid #999; font-size: 8pt; color: #444; }
+.pdf-sheet .print-footer .logo-plate { width: 18px; height: 18px; border-radius: 4px; }
+.pdf-sheet .card, .pdf-sheet .kpi { box-shadow: none; }
+.pdf-sheet .matrix-wrap, .pdf-sheet .table-wrap { overflow: visible !important; max-height: none !important; }
+.pdf-sheet table.matrix .sticky-1, .pdf-sheet table.matrix .sticky-2, .pdf-sheet th { position: static !important; box-shadow: none !important; }
+.pdf-sheet table.matrix .jumped, .pdf-sheet table.matrix .today { animation: none; }
 </style>
 </head>
 <body>
@@ -574,6 +600,14 @@ const OpsCore = (() => {
       'cloud.mode': 'Cloud mode', 'cloud.loading': 'Connecting…',
       'set.codesTitle': 'Codes & symbols', 'set.codesHelp': 'Each company chooses its own symbols. Data is stored by fixed keys, so renaming a symbol never changes past records — only how they are shown and exported.', 'set.key': 'Key', 'set.symbol': 'Symbol', 'set.combos': 'Combinations (status + allowances → one day code)', 'reset.title': 'Sample data', 'reset.body': 'Start empty: removes every company profile, employee, job and timesheet saved in this browser and opens one empty company. Your language, theme and AI key stay. Nothing in the cloud is touched. This cannot be undone — export a snapshot first if you need anything.', 'reset.btn': 'Start empty / clear sample data', 'reset.confirm': 'Delete ALL data saved in this browser (every company profile, employee, job and timesheet) and start with one empty company? This cannot be undone.', 'reset.done': 'Cleared. Sign in as Admin with PIN 1234, then change the PINs in Settings.', 'set.addAllow': 'Add allowance', 'setup.title': 'Set up your company', 'setup.body': 'This company has no data yet. Add your own lists and codes in Settings — nothing is built in.', 'setup.clients': 'Clients & contracts', 'setup.sites': 'Sites / rigs (with WBS numbers)', 'setup.codes': 'Allowance codes & combinations', 'setup.open': 'Open settings', 'setup.askAdmin': 'Ask your admin to finish the setup in Settings.', 'setup.needLists': 'Add at least one client and one site in Settings first.', 'set.addCombo': 'Add combination', 'set.aliases': 'Import aliases (other spellings → your symbol), one per line: ALIAS = SYMBOL', 'ci.code': 'Day code',
       'nav.analytics': 'Analytics', 'p.all': 'All time', 'wbs.dispatch': 'Dispatch', 'wbs.rigs': 'Rigs & WBS',
+      'ts.jump': 'Jump to day', 'ts.first': 'First day', 'ts.last': 'Last day',
+      'pdf.btn': 'PDF', 'pdf.title': 'Download this page as a PDF file', 'pdf.making': 'Making the PDF…', 'pdf.done': 'PDF saved: {name}', 'pdf.fail': 'Could not make the PDF here ({err}). Opening Print instead.',
+      'jm.title': 'Match the columns', 'jm.help': 'Each field is matched to a column of your sheet by its header. Change any that is wrong; the preview updates.', 'jm.none': '— not in the file —', 'jm.col': 'Column',
+      'jm.wbs': 'WBS', 'jm.site': 'Site / rig', 'jm.client': 'Client', 'jm.contract': 'Contract', 'jm.sizes': 'Sizes', 'jm.status': 'Status', 'jm.start': 'Start date', 'jm.end': 'End date', 'jm.crew': 'Crew (IDs or names)',
+      'jm.jobCode': 'Day code', 'jm.revenue': 'Revenue', 'jm.hours': 'Hours', 'jm.npt': 'NPT', 'jm.joints': 'Joints', 'jm.notes': 'Notes',
+      'jm.ts': 'Also add crew days to the timesheet with code', 'jm.tsNote': 'Only blank days from start to end are filled (up to 62 days per job). Days already filled and locked periods are kept.',
+      'jm.days': 'Timesheet days', 'jm.kept': 'Days already filled (kept)', 'jm.warn': 'Warnings', 'jm.rows': 'Rows', 'jm.headerRow': 'Header row', 'jm.template': 'Jobs template (.xlsx)',
+      'jm.adminOnly': 'Unknown sites and clients are added only when an admin imports; they are listed as warnings.', 'jm.merge': 'Rows with the same WBS become one job; a WBS that already exists updates that job (crew and sizes are added).',
       'ts.brush': 'Brush', 'ts.brushEdit': 'Edit (popup)', 'ts.brushCycle': 'Cycle codes', 'ts.brushClear': 'Clear', 'ts.brushWbs': 'Brush WBS', 'ts.wbsRow': 'WBS',
       'rng.title': 'Add days (date range)', 'rng.save': 'Save days', 'rng.saved': 'Saved {n} day(s) [{code}]',
       'dp.title': 'Open a job (dispatch)', 'dp.schedule': 'Schedule', 'dp.code': 'Job code pushed to the timesheet', 'dp.push': 'Push to the crew timesheet', 'dp.open': 'Open job',
@@ -687,6 +721,14 @@ const OpsCore = (() => {
       'cloud.mode': 'وضع السحابة', 'cloud.loading': 'جارٍ الاتصال…',
       'set.codesTitle': 'الرموز والاختصارات', 'set.codesHelp': 'كل شركة تختار رموزها. البيانات تُحفظ بمفاتيح ثابتة، لذلك تغيير الرمز لا يغيّر السجلات السابقة — فقط طريقة عرضها وتصديرها.', 'set.key': 'المفتاح', 'set.symbol': 'الرمز', 'set.combos': 'التركيبات (الحالة + البدلات ← رمز يوم واحد)', 'reset.title': 'البيانات التجريبية', 'reset.body': 'البدء فارغاً: يحذف كل ملفات الشركات والموظفين والمهام وسجلات الدوام المحفوظة في هذا المتصفح ويفتح شركة واحدة فارغة. تبقى اللغة والمظهر ومفتاح الذكاء الاصطناعي. لا يتأثر أي شيء في السحابة. لا يمكن التراجع — صدّر نسخة أولاً إذا احتجت شيئاً.', 'reset.btn': 'ابدأ فارغاً / امسح البيانات التجريبية', 'reset.confirm': 'حذف كل البيانات المحفوظة في هذا المتصفح (كل الشركات والموظفين والمهام وسجلات الدوام) والبدء بشركة واحدة فارغة؟ لا يمكن التراجع.', 'reset.done': 'تم المسح. سجّل الدخول كمدير برمز 1234 ثم غيّر الرموز من الإعدادات.', 'set.addAllow': 'إضافة بدل', 'setup.title': 'جهّز شركتك', 'setup.body': 'لا توجد بيانات لهذه الشركة بعد. أضف قوائمك ورموزك الخاصة من الإعدادات — لا شيء مُدمج مسبقاً.', 'setup.clients': 'العملاء والعقود', 'setup.sites': 'المواقع / الحفارات (مع أرقام WBS)', 'setup.codes': 'رموز البدلات والتركيبات', 'setup.open': 'فتح الإعدادات', 'setup.askAdmin': 'اطلب من المدير إكمال الإعداد من الإعدادات.', 'setup.needLists': 'أضف عميلاً واحداً وموقعاً واحداً على الأقل من الإعدادات أولاً.', 'set.addCombo': 'إضافة تركيبة', 'set.aliases': 'أسماء بديلة للاستيراد (تهجئة أخرى ← رمزك)، سطر لكل واحدة: البديل = الرمز', 'ci.code': 'رمز اليوم',
       'nav.analytics': 'التحليلات', 'p.all': 'كل الفترات', 'wbs.dispatch': 'إرسال المهام', 'wbs.rigs': 'الحفارات و WBS',
+      'ts.jump': 'الانتقال إلى يوم', 'ts.first': 'أول يوم', 'ts.last': 'آخر يوم',
+      'pdf.btn': 'PDF', 'pdf.title': 'تنزيل هذه الصفحة كملف PDF', 'pdf.making': 'جارٍ إنشاء ملف PDF…', 'pdf.done': 'تم حفظ ملف PDF: {name}', 'pdf.fail': 'تعذّر إنشاء ملف PDF هنا ({err}). سيتم فتح الطباعة بدلاً من ذلك.',
+      'jm.title': 'مطابقة الأعمدة', 'jm.help': 'كل حقل مطابق لعمود في ملفك حسب العنوان. غيّر أي مطابقة غير صحيحة وستتحدث المعاينة.', 'jm.none': '— غير موجود في الملف —', 'jm.col': 'العمود',
+      'jm.wbs': 'WBS', 'jm.site': 'الموقع / الحفار', 'jm.client': 'العميل', 'jm.contract': 'العقد', 'jm.sizes': 'المقاسات', 'jm.status': 'الحالة', 'jm.start': 'تاريخ البداية', 'jm.end': 'تاريخ النهاية', 'jm.crew': 'الطاقم (أرقام أو أسماء)',
+      'jm.jobCode': 'رمز اليوم', 'jm.revenue': 'الإيراد', 'jm.hours': 'الساعات', 'jm.npt': 'NPT', 'jm.joints': 'الوصلات', 'jm.notes': 'ملاحظات',
+      'jm.ts': 'أضف أيضاً أيام الطاقم إلى سجل الدوام بالرمز', 'jm.tsNote': 'تُملأ الأيام الفارغة فقط من البداية إلى النهاية (حتى 62 يوماً لكل عمل). الأيام المعبأة والفترات المقفلة لا تتغير.',
+      'jm.days': 'أيام الدوام', 'jm.kept': 'أيام معبأة مسبقاً (بقيت كما هي)', 'jm.warn': 'تنبيهات', 'jm.rows': 'الصفوف', 'jm.headerRow': 'صف العناوين', 'jm.template': 'قالب الأعمال (.xlsx)',
+      'jm.adminOnly': 'المواقع والعملاء غير المعروفين يضيفهم المدير فقط عند الاستيراد؛ تظهر هنا كتنبيهات.', 'jm.merge': 'الصفوف بنفس رقم WBS تصبح عملاً واحداً؛ ورقم WBS الموجود يحدّث ذلك العمل (يُضاف الطاقم والمقاسات).',
       'ts.brush': 'الفرشاة', 'ts.brushEdit': 'تعديل (نافذة)', 'ts.brushCycle': 'تدوير الرموز', 'ts.brushClear': 'مسح', 'ts.brushWbs': 'WBS للفرشاة', 'ts.wbsRow': 'WBS',
       'rng.title': 'إضافة أيام (نطاق تواريخ)', 'rng.save': 'حفظ الأيام', 'rng.saved': 'تم حفظ {n} يوم [{code}]',
       'dp.title': 'فتح مهمة (إرسال)', 'dp.schedule': 'الموعد', 'dp.code': 'رمز المهمة في سجل الدوام', 'dp.push': 'إضافة إلى دوام الطاقم', 'dp.open': 'فتح المهمة',
@@ -2144,6 +2186,197 @@ const OpsCore = (() => {
       (j.crew || []).map((c) => empName(empById(data, c.emp) || { name: { en: c.emp } }, lang)).join('; '), j.revenue ?? '', j.hours ?? '', j.npt ?? '', j.joints ?? ''])];
   }
 
+  // ---------------------------------------------------------------- IO: jobs from an Excel / CSV sheet (column mapping)
+  // Each field lists the header names it recognises (English, Arabic, the old Field-Time-Sheet's and this app's own export).
+  const JOB_COLUMNS = [
+    { key: 'wbs', req: true, names: ['wbs', 'wbs no', 'wbs number', 'wbs / ticket', 'wbs/ticket', 'job', 'job no', 'job number', 'job wbs', 'ticket', 'رقم wbs', 'wbs رقم', 'رقم العمل'] },
+    { key: 'site', names: ['site', 'rig', 'rig name', 'rig / site', 'location', 'well site', 'الموقع', 'الحفار', 'الحفارة'] },
+    { key: 'client', names: ['client', 'customer', 'operator', 'العميل'] },
+    { key: 'contract', names: ['contract', 'contract no', 'العقد'] },
+    { key: 'sizes', names: ['sizes', 'size', 'pipe size', 'casing size', 'tubing size', 'المقاس', 'المقاسات'] },
+    { key: 'status', names: ['status', 'state', 'job status', 'الحالة'] },
+    { key: 'start', names: ['start', 'start date', 'date', 'schedule', 'scheduled', 'job date', 'from', 'البداية', 'التاريخ', 'من'] },
+    { key: 'end', names: ['end', 'end date', 'finish', 'to', 'النهاية', 'إلى', 'الى'] },
+    { key: 'crew', names: ['crew', 'crew ids', 'crew id', 'crew names', 'technicians', 'employees', 'team', 'الطاقم', 'الفريق'] },
+    { key: 'jobCode', names: ['code', 'job code', 'day code', 'timesheet code', 'الرمز'] },
+    { key: 'revenue', names: ['revenue', 'amount', 'value', 'total', 'الإيراد', 'المبلغ'] },
+    { key: 'hours', names: ['hours', 'total hours', 'الساعات'] },
+    { key: 'npt', names: ['npt', 'npt hours'] },
+    { key: 'joints', names: ['joints', 'joints run', 'الوصلات'] },
+    { key: 'notes', names: ['notes', 'note', 'remarks', 'comment', 'comments', 'ملاحظات'] },
+  ];
+  const hdrKey = (s) => String(s ?? '').trim().toLowerCase().replace(/[._:#]+/g, ' ').replace(/\s+/g, ' ').trim();
+  /** First row (of the first 10) that has a recognisable WBS header, else the first non-empty row. */
+  function jobHeaderRow(rows) {
+    const wbs = JOB_COLUMNS[0].names;
+    const i = rows.slice(0, 10).findIndex((r) => (r || []).some((c) => wbs.includes(hdrKey(c))));
+    return i >= 0 ? i : Math.max(0, rows.findIndex((r) => (r || []).filter((c) => String(c ?? '').trim() !== '').length >= 2));
+  }
+  /** header cells → { field: column index } for every field whose name is recognised. */
+  function guessJobColumns(header) {
+    const map = {}, used = new Set();
+    for (const f of JOB_COLUMNS) {
+      const i = (header || []).findIndex((h, k) => !used.has(k) && f.names.includes(hdrKey(h)));
+      if (i >= 0) { map[f.key] = i; used.add(i); }
+    }
+    return map;
+  }
+  const numOf = (v) => { const s = String(v ?? '').replace(/[^\d.,-]/g, '').replace(/,(?=\d{3}\b)/g, '').replace(',', '.'); return s === '' || Number.isNaN(Number(s)) ? undefined : Number(s); };
+  const dateOf = (v) => { const s = String(v ?? '').trim(); return /^\d{5}(\.\d+)?$/.test(s) ? toIsoDate(Number(s)) : toIsoDate(s); };
+  function jobStatusOf(v) {
+    const s = String(v ?? '').trim().toLowerCase();
+    if (!s) return '';
+    const exact = JOB_STATUSES.find((x) => x.toLowerCase() === s);
+    if (exact) return exact;
+    if (/^(open|active|running|ongoing|in progress|جاري|مفتوح)/.test(s)) return 'In Progress';
+    if (/^(closed|done|complete|finished|مكتمل|منتهي|مغلق)/.test(s)) return 'Completed';
+    if (/^(plan|scheduled|upcoming|new|مخطط)/.test(s)) return 'Planned';
+    if (/^(cancel|ملغ)/.test(s)) return 'Cancelled';
+    if (/^(mobili|تحريك)/.test(s)) return 'Mobilizing';
+    if (/^(standby|on hold|hold|انتظار)/.test(s)) return 'Standby';
+    return null;
+  }
+  /**
+   * Jobs sheet → preview. `map` is { field: column index } (default: guessJobColumns).
+   * opts.canCreate: add unknown sites / clients to the company (admin); otherwise they are reported.
+   * opts.tsCode: also add crew days to the timesheet with this company code, only on days still blank.
+   * Rows with the same WBS are merged; a WBS that already exists updates that job (crew and sizes are added, not replaced).
+   */
+  function importJobs(co, data, rows, map, opts = {}) {
+    const clean = (rows || []).map((r) => (r || []).map((c) => (c == null ? '' : String(c).trim())));
+    const h = jobHeaderRow(clean);
+    const header = clean[h] || [];
+    const m = map || guessJobColumns(header);
+    const body = clean.slice(h + 1).map((r, i) => ({ r, row: h + i + 2 })).filter(({ r }) => r.some((c) => c !== ''));
+    const company = clone(co);
+    const sites = company.lists.sites, clients = company.lists.clients;
+    const pv = { header, map: m, headerRow: h + 1, rows: body.length, add: [], update: [], entries: [], errors: [], warnings: [], newSites: [], newClients: [], company: null, skippedDays: 0 };
+    if (m.wbs === undefined || m.wbs < 0) { pv.errors.push({ row: h + 1, reason: 'choose the WBS column' }); return pv; }
+    const get = (r, k) => (m[k] !== undefined && m[k] >= 0 ? String(r[m[k]] ?? '').trim() : '');
+    const key = (s) => String(s || '').replace(/\s+/g, '').toUpperCase();
+    const empIdx = new Map();
+    for (const e of data.employees) {
+      empIdx.set(`no:${String(e.empNo).toUpperCase()}`, e);
+      for (const n of [e.name?.en, e.name?.ar]) if (n) empIdx.set(`nm:${n.trim().toLowerCase()}`, e);
+    }
+    const findEmp = (tok) => {
+      const t = tok.trim(), id = /\(([^)]+)\)\s*$/.exec(t)?.[1];
+      return empIdx.get(`no:${(id || t).toUpperCase()}`) || empIdx.get(`nm:${t.replace(/\s*\([^)]*\)\s*$/, '').toLowerCase()}`) || null;
+    };
+    const findSite = (txt, wbs) => {
+      if (txt) { const k = key(txt); const s = sites.find((x) => [x.code, x.name.en, x.name.ar].some((n) => key(n) === k)); if (s) return s; }
+      return wbs ? siteByWbs(company, wbs) : null;
+    };
+    const byWbs = new Map();
+    for (const { r, row } of body) {
+      const wbs = get(r, 'wbs');
+      if (!wbs) { pv.errors.push({ row, reason: 'missing WBS' }); continue; }
+      const prev = byWbs.get(wbs) || { wbs, rows: [], crew: new Set(), sizes: [] };
+      prev.rows.push(row);
+      // client first, so a new site can carry it
+      const clientTxt = get(r, 'client');
+      let client = '';
+      if (clientTxt) {
+        const k = key(clientTxt);
+        const cl = clients.find((x) => key(x.code) === k || key(x.name.en) === k || key(x.name.ar) === k);
+        if (cl) client = cl.code;
+        else if (opts.canCreate) { clients.push({ id: `cl_${clientTxt.toLowerCase().replace(/\W+/g, '') || uid('x')}`, code: clientTxt, name: { en: clientTxt, ar: clientTxt }, contracts: [] }); pv.newClients.push(clientTxt); client = clientTxt; }
+        else { pv.warnings.push({ row, reason: `unknown client ${clientTxt}` }); }
+      }
+      const siteTxt = get(r, 'site');
+      let site = findSite(siteTxt, wbs);
+      if (!site && siteTxt) {
+        if (opts.canCreate) {
+          site = { id: uid('st'), code: siteTxt, name: { en: siteTxt, ar: siteTxt }, kind: 'Rig', group: 'Rig', country: company.homeCountry || 'SA', client, wbs };
+          sites.push(site); pv.newSites.push(siteTxt);
+        } else pv.warnings.push({ row, reason: `unknown site ${siteTxt}` });
+      }
+      if (site) prev.site = site.id;
+      if (client) prev.client = client; else if (!prev.client && site?.client) prev.client = site.client;
+      for (const s of get(r, 'sizes').split(/\s*[,;|]\s*|\s+\/\s+|\s+and\s+/).map((x) => x.trim()).filter(Boolean)) { const z = ftsSize(company, s); if (!prev.sizes.includes(z)) prev.sizes.push(z); }
+      const st = get(r, 'status');
+      if (st) { const v = jobStatusOf(st); if (v) prev.status = v; else pv.warnings.push({ row, reason: `unknown status ${st} (kept as Planned)` }); }
+      for (const k of ['start', 'end']) {
+        const raw = get(r, k);
+        if (!raw) continue;
+        const d = dateOf(raw);
+        if (d) prev[k] = k === 'start' ? (prev.start && prev.start < d ? prev.start : d) : (prev.end && prev.end > d ? prev.end : d);
+        else pv.warnings.push({ row, reason: `bad date ${raw}` });
+      }
+      for (const tok of get(r, 'crew').split(/[;,\n|/]+/).map((x) => x.trim()).filter(Boolean)) {
+        const e = findEmp(tok);
+        if (e) prev.crew.add(e.id); else pv.warnings.push({ row, reason: `unknown crew member ${tok}` });
+      }
+      const code = get(r, 'jobCode');
+      if (code) { const p = parseCompanyCode(company, code); if (p) prev.jobCode = companyCode(company, { c: p.c, b: p.b }); else pv.warnings.push({ row, reason: `unknown code ${code}` }); }
+      for (const k of ['revenue', 'hours', 'npt', 'joints']) { const raw = get(r, k); if (raw) { const n = numOf(raw); if (n === undefined) pv.warnings.push({ row, reason: `${k} is not a number: ${raw}` }); else prev[k] = n; } }
+      const contract = get(r, 'contract'); if (contract) prev.contract = contract;
+      const notes = get(r, 'notes'); if (notes && !(prev.notes || '').includes(notes)) prev.notes = [prev.notes, notes].filter(Boolean).join('\n');
+      byWbs.set(wbs, prev);
+    }
+    const tsParsed = opts.tsCode ? parseCompanyCode(company, opts.tsCode) : null;
+    if (opts.tsCode && !tsParsed) pv.errors.push({ row: 0, reason: `unknown code ${opts.tsCode}` });
+    const filled = new Set();
+    for (const g of byWbs.values()) {
+      const ex = data.jobs.find((j) => String(j.wbs) === String(g.wbs));
+      const fields = Object.fromEntries(['client', 'contract', 'site', 'status', 'start', 'end', 'jobCode', 'revenue', 'hours', 'npt', 'joints', 'notes'].filter((k) => g[k] !== undefined && g[k] !== '').map((k) => [k, g[k]]));
+      const crew = [...(ex?.crew || [])];
+      for (const id of g.crew) if (!crew.some((c) => c.emp === id)) crew.push({ emp: id, role: '' });
+      const sizes = [...new Set([...(ex?.sizes || []), ...g.sizes])];
+      const job = ex
+        ? { ...ex, ...fields, crew, sizes }
+        : { id: uid('job'), wbs: g.wbs, client: '', contract: '', site: '', status: 'Planned', start: '', end: '', schedule: '', jobCode: '', notes: '', safety: '', equipment: [], ...fields, crew, sizes };
+      (ex ? pv.update : pv.add).push(job);
+      if (tsParsed && g.start && job.start && job.crew.length) { // only jobs whose sheet rows gave a date
+        const to = job.end && job.end >= job.start ? job.end : job.start;
+        const days = D.range(job.start, to).slice(0, 62);
+        for (const c of job.crew) for (const date of days) {
+          const k = `${c.emp}|${date}`;
+          if (filled.has(k)) continue;
+          if (data.ts?.[c.emp]?.[date] || isLocked(data, date)) { pv.skippedDays++; continue; }
+          filled.add(k);
+          pv.entries.push({ emp: c.emp, date, entry: compact({ c: tsParsed.c, b: [...tsParsed.b], wbs: job.wbs, site: job.site, size: (job.sizes || [])[0] }) });
+        }
+      }
+    }
+    if (pv.newSites.length || pv.newClients.length) pv.company = company;
+    return pv;
+  }
+
+  // ---------------------------------------------------------------- IO: POB workbook (day list · by site · by day)
+  function pobDayTable(co, data, date, lang = 'en') {
+    const H = ['Employee ID', 'Name', 'Role', 'Position', 'Code', 'POB', 'WBS', 'Site', 'Group', 'Country', 'In/Out', 'Size'];
+    const rows = [];
+    for (const e of data.employees) {
+      if (e.active === false) continue;
+      const en = data.ts[e.id]?.[date];
+      const def = en && codeDef(co, en.c);
+      const s = def?.pob ? siteOf(co, en.site || e.site) : null;
+      rows.push({ on: def?.pob ? 0 : 1, site: s ? L(s.name, lang) : '', r: [e.empNo, empName(e, lang), e.role || '', e.position || '', en ? companyCode(co, en) : '', def?.pob ? 'Yes' : 'No', en?.wbs || '', s ? L(s.name, lang) : '', s ? s.group || s.kind : '', s?.country || '', en && def?.trackCountry ? entryCountry(co, en) : '', en?.size || ''] });
+    }
+    rows.sort((a, b) => a.on - b.on || a.site.localeCompare(b.site) || String(a.r[0]).localeCompare(String(b.r[0])));
+    return [H, ...rows.map((x) => x.r)];
+  }
+  function pobSiteTable(co, data, date, lang = 'en') {
+    const p = pob(co, data, date);
+    const crewAtSite = (s) => data.employees.filter((e) => { const en = data.ts[e.id]?.[date]; return e.active !== false && en && codeDef(co, en.c)?.pob && (en.site || e.site) === s.id; }).map((e) => empName(e, lang));
+    return [['Site', 'Group', 'Country', 'POB', 'Crew'], ...co.lists.sites.filter((s) => p.bySite[s.id]).map((s) => [L(s.name, lang), s.group || s.kind, s.country, p.bySite[s.id], crewAtSite(s).join('; ')]), ['Total', '', '', p.total, '']];
+  }
+  function pobSeriesTable(co, data, days) {
+    const pr = pobRange(co, data, days);
+    const groups = [...new Set(co.lists.sites.map((s) => s.group || s.kind))];
+    return [['Date', ...groups, 'Total', 'In-Country', 'Outside', 'AL IN', 'AL OUT', 'UL IN', 'UL OUT'],
+      ...pr.series.map((s) => [s.date, ...groups.map((g) => s.groups[g] || 0), s.total, s.inCountry, s.outCountry, s.leave.AL?.IN || 0, s.leave.AL?.OUT || 0, s.leave.UL?.IN || 0, s.leave.UL?.OUT || 0])];
+  }
+  /** Three sheets for the POB Excel export: people on `date`, POB by site on `date`, POB per day over `days`. */
+  function pobWorkbook(co, data, date, days, lang = 'en') {
+    return [
+      { name: `POB ${date}`, title: `POB · ${date}`, table: pobDayTable(co, data, date, lang) },
+      { name: 'By site', title: `POB by site · ${date}`, table: pobSiteTable(co, data, date, lang) },
+      { name: 'By day', title: `POB by day · ${days[0] || ''} → ${days[days.length - 1] || ''}`, table: pobSeriesTable(co, data, days) },
+    ];
+  }
+
   // ---------------------------------------------------------------- IO: .xlsx (built in — no third-party library)
   // Minimal ZIP + SpreadsheetML reader/writer. Reading needs DecompressionStream (all current browsers and Node 18+).
   const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
@@ -2778,6 +3011,7 @@ const OpsCore = (() => {
     SMART_DEFAULTS, smartCfg, rotationOnDays, workStreak, lastWorked, bookedOn, alerts, alertText, suggestCrew, crewPlan, fillSuggest, fillCode, aiContext, aiRequest, AI_MODEL,
     wbsList, isMoveDay, crewAt, fleetRows, fleetSizes, jobHistory, CREW_STATUSES, FLEET_FLAGS, FLEET_TIMING, crewStatusOf, crewCounts, moveDays, DEFAULT_TBM, dailyReport, toIsoDate, importVacation,
     crc32, Zip, Xlsx, workbookTotals, companyWorkbook, parseCompanyWorkbook, FTS_DB, isFts, fromFieldTime, toFieldTime,
+    JOB_COLUMNS, guessJobColumns, importJobs, pobDayTable, pobSiteTable, pobSeriesTable, pobWorkbook,
   };
 })();
 if (typeof window !== 'undefined') window.OpsCore = OpsCore;
@@ -3090,6 +3324,7 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
         ${mg ? (() => { const n = C.alerts(co(), data(), today()).length; return `<a class="btn ghost icon bell" href="#/m/smart" data-testid="alert-bell" title="${esc(T('al.count', { n }))}" aria-label="${esc(T('al.count', { n }))}">🔔${n ? `<span class="bell-n">${n}</span>` : ''}</a>`; })() : ''}
         <button class="btn ghost icon hide-sm" data-action="share-summary" title="${T('ui.share')}" aria-label="${T('ui.share')}">⤴</button>
         <button class="btn ghost icon hide-sm" data-action="print" title="${T('ui.print')}" aria-label="${T('ui.print')}">🖨</button>
+        <button class="btn ghost icon" data-action="pdf" data-testid="pdf-top" title="${T('pdf.title')}" aria-label="${T('pdf.title')}">📄</button>
         <button class="btn ghost" data-action="toggle-lang" aria-label="language"><span class="hide-sm">${T('ui.lang')}</span><span class="show-sm">${lang() === 'ar' ? 'EN' : 'ع'}</span></button>
         <button class="btn ghost icon" data-action="toggle-theme" aria-label="${T('ui.theme')}">${st().prefs.theme === 'dark' ? '☀' : '🌙'}</button>
         <button class="btn ghost icon" data-action="logout" title="${T('role.switch')}" aria-label="${T('role.switch')}">⎋</button>
@@ -3162,7 +3397,7 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
     for (const e of d.employees) { const tt = C.totals(c, d, e.id, days); alIn += tt.country.AL?.IN || 0; alOut += tt.country.AL?.OUT || 0; ulIn += tt.country.UL?.IN || 0; ulOut += tt.country.UL?.OUT || 0; }
     const g = p.groups;
     const scope = `<select id="dash-scope" aria-label="${T('ui.period')}">${opt('today', T('ui.today'), ui.dash.scope)}${opt('period', `${T('ui.period')} · ${T(`p.${c.lists.periods.default}`)}`, ui.dash.scope)}${opt('prev', `← ${T(`p.${c.lists.periods.default}`)}`, ui.dash.scope)}${opt('month', T('p.monthly'), ui.dash.scope)}</select>`;
-    return `${setupCard()}${pageHead(T('nav.dashboard'), `${esc(fmtDate(days[0]))} → ${esc(fmtDate(days[days.length - 1]))}`, `${scope}<button class="btn primary" data-action="report-open">📝 ${T('rep.open')}</button><button class="btn" data-action="share-summary">⤴ ${T('ui.share')}</button><button class="btn" data-action="print">🖨 ${T('ui.print')}</button>`)}
+    return `${setupCard()}${pageHead(T('nav.dashboard'), `${esc(fmtDate(days[0]))} → ${esc(fmtDate(days[days.length - 1]))}`, `${scope}<button class="btn primary" data-action="report-open">📝 ${T('rep.open')}</button><button class="btn" data-action="share-summary">⤴ ${T('ui.share')}</button><button class="btn" data-action="pdf" title="${T('pdf.title')}">📄 ${T('pdf.btn')}</button><button class="btn" data-action="print">🖨 ${T('ui.print')}</button>`)}
       <section class="kpis">
         ${kpi('activeJobs', T('k.activeJobs'), k.activeJobs, `${k.jobs} · ${T('ui.period')}`)}
         ${kpi('pob', T('k.pobToday'), p.total, `${T('k.inCountry')} ${p.inCountry} · ${T('k.outCountry')} ${p.outCountry}`)}
@@ -3412,7 +3647,7 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
     const p = C.pob(c, d, ui.pobDate);
     const per = C.period(c.lists.periods.default, ui.pobDate);
     const pr = C.pobRange(c, d, per.days.filter((x) => x <= today()));
-    return `${pageHead(T('nav.pob'), esc(fmtDate(ui.pobDate)), `<input type="date" id="pob-date" value="${esc(ui.pobDate)}"><button class="btn" data-action="print">🖨 ${T('ui.print')}</button>`)}
+    return `${pageHead(T('nav.pob'), esc(fmtDate(ui.pobDate)), `<input type="date" id="pob-date" value="${esc(ui.pobDate)}"><button class="btn" data-action="pob-xlsx" data-testid="pob-xlsx">⬇ ${T('io.xlsx')}</button><button class="btn" data-action="pdf">📄 ${T('pdf.btn')}</button><button class="btn" data-action="print">🖨 ${T('ui.print')}</button>`)}
       <section class="kpis">
         ${kpi('pob', T('k.pobToday'), p.total)}
         ${Object.entries(p.groups).map(([g, v]) => kpi(`g-${g}`, esc(grpT(g)), v)).join('')}
@@ -3452,7 +3687,7 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
       <select id="ts-client" aria-label="${T('f.client')}">${opt('', `${T('f.client')}: ${T('ui.all')}`, s.client)}${c.lists.clients.map((x) => opt(x.code, x.code, s.client)).join('')}</select>
       <input id="ts-search" type="search" placeholder="${T('ui.search')}" value="${esc(s.q)}" aria-label="${T('ui.search')}">
       ${withLock && canEdit() ? (locked ? `<button class="btn" data-action="ts-unlock">🔓 ${T('ts.unlock')}</button>` : `<button class="btn" data-action="ts-lock">🔒 ${T('ts.lock')}</button>`) : ''}
-      <button class="btn" data-action="print">🖨</button>`;
+      <button class="btn" data-action="pdf" title="${T('pdf.title')}">📄</button><button class="btn" data-action="print">🖨</button>`;
   }
   function legend() {
     const c = co();
@@ -3471,9 +3706,10 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
       ${lock ? `<div class="lock-banner">🔒 ${T('ts.locked', { by: esc(lock.by), at: esc(String(lock.at).slice(0, 10)) })} (${esc(lock.from)} → ${esc(lock.to)})</div>` : ''}
       ${legend()}
       ${canEdit() ? brushBar() + rangeForm() : ''}
+      ${jumpBar(p)}
       <section class="card flush"><div class="matrix-wrap" tabindex="0"><table class="matrix ${allLocked ? 'locked' : ''}" role="grid" aria-rowcount="${emps.length + 1}">
         <thead><tr><th class="sticky-1">${T('f.empNo')}</th><th class="sticky-2">${T('f.name')} <span class="muted micro">/ ${T('ts.wbsRow')}</span></th>
-          ${p.days.map((x) => { const w = C.D.dow(x); return `<th class="${w === 5 || w === 6 ? 'we' : ''} ${x === t ? 'today' : ''}">${x.slice(8)}<span class="dow">${esc(dowShort(x))}</span></th>`; }).join('')}
+          ${p.days.map((x) => { const w = C.D.dow(x); return `<th data-day="${x}" class="${w === 5 || w === 6 ? 'we' : ''} ${x === t ? 'today' : ''}">${x.slice(8)}<span class="dow">${esc(dowShort(x))}</span></th>`; }).join('')}
           <th>P</th></tr></thead>
         <tbody>${emps.map((e) => {
           const row = d.ts[e.id] || {};
@@ -3494,6 +3730,35 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
         }).join('')}</tbody></table>
         ${ui.sel && ui.sel.cells.length > 1 && canEdit() ? `<div class="fillbar no-print"><b>${T('ts.fill')} (${ui.sel.cells.length})</b>${c.lists.attendanceCodes.map((x) => `<button class="btn sm" data-action="fill" data-code="${x.code}">${chip({ c: x.code })}</button>`).join('')}<button class="btn sm danger" data-action="fill" data-code="">${T('ts.clear')}</button></div>` : ''}
       </div></section>`;
+  }
+  // ---------------- jump to day: scroll the grid so that day's column sits right after the sticky ID / name columns
+  function jumpBar(p) {
+    const t = today();
+    const pick = p.days.length <= 62
+      ? `<select id="ts-jump" aria-label="${T('ts.jump')}"><option value="">—</option>${p.days.map((x) => opt(x, `${x.slice(8)} · ${dowShort(x)}${x === t ? ` · ${T('ui.today')}` : ''}`, '')).join('')}</select>`
+      : `<input type="date" id="ts-jump" min="${esc(p.from)}" max="${esc(p.to)}" aria-label="${T('ts.jump')}">`;
+    return `<div class="toolbar no-print jumpbar" data-testid="jumpbar"><label class="row"><span class="small">📍 ${T('ts.jump')}</span>${pick}</label>
+      <button class="btn sm" data-action="ts-jump-edge" data-edge="first" title="${T('ts.first')}" aria-label="${T('ts.first')}"><span class="flip">⏮</span></button>
+      <button class="btn sm" data-action="ts-jump-today">📅 ${T('ui.today')}</button>
+      <button class="btn sm" data-action="ts-jump-edge" data-edge="last" title="${T('ts.last')}" aria-label="${T('ts.last')}"><span class="flip">⏭</span></button></div>`;
+  }
+  function jumpToDay(date) {
+    const mw = $('.matrix-wrap'), th = mw?.querySelector(`thead th[data-day="${date}"]`);
+    if (!th) return false;
+    const rtl = getComputedStyle(mw).direction === 'rtl';
+    // LTR: the column's left edge goes right after the sticky ID / name columns; RTL: its right edge goes right before them.
+    // Measured twice: the sticky columns only settle at their stuck place once the grid has scrolled.
+    for (let i = 0; i < 2; i++) {
+      const sticky = [...mw.querySelectorAll('thead th.sticky-1, thead th.sticky-2')].map((x) => x.getBoundingClientRect());
+      const r = th.getBoundingClientRect();
+      mw.scrollLeft += rtl ? r.right - Math.min(...sticky.map((x) => x.left)) : r.left - Math.max(...sticky.map((x) => x.right));
+    }
+    mw.querySelectorAll('.jumped').forEach((el) => el.classList.remove('jumped'));
+    const cells = [th, ...mw.querySelectorAll(`td[data-date="${date}"], td[data-wbs-date="${date}"]`)];
+    cells.forEach((el) => { void el.offsetWidth; el.classList.add('jumped'); });
+    setTimeout(() => cells.forEach((el) => el.classList.remove('jumped')), 2000);
+    const sel = $('#ts-jump'); if (sel) sel.value = date;
+    return true;
   }
   function brushBar() {
     const c = co(), s = ui.ts;
@@ -3707,7 +3972,8 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
         </tbody></table></div></section>
       ${canEdit() ? `<section class="card stack"><h2>⬆ ${T('io.import')}</h2>
         <div class="grid3">
-          <label class="field"><span>${T('io.import')}</span><select id="import-kind">${['timesheet', 'employees', 'combined', 'workbook', 'vacation', ...(isAdmin() ? ['fieldtime', 'snapshot'] : [])].map((x) => opt(x, T(`io.${x}`), ui.io.kind)).join('')}</select></label>
+          <label class="field"><span>${T('io.import')}</span><select id="import-kind">${['timesheet', 'employees', 'combined', 'jobs', 'workbook', 'vacation', ...(isAdmin() ? ['fieldtime', 'snapshot'] : [])].map((x) => opt(x, T(`io.${x}`), ui.io.kind)).join('')}</select></label>
+          ${ui.io.kind === 'jobs' ? `<label class="field"><span>&nbsp;</span><button class="btn" data-action="jobs-template" data-testid="jobs-template">⬇ ${T('jm.template')}</button></label>` : ''}
           <label class="field"><span>Excel (.xlsx / .xls) / CSV / JSON</span><input type="file" id="import-file" accept=".xlsx,.csv,.txt,.xls,.xml,.json,text/csv,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label>
           ${ui.io.kind === 'snapshot' ? `<label class="field"><span>&nbsp;</span><select id="import-mode">${opt('merge', T('io.merge'), ui.io.mode)}${opt('replace', T('io.replace'), ui.io.mode)}</select></label>` : ''}
         </div>
@@ -3829,6 +4095,8 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
     tess: { url: `${CDN}/tesseract.js@7.0.0/dist/tesseract.min.js`, sri: 'sha384-2BQ3U3OdKOb0Uczxqr41I9UvZkzr4V9Hv8uSzMMZAlmhsFClvdZX5wi5fDCzG+tM' },
     tessWorker: { url: `${CDN}/tesseract.js@7.0.0/dist/worker.min.js`, sri: 'sha384-iUyp1FxLBc4DYaSwxT1/G6elMdSh3vvQffNSmMiySoXDpk2XfS9ZcM4RjPSiqiw3' },
     tessCore: { url: `${CDN}/tesseract.js-core@7.0.0/tesseract-core-simd-lstm.wasm.js`, sri: 'sha384-1PHRxr8cs/w6IDh6HZYHEHS+Li9cfjahWYKnioD1xvjs7wZD20qpwhD2+ZvhDmHU' },
+    // one-click PDF (html2canvas + jsPDF in one file), loaded the first time someone presses 📄 PDF
+    h2p: { url: `${CDN}/html2pdf.js@0.14.0/dist/html2pdf.bundle.min.js`, sri: 'sha384-EaWTV/aVUkLz3tfwg3+5ycX7Q/d9ET9ruOKUgUuFIRUCfzHO1eo2J62a844iWPmY' },
   };
   const libCache = {};
   async function verifiedUrl(key) {
@@ -3840,6 +4108,63 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
     const dig = `sha384-${btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-384', buf))))}`;
     if (dig !== lib.sri) throw new Error(T('tk.libBad'));
     return (libCache[key] = URL.createObjectURL(new Blob([buf], { type: 'text/javascript' })));
+  }
+  async function html2pdfLib() {
+    if (window.html2pdf) return window.html2pdf;
+    const src = await verifiedUrl('h2p');
+    await new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error(T('tk.libNet'))); document.head.append(s); });
+    if (typeof window.html2pdf !== 'function') throw new Error(T('tk.libBad'));
+    return window.html2pdf;
+  }
+  /** Download the current page as an A4-landscape PDF: an off-screen copy styled like print (branded header and footer,
+   *  the whole width of wide grids, light colours in dark mode), with "page n / N" on every page. Falls back to Print. */
+  let pdfBusy = false;
+  async function savePdf() {
+    const main = $('#main');
+    if (!main || pdfBusy) return;
+    pdfBusy = true;
+    const page = (location.hash.split('/')[2] || 'page').replace(/\W+/g, '');
+    const name = `${slug()}_${page}_${today()}.pdf`;
+    let sheet = null, holder = null;
+    toast(T('pdf.making'));
+    try {
+      const h2p = await html2pdfLib();
+      sheet = document.createElement('div');
+      sheet.className = 'pdf-sheet';
+      sheet.dir = document.documentElement.dir || 'ltr';
+      sheet.lang = document.documentElement.lang || lang();
+      const clone = main.cloneNode(true);
+      clone.removeAttribute('id');
+      clone.querySelectorAll('[id]').forEach((el) => el.removeAttribute('id'));
+      sheet.append(clone);
+      // the holder keeps the copy off screen; html2pdf copies only the sheet itself into its own render area
+      holder = document.createElement('div');
+      holder.className = 'pdf-holder';
+      holder.append(sheet);
+      document.body.append(holder);
+      const wide = [...clone.querySelectorAll('table')].reduce((a, t) => Math.max(a, t.scrollWidth), 0);
+      const A4_INNER = 1062; // 297 mm − 16 mm margins, in CSS px
+      const width = Math.min(Math.max(A4_INNER, wide + 32), 6000);
+      sheet.style.width = `${width}px`;
+      await h2p().set({
+        margin: [8, 8, 12, 8], filename: name, image: { type: 'jpeg', quality: 0.95 },
+        html2canvas: { scale: width > 2400 ? 1.25 : 2, backgroundColor: '#ffffff', useCORS: true, logging: false, windowWidth: width, scrollX: 0, scrollY: 0 },
+        // html2pdf lays the copy out at the page's inner width, so a wide grid gets a wider page (A4-landscape proportions):
+        // it prints scaled down onto A4 instead of being cut off
+        jsPDF: { unit: 'mm', format: width > A4_INNER ? [Math.round((width * 25.4) / 96 + 16), Math.round(((width * 25.4) / 96 + 16) * (210 / 297))] : 'a4', orientation: 'landscape', compress: true },
+        pagebreak: { mode: ['css', 'legacy'], avoid: ['tr', '.kpi', '.card-head', '.print-header'] },
+      }).from(sheet).toPdf().get('pdf').then((pdf) => {
+        const n = pdf.internal.getNumberOfPages(), W = pdf.internal.pageSize.getWidth(), H = pdf.internal.pageSize.getHeight();
+        for (let i = 1; i <= n; i++) { pdf.setPage(i); pdf.setFontSize(8); pdf.setTextColor(110); pdf.text(`${i} / ${n}`, W - 8, H - 5, { align: 'right' }); pdf.text(today(), 8, H - 5); }
+      }).save();
+      toast(T('pdf.done', { name }));
+    } catch (e) {
+      toast(T('pdf.fail', { err: e.message }), 'bad');
+      setTimeout(() => window.print(), 300);
+    } finally {
+      holder?.remove();
+      pdfBusy = false;
+    }
   }
   async function pdfLib() {
     if (libCache.pdfMod) return libCache.pdfMod;
@@ -3993,6 +4318,39 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
     const text = new TextDecoder().decode(buf);
     return /<Workbook/i.test(text) ? C.parseXls(text) : [{ name: f.name, rows: C.parseCsv(text) }];
   }
+  // jobs sheet → preview with a column-mapping grid (re-run on every mapping / option change)
+  function jobsPreview() {
+    const c = co(), d = data(), io = ui.io;
+    const codes = C.symbolColumns(c);
+    const tsCode = io.jobTs ? (io.jobTsCode && codes.includes(io.jobTsCode) ? io.jobTsCode : codes[0]) : '';
+    const pv = C.importJobs(c, d, io.jobRows || [], io.jobMap || undefined, { canCreate: isAdmin(), tsCode });
+    io.jobMap = { ...pv.map };
+    const letter = (i) => { let s = ''; for (let n = i + 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s; return s; };
+    const colOpts = (k) => `${opt('', T('jm.none'), pv.map[k] >= 0 ? String(pv.map[k]) : '')}${pv.header.map((h, i) => opt(String(i), `${letter(i)} · ${h || '—'}`, pv.map[k] >= 0 ? String(pv.map[k]) : '')).join('')}`;
+    const jobs = [...pv.add.map((j) => ({ j, isNew: true })), ...pv.update.map((j) => ({ j, isNew: false }))];
+    const crewNames = (j) => (j.crew || []).map((x) => empName(C.empById(d, x.emp) || { name: { en: x.emp } })).join(', ');
+    const siteNm = (j) => { const s = C.siteOf(c, j.site) || pv.company?.lists.sites.find((x) => x.id === j.site); return s ? L(s.name) : '—'; };
+    const list = (arr, cls) => arr.slice(0, 12).map((x) => `<div class="small ${cls}">#${x.row} ${esc(x.reason)}</div>`).join('') + (arr.length > 12 ? `<div class="small muted">… +${arr.length - 12}</div>` : '');
+    io.preview = {
+      ok: jobs.length > 0, company: pv.company, out: { employees: [], jobs: jobs.map((x) => x.j), entries: pv.entries },
+      html: `<div class="stack" data-testid="jobs-preview">
+        <h3>🧭 ${T('jm.title')}</h3><p class="small muted">${T('jm.help')} ${T('jm.headerRow')}: <b>${pv.headerRow}</b> · ${T('jm.rows')}: <b>${pv.rows}</b></p>
+        <div class="jobmap">${C.JOB_COLUMNS.map((f) => `<label class="field"><span class="${f.req ? 'req' : ''}">${T(`jm.${f.key}`)}</span><select data-jobmap="${f.key}" data-testid="jm-${f.key}">${colOpts(f.key)}</select></label>`).join('')}</div>
+        <div class="row"><label class="check"><input type="checkbox" id="jobs-ts" ${io.jobTs ? 'checked' : ''}> ${T('jm.ts')}</label>
+          <select id="jobs-ts-code" aria-label="${T('jm.jobCode')}" ${io.jobTs ? '' : 'disabled'}>${codes.map((x) => opt(x, x, tsCode || codes[0])).join('')}</select></div>
+        <p class="small muted">${T('jm.tsNote')} ${T('jm.merge')}${isAdmin() ? '' : ` ${T('jm.adminOnly')}`}</p>
+        <p>🛠 <span class="badge good">${T('io.add')}: ${pv.add.length}</span> <span class="badge info">${T('io.update')}: ${pv.update.length}</span>
+          ${pv.newSites.length ? ` · 🛢 ${T('io.newSites')}: <b>${pv.newSites.length}</b>` : ''}${pv.newClients.length ? ` · 🏢 ${T('io.newClients')}: <b>${pv.newClients.length}</b>` : ''}
+          ${tsCode ? ` · 🗓 ${T('jm.days')}: <b>${pv.entries.length}</b>${pv.skippedDays ? ` <span class="small muted">(${T('jm.kept')}: ${pv.skippedDays})</span>` : ''}` : ''}
+          ${pv.errors.length ? ` <span class="badge bad">${T('io.reject')}: ${pv.errors.length}</span>` : ''}${pv.warnings.length ? ` <span class="badge warn">${T('jm.warn')}: ${pv.warnings.length}</span>` : ''}</p>
+        ${list(pv.errors, '')}${list(pv.warnings, 'muted')}
+        ${jobs.length ? `<div class="table-wrap"><table data-testid="jobs-preview-table"><thead><tr><th></th><th>WBS</th><th>${T('f.site')}</th><th>${T('f.client')}</th><th>${T('jm.sizes')}</th><th>${T('jm.status')}</th><th>${T('jm.start')}</th><th>${T('jm.end')}</th><th>${T('f.crew')}</th><th class="num">${T('f.revenue')}</th></tr></thead><tbody>
+          ${jobs.slice(0, 15).map(({ j, isNew }) => `<tr><td><span class="badge ${isNew ? 'good' : 'info'}">${isNew ? T('io.add') : T('io.update')}</span></td><td class="mono"><b>${esc(j.wbs)}</b></td><td>${esc(siteNm(j))}</td><td>${esc(j.client || '—')}</td>
+            <td><bdi dir="ltr">${esc((j.sizes || []).join(', ') || '—')}</bdi></td><td>${esc(T(`status.${j.status}`))}</td><td class="mono">${esc(j.start || '—')}</td><td class="mono">${esc(j.end || '—')}</td><td class="small">${esc(crewNames(j) || '—')}</td><td class="num">${j.revenue != null && j.revenue !== '' ? money(j.revenue) : '—'}</td></tr>`).join('')}
+          </tbody></table></div>${jobs.length > 15 ? `<p class="small muted">… +${jobs.length - 15}</p>` : ''}` : ''}
+      </div>`,
+    };
+  }
   async function importPreview() {
     const f = ui.io.file;
     if (!f) return toast('⚠ file', 'bad');
@@ -4021,6 +4379,7 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
         return render();
       }
       rows = (sheets[0]?.rows || []).map((r) => r.map((x) => (x === '' || x == null ? '' : String(x))));
+      if (ui.io.kind === 'jobs') { ui.io.jobRows = rows; ui.io.jobMap = null; jobsPreview(); return render(); }
     } catch (e) { ui.io.preview = { ok: false, html: `<p class="badge bad">⛔ ${esc(e.message)}</p>` }; return render(); }
     const out = { employees: [], entries: [] };
     let html = '';
@@ -4224,7 +4583,7 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
     const c = co(), d = data(), e = me(), p = histPeriod(), tt = C.totals(c, d, e.id, p.days);
     const lead = (C.D.dow(p.from) - (c.lists.periods.weekStart ?? 0) + 7) % 7;
     const box = (k, label, v) => `<div class="t"><span class="small muted">${label}</span><b data-total="${k}">${v}</b></div>`;
-    return `${pageHead(`🗓 ${T('nav.history')}`, `${T(`p.${p.type}`)} · ${esc(p.from)} → ${esc(p.to)}`, `<button class="btn icon" data-action="hist-shift" data-dir="-1"><span class="flip">◀</span></button><button class="btn icon" data-action="hist-shift" data-dir="1"><span class="flip">▶</span></button><button class="btn" data-action="print">🖨</button>`)}
+    return `${pageHead(`🗓 ${T('nav.history')}`, `${T(`p.${p.type}`)} · ${esc(p.from)} → ${esc(p.to)}`, `<button class="btn icon" data-action="hist-shift" data-dir="-1"><span class="flip">◀</span></button><button class="btn icon" data-action="hist-shift" data-dir="1"><span class="flip">▶</span></button><button class="btn" data-action="pdf" title="${T('pdf.title')}">📄</button><button class="btn" data-action="print">🖨</button>`)}
       <section class="card"><div class="cal">${Array.from({ length: 7 }, (_, i) => `<div class="h">${esc(dowShort(C.D.add(p.from, i - lead)))}</div>`).join('')}${'<div></div>'.repeat(lead)}
         ${p.days.map((x) => { const en = d.ts[e.id]?.[x]; return `<div class="d ${x === today() ? 'today' : ''}"><span class="muted">${x.slice(8)}</span>${chip(en)}${dots(en)}</div>`; }).join('')}</div></section>
       <section class="card"><h2>${T('ui.total')}</h2><div class="totals" style="margin-top:12px">
@@ -4294,6 +4653,25 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
     'toggle-theme': () => act('prefs/set', { theme: st().prefs.theme === 'dark' ? 'light' : 'dark' }),
     drawer: () => { ui.drawer = !ui.drawer; render(); },
     print: () => window.print(),
+    pdf: () => savePdf(),
+    'pob-xlsx': () => {
+      const c = co(), d = data(), l = lang();
+      const days = C.period(c.lists.periods.default, ui.pobDate).days.filter((x) => x <= today());
+      const sheets = C.pobWorkbook(c, d, ui.pobDate, days.length ? days : [ui.pobDate], l);
+      download(`${slug()}_POB_${ui.pobDate}.xlsx`, C.Xlsx.write(sheets.map((sh) => ({ name: sh.name, rows: [[`${C.L(c.name, l)} · ${sh.title}`], [], ...sh.table], rtl: l === 'ar', freeze: { rows: 3, cols: 2 }, bold: [0, 2] }))), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    },
+    'ts-jump-edge': (el) => { const p = tsPeriod(); jumpToDay(el.dataset.edge === 'last' ? p.days[p.days.length - 1] : p.days[0]); },
+    'ts-jump-today': () => {
+      const t = today();
+      if (!tsPeriod().days.includes(t)) { ui.ts.anchor = t; if ((ui.ts.type || co().lists.periods.default) === 'custom') ui.ts.type = co().lists.periods.default; render(); }
+      jumpToDay(t);
+    },
+    'jobs-template': () => {
+      const H = ['WBS', 'Site', 'Client', 'Contract', 'Sizes', 'Status', 'Start', 'End', 'Crew', 'Code', 'Revenue', 'Hours', 'NPT', 'Joints', 'Notes'];
+      const c = co(), d = data(), s = c.lists.sites[0], e = d.employees.slice(0, 2).map((x) => x.empNo).join('; ');
+      const ex = ['', s?.code || '', s?.client || c.lists.clients[0]?.code || '', '', (c.lists.sizes || []).slice(0, 2).join(' / '), 'Planned', today(), '', e, C.symbolColumns(c)[0] || 'P', '', '', '', '', ''];
+      download(`${slug()}_jobs_template.xlsx`, C.Xlsx.write([{ name: 'Jobs', rows: [H, ex], freeze: { rows: 1, cols: 1 }, bold: [0] }]), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    },
     'print-summary': () => { location.hash = '#/m/summary'; setTimeout(() => window.print(), 250); },
     'share-summary': () => {
       const c = co(), d = data(), t = today(), p = C.pob(c, d, t), k = C.kpis(c, d, C.period(c.lists.periods.default, t).days);
@@ -4667,6 +5045,7 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
     if (el.dataset.aliases !== undefined && !live) { draft().lists.aliases = Object.fromEntries(v.split('\n').map((l) => l.split('=').map((t) => t.trim().toUpperCase())).filter((p) => p[0] && p[1])); return; }
     if (el.dataset.codeflag) { const [i, k] = el.dataset.codeflag.split(':'); draft().lists.attendanceCodes[Number(i)][k] = el.checked; return; }
     if (el.dataset.bonusf) { const [i, k] = el.dataset.bonusf.split(':'); const b = draft().lists.bonusCodes[Number(i)]; if (['requires', 'roles', 'siteKinds'].includes(k)) b[k] = v.split(',').map((s) => s.trim()).filter(Boolean); else if (k === 'symbol') b.symbol = v.trim().toUpperCase(); else if (k === 'rate') b.rate = Number(v) || 0; else if (k === 'maxPerPeriod') b.maxPerPeriod = v === '' ? null : Number(v); else setPath(b, k, v); return; }
+    if (el.dataset.jobmap) { if (!live && ui.io.jobRows) { ui.io.jobMap = { ...(ui.io.jobMap || {}), [el.dataset.jobmap]: v === '' ? -1 : Number(v) }; jobsPreview(); render(); } return; }
     if (el.dataset.userf) { const [i, k] = el.dataset.userf.split(':'); draft().users[Number(i)][k] = v; return; }
     if (el.dataset.check && !live) { const [jid, i] = el.dataset.check.split(':'); const checks = C.clone(st().prefs.checks || {}); (checks[jid] ??= {})[i] = el.checked; act('prefs/set', { checks }); return; }
     if (/^(cloud-(email|password|url|key)|sync-(url|anon)|inv-(email|password|role|emp))$/.test(id)) { ui.form[id] = v; return; }
@@ -4682,8 +5061,8 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
       case 'wbs-client': case 'wbs-site': if (live) return; ui.wbsF[id.slice(4)] = v; return render();
       case 'pob-date': if (!live && v) { ui.pobDate = v; render(); } return;
       case 'people-q': ui.peopleQ = v; return render();
-      case 'import-file': if (!live) { ui.io.file = el.files[0] || null; ui.io.preview = null; } return;
-      case 'import-kind': if (!live) { ui.io.kind = v; ui.io.preview = null; render(); } return;
+      case 'import-file': if (!live) { ui.io.file = el.files[0] || null; ui.io.preview = null; ui.io.jobRows = null; ui.io.jobMap = null; } return;
+      case 'import-kind': if (!live) { ui.io.kind = v; ui.io.preview = null; ui.io.jobRows = null; ui.io.jobMap = null; render(); } return;
       case 'import-mode': ui.io.mode = v; return;
       case 'ticket-file': if (!live) { ui.ticket.file = el.files[0] || null; ui.ticket.draft = null; ui.ticket.status = ''; } return;
       case 'tk-no': if (ui.ticket.draft) ui.ticket.draft.ticketNo = v; return;
@@ -4704,6 +5083,9 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
       case 'ed-size': if (ui.editor) ui.editor.draft.size = v; return;
       case 'ed-rev': if (ui.editor) ui.editor.draft.revenue = v; return;
       case 'ts-brush': if (!live) { ui.ts.brush = v; ui.editor = null; render(); } return;
+      case 'ts-jump': if (!live && v) jumpToDay(v); return;
+      case 'jobs-ts': if (!live) { ui.io.jobTs = el.checked; jobsPreview(); render(); } return;
+      case 'jobs-ts-code': if (!live) { ui.io.jobTsCode = v; jobsPreview(); render(); } return;
       case 'ts-brush-wbs': ui.ts.brushWbs = v; return;
       case 'rng-emp': case 'rng-from': case 'rng-to': case 'rng-code': case 'rng-wbs': case 'rng-size': case 'rng-rev': case 'rng-note': ui.rng[id.slice(4)] = v; if (!live && ['rng-emp', 'rng-from'].includes(id)) render(); return;
       case 'dp-wbs': ui.dp.wbs = v; { const st = C.siteByWbs(co(), v); if (st && !live) { ui.dp.site = st.id; render(); } } return;
