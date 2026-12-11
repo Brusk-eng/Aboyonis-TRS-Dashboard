@@ -21,7 +21,7 @@ before(async () => {
     create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
     grant usage on schema auth to anon, authenticated, service_role;
     grant execute on function auth.uid() to anon, authenticated, service_role;
-    insert into auth.users values ('${U1}', 'admin@acme.test'), ('${U2}', 'other@evil.test');
+    insert into auth.users values ('${U1}', 'admin@example.test'), ('${U2}', 'other@evil.test');
   `);
   await db.exec(readFileSync(path.join(root, 'supabase/migrations', migration), 'utf8'));
   await db.exec(`
@@ -57,7 +57,7 @@ describe('ops cloud sync SQL', () => {
     assert.deepEqual(r, [{ f: '2026-10-16', t: '2026-11-15' }]);
   });
   test('ops_user_id_by_email is case-insensitive', async () => {
-    assert.equal(rows(await db.query('select ops_user_id_by_email($1) as id', ['ADMIN@acme.test']))[0].id, U1);
+    assert.equal(rows(await db.query('select ops_user_id_by_email($1) as id', ['ADMIN@example.test']))[0].id, U1);
     assert.equal(rows(await db.query('select ops_user_id_by_email($1) as id', ['nobody@x.test']))[0].id, null);
   });
   test('constraints: technicians need an employee, roles are restricted, company ids are safe', async () => {
@@ -72,7 +72,7 @@ describe('ops cloud sync SQL', () => {
       assert.deepEqual(rows(await db.query('select id from ops_companies')).map((r) => r.id), ['co_b']);
       await assert.rejects(db.query("insert into ops_actions (company_id, id, type, payload) values ('co_b', 'x', 't', '{}')"));
       await assert.rejects(db.query("select ops_insert_actions('co_b', '[]'::jsonb)"));
-      await assert.rejects(db.query("select ops_user_id_by_email('admin@acme.test')"));
+      await assert.rejects(db.query("select ops_user_id_by_email('admin@example.test')"));
       await db.exec(`select set_config('request.jwt.claim.sub', '${U1}', false);`);
       assert.equal(rows(await db.query("select count(*)::int as n from ops_actions where company_id = 'co_a'"))[0].n, 2, 'own company visible');
     } finally { await db.exec('reset role;'); }

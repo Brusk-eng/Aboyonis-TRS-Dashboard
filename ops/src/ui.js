@@ -358,6 +358,15 @@
       default: return C.period(co().lists.periods.default, t).days;
     }
   }
+  /** Empty-state guide: a new company starts with no clients, sites or allowance codes; shows what is still missing. */
+  function setupCard() {
+    const L0 = co().lists;
+    const steps = [['clients', L0.clients.length], ['sites', L0.sites.length], ['codes', L0.bonusCodes.some((b) => b.code !== 'MOVE') || (L0.combos || []).length]];
+    if (steps.every(([, n]) => n)) return '';
+    return `<section class="card setup" data-testid="setup-card"><h2>🧭 ${T('setup.title')}</h2><p class="muted">${T('setup.body')}</p>
+      <ol>${steps.map(([k, n]) => `<li class="${n ? 'done' : ''}">${n ? '✓' : '○'} ${T(`setup.${k}`)}</li>`).join('')}</ol>
+      ${isAdmin() ? `<a class="btn primary" href="#/m/settings" data-testid="setup-open">⚙ ${T('setup.open')}</a>` : `<p class="small muted">${T('setup.askAdmin')}</p>`}</section>`;
+  }
   function viewDashboard() {
     const c = co(), d = data(), t = today();
     const days = dashDays();
@@ -368,11 +377,11 @@
     for (const e of d.employees) { const tt = C.totals(c, d, e.id, days); alIn += tt.country.AL?.IN || 0; alOut += tt.country.AL?.OUT || 0; ulIn += tt.country.UL?.IN || 0; ulOut += tt.country.UL?.OUT || 0; }
     const g = p.groups;
     const scope = `<select id="dash-scope" aria-label="${T('ui.period')}">${opt('today', T('ui.today'), ui.dash.scope)}${opt('period', `${T('ui.period')} · ${T(`p.${c.lists.periods.default}`)}`, ui.dash.scope)}${opt('prev', `← ${T(`p.${c.lists.periods.default}`)}`, ui.dash.scope)}${opt('month', T('p.monthly'), ui.dash.scope)}</select>`;
-    return `${pageHead(T('nav.dashboard'), `${esc(fmtDate(days[0]))} → ${esc(fmtDate(days[days.length - 1]))}`, `${scope}<button class="btn primary" data-action="report-open">📝 ${T('rep.open')}</button><button class="btn" data-action="share-summary">⤴ ${T('ui.share')}</button><button class="btn" data-action="print">🖨 ${T('ui.print')}</button>`)}
+    return `${setupCard()}${pageHead(T('nav.dashboard'), `${esc(fmtDate(days[0]))} → ${esc(fmtDate(days[days.length - 1]))}`, `${scope}<button class="btn primary" data-action="report-open">📝 ${T('rep.open')}</button><button class="btn" data-action="share-summary">⤴ ${T('ui.share')}</button><button class="btn" data-action="print">🖨 ${T('ui.print')}</button>`)}
       <section class="kpis">
         ${kpi('activeJobs', T('k.activeJobs'), k.activeJobs, `${k.jobs} · ${T('ui.period')}`)}
         ${kpi('pob', T('k.pobToday'), p.total, `${T('k.inCountry')} ${p.inCountry} · ${T('k.outCountry')} ${p.outCountry}`)}
-        ${kpi('rigDammam', T('k.rigDammam'), `${g.Rig || 0} · ${g.Dammam || 0}`, `${T('k.peak')} ${pr.peak} · ${T('k.avg')} ${n1(pr.avg)}`)}
+        ${kpi('rigBase', T('k.rigBase'), `${g.Rig || 0} · ${Object.entries(g).reduce((n, [k, v]) => n + (k === 'Rig' ? 0 : v), 0)}`, `${T('k.peak')} ${pr.peak} · ${T('k.avg')} ${n1(pr.avg)}`)}
         ${kpi('al', T('k.alInOut'), `${p.leave.AL?.IN || 0} / ${p.leave.AL?.OUT || 0}`, `${T('ui.period')}: ${alIn} / ${alOut}`)}
         ${kpi('ul', T('k.ulInOut'), `${p.leave.UL?.IN || 0} / ${p.leave.UL?.OUT || 0}`, `${T('ui.period')}: ${ulIn} / ${ulOut}`)}
         ${kpi('attendance', T('k.attendance'), pct(k.attendanceRate))}
@@ -451,7 +460,7 @@
     if (ui.wbsView === 'dispatch') body = viewDispatch();
     if (ui.wbsView === 'rigs') body = viewRigs();
     if (ui.wbsView === 'fleet') body = viewFleet();
-    return `${pageHead(T('nav.wbs'), `${jobs.length} · ${esc(c.wbsPattern)}`, tools)}${body}`;
+    return `${setupCard()}${pageHead(T('nav.wbs'), `${jobs.length} · ${esc(c.wbsPattern)}`, tools)}${body}`;
   }
   // ---------------- Fleet tracker (CD): per rig flag / timing / sizes / target; sizes; job history
   const FLAG_TONE = { OVERDUE: 'bad', DUE_SOON: 'warn', ON_TRACK: 'good', WORKING: 'info', NA: '' };
@@ -1317,11 +1326,13 @@
         <div class="table-wrap"><table><thead><tr><th>${T('set.key')}</th><th>${T('set.symbol')}</th><th>${T('f.name')}</th><th>worked</th><th>paid</th><th>POB</th><th>🏠/✈</th></tr></thead><tbody>${dr.lists.attendanceCodes.map((x, i) => `<tr><td class="mono">${esc(x.code)}</td>
           <td><input data-codesym="${i}" class="mono" style="max-width:90px" value="${esc(x.symbol || x.code)}" ${dis}></td><td>${esc(codeT(x.code))}</td>${['worked', 'paid', 'pob', 'trackCountry'].map((k) => `<td><input type="checkbox" data-codeflag="${i}:${k}" ${x[k] ? 'checked' : ''} ${dis}></td>`).join('')}</tr>`).join('')}</tbody></table></div>
         <h3>💰 ${T('set.bonus')}</h3>
-        <div class="table-wrap"><table><thead><tr><th>${T('set.key')}</th><th>${T('set.symbol')}</th><th>EN</th><th>AR</th><th>requires</th><th>${T('set.roles')}</th><th>site kinds</th><th>rate</th><th>max</th></tr></thead><tbody>${dr.lists.bonusCodes.map((b, i) => `<tr><td class="mono">${esc(b.code)}</td>
+        <div class="table-wrap"><table><thead><tr><th>${T('set.key')}</th><th>${T('set.symbol')}</th><th>EN</th><th>AR</th><th>requires</th><th>${T('set.roles')}</th><th>site kinds</th><th>rate</th><th>max</th><th></th></tr></thead><tbody>${dr.lists.bonusCodes.map((b, i) => `<tr><td class="mono">${esc(b.code)}</td>
           <td><input data-bonusf="${i}:symbol" class="mono" style="max-width:90px" value="${esc(b.symbol)}" ${dis}></td>
           <td><input data-bonusf="${i}:name.en" value="${esc(b.name.en)}" ${dis}></td><td><input data-bonusf="${i}:name.ar" dir="rtl" value="${esc(b.name.ar)}" ${dis}></td>
           <td><input data-bonusf="${i}:requires" class="mono" value="${esc(b.requires.join(','))}" ${dis}></td><td><input data-bonusf="${i}:roles" value="${esc(b.roles.join(','))}" ${dis}></td><td><input data-bonusf="${i}:siteKinds" value="${esc(b.siteKinds.join(','))}" ${dis}></td>
-          <td><input data-bonusf="${i}:rate" type="number" step="any" value="${esc(b.rate)}" ${dis}></td><td><input data-bonusf="${i}:maxPerPeriod" type="number" value="${esc(b.maxPerPeriod ?? '')}" ${dis}></td></tr>`).join('')}</tbody></table></div>
+          <td><input data-bonusf="${i}:rate" type="number" step="any" value="${esc(b.rate)}" ${dis}></td><td><input data-bonusf="${i}:maxPerPeriod" type="number" value="${esc(b.maxPerPeriod ?? '')}" ${dis}></td>
+          <td>${ro || b.code === 'MOVE' ? '' : `<button class="btn ghost sm" data-action="allow-del" data-i="${i}" aria-label="${T('ui.delete')}">✕</button>`}</td></tr>`).join('')}</tbody></table></div>
+        ${ro ? '' : `<div><button class="btn sm" data-action="allow-add" data-testid="allow-add">＋ ${T('set.addAllow')}</button></div>`}
         <h3>🧩 ${T('set.combos')}</h3>
         <div class="table-wrap"><table><thead><tr><th>${T('f.code')}</th>${dr.lists.bonusCodes.map((b) => `<th>+ ${esc(b.symbol)}</th>`).join('')}<th>= ${T('set.symbol')}</th><th></th></tr></thead><tbody>${(dr.lists.combos || []).map((x, i) => `<tr>
           <td><select data-combof="${i}:status" ${dis}>${dr.lists.attendanceCodes.map((cd) => opt(cd.code, `${cd.symbol || cd.code} · ${codeT(cd.code)}`, x.status)).join('')}</select></td>
@@ -1533,6 +1544,7 @@
     'wbs-view': (el) => { ui.wbsView = el.dataset.v; sess.setItem('ops:wbsView', ui.wbsView); render(); },
     'job-new': () => {
       const c = co(), cl = c.lists.clients[0], site = c.lists.sites[0];
+      if (!cl || !site) { toast(T('setup.needLists'), 'warn'); if (isAdmin()) location.hash = '#/m/settings'; return; }
       const j = { id: C.uid('job'), client: cl?.code, contract: cl?.contracts?.[0]?.code, site: site?.id, sizes: [], status: 'Planned', start: today(), end: '', crew: [], equipment: [], notes: '', safety: '' };
       j.wbs = C.nextWbs(c, data(), j);
       ui.modal = { kind: 'job', isNew: true, draft: j }; renderModal();
@@ -1771,6 +1783,20 @@
     'reset-colors': () => { const dr = draft(); dr.colors = { ...C.DEFAULT_COLORS }; $('#co-primary').value = dr.colors.primary; $('#co-accent').value = dr.colors.accent; updateContrast(); },
     'user-add': () => { draft().users.push({ id: C.uid('u'), name: 'User', level: 'supervisor', pin: '0000' }); render(); },
     'user-del': (el) => { const dr = draft(); if (dr.users.filter((u) => u.level === 'admin').length <= 1 && dr.users[el.dataset.i].level === 'admin') return toast('⚠ admin', 'bad'); dr.users.splice(Number(el.dataset.i), 1); render(); },
+    'allow-add': () => {
+      const L0 = draft().lists; let n = 1;
+      while (L0.bonusCodes.some((b) => b.code === `A${n}`)) n++;
+      const mv = L0.bonusCodes.findIndex((b) => b.code === 'MOVE');
+      L0.bonusCodes.splice(mv < 0 ? L0.bonusCodes.length : mv, 0, C.newAllowance(`A${n}`));
+      render();
+    },
+    'allow-del': (el) => {
+      const L0 = draft().lists, b = L0.bonusCodes[Number(el.dataset.i)];
+      if (!b || b.code === 'MOVE' || !confirm(`${T('ui.delete')} ${b.symbol || b.code}?`)) return;
+      L0.bonusCodes.splice(Number(el.dataset.i), 1);
+      L0.combos = (L0.combos || []).filter((x) => !x.allowances.includes(b.code));
+      render();
+    },
     'combo-add': () => { draft().lists.combos.push({ status: 'P', allowances: [], symbol: '' }); render(); },
     'combo-del': (el) => { draft().lists.combos.splice(Number(el.dataset.i), 1); render(); },
     'save-company': () => {

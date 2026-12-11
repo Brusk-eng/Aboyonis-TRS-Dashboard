@@ -45,7 +45,7 @@ test('admin connects the company, invites a technician; phone signs in, check-in
   await admin.selectOption('#sync-target', 'supabase');
   await admin.fill('#sync-url', sb.url);
   await admin.fill('#sync-anon', sb.anonKey);
-  await admin.fill('#cloud-email', 'boss@acme.test');
+  await admin.fill('#cloud-email', 'boss@example.test');
   await admin.fill('#cloud-password', 'Boss-Passw0rd');
   await admin.click('[data-action=cloud-signup]');
   await admin.waitForSelector('[data-action=cloud-reload]');
@@ -57,12 +57,12 @@ test('admin connects the company, invites a technician; phone signs in, check-in
   // invite technician E1003 and rename the company (synced action)
   await go(admin, '#/m/settings');
   await admin.waitForSelector('[data-testid=cloud-users] td');
-  await admin.fill('#inv-email', 'yousef@acme.test');
+  await admin.fill('#inv-email', 'tech2@example.test');
   await admin.fill('#inv-password', 'Tech-12345');
   await admin.selectOption('#inv-role', 'tech');
   await admin.selectOption('#inv-emp', 'emp_E1003');
   await admin.click('[data-action=cloud-invite]');
-  await admin.waitForFunction(() => document.querySelector('[data-testid=cloud-users]')?.textContent.includes('yousef@acme.test'));
+  await admin.waitForFunction(() => document.querySelector('[data-testid=cloud-users]')?.textContent.includes('tech2@example.test'));
   await admin.fill('#co-name-en', 'Cloud Co');
   await admin.fill('#co-name-ar', 'شركة السحابة');
   await admin.click('[data-action=save-company]');
@@ -80,7 +80,7 @@ test('admin connects the company, invites a technician; phone signs in, check-in
   await phone.goto(link);
   await phone.waitForSelector('[data-testid=cloud-login]');
   assert.equal(await phone.$('[data-testid=role-mgmt]'), null, 'no PIN login on cloud devices');
-  await phone.fill('#cloud-email', 'yousef@acme.test');
+  await phone.fill('#cloud-email', 'tech2@example.test');
   await phone.fill('#cloud-password', 'wrong-password');
   await phone.click('[data-action=cloud-login]');
   await phone.waitForSelector('[role=alert]');

@@ -65,13 +65,13 @@ describe('Batch planning with locks', () => {
 // ---------- Edge Function handlers on an in-memory database ----------
 async function setup() {
   const db = memoryAdapter();
-  const admin = db.addUser('admin@acme.test', 'secret1');
+  const admin = db.addUser('admin@example.test', 'secret1');
   const call = async (fn, token, body, method = 'POST') => {
     const req = new Request(`http://edge.test/functions/v1/${fn}`, { method, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), Origin: 'null' }, body: method === 'POST' ? JSON.stringify(body) : undefined });
     const res = await (fn === 'ops-sync' ? handleSync : handleAdmin)(db, req, { now: () => new Date(`${TODAY}T09:00:00Z`) });
     return { status: res.status, headers: res.headers, body: res.status === 204 ? null : await res.json() };
   };
-  const boot = await call('ops-admin', admin.token, { action: 'bootstrap', company: { id: 'co_demo', name: { en: 'Acme', ar: 'أكمي' }, settings: { techWindowDays: 2 } } });
+  const boot = await call('ops-admin', admin.token, { action: 'bootstrap', company: { id: 'co_demo', name: { en: 'Test Co', ar: 'شركة اختبار' }, settings: { techWindowDays: 2 } } });
   assert.equal(boot.status, 200, JSON.stringify(boot.body));
   return { db, admin, call };
 }
@@ -95,14 +95,14 @@ describe('ops-admin function', () => {
   });
   test('admin invites users with roles; non-admins cannot invite', async () => {
     const { db, admin, call } = await setup();
-    const r = await call('ops-admin', admin.token, { action: 'invite', companyId: 'co_demo', email: 'tech1@acme.test', password: 'pw123456', role: 'tech', empId: 'emp_E1003', displayName: 'Yousef' });
+    const r = await call('ops-admin', admin.token, { action: 'invite', companyId: 'co_demo', email: 'tech1@example.test', password: 'pw123456', role: 'tech', empId: 'emp_E1003', displayName: 'Tech Two' });
     assert.equal(r.status, 200, JSON.stringify(r.body));
-    assert.equal((await call('ops-admin', admin.token, { action: 'invite', companyId: 'co_demo', email: 't2@acme.test', password: 'pw123456', role: 'tech' })).status, 400, 'tech needs an employee');
-    assert.equal((await call('ops-admin', admin.token, { action: 'invite', companyId: 'co_demo', email: 't3@acme.test', password: 'pw123456', role: 'owner' })).status, 400, 'unknown role');
-    const tech = db.signIn('tech1@acme.test', 'pw123456');
-    assert.equal((await call('ops-admin', tech.token, { action: 'invite', companyId: 'co_demo', email: 'x@acme.test', password: 'pw123456', role: 'admin' })).status, 403);
+    assert.equal((await call('ops-admin', admin.token, { action: 'invite', companyId: 'co_demo', email: 't2@example.test', password: 'pw123456', role: 'tech' })).status, 400, 'tech needs an employee');
+    assert.equal((await call('ops-admin', admin.token, { action: 'invite', companyId: 'co_demo', email: 't3@example.test', password: 'pw123456', role: 'owner' })).status, 400, 'unknown role');
+    const tech = db.signIn('tech1@example.test', 'pw123456');
+    assert.equal((await call('ops-admin', tech.token, { action: 'invite', companyId: 'co_demo', email: 'x@example.test', password: 'pw123456', role: 'admin' })).status, 403);
     const list = await call('ops-admin', admin.token, { action: 'members', companyId: 'co_demo' });
-    assert.deepEqual(list.body.members.map((m) => [m.email, m.role, m.emp_id]).sort(), [['admin@acme.test', 'admin', null], ['tech1@acme.test', 'tech', 'emp_E1003']]);
+    assert.deepEqual(list.body.members.map((m) => [m.email, m.role, m.emp_id]).sort(), [['admin@example.test', 'admin', null], ['tech1@example.test', 'tech', 'emp_E1003']]);
     assert.equal((await call('ops-admin', admin.token, { action: 'remove', companyId: 'co_demo', userId: admin.id })).status, 400, 'cannot remove the last admin');
   });
 });
@@ -110,8 +110,8 @@ describe('ops-admin function', () => {
 describe('ops-sync function', () => {
   test('push → other device pulls; own actions are not echoed; cursor advances; retries are idempotent', async () => {
     const { db, admin, call } = await setup();
-    await call('ops-admin', admin.token, { action: 'invite', companyId: 'co_demo', email: 'sup@acme.test', password: 'pw123456', role: 'supervisor' });
-    const sup = db.signIn('sup@acme.test', 'pw123456');
+    await call('ops-admin', admin.token, { action: 'invite', companyId: 'co_demo', email: 'sup@example.test', password: 'pw123456', role: 'supervisor' });
+    const sup = db.signIn('sup@example.test', 'pw123456');
     const a1 = ts('emp_E1001', TODAY, 'SL');
     const push = await call('ops-sync', admin.token, { companyId: 'co_demo', deviceId: 'devA', since: 0, actions: [a1] });
     assert.equal(push.status, 200);
@@ -130,8 +130,8 @@ describe('ops-sync function', () => {
   });
   test('technician edits to others are rejected by the server, own edits accepted', async () => {
     const { db, admin, call } = await setup();
-    await call('ops-admin', admin.token, { action: 'invite', companyId: 'co_demo', email: 'tech@acme.test', password: 'pw123456', role: 'tech', empId: 'emp_E1003' });
-    const tech = db.signIn('tech@acme.test', 'pw123456');
+    await call('ops-admin', admin.token, { action: 'invite', companyId: 'co_demo', email: 'tech@example.test', password: 'pw123456', role: 'tech', empId: 'emp_E1003' });
+    const tech = db.signIn('tech@example.test', 'pw123456');
     const own = ts('emp_E1003', TODAY), other = ts('emp_E1001', TODAY), job = act('job/save', { id: 'j1', wbs: 'X' });
     const r = await call('ops-sync', tech.token, { companyId: 'co_demo', deviceId: 'phone', since: 0, actions: [own, other, job] });
     assert.deepEqual(r.body.accepted, [own.id]);
@@ -154,13 +154,13 @@ describe('ops-sync function', () => {
   test('snapshot: admin uploads, a new device gets snapshot + later actions; non-admin cannot upload', async () => {
     const { db, admin, call } = await setup();
     await call('ops-sync', admin.token, { companyId: 'co_demo', deviceId: 'devA', since: 0, actions: [ts('emp_E1001', '2026-11-30')] });
-    const snap = { app: 'ops', schema: 1, company: { id: 'co_demo', name: { en: 'Acme' }, techWindowDays: 3 }, data: { employees: [{ id: 'emp_E1001' }], jobs: [], ts: {}, locks: [] } };
+    const snap = { app: 'ops', schema: 1, company: { id: 'co_demo', name: { en: 'Test Co' }, techWindowDays: 3 }, data: { employees: [{ id: 'emp_E1001' }], jobs: [], ts: {}, locks: [] } };
     const up = await call('ops-sync', admin.token, { kind: 'snapshot', companyId: 'co_demo', deviceId: 'devA', snapshot: snap });
     assert.equal(up.status, 200);
     const after = ts('emp_E1001', TODAY, 'AB');
     await call('ops-sync', admin.token, { companyId: 'co_demo', deviceId: 'devA', since: up.body.seq, actions: [after] });
-    await call('ops-admin', admin.token, { action: 'invite', companyId: 'co_demo', email: 'v@acme.test', password: 'pw123456', role: 'viewer' });
-    const viewer = db.signIn('v@acme.test', 'pw123456');
+    await call('ops-admin', admin.token, { action: 'invite', companyId: 'co_demo', email: 'v@example.test', password: 'pw123456', role: 'viewer' });
+    const viewer = db.signIn('v@example.test', 'pw123456');
     const fresh = await call('ops-sync', viewer.token, { companyId: 'co_demo', deviceId: 'new', since: null, actions: [] });
     assert.equal(fresh.body.snapshot.data.employees.length, 1);
     assert.deepEqual(fresh.body.actions.map((a) => a.id), [after.id], 'only actions after the snapshot');

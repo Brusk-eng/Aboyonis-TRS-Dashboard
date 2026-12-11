@@ -60,16 +60,16 @@ export function demoData(company: Company, admin: Employee): AppData {
 
   // Employees
   const people: [string, string, Employee['department'], string][] = [
-    ['Ahmed Al-Harbi', 'Operations Coordinator', 'Operations', 'role-ops'],
-    ['Khalid Al-Qahtani', 'Field Supervisor', 'Field', 'role-field'],
-    ['Omar Hassan', 'Tong Operator', 'Field', 'role-field'],
-    ['Yousef Al-Dossary', 'CRT Operator', 'Field', 'role-field'],
-    ['Mahmoud Saleh', 'Tong Operator', 'Field', 'role-field'],
-    ['Faisal Al-Mutairi', 'Field Helper', 'Field', 'role-field'],
-    ['Rami Nasser', 'Field Helper', 'Field', 'role-field'],
-    ['Tariq Al-Shehri', 'Workshop Supervisor', 'Workshop', 'role-workshop'],
-    ['Sami Ibrahim', 'Mechanic', 'Workshop', 'role-workshop'],
-    ['Nora Al-Zahrani', 'HSE Officer', 'HSE', 'role-hse'],
+    ['Employee 1', 'Operations Coordinator', 'Operations', 'role-ops'],
+    ['Employee 2', 'Field Supervisor', 'Field', 'role-field'],
+    ['Employee 3', 'Tong Operator', 'Field', 'role-field'],
+    ['Employee 4', 'CRT Operator', 'Field', 'role-field'],
+    ['Employee 5', 'Tong Operator', 'Field', 'role-field'],
+    ['Employee 6', 'Field Helper', 'Field', 'role-field'],
+    ['Employee 7', 'Field Helper', 'Field', 'role-field'],
+    ['Employee 8', 'Workshop Supervisor', 'Workshop', 'role-workshop'],
+    ['Employee 9', 'Mechanic', 'Workshop', 'role-workshop'],
+    ['Employee 10', 'HSE Officer', 'HSE', 'role-hse'],
   ];
   const employees: Employee[] = [
     admin,
@@ -80,7 +80,7 @@ export function demoData(company: Company, admin: Employee): AppData {
       position,
       department,
       roleId,
-      username: name.split(' ')[0].toLowerCase(),
+      username: `user${i + 1}`,
       pin: '1234',
       nationalId: `2${String(345678901 + i * 7919).slice(0, 9)}`,
       active: true,
@@ -136,14 +136,14 @@ export function demoData(company: Company, admin: Employee): AppData {
     ['TT-001', 'Torque Turn System', 'Torque Turn System', '', 'Workshop', 'Available', 365],
   ].map(([assetNo, name, type, size, location, status, maint], i) => ({
     id: `eq-${i + 1}`, assetNo: String(assetNo), name: String(name), type: String(type), size: String(size) || undefined,
-    serialNo: `SN-${48210 + i * 37}`, manufacturer: ['Weatherford-style', 'Generic', 'OEM'][i % 3], location: String(location),
+    serialNo: `SN-${48210 + i * 37}`, manufacturer: ['Brand A', 'Generic', 'OEM'][i % 3], location: String(location),
     status: status as AppData['equipment'][number]['status'], maintIntervalDays: Number(maint),
   }));
   d.maintenance = [
-    { id: uid('mt'), equipmentId: 'eq-1', date: addDays(t, -80), type: 'Preventive', description: '90-day PM: jaws, dies, hydraulic hoses', performedBy: 'Sami Ibrahim', nextDue: addDays(t, 10) },
+    { id: uid('mt'), equipmentId: 'eq-1', date: addDays(t, -80), type: 'Preventive', description: '90-day PM: jaws, dies, hydraulic hoses', performedBy: 'Employee 9', nextDue: addDays(t, 10) },
     { id: uid('mt'), equipmentId: 'eq-3', date: addDays(t, -200), type: 'Inspection', description: 'Category III inspection', performedBy: 'Third party', nextDue: addDays(t, -20) },
-    { id: uid('mt'), equipmentId: 'eq-5', date: addDays(t, -2), type: 'Corrective', description: 'Latch spring replaced, awaiting NDT', performedBy: 'Tariq Al-Shehri', nextDue: addDays(t, 3) },
-    { id: uid('mt'), equipmentId: 'eq-4', date: addDays(t, -30), type: 'Preventive', description: 'Filter & oil change', performedBy: 'Sami Ibrahim', nextDue: addDays(t, 30) },
+    { id: uid('mt'), equipmentId: 'eq-5', date: addDays(t, -2), type: 'Corrective', description: 'Latch spring replaced, awaiting NDT', performedBy: 'Employee 8', nextDue: addDays(t, 3) },
+    { id: uid('mt'), equipmentId: 'eq-4', date: addDays(t, -30), type: 'Preventive', description: 'Filter & oil change', performedBy: 'Employee 9', nextDue: addDays(t, 30) },
   ];
   d.equipmentDocs = [
     { id: uid('ed'), equipmentId: 'eq-3', kind: 'COC', number: 'COC-77812', issuer: 'Manufacturer', issueDate: '2024-03-01' },
@@ -169,8 +169,8 @@ export function demoData(company: Company, admin: Employee): AppData {
   d.certificates.push({ id: uid('ct'), employeeId: 'emp-4', category: 'Technical', name: 'CRT Operation', issuer: 'OEM', expiryDate: addDays(t, 15) });
 
   d.hseEvents = [
-    { id: uid('hs'), type: 'Observation', date: addDays(t, -1), rigId: 'rig-1', description: 'Tong safety door not latched during make-up', action: 'Stopped job, briefed crew', status: 'Closed', reportedBy: 'Khalid Al-Qahtani' },
-    { id: uid('hs'), type: 'Near Miss', date: addDays(t, -6), rigId: 'rig-2', description: 'Dropped object (pin) from monkey board area', action: 'Investigation in progress', status: 'Open', reportedBy: 'Omar Hassan' },
+    { id: uid('hs'), type: 'Observation', date: addDays(t, -1), rigId: 'rig-1', description: 'Tong safety door not latched during make-up', action: 'Stopped job, briefed crew', status: 'Closed', reportedBy: 'Employee 2' },
+    { id: uid('hs'), type: 'Near Miss', date: addDays(t, -6), rigId: 'rig-2', description: 'Dropped object (pin) from monkey board area', action: 'Investigation in progress', status: 'Open', reportedBy: 'Employee 3' },
   ];
   d.preps = [
     { id: uid('wp'), jobNo: 'J-260904', jobId: 'job-l4', rigId: 'rig-4', sizes: [{ size: '13 3/8"', connection: 'BTC', weight: '68 ppf', qty: 95 }], equipmentIds: ['eq-1', 'eq-6'], assignedTo: ['emp-8', 'emp-9'], requiredDate: addDays(t, 1), status: 'In Preparation', checklist: [{ text: 'Tong function test', done: true }, { text: 'Jaws & dies for 13 3/8"', done: false }, { text: 'Torque-turn calibration cert', done: false }], createdAt: nowIso() },
