@@ -85,6 +85,7 @@
     waT: { template: 'status', date: today(), hours: '', reason: '', kind: 'Equipment', details: '', text: '', dirty: false },
     ci: { date: today(), draft: null, forDate: null },
     hist: { anchor: today() },
+    ticket: { file: null, busy: false, status: '', draft: null },
     io: { kind: 'timesheet', layout: 'matrix', mode: 'merge', file: null, preview: null, year: Number(today().slice(0, 4)) },
     coDraft: null, syncMsg: '', syncTarget: null,
     cloud: { memberships: null, busy: false, members: null, membersLoading: false, error: '' },
@@ -916,6 +917,7 @@
           ${isAdmin() ? `<span class="grow"></span><button class="btn" data-action="fts-local" title="${esc(T('io.ftsHint'))}">⇪ ${T('io.ftsLocal')}</button>` : ''}</div>
         ${pv ? `<div class="card" data-testid="import-preview"><h2>${T('io.preview')}</h2>${pv.html}<div class="row" style="margin-top:12px"><button class="btn primary" data-action="import-apply" ${pv.ok ? '' : 'disabled'}>✔ ${T('io.apply')}</button></div></div>` : ''}
       </section>` : ''}
+      ${canEdit() ? ticketCard() : ''}
       ${isAdmin() ? `<section class="card stack"><h2>☁ ${T('sync.title')}</h2>
         <p class="small muted">ℹ ${T('sync.note')}</p>
         <div class="grid3">
@@ -932,6 +934,115 @@
           <span class="badge ${d.outbox.length ? 'warn' : 'good'}">${T('sync.queue', { n: d.outbox.length })}</span><span class="small muted">${esc(ui.syncMsg)}${d.lastSync ? ` · ${esc(d.lastSync)}` : ''}</span></div>
         ${d.syncRejected?.length ? `<details><summary class="small">⚠ ${T('cloud.refused')}: ${d.syncRejected.length}</summary><ul class="small mono">${d.syncRejected.slice(0, 20).map((r) => `<li>${esc(r.reason)} · ${esc(r.id)}</li>`).join('')}</ul></details>` : ''}
       </section>` : ''}`;
+  }
+  // ---------------- Service tickets (CD): PDF text via pdf.js, scans via OCR (tesseract) — both loaded only when used,
+  // from a pinned CDN version, and run only if the downloaded file matches its SHA-384 fingerprint.
+  const CDN = 'https://cdn.jsdelivr.net/npm';
+  const LIBS = {
+    pdf: { url: `${CDN}/pdfjs-dist@6.5.438/build/pdf.min.mjs`, sri: 'sha384-6MTG6VynDVMfHzijur0VKc9BdrA6HaXHZd+pK6iGWh2acDj3CibR0CRwHizMoy1N' },
+    pdfWorker: { url: `${CDN}/pdfjs-dist@6.5.438/build/pdf.worker.min.mjs`, sri: 'sha384-/+r9qqXFj/8aZJ0d2yiuf6sqAR9T1UyN6NdZoI8cMvzccicdUNx62wDS8JsPedce' },
+    tess: { url: `${CDN}/tesseract.js@7.0.0/dist/tesseract.min.js`, sri: 'sha384-2BQ3U3OdKOb0Uczxqr41I9UvZkzr4V9Hv8uSzMMZAlmhsFClvdZX5wi5fDCzG+tM' },
+    tessWorker: { url: `${CDN}/tesseract.js@7.0.0/dist/worker.min.js`, sri: 'sha384-iUyp1FxLBc4DYaSwxT1/G6elMdSh3vvQffNSmMiySoXDpk2XfS9ZcM4RjPSiqiw3' },
+    tessCore: { url: `${CDN}/tesseract.js-core@7.0.0/tesseract-core-simd-lstm.wasm.js`, sri: 'sha384-1PHRxr8cs/w6IDh6HZYHEHS+Li9cfjahWYKnioD1xvjs7wZD20qpwhD2+ZvhDmHU' },
+  };
+  const libCache = {};
+  async function verifiedUrl(key) {
+    if (libCache[key]) return libCache[key];
+    const lib = LIBS[key];
+    const r = await fetch(lib.url, { cache: 'force-cache', credentials: 'omit' });
+    if (!r.ok) throw new Error(`${T('tk.libNet')} (${r.status})`);
+    const buf = await r.arrayBuffer();
+    const dig = `sha384-${btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-384', buf))))}`;
+    if (dig !== lib.sri) throw new Error(T('tk.libBad'));
+    return (libCache[key] = URL.createObjectURL(new Blob([buf], { type: 'text/javascript' })));
+  }
+  async function pdfLib() {
+    if (libCache.pdfMod) return libCache.pdfMod;
+    const mod = await import(await verifiedUrl('pdf'));
+    mod.GlobalWorkerOptions.workerSrc = await verifiedUrl('pdfWorker');
+    return (libCache.pdfMod = mod);
+  }
+  async function pdfOpen(bytes) { return (await pdfLib()).getDocument({ data: bytes, isEvalSupported: false, disableFontFace: true, useSystemFonts: false }).promise; }
+  async function pdfText(doc) {
+    let text = '';
+    for (let i = 1; i <= Math.min(doc.numPages, 10); i++) {
+      const tc = await (await doc.getPage(i)).getTextContent();
+      text += `${tc.items.map((it) => `${it.str}${it.hasEOL ? '\n' : ' '}`).join('')}\n`;
+    }
+    return text;
+  }
+  async function pdfPageImages(doc) {
+    const out = [];
+    for (let i = 1; i <= Math.min(doc.numPages, 4); i++) {
+      const page = await doc.getPage(i), vp = page.getViewport({ scale: 2 });
+      const cv = document.createElement('canvas'); cv.width = vp.width; cv.height = vp.height;
+      await page.render({ canvasContext: cv.getContext('2d'), viewport: vp, canvas: cv }).promise;
+      out.push(cv);
+    }
+    return out;
+  }
+  async function tesseract() {
+    if (!window.Tesseract) {
+      const src = await verifiedUrl('tess');
+      await new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error(T('tk.libNet'))); document.head.append(s); });
+    }
+    return window.Tesseract;
+  }
+  async function ocrImages(images) {
+    const Tess = await tesseract();
+    const worker = await Tess.createWorker(lang() === 'ar' ? ['eng', 'ara'] : ['eng'], 1, {
+      workerPath: await verifiedUrl('tessWorker'), workerBlobURL: false, corePath: `${await verifiedUrl('tessCore')}#core.js`,
+      logger: (m) => { if (m.status) tkStatus(`🔍 ${m.status} ${m.progress ? `${Math.round(m.progress * 100)}%` : ''}`); },
+    });
+    try { let text = ''; for (const img of images) text += `${(await worker.recognize(img)).data.text}\n`; return text; } finally { await worker.terminate(); }
+  }
+  const tkStatus = (s) => { ui.ticket.status = s; const el = $('#ticket-status'); if (el) el.textContent = s; };
+  async function ticketRead(mode) {
+    const f = ui.ticket.file;
+    if (!f) return toast(`⚠ ${T('tk.pick')}`, 'bad');
+    ui.ticket.busy = true; ui.ticket.draft = null; render();
+    try {
+      let text = '';
+      const isPdf = /pdf$/i.test(f.type) || /\.pdf$/i.test(f.name);
+      if (mode === 'text') {
+        if (!isPdf) throw new Error(T('tk.notPdf'));
+        tkStatus(`⏳ ${T('tk.loading')}`);
+        text = await pdfText(await pdfOpen(new Uint8Array(await f.arrayBuffer())));
+        if (text.replace(/\s/g, '').length < 20) throw new Error(T('tk.noText'));
+      } else {
+        tkStatus(`⏳ ${T('tk.loading')}`);
+        const images = isPdf ? await pdfPageImages(await pdfOpen(new Uint8Array(await f.arrayBuffer()))) : [f];
+        text = await ocrImages(images);
+      }
+      const t = C.parseTicket(co(), data(), text);
+      const code = co().lists.combos?.find((x) => x.status === 'P' && x.allowances.length === 1 && x.allowances[0] === 'BONUS')?.symbol || C.statusSym(co(), 'P');
+      ui.ticket.draft = { ...t, text, code, push: true };
+      tkStatus(`✓ ${T('tk.found')}: ${t.found.length}`);
+    } catch (e) { tkStatus(`⛔ ${e.message}`); }
+    ui.ticket.busy = false; render();
+  }
+  function ticketCard() {
+    const c = co(), d = data(), tk = ui.ticket, t = tk.draft;
+    const ex = t && d.jobs.find((j) => t.wbs && String(j.wbs) === String(t.wbs) && !j.schedule);
+    const mark = (k) => (t?.found.includes(k) ? ' ✓' : '');
+    const f = (id, k, label, type = 'text') => `<label class="field"><span>${label}${mark(k)}</span><input id="tk-${id}" type="${type}" ${type === 'number' ? 'step="any"' : ''} value="${esc(t[k] ?? '')}" ${k === 'wbs' ? 'class="mono" list="wbs-list"' : ''}></label>`;
+    return `<section class="card stack" data-testid="ticket-card"><h2>🧾 ${T('tk.title')}</h2><p class="small muted">${T('tk.hint')}</p>
+      <div class="row"><input type="file" id="ticket-file" accept=".pdf,application/pdf,image/*" class="grow">
+        <button class="btn primary" data-action="ticket-read" ${tk.busy ? 'disabled' : ''}>📄 ${T('tk.read')}</button>
+        <button class="btn" data-action="ticket-ocr" ${tk.busy ? 'disabled' : ''} title="${esc(T('tk.ocrHint'))}">🔍 ${T('tk.ocr')}</button></div>
+      <div class="small" id="ticket-status" role="status" aria-live="polite">${esc(tk.status || '')}</div>
+      ${t ? `<div class="grid4">${f('no', 'ticketNo', T('tk.no'))}${f('date', 'date', T('f.date'), 'date')}${f('wbs', 'wbs', 'WBS')}
+          <label class="field"><span>${T('f.site')}${mark('site')}</span><select id="tk-site">${opt('', '—', t.site)}${c.lists.sites.map((x) => opt(x.id, L(x.name), t.site)).join('')}</select></label>
+          <label class="field"><span>${T('f.client')}${mark('client')}</span><select id="tk-client">${opt('', '—', t.client)}${c.lists.clients.map((x) => opt(x.code, x.code, t.client)).join('')}</select></label>
+          ${f('joints', 'joints', T('f.joints'), 'number')}${f('hours', 'hours', T('tk.hours'), 'number')}${f('amount', 'amount', T('f.revenue'), 'number')}</div>
+        <div class="field"><span>${T('f.size')}${mark('sizes')}</span><div class="bonus-grid">${c.lists.sizes.map((x) => `<button type="button" data-action="tk-size" data-size="${esc(x)}" aria-pressed="${t.sizes.includes(x)}"><bdi dir="ltr">${esc(x)}</bdi></button>`).join('')}</div></div>
+        <div class="field"><span>${T('dp.crew')} (${t.crew.length})${mark('crew')}</span><div class="check-grid">${d.employees.filter((e) => e.active !== false).map((e) => `<label class="check"><input type="checkbox" data-tk-crew="${esc(e.id)}" ${t.crew.includes(e.id) ? 'checked' : ''}> <span class="mono">${esc(e.empNo)}</span> ${esc(empName(e))}</label>`).join('')}</div></div>
+        <div class="row"><label class="check"><input type="checkbox" id="tk-push" ${t.push ? 'checked' : ''}> ${T('tk.push')}</label>
+          <select id="tk-code" aria-label="${T('ci.code')}">${C.symbolColumns(c).map((x) => opt(x, x, t.code)).join('')}</select>
+          <span class="grow"></span><span class="badge ${ex ? 'info' : 'good'}">${ex ? `${T('tk.existing')}: ${esc(ex.wbs)}` : T('tk.newJob')}</span>
+          <button class="btn primary" data-action="ticket-save">💾 ${T('tk.save')}</button></div>
+        <details><summary class="small">${T('tk.text')}</summary><pre class="small mono" style="white-space:pre-wrap;max-height:240px;overflow:auto">${esc(t.text)}</pre></details>${wbsDatalist()}` : ''}
+    </section>`;
   }
   function exportFile(what, fmt) {
     const c = co(), d = data(), p = tsPeriod(), l = lang(), emps = tsEmployees();
@@ -1457,6 +1568,21 @@
     // io
     'io-layout': (el) => { ui.io.layout = el.dataset.v; render(); },
     'import-preview': () => importPreview(),
+    'ticket-read': () => ticketRead('text'),
+    'ticket-ocr': () => ticketRead('ocr'),
+    'tk-size': (el) => { const t = ui.ticket.draft, z = el.dataset.size; t.sizes = t.sizes.includes(z) ? t.sizes.filter((x) => x !== z) : [...t.sizes, z]; render(); },
+    'ticket-save': async () => {
+      const c = co(), t = ui.ticket.draft;
+      if (!t) return;
+      if (!t.wbs && !t.ticketNo) return toast('⚠ WBS', 'bad');
+      const [fileMeta] = await saveFiles(ui.ticket.file ? [ui.ticket.file] : []);
+      const r = C.ticketToJob(c, data(), t, { code: t.push ? t.code : '', fileMeta });
+      if (!act('job/save', r.job).ok) return;
+      act('job/thread', { jobId: r.job.id, msg: { id: C.uid('msg'), text: `🧾 ${T('tk.title')} ${t.ticketNo || ''} · ${t.date || ''}`.trim(), files: fileMeta ? [fileMeta] : [] } });
+      if (r.items.length) act('ts/bulk', { items: r.items });
+      ui.ticket = { file: null, busy: false, status: '', draft: null };
+      toast(`✓ ${T('tk.saved', { wbs: r.job.wbs })}`); render();
+    },
     noop: () => {},
     'fleet-edit': (el) => { const id = el.dataset.site; ui.modal = { kind: 'fleet', site: id, draft: C.clone(data().fleet?.[id] || {}) }; renderModal(); },
     'fleet-save': () => { const r = ui.modal.draft; const rec = Object.fromEntries(['area', 'activity', 'size', 'nextSize', 'started', 'target', 'note'].map((k) => [k, String(r[k] || '').trim()]).filter(([, v]) => v)); if (act('fleet/set', { site: ui.modal.site, rec }).ok) { ui.modal = null; toast(T('ui.saved')); render(); } },
@@ -1582,6 +1708,7 @@
     if (el.dataset.period && !live) { const dr = draft(); if (el.dataset.period === '__default') dr.lists.periods.default = v; else dr.lists.periods.byType[el.dataset.period] = v; return; }
     if (el.dataset.tbmAtt && ui.modal?.kind === 'tbm') { const a = ui.modal.draft.attendees, id2 = el.dataset.tbmAtt; ui.modal.draft.attendees = el.checked ? [...new Set([...a, id2])] : a.filter((x) => x !== id2); return; }
     if (el.dataset.crewStatus && !live) { act('crew/status', { emp: el.dataset.crewStatus, status: v }); render(); return; }
+    if (el.dataset.tkCrew && ui.ticket.draft) { const a = ui.ticket.draft.crew, id2 = el.dataset.tkCrew; ui.ticket.draft.crew = el.checked ? [...new Set([...a, id2])] : a.filter((x) => x !== id2); return; }
     if (el.dataset.dpCrew) { const id2 = el.dataset.dpCrew; ui.dp.crew = el.checked ? [...new Set([...ui.dp.crew, id2])] : ui.dp.crew.filter((x) => x !== id2); return; }
     if (el.dataset.rigf) { const [i, k] = el.dataset.rigf.split(':'); const r = rigDraft()[Number(i)]; if (k === 'name.en' || k === 'name.ar') r.name[k.slice(5)] = v; else r[k] = k === 'country' ? v.toUpperCase() : v; return; }
     if (el.dataset.codesym !== undefined) { draft().lists.attendanceCodes[Number(el.dataset.codesym)].symbol = v.trim().toUpperCase(); return; }
@@ -1611,6 +1738,11 @@
       case 'import-file': if (!live) { ui.io.file = el.files[0] || null; ui.io.preview = null; } return;
       case 'import-kind': if (!live) { ui.io.kind = v; ui.io.preview = null; render(); } return;
       case 'import-mode': ui.io.mode = v; return;
+      case 'ticket-file': if (!live) { ui.ticket.file = el.files[0] || null; ui.ticket.draft = null; ui.ticket.status = ''; } return;
+      case 'tk-no': if (ui.ticket.draft) ui.ticket.draft.ticketNo = v; return;
+      case 'tk-date': case 'tk-wbs': case 'tk-site': case 'tk-client': case 'tk-code': if (ui.ticket.draft) { ui.ticket.draft[id.slice(3)] = v; if (id === 'tk-wbs' && !live) { const st = C.siteByWbs(co(), v); if (st) { ui.ticket.draft.site = st.id; render(); } } } return;
+      case 'tk-joints': case 'tk-hours': case 'tk-amount': if (ui.ticket.draft) ui.ticket.draft[id.slice(3)] = v === '' ? '' : Number(v); return;
+      case 'tk-push': if (ui.ticket.draft) ui.ticket.draft.push = el.checked; return;
       case 'tbm-template': if (!live && ui.modal?.kind === 'tbm') { const tp = (co().lists.tbmTemplates || []).find((x) => x.id === v); Object.assign(ui.modal.draft, { template: v }, tp ? { topic: L(tp.topic), hazards: L(tp.hazards), controls: L(tp.controls) } : {}); renderModal(); } return;
       case 'wb-year': ui.io.year = v; return;
       case 'sync-target': if (!live) { ui.syncTarget = v; render(); } return;

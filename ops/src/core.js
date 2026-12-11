@@ -102,7 +102,11 @@ const OpsCore = (() => {
       'wbs.fleet': 'Fleet', 'fleet.title': 'Rig fleet', 'fleet.area': 'Field area', 'fleet.activity': 'Activity', 'fleet.size': 'Current size', 'fleet.next': 'Next size', 'fleet.started': 'Started', 'fleet.target': 'Target date',
       'fleet.days': 'Days', 'fleet.flag': 'Flag', 'fleet.timing': 'Timing', 'fleet.crew': 'Crew today', 'fleet.edit': 'Update', 'fleet.sizes': 'Rigs by size', 'fleet.history': 'Job history', 'fleet.avg': 'Average days', 'fleet.crewDays': 'Crew-days', 'fleet.clear': 'Clear', 'fleet.attention': 'Fleet attention', 'fleet.mix': 'Current → next sizes',
       'tbm.title': 'Toolbox meeting (TBM)', 'tbm.add': 'New TBM', 'tbm.template': 'Template', 'tbm.topic': 'Topic', 'tbm.hazards': 'Hazards', 'tbm.controls': 'Controls', 'tbm.attendees': 'Attendees', 'tbm.by': 'Conducted by', 'tbm.print': 'Print', 'tbm.list': 'Meetings held', 'tbm.sign': 'Signature',
-      'io.vacation': 'Vacation schedule', 'mv.hint': 'Two or more WBS on one day (e.g. 2346, 2356) count as a move day.',
+      'io.vacation': 'Vacation schedule',
+      'tk.title': 'Service ticket (PDF / scan)', 'tk.hint': 'Read a service ticket, check the fields, then save it to the job (and the crew days to the timesheet). The PDF/scan reader downloads only when you use it.',
+      'tk.read': 'Read PDF text', 'tk.ocr': 'Read a scan (OCR)', 'tk.ocrHint': 'For scanned PDFs and photos. The first use downloads about 8 MB.', 'tk.pick': 'Choose a PDF or photo first', 'tk.notPdf': 'This is not a PDF — use “Read a scan (OCR)” for photos.',
+      'tk.loading': 'Loading the reader…', 'tk.noText': 'No text in this PDF (it looks scanned) — use “Read a scan (OCR)”.', 'tk.libBad': 'The downloaded reader did not match its fingerprint, so it was not run.', 'tk.libNet': 'Could not download the reader',
+      'tk.found': 'Fields found', 'tk.no': 'Ticket no.', 'tk.hours': 'Hours', 'tk.push': 'Add crew days to the timesheet with code', 'tk.save': 'Save ticket to job', 'tk.saved': 'Ticket saved to WBS {wbs}', 'tk.text': 'Text read from the file', 'tk.newJob': 'New job', 'tk.existing': 'Adds to job', 'mv.hint': 'Two or more WBS on one day (e.g. 2346, 2356) count as a move day.',
       'io.matrix': 'Matrix (day columns)', 'io.long': 'Long (row per day)', 'io.preview': 'Import preview', 'io.add': 'New', 'io.update': 'Update', 'io.reject': 'Rejected',
       'io.apply': 'Apply import', 'io.replace': 'Replace all', 'io.merge': 'Merge (newest wins)', 'io.done': 'Import applied: {n} records',
       'sync.title': 'Sync', 'sync.enabled': 'Enable sync', 'sync.target': 'Target', 'sync.url': 'Endpoint URL', 'sync.token': 'Bearer token',
@@ -196,7 +200,11 @@ const OpsCore = (() => {
       'wbs.fleet': 'الأسطول', 'fleet.title': 'أسطول الحفارات', 'fleet.area': 'منطقة الحقل', 'fleet.activity': 'النشاط', 'fleet.size': 'المقاس الحالي', 'fleet.next': 'المقاس التالي', 'fleet.started': 'البداية', 'fleet.target': 'الموعد المستهدف',
       'fleet.days': 'الأيام', 'fleet.flag': 'الحالة', 'fleet.timing': 'التوقيت', 'fleet.crew': 'الطاقم اليوم', 'fleet.edit': 'تحديث', 'fleet.sizes': 'الحفارات حسب المقاس', 'fleet.history': 'سجل المهام', 'fleet.avg': 'متوسط الأيام', 'fleet.crewDays': 'أيام الطاقم', 'fleet.clear': 'مسح', 'fleet.attention': 'تنبيهات الأسطول', 'fleet.mix': 'المقاسات الحالية → التالية',
       'tbm.title': 'اجتماع السلامة (TBM)', 'tbm.add': 'اجتماع جديد', 'tbm.template': 'قالب', 'tbm.topic': 'الموضوع', 'tbm.hazards': 'المخاطر', 'tbm.controls': 'إجراءات التحكم', 'tbm.attendees': 'الحضور', 'tbm.by': 'أداره', 'tbm.print': 'طباعة', 'tbm.list': 'الاجتماعات المنعقدة', 'tbm.sign': 'التوقيع',
-      'io.vacation': 'جدول الإجازات', 'mv.hint': 'رقمان أو أكثر لـ WBS في يوم واحد (مثل 2346, 2356) تُحسب يوم انتقال.',
+      'io.vacation': 'جدول الإجازات',
+      'tk.title': 'تذكرة الخدمة (PDF / صورة)', 'tk.hint': 'اقرأ تذكرة الخدمة وراجع الحقول ثم احفظها في المهمة (وأيام الطاقم في سجل الدوام). قارئ PDF/الصور يُحمّل فقط عند الاستخدام.',
+      'tk.read': 'قراءة نص PDF', 'tk.ocr': 'قراءة صورة (OCR)', 'tk.ocrHint': 'لملفات PDF الممسوحة والصور. أول استخدام يحمّل نحو 8 ميجابايت.', 'tk.pick': 'اختر ملف PDF أو صورة أولًا', 'tk.notPdf': 'هذا ليس ملف PDF — استخدم «قراءة صورة (OCR)» للصور.',
+      'tk.loading': 'جارٍ تحميل القارئ…', 'tk.noText': 'لا يوجد نص في هذا الملف (يبدو ممسوحًا) — استخدم «قراءة صورة (OCR)».', 'tk.libBad': 'القارئ الذي تم تنزيله لا يطابق بصمته، لذلك لم يتم تشغيله.', 'tk.libNet': 'تعذر تنزيل القارئ',
+      'tk.found': 'الحقول المكتشفة', 'tk.no': 'رقم التذكرة', 'tk.hours': 'الساعات', 'tk.push': 'إضافة أيام الطاقم إلى سجل الدوام بالرمز', 'tk.save': 'حفظ التذكرة في المهمة', 'tk.saved': 'تم حفظ التذكرة في WBS {wbs}', 'tk.text': 'النص المقروء من الملف', 'tk.newJob': 'مهمة جديدة', 'tk.existing': 'تُضاف إلى المهمة', 'mv.hint': 'رقمان أو أكثر لـ WBS في يوم واحد (مثل 2346, 2356) تُحسب يوم انتقال.',
       'io.matrix': 'مصفوفة (عمود لكل يوم)', 'io.long': 'طولي (صف لكل يوم)', 'io.preview': 'معاينة الاستيراد', 'io.add': 'جديد', 'io.update': 'تحديث', 'io.reject': 'مرفوض',
       'io.apply': 'تطبيق الاستيراد', 'io.replace': 'استبدال الكل', 'io.merge': 'دمج (الأحدث يفوز)', 'io.done': 'تم الاستيراد: {n} سجل',
       'sync.title': 'المزامنة', 'sync.enabled': 'تفعيل المزامنة', 'sync.target': 'الوجهة', 'sync.url': 'رابط الخدمة', 'sync.token': 'رمز الدخول',
@@ -740,6 +748,88 @@ const OpsCore = (() => {
     });
     pv.people = seen.size;
     return pv;
+  }
+
+  // ---------------------------------------------------------------- Step 5: service tickets (text from PDF or OCR → job + timesheet)
+  const MONTH_RE = 'jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec';
+  const arDigits = (s) => String(s).replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x660)).replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x6f0));
+  function ticketDate(s) {
+    const t = arDigits(s);
+    let m = /(\d{4})-(\d{1,2})-(\d{1,2})/.exec(t);
+    if (m) { const iso = `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`; if (D.valid(iso)) return iso; }
+    m = /\b(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})\b/.exec(t);
+    if (m) { const iso = toIsoDate(`${m[1]}/${m[2]}/${m[3]}`); if (iso) return iso; }
+    m = new RegExp(`\\b(\\d{1,2})[\\s-]+(${MONTH_RE})[a-z]*[\\s.,-]+(\\d{4})\\b`, 'i').exec(t);
+    if (m) return D.fmt(new Date(Date.UTC(Number(m[3]), MONTH_RE.split('|').indexOf(m[2].toLowerCase().slice(0, 3)), Number(m[1]))));
+    m = new RegExp(`\\b(${MONTH_RE})[a-z]*[\\s.]+(\\d{1,2}),?\\s+(\\d{4})\\b`, 'i').exec(t);
+    if (m) return D.fmt(new Date(Date.UTC(Number(m[3]), MONTH_RE.split('|').indexOf(m[1].toLowerCase().slice(0, 3)), Number(m[2]))));
+    return '';
+  }
+  const sizeKey = (s) => String(s).replace(/["”″]|\binch(es)?\b|\bin\b/gi, '').replace(/-/g, ' ').replace(/\s+/g, ' ').trim();
+  /** Read a service ticket's text into a draft: ticket no, date, WBS, rig, client, sizes, crew, joints, hours, amount. */
+  function parseTicket(co, data, text) {
+    const raw = arDigits(String(text || '')).replace(/\r/g, '');
+    const flat = raw.replace(/[ \t ]+/g, ' ');
+    const lines = flat.split('\n').map((l) => l.trim()).filter(Boolean);
+    const found = [];
+    const labelled = (re) => { for (const l of lines) { const m = re.exec(l); if (m) return m; } return null; };
+    const t = { ticketNo: '', date: '', wbs: '', site: '', client: '', sizes: [], crew: [], joints: '', hours: '', amount: '', found };
+    const tn = labelled(/(?:service|field|job|work)?\s*ticket\s*(?:no\.?|number|#|n°)?\s*[:#.-]?\s*([A-Z0-9][A-Z0-9/-]{2,})/i) || labelled(/(?:رقم\s*(?:التذكرة|الخدمة|التقرير))\s*[:#-]?\s*([A-Z0-9][A-Z0-9/-]{2,})/i);
+    if (tn) { t.ticketNo = tn[1]; found.push('ticketNo'); }
+    const dl = labelled(/(?:^|\b)(?:date|job date|service date|التاريخ)\b\s*[:#-]?\s*(.+)$/i);
+    t.date = (dl && ticketDate(dl[1])) || ticketDate(flat);
+    if (t.date) found.push('date');
+    // WBS: a labelled value, else any WBS the company knows (rig registry or jobs) that appears in the text
+    const known = [...new Set([...co.lists.sites.flatMap((s) => wbsList(s.wbs)), ...data.jobs.map((j) => String(j.wbs || ''))].filter(Boolean))];
+    const wl = labelled(/\bWBS\b\s*(?:no\.?|#)?\s*[:#-]?\s*([A-Z0-9][A-Z0-9-]*)/i);
+    const inText = (w) => new RegExp(`(^|[^A-Z0-9-])${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^A-Z0-9-]|$)`, 'i').test(flat);
+    t.wbs = wl?.[1] || known.find(inText) || '';
+    if (t.wbs) found.push('wbs');
+    const norm2 = (s) => String(s || '').replace(/[\s_-]+/g, '').toUpperCase();
+    const flatN = norm2(flat);
+    const site = siteByWbs(co, t.wbs) || co.lists.sites.find((s) => s.kind === 'Rig' && s.code && flatN.includes(norm2(s.code))) || co.lists.sites.find((s) => [s.name.en, s.name.ar].some((n) => n && n.length > 3 && flat.toLowerCase().includes(n.toLowerCase())));
+    if (site) { t.site = site.id; found.push('site'); }
+    const cl = co.lists.clients.find((c) => new RegExp(`\\b${c.code.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(flat)) || co.lists.clients.find((c) => c.code === site?.client);
+    if (cl) { t.client = cl.code; found.push('client'); }
+    // sizes: 9 5/8", 13-3/8", 7 in → company size list
+    const sizeRe = /(\d{1,2})(?:[\s-]+(\d{1,2}\/\d{1,2}))?\s*(?:"|”|″|in\b|inch)/gi;
+    for (const m of flat.matchAll(sizeRe)) {
+      const k = sizeKey(`${m[1]}${m[2] ? ` ${m[2]}` : ''}`);
+      const s = co.lists.sizes.find((x) => sizeKey(x) === k);
+      if (s && !t.sizes.includes(s)) t.sizes.push(s);
+    }
+    if (t.sizes.length) found.push('sizes');
+    // crew: employee ID as a word, or full name (English or Arabic)
+    const low = flat.toLowerCase();
+    for (const e of data.employees) {
+      const byNo = e.empNo && new RegExp(`(^|[^A-Z0-9])${String(e.empNo).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^A-Z0-9]|$)`, 'i').test(flat);
+      const byName = [e.name?.en, e.name?.ar].some((n) => n && n.trim().length > 4 && low.includes(n.trim().toLowerCase()));
+      if (byNo || byName) t.crew.push(e.id);
+    }
+    if (t.crew.length) found.push('crew');
+    const num = (s) => String(s).replace(/,/g, '');
+    const j = labelled(/(?:joints?|jts|jnts)\s*(?:run|ran|made up)?\s*[:=#-]?\s*(\d{1,4})\b/i) || labelled(/\b(\d{1,4})\s*(?:joints|jts|jnts)\b/i);
+    if (j) { t.joints = Number(j[1]); found.push('joints'); }
+    const h = labelled(/(?:total\s*)?(?:hours|hrs|operating hours|ساعات)\s*[:=#-]?\s*(\d{1,3}(?:\.\d+)?)/i) || labelled(/\b(\d{1,3}(?:\.\d+)?)\s*(?:hrs|hours)\b/i);
+    if (h) { t.hours = Number(h[1]); found.push('hours'); }
+    const a = labelled(/(?:grand\s*total|total\s*amount|amount\s*due|total|amount|الإجمالي|المبلغ)\s*(?:\((?:SAR|USD)\))?\s*[:=#-]?\s*(?:SAR|USD|SR|\$)?\s*([\d,]+(?:\.\d{1,2})?)/i);
+    if (a) { t.amount = Number(num(a[1])); found.push('amount'); }
+    return t;
+  }
+  /** Ticket draft → job (new, or the planned job with this WBS updated) and timesheet items for the crew. */
+  function ticketToJob(co, data, t, { code, fileMeta } = {}) {
+    const ex = data.jobs.find((j) => t.wbs && String(j.wbs) === String(t.wbs) && !j.schedule) || null;
+    const date = D.valid(t.date || '') ? t.date : '';
+    const crew = [...new Map([...(ex?.crew || []), ...t.crew.map((emp) => ({ emp, role: empById(data, emp)?.position || '' }))].map((c) => [c.emp, c])).values()];
+    const ticket = compact({ no: t.ticketNo, date, file: fileMeta?.name, fileId: fileMeta?.id, joints: t.joints, hours: t.hours, amount: t.amount });
+    const site = t.site || ex?.site || siteByWbs(co, t.wbs)?.id || '';
+    const job = ex
+      ? { ...clone(ex), crew, sizes: [...new Set([...(ex.sizes || []), ...t.sizes])], joints: (Number(ex.joints) || 0) + (Number(t.joints) || 0) || ex.joints, hours: (Number(ex.hours) || 0) + (Number(t.hours) || 0) || ex.hours,
+        revenue: (Number(ex.revenue) || 0) + (Number(t.amount) || 0) || ex.revenue, tickets: [...(ex.tickets || []), ticket] }
+      : { id: uid('job'), wbs: t.wbs || `TICKET-${t.ticketNo || date || uid('t').slice(-5)}`, client: t.client || siteOf(co, site)?.client || '', contract: '', site, sizes: t.sizes, status: 'Completed', start: date, end: date,
+        crew, equipment: [], notes: t.ticketNo ? `Service ticket ${t.ticketNo}` : '', safety: '', joints: t.joints === '' ? undefined : t.joints, hours: t.hours === '' ? undefined : t.hours, revenue: t.amount === '' ? undefined : t.amount, tickets: [ticket] };
+    const items = date && code ? jobPushItems(co, { ...job, schedule: '', start: date, jobCode: code, crew: t.crew.map((emp) => ({ emp })) }, data) : [];
+    return { job, isNew: !ex, items };
   }
 
   function kpis(co, data, days) {
@@ -1975,6 +2065,7 @@ const OpsCore = (() => {
     csv, parseCsv, xls, parseXls, tableFromSheet, encodeCell, decodeCell, importEmployees, importTimesheet,
     employeesTable, timesheetMatrix, timesheetLong, summaryTable, jobsTable, snapshot, importSnapshot,
     WA, Brand, seed, KEY_GLOBAL, siteByWbs, rangeItems, allTimeDays, cycleCode, jobPushItems, analytics, matchesSearch,
+    parseTicket, ticketToJob, ticketDate,
     wbsList, isMoveDay, crewAt, fleetRows, fleetSizes, jobHistory, CREW_STATUSES, FLEET_FLAGS, FLEET_TIMING, crewStatusOf, crewCounts, moveDays, DEFAULT_TBM, dailyReport, toIsoDate, importVacation,
     crc32, Zip, Xlsx, workbookTotals, companyWorkbook, parseCompanyWorkbook, FTS_DB, isFts, fromFieldTime, toFieldTime,
   };
