@@ -75,8 +75,11 @@
   const ui = {
     loginRole: null, drawer: false, modal: null, editor: null, sel: null,
     dash: { scope: 'period' },
-    ts: { type: null, anchor: today(), from: '', to: '', role: '', etype: '', site: '', client: '', q: '' },
-    wbsView: 'board', wbsF: { client: '', site: '', status: '' },
+    ts: { type: null, anchor: today(), from: '', to: '', role: '', etype: '', site: '', client: '', q: '', brush: 'edit', brushWbs: '' },
+    wbsView: sess.getItem('ops:wbsView') || 'board', wbsF: { client: '', site: '', status: '' },
+    rng: { emp: '', from: '', to: '', code: 'P', wbs: '', size: '', rev: '', note: '' },
+    dp: { wbs: '', site: '', size: '', schedule: '', code: '', crew: [], push: true, note: '', files: null },
+    an: { codes: null }, rigDraft: null,
     pobDate: today(), peopleQ: '',
     wa: { job: '', template: 'dispatch', date: today(), alert: '', text: '', dirty: false },
     waT: { template: 'status', date: today(), hours: '', reason: '', kind: 'Equipment', details: '', text: '', dirty: false },
@@ -166,7 +169,7 @@
   }
 
   // ---------------------------------------------------------------- routing
-  const MGMT = [['dashboard', '📊'], ['wbs', '🗂'], ['pob', '👷'], ['timesheet', '🗓'], ['summary', '🧾'], ['people', '👥'], ['whatsapp', '💬'], ['io', '⇅'], ['settings', '⚙']];
+  const MGMT = [['dashboard', '📊'], ['wbs', '🗂'], ['pob', '👷'], ['timesheet', '🗓'], ['summary', '🧾'], ['analytics', '📈'], ['people', '👥'], ['whatsapp', '💬'], ['io', '⇅'], ['settings', '⚙']];
   const TECH = [['home', '🔧'], ['checkin', '✅'], ['history', '🗓'], ['report', '💬']];
   const route = () => { const m = /^#\/(m|t)\/([\w-]+)/.exec(location.hash); return m ? { area: m[1], page: m[2] } : { area: '', page: '' }; };
   function guard() {
@@ -290,7 +293,7 @@
     const roleLabel = mg ? `${T('role.mgmt')} · ${esc(session.name)}` : `${T('role.tech')} · ${esc(me()?.empNo)}`;
     const view = mg ? mgmtPage(r.page) : techPage(r.page);
     const link = ([p, ico]) => `<a class="nav-link" href="#/${mg ? 'm' : 't'}/${p}" ${r.page === p ? 'aria-current="page"' : ''}><span aria-hidden="true">${ico}</span> ${T(`nav.${p}`)}</a>`;
-    const bottom = mg ? [MGMT[0], MGMT[1], MGMT[3], MGMT[6]] : TECH;
+    const bottom = mg ? ['dashboard', 'wbs', 'timesheet', 'whatsapp'].map((n) => MGMT.find(([p]) => p === n)) : TECH;
     return `<div class="app ${ui.drawer ? 'drawer-open' : ''}" data-view="${mg ? 'mgmt' : 'tech'}">
       <header class="topbar" data-slot="topbar">
         ${mg ? `<button class="btn ghost icon menu-btn" data-action="drawer" aria-label="Menu">☰</button>` : ''}
@@ -339,7 +342,7 @@
 
   // ================================================================= MANAGEMENT PAGES
   function mgmtPage(p) {
-    return ({ dashboard: viewDashboard, wbs: viewWbs, pob: viewPob, timesheet: viewTimesheet, summary: viewSummary, people: viewPeople, whatsapp: viewWaMgmt, io: viewIO, settings: viewSettings }[p] || viewDashboard)();
+    return ({ dashboard: viewDashboard, wbs: viewWbs, pob: viewPob, timesheet: viewTimesheet, summary: viewSummary, analytics: viewAnalytics, people: viewPeople, whatsapp: viewWaMgmt, io: viewIO, settings: viewSettings }[p] || viewDashboard)();
   }
 
   // ---------------- dashboard
@@ -398,7 +401,7 @@
     const c = co(), d = data();
     const f = ui.wbsF;
     const jobs = d.jobs.filter((j) => (!f.client || j.client === f.client) && (!f.site || j.site === f.site) && (!f.status || j.status === f.status));
-    const tools = `<div class="seg" role="group">${['board', 'schedule'].map((v) => `<button data-action="wbs-view" data-v="${v}" aria-pressed="${ui.wbsView === v}">${T(`wbs.${v}`)}</button>`).join('')}</div>
+    const tools = `<div class="seg" role="group">${['board', 'schedule', 'dispatch', 'rigs'].map((v) => `<button data-action="wbs-view" data-v="${v}" aria-pressed="${ui.wbsView === v}">${T(`wbs.${v}`)}</button>`).join('')}</div>
       <select id="wbs-client" aria-label="${T('f.client')}">${opt('', `${T('f.client')}: ${T('ui.all')}`, f.client)}${c.lists.clients.map((x) => opt(x.code, x.code, f.client)).join('')}</select>
       <select id="wbs-site" aria-label="${T('f.site')}">${opt('', `${T('f.site')}: ${T('ui.all')}`, f.site)}${c.lists.sites.map((x) => opt(x.id, L(x.name), f.site)).join('')}</select>
       ${canEdit() ? `<button class="btn primary" data-action="job-new">＋ ${T('wbs.new')}</button>` : ''}`;
@@ -427,7 +430,67 @@
         }).join('')}</tr>`).join('')}</tbody></table></div></div>
         ${conf.length ? `<div class="card"><h2>⚠ ${T('wbs.conflict')}</h2><ul>${conf.slice(0, 20).map((x) => `<li class="mono">${esc(x.date)} · ${esc(empName(C.empById(d, x.emp)))} · ${esc(x.jobs.join(' / '))}</li>`).join('')}</ul></div>` : ''}`;
     }
+    if (ui.wbsView === 'dispatch') body = viewDispatch();
+    if (ui.wbsView === 'rigs') body = viewRigs();
     return `${pageHead(T('nav.wbs'), `${jobs.length} · ${esc(c.wbsPattern)}`, tools)}${body}`;
+  }
+  // ---------------- Dispatch (FTS operations): open a job for a crew, push to timesheet, message thread with attachments
+  const isOpenJob = (j) => !['Completed', 'Cancelled'].includes(j.status);
+  function viewDispatch() {
+    const c = co(), d = data(), f = ui.dp;
+    const crew = d.employees.filter((e) => e.active !== false && e.role !== 'Office');
+    const jobs = d.jobs.filter((j) => j.schedule || j.thread?.length).sort((a, b) => String(b.schedule || b.start).localeCompare(String(a.schedule || a.start)));
+    const form = canEdit() ? `<section class="card stack"><h2>🛠 ${T('dp.title')}</h2><div class="grid4">
+      <label class="field"><span>WBS</span><input id="dp-wbs" class="mono" list="wbs-list" value="${esc(f.wbs)}"></label>
+      <label class="field"><span>${T('f.site')}</span><select id="dp-site">${opt('', '—', f.site)}${c.lists.sites.map((x) => opt(x.id, `${L(x.name)}${x.client ? ` · ${x.client}` : ''}`, f.site)).join('')}</select></label>
+      <label class="field"><span>${T('f.size')}</span><select id="dp-size">${opt('', '—', f.size)}${c.lists.sizes.map((x) => opt(x, x, f.size)).join('')}</select></label>
+      <label class="field"><span>${T('dp.schedule')}</span><input type="datetime-local" id="dp-schedule" value="${esc(f.schedule || `${today()}T06:00`)}"></label>
+      <label class="field"><span>${T('dp.code')}</span><select id="dp-code">${C.symbolColumns(c).map((x) => opt(x, x, f.code || (c.lists.combos?.find((k) => k.allowances.length === 1 && k.allowances[0] === 'BONUS')?.symbol) || 'P')).join('')}</select></label>
+      <label class="field span2"><span>${T('ui.notes')}</span><textarea id="dp-note" style="min-height:44px">${esc(f.note)}</textarea></label>
+      <label class="field"><span>${T('dp.attach')}</span><input type="file" id="dp-files" multiple></label></div>
+      <div class="field"><span>${T('dp.crew')} (${f.crew.length})</span><div class="check-grid">${crew.map((e) => `<label class="check"><input type="checkbox" data-dp-crew="${esc(e.id)}" ${f.crew.includes(e.id) ? 'checked' : ''}> <span class="mono">${esc(e.empNo)}</span> ${esc(empName(e))} <span class="muted micro">${esc(e.position || e.role)}</span></label>`).join('')}</div></div>
+      <div class="row"><label class="check"><input type="checkbox" id="dp-push" ${f.push ? 'checked' : ''}> ${T('dp.push')}</label><span class="grow"></span><button class="btn primary" data-action="dispatch-open">🚀 ${T('dp.open')}</button></div>${wbsDatalist()}
+    </section>` : '';
+    const cards = jobs.map((j) => {
+      const open = isOpenJob(j);
+      const msgs = (j.thread || []).map((m) => `<div class="thread-msg"><div class="small"><b>${esc(m.by || '')}</b> <span class="muted">${esc(String(m.at || '').replace('T', ' ').slice(0, 16))}</span></div><div>${esc(m.text)}</div>
+        ${(m.files || []).map((fl) => `<button class="btn sm ghost" data-file="${esc(fl.id)}" data-action="open-file">📎 ${esc(fl.name)}</button>`).join('')}</div>`).join('');
+      return `<article class="card dispatch-card" data-job="${esc(j.id)}">
+        <div class="card-head"><h2><span class="mono">WBS ${esc(j.wbs)}</span> · ${esc(siteName(j.site))}</h2><span class="badge ${open ? 'good' : ''}">${open ? T('dp.openBadge') : T('dp.closedBadge')}</span></div>
+        <div class="small muted">⏰ ${esc(String(j.schedule || j.start || '').replace('T', ' '))} · 📏 <bdi dir="ltr">${esc((j.sizes || []).join(', ') || '—')}</bdi> · ${j.jobCode ? chip(C.parseCompanyCode(c, j.jobCode)) : ''}${j.revenue ? ` · ${money(j.revenue)}` : ''}</div>
+        <ul class="crew-list" style="margin:10px 0">${(j.crew || []).map((cr) => { const e = C.empById(d, cr.emp); return `<li><span><span class="mono">${esc(e?.empNo)}</span> ${esc(empName(e))}</span><button class="btn sm wa" data-action="dp-wa" data-id="${esc(j.id)}" data-emp="${esc(cr.emp)}">🟢 WhatsApp</button></li>`; }).join('')}</ul>
+        ${msgs ? `<div class="stack" style="gap:8px">${msgs}</div>` : ''}
+        ${canEdit() && open ? `<div class="stack" style="gap:6px;margin-top:10px"><textarea data-thread="${esc(j.id)}" placeholder="${T('dp.msg')}" style="min-height:44px"></textarea>
+          <div class="row"><input type="file" data-thread-files="${esc(j.id)}" multiple class="grow"><button class="btn primary sm" data-action="thread-send" data-id="${esc(j.id)}">📤 ${T('dp.send')}</button></div></div>` : ''}
+        ${canEdit() ? `<div class="row" style="margin-top:8px"><button class="btn sm" data-action="dp-toggle" data-id="${esc(j.id)}">${open ? T('dp.close') : T('dp.reopen')}</button></div>` : ''}
+      </article>`;
+    }).join('');
+    return `${form}<section class="grid-cards">${cards || `<div class="empty">${T('dp.none')}</div>`}</section>`;
+  }
+  // attachments live in IndexedDB on this device (metadata syncs, blobs don't)
+  const FilesDB = {
+    db: null,
+    open() { return this.db ||= new Promise((res, rej) => { const r = indexedDB.open('ops-files', 1); r.onupgradeneeded = () => r.result.createObjectStore('files'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); },
+    async put(file) { const id = C.uid('file'); const db = await this.open(); await new Promise((res, rej) => { const tx = db.transaction('files', 'readwrite'); tx.objectStore('files').put({ name: file.name, type: file.type, blob: file }, id); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); return { id, name: file.name, type: file.type, size: file.size }; },
+    async get(id) { const db = await this.open(); return new Promise((res, rej) => { const r = db.transaction('files').objectStore('files').get(id); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); },
+  };
+  async function saveFiles(list) { const out = []; for (const f of [...(list || [])]) { if (f.size > 15 * 1024 * 1024) { toast(`⚠ ${f.name} > 15 MB`, 'bad'); continue; } out.push(await FilesDB.put(f)); } return out; }
+  function crewBrief(j, e) {
+    const c = co(), last = (j.thread || []).slice(-1)[0], files = (j.thread || []).flatMap((m) => m.files || []).map((f) => f.name);
+    return [`🏢 ${L(c.name)}`, `${empName(e)} (${e.empNo})`, `🛠️ WBS: ${j.wbs} | ${siteName(j.site)}${C.siteOf(c, j.site)?.client ? ` ${C.siteOf(c, j.site).client}` : ''}`,
+      ...((j.sizes || []).length ? [`📏 ${T('f.size')}: ${j.sizes.join(', ')}`] : []), `⏰ ${String(j.schedule || j.start || '').replace('T', ' ')}`,
+      ...(j.jobCode ? [`✅ ${T('ci.code')}: ${j.jobCode}`] : []), ...(last?.text ? [`📌 ${last.text}`] : []), ...(files.length ? [`📎 ${files.join(', ')}`] : [])].join('\n');
+  }
+  // ---------------- Rigs & WBS registry (FTS): client + WBS per rig, used for WBS → rig lookup everywhere
+  function rigDraft() { if (!ui.rigDraft || ui.rigDraft.co !== co().id) ui.rigDraft = { co: co().id, list: C.clone(co().lists.sites) }; return ui.rigDraft.list; }
+  function viewRigs() {
+    const c = co(), list = rigDraft(), ro = !isAdmin(), dis = ro ? 'disabled' : '';
+    return `<section class="card stack"><h2>🛢 ${T('wbs.rigs')}</h2><div class="table-wrap"><table><thead><tr><th>${T('f.code')}</th><th>${T('f.nameEn')}</th><th>${T('f.nameAr')}</th><th>${T('f.kind')}</th><th>${T('f.group')}</th><th>${T('f.client')}</th><th>WBS</th><th>${T('f.country')}</th></tr></thead><tbody>
+      ${list.map((r, i) => `<tr><td class="mono"><input data-rigf="${i}:code" class="mono" style="max-width:110px" value="${esc(r.code)}" ${dis}></td><td><input data-rigf="${i}:name.en" value="${esc(r.name.en)}" ${dis}></td><td><input data-rigf="${i}:name.ar" dir="rtl" value="${esc(r.name.ar)}" ${dis}></td>
+        <td><select data-rigf="${i}:kind" ${dis}>${['Rig', 'Base', 'Yard', 'Workshop', 'Office', 'Site'].map((k) => opt(k, k, r.kind)).join('')}</select></td><td><input data-rigf="${i}:group" style="max-width:110px" value="${esc(r.group || '')}" ${dis}></td>
+        <td><select data-rigf="${i}:client" style="min-width:120px" ${dis}>${opt('', '—', r.client)}${c.lists.clients.map((x) => opt(x.code, x.code, r.client)).join('')}</select></td>
+        <td><input data-rigf="${i}:wbs" class="mono" placeholder="2346, 2350" value="${esc(r.wbs || '')}" ${dis}></td><td><input data-rigf="${i}:country" class="mono" maxlength="2" style="max-width:60px" value="${esc(r.country || '')}" ${dis}></td></tr>`).join('')}
+      </tbody></table></div>${ro ? `<p class="muted small">${T('ui.readonly')}</p>` : `<div class="row"><button class="btn" data-action="rig-add">＋ ${T('rig.add')}</button><span class="grow"></span><button class="btn primary" data-action="rigs-save">💾 ${T('rig.save')}</button></div>`}</section>`;
   }
   function jobModal(m) {
     const c = co(), d = data(), j = m.draft;
@@ -481,17 +544,18 @@
   function tsPeriod() {
     const s = ui.ts, c = co();
     const type = s.type || c.lists.periods.default;
+    if (type === 'all') { const days = C.allTimeDays(data(), today()); return { type, from: days[0], to: days[days.length - 1], days }; }
     return type === 'custom' ? C.period('custom', s.anchor, { from: s.from || s.anchor, to: s.to || s.anchor }) : C.period(type, s.anchor, { weekStart: c.lists.periods.weekStart });
   }
   function tsEmployees() {
     const f = ui.ts, q = f.q.trim().toLowerCase();
     return data().employees.filter((e) => e.active !== false && (!f.role || e.role === f.role) && (!f.etype || e.type === f.etype) && (!f.site || e.site === f.site) && (!f.client || e.client === f.client)
-      && (!q || [e.empNo, e.name.en, e.name.ar].some((x) => String(x || '').toLowerCase().includes(q))));
+      && C.matchesSearch(co(), data(), e, q, q ? tsPeriod().days : null));
   }
   function tsToolbar(withLock) {
     const c = co(), s = ui.ts, p = tsPeriod(), d = data();
     const locked = d.locks.find((l) => l.from === p.from && l.to === p.to);
-    return `<select id="ts-type" aria-label="${T('ui.period')}">${['semi-monthly-16-15', 'semi-monthly-1-15', 'monthly', 'weekly', 'daily', 'custom'].map((x) => opt(x, T(`p.${x}`), s.type || c.lists.periods.default)).join('')}</select>
+    return `<select id="ts-type" aria-label="${T('ui.period')}">${['monthly', 'semi-monthly-16-15', 'semi-monthly-1-15', 'weekly', 'daily', 'custom', 'all'].map((x) => opt(x, T(`p.${x}`), s.type || c.lists.periods.default)).join('')}</select>
       <button class="btn icon" data-action="ts-shift" data-dir="-1" aria-label="previous"><span class="flip">◀</span></button>
       ${(s.type || c.lists.periods.default) === 'custom' ? `<input type="date" id="ts-from" value="${esc(s.from || p.from)}"><input type="date" id="ts-to" value="${esc(s.to || p.to)}">` : `<input type="date" id="ts-anchor" value="${esc(s.anchor)}" aria-label="${T('ui.period')}">`}
       <button class="btn icon" data-action="ts-shift" data-dir="1" aria-label="next"><span class="flip">▶</span></button>
@@ -519,8 +583,9 @@
     return `${pageHead(T('nav.timesheet'), `${esc(fmtDate(p.from))} → ${esc(fmtDate(p.to))} · ${p.days.length} · ${emps.length} 👷`, tsToolbar(true))}
       ${lock ? `<div class="lock-banner">🔒 ${T('ts.locked', { by: esc(lock.by), at: esc(String(lock.at).slice(0, 10)) })} (${esc(lock.from)} → ${esc(lock.to)})</div>` : ''}
       ${legend()}
+      ${canEdit() ? brushBar() + rangeForm() : ''}
       <section class="card flush"><div class="matrix-wrap" tabindex="0"><table class="matrix ${allLocked ? 'locked' : ''}" role="grid" aria-rowcount="${emps.length + 1}">
-        <thead><tr><th class="sticky-1">${T('f.empNo')}</th><th class="sticky-2">${T('f.name')}</th>
+        <thead><tr><th class="sticky-1">${T('f.empNo')}</th><th class="sticky-2">${T('f.name')} <span class="muted micro">/ ${T('ts.wbsRow')}</span></th>
           ${p.days.map((x) => { const w = C.D.dow(x); return `<th class="${w === 5 || w === 6 ? 'we' : ''} ${x === t ? 'today' : ''}">${x.slice(8)}<span class="dow">${esc(dowShort(x))}</span></th>`; }).join('')}
           <th>P</th></tr></thead>
         <tbody>${emps.map((e) => {
@@ -532,16 +597,55 @@
             const lk = C.isLocked(d, x);
             return `<td class="${lk ? '' : 'cell'} ${w === 5 || w === 6 ? 'we' : ''} ${x === t ? 'today' : ''} ${selKey.has(`${e.id}|${x}`) ? 'sel' : ''}" data-emp="${esc(e.id)}" data-date="${x}" title="${esc(empName(e))} · ${x}${en ? ` · ${esc(C.encodeCell(en))}` : ''}">${chip(en)}${dots(en)}</td>`;
           }).join('');
-          return `<tr data-emp="${esc(e.id)}"><td class="sticky-1">${esc(e.empNo)}</td><td class="sticky-2" title="${esc(e.role)} · ${esc(e.type)} · ${esc(siteName(e.site))}">${esc(empName(e))}</td>${cells}<td class="num"><b>${pCount}</b></td></tr>`;
+          const wbsCells = p.days.map((x) => {
+            const en = row[x], w = C.D.dow(x), lk = C.isLocked(d, x);
+            return `<td class="wbs ${lk ? '' : 'wcell'} ${w === 5 || w === 6 ? 'we' : ''}" data-wbs-emp="${esc(e.id)}" data-wbs-date="${x}">${esc(en?.wbs || '')}</td>`;
+          }).join('');
+          return `<tr data-emp="${esc(e.id)}"><td class="sticky-1" rowspan="2">${esc(e.empNo)}</td><td class="sticky-2" rowspan="2" title="${esc(e.position || e.role)} · ${esc(e.type)} · ${esc(siteName(e.site))}">${esc(empName(e))}<div class="micro muted">${esc(e.position || '')}</div></td>${cells}<td class="num" rowspan="2"><b>${pCount}</b></td></tr>
+            <tr class="wbs-row" data-wbs-of="${esc(e.id)}">${wbsCells}</tr>`;
         }).join('')}</tbody></table>
         ${ui.sel && ui.sel.cells.length > 1 && canEdit() ? `<div class="fillbar no-print"><b>${T('ts.fill')} (${ui.sel.cells.length})</b>${c.lists.attendanceCodes.map((x) => `<button class="btn sm" data-action="fill" data-code="${x.code}">${chip({ c: x.code })}</button>`).join('')}<button class="btn sm danger" data-action="fill" data-code="">${T('ts.clear')}</button></div>` : ''}
       </div></section>`;
   }
-  function openEditor(empId, date, el) {
+  function brushBar() {
+    const c = co(), s = ui.ts;
+    return `<div class="toolbar no-print brushbar"><label class="row"><span class="small">🖌 ${T('ts.brush')}</span>
+      <select id="ts-brush">${opt('edit', T('ts.brushEdit'), s.brush)}${opt('cycle', T('ts.brushCycle'), s.brush)}${opt('clear', T('ts.brushClear'), s.brush)}${C.symbolColumns(c).map((x) => opt(x, x, s.brush)).join('')}</select></label>
+      <input id="ts-brush-wbs" class="mono" style="max-width:140px" placeholder="${T('ts.brushWbs')}" value="${esc(s.brushWbs)}"></div>`;
+  }
+  function rangeForm() {
+    const c = co(), r = ui.rng, emps = data().employees.filter((e) => e.active !== false);
+    return `<details class="card no-print" data-testid="range-form" ${ui.rngOpen === false ? '' : 'open'}><summary><b>➕ ${T('rng.title')}</b></summary><div class="grid4" style="margin-top:12px">
+      <label class="field span2"><span>${T('f.name')} / ${T('f.empNo')}</span><select id="rng-emp">${opt('', '—', r.emp)}${emps.map((e) => opt(e.id, `${e.empNo} · ${empName(e)}`, r.emp)).join('')}</select></label>
+      <label class="field"><span>${T('ui.from')}</span><input type="date" id="rng-from" value="${esc(r.from || today())}"></label>
+      <label class="field"><span>${T('ui.to')}</span><input type="date" id="rng-to" value="${esc(r.to || r.from || today())}"></label>
+      <label class="field"><span>${T('ci.code')}</span><select id="rng-code">${C.symbolColumns(c).map((x) => opt(x, x, r.code)).join('')}</select></label>
+      <label class="field"><span>WBS</span><input id="rng-wbs" class="mono" list="wbs-list" value="${esc(r.wbs)}"></label>
+      <label class="field"><span>${T('f.size')}</span><select id="rng-size">${opt('', '—', r.size)}${c.lists.sizes.map((x) => opt(x, x, r.size)).join('')}</select></label>
+      <label class="field"><span>${T('f.revenue')}</span><input type="number" step="any" id="rng-rev" value="${esc(r.rev)}"></label>
+      <label class="field span2"><span>${T('ui.notes')}</span><input id="rng-note" value="${esc(r.note)}"></label>
+      <div class="field"><span>&nbsp;</span><button class="btn primary" data-action="range-save">💾 ${T('rng.save')}</button></div>
+    </div>${wbsDatalist()}</details>`;
+  }
+  const wbsDatalist = () => `<datalist id="wbs-list">${co().lists.sites.filter((x) => x.wbs).flatMap((x) => String(x.wbs).split(/[\s,;]+/).filter(Boolean).map((w) => `<option value="${esc(w)}">${esc(L(x.name))}${x.client ? ` · ${esc(x.client)}` : ''}</option>`)).join('')}</datalist>`;
+  function brushApply(empId, date) {
+    const c = co(), d = data(), e = C.empById(d, empId), cur = d.ts[empId]?.[date];
+    const mode = ui.ts.brush;
+    let sym = mode === 'clear' ? '' : mode === 'cycle' ? C.cycleCode(c, cur ? C.companyCode(c, cur) : '') : mode;
+    if (!sym) return act('ts/set', { emp: empId, date, entry: null });
+    const parsed = C.parseCompanyCode(c, sym);
+    if (!parsed) return toast(`⚠ ${sym}`, 'bad');
+    const wbs = ui.ts.brushWbs.trim() || cur?.wbs || '';
+    const site = (wbs && C.siteByWbs(c, wbs)?.id) || cur?.site || e?.site;
+    const dr = { c: parsed.c, b: parsed.b, site, wbs, size: cur?.size || '', revenue: cur?.revenue ?? '', note: cur?.note || '' };
+    return act('ts/set', { emp: empId, date, entry: cleanEntry(c, e, dr) });
+  }
+  function openEditor(empId, date, el, focusWbs) {
     const en = data().ts[empId]?.[date];
     const r = el.getBoundingClientRect();
-    ui.editor = { emp: empId, date, x: r.left, y: r.bottom + 6, draft: en ? { c: en.c, cty: en.cty, site: en.site, b: [...(en.b || [])], note: en.note || '' } : { c: '', b: [], note: '', site: C.empById(data(), empId)?.site } };
+    ui.editor = { emp: empId, date, x: r.left, y: r.bottom + 6, draft: en ? { c: en.c, cty: en.cty, site: en.site, b: [...(en.b || [])], note: en.note || '', wbs: en.wbs || '', size: en.size || '', revenue: en.revenue ?? '' } : { c: '', b: [], note: '', wbs: '', size: '', revenue: '', site: C.empById(data(), empId)?.site } };
     renderEditor();
+    if (focusWbs) setTimeout(() => $('#ed-wbs')?.focus(), 0);
   }
   function renderEditor() {
     let root = $('#editor-root');
@@ -560,9 +664,13 @@
       ${dr.c === 'P' ? `<label class="field"><span>${T('f.site')}</span><select id="ed-site">${c.lists.sites.map((s) => opt(s.id, L(s.name), dr.site || e?.site)).join('')}</select></label>` : ''}
       <div class="bonus-grid">${c.lists.bonusCodes.map((b) => { const ok = dr.c && C.bonusEligible(c, e, { ...dr, site: dr.site || e?.site }, b.code).ok; return `<button type="button" data-set-bonus="${b.code}" data-action="ed-bonus" aria-pressed="${dr.b.includes(b.code)}" ${ok ? '' : 'disabled'}>${allowLabel(b)}</button>`; }).join('')}</div>
       ${codePreview(dr)}
+      <div class="grid3"><label class="field"><span>WBS</span><input id="ed-wbs" class="mono" list="wbs-list" value="${esc(dr.wbs)}"></label>
+        <label class="field"><span>${T('f.size')}</span><select id="ed-size">${opt('', '—', dr.size)}${c.lists.sizes.map((x) => opt(x, x, dr.size)).join('')}</select></label>
+        <label class="field"><span>${T('f.revenue')}</span><input id="ed-rev" type="number" step="any" value="${esc(dr.revenue)}"></label></div>${wbsDatalist()}
       <input id="ed-note" placeholder="${T('ui.notes')}" value="${esc(dr.note)}">
       <div class="row" style="justify-content:space-between"><button class="btn danger sm" data-action="cell-clear">${T('ts.clear')}</button><div class="row"><button class="btn sm" data-action="cell-cancel">${T('ui.cancel')}</button><button class="btn primary sm" data-action="cell-save">${T('ui.save')}</button></div></div>
-    </div>`;
+    </div>`;    const box = root.firstElementChild; // place by real height so Save never falls off-screen
+    if (box && !window.matchMedia('(max-width: 599px)').matches) box.style.top = `${Math.max(12, Math.min(ed.y, window.innerHeight - box.offsetHeight - 12))}px`;
   }
   function cleanEntry(c, e, dr) {
     const def = C.codeDef(c, dr.c);
@@ -570,6 +678,9 @@
     if (def?.trackCountry) out.cty = dr.cty || C.entryCountry(c, dr);
     if (def?.pob) out.site = dr.site || e?.site;
     if (dr.note) out.note = dr.note;
+    if (dr.wbs) out.wbs = String(dr.wbs).trim();
+    if (dr.size) out.size = dr.size;
+    if (dr.revenue !== '' && dr.revenue != null && !Number.isNaN(Number(dr.revenue))) out.revenue = Number(dr.revenue);
     return out;
   }
 
@@ -603,6 +714,23 @@
       <section class="card"><div class="card-head"><h2>${T('sum.pobTitle')}</h2><span class="small muted">${T('k.peak')} ${pr.peak} · ${T('k.avg')} ${n1(pr.avg)}</span></div><div class="table-wrap">${pobTable(pr.series)}</div></section>`;
   }
 
+  // ---------------- analytics (FTS): jobs by size, by client & revenue, crew activity by selected company codes
+  function viewAnalytics() {
+    const c = co(), d = data(), p = tsPeriod(), emps = tsEmployees();
+    const all = C.symbolColumns(c);
+    const codes = ui.an.codes || [...(c.lists.combos || []).map((x) => x.symbol), C.statusSym(c, 'P'), C.statusSym(c, 'AL')].filter((x, i, a) => all.includes(x) && a.indexOf(x) === i);
+    const a = C.analytics(c, d, p.days, { codes, emps });
+    const tbl = (id, rows) => `<div class="table-wrap"><table data-testid="${id}"><thead><tr><th></th><th class="num">${T('an.jobs')}</th><th class="num">${T('an.crewUnits')}</th><th class="num">${T('f.revenue')}</th></tr></thead><tbody>
+      ${rows.map((r) => `<tr><td><b><bdi dir="ltr">${esc(r.label)}</bdi></b></td><td class="num">${r.jobs}</td><td class="num">${r.crew}</td><td class="num">${r.revenue ? money(r.revenue) : '—'}</td></tr>`).join('') || `<tr><td colspan="4" class="muted">${T('empty.none')}</td></tr>`}</tbody></table></div>`;
+    return `${pageHead(`📈 ${T('nav.analytics')}`, `${esc(fmtDate(p.from))} → ${esc(fmtDate(p.to))}`, tsToolbar(false))}
+      <section class="grid-cards"><div class="card"><h2>📏 ${T('an.size')}</h2>${tbl('an-size', a.bySize)}</div><div class="card"><h2>🏢 ${T('an.client')}</h2>${tbl('an-client', a.byClient)}</div></section>
+      <section class="card stack"><div class="card-head"><h2>👷 ${T('an.crew')}</h2><div class="row"><button class="btn sm" data-action="an-all">${T('an.all')}</button><button class="btn sm" data-action="an-none">${T('an.none')}</button></div></div>
+        <div class="bonus-grid">${all.map((x) => `<button type="button" data-action="an-code" data-code="${esc(x)}" aria-pressed="${codes.includes(x)}">${esc(x)}</button>`).join('')}</div>
+        <div class="table-wrap"><table data-testid="an-crew"><thead><tr><th>${T('f.empNo')}</th><th>${T('f.name')}</th>${codes.map((x) => `<th class="num">${esc(x)}</th>`).join('')}<th class="num">${T('an.selected')}</th><th class="num">${T('an.workDays')}</th></tr></thead><tbody>
+          ${a.crew.sort((x, y) => y.selected - x.selected).map((r) => `<tr data-emp="${esc(r.emp.id)}"><td class="mono">${esc(r.emp.empNo)}</td><td>${esc(empName(r.emp))}</td>${codes.map((x) => `<td class="num">${r.counts[x] || 0}</td>`).join('')}<td class="num" data-col="selected"><b>${r.selected}</b></td><td class="num">${r.workDays}</td></tr>`).join('')}
+        </tbody></table></div></section>`;
+  }
+
   // ---------------- people
   function viewPeople() {
     const c = co(), d = data(), q = ui.peopleQ.toLowerCase();
@@ -620,6 +748,7 @@
         <label class="field"><span>${T('f.type')}</span><select data-m="type">${c.lists.employmentTypes.map((x) => opt(x, x, e.type)).join('')}</select></label>
         <label class="field"><span>${T('f.site')}</span><select data-m="site">${c.lists.sites.map((x) => opt(x.id, L(x.name), e.site)).join('')}</select></label>
         <label class="field"><span>${T('f.client')}</span><select data-m="client">${opt('', '—', e.client)}${c.lists.clients.map((x) => opt(x.code, x.code, e.client)).join('')}</select></label>
+        ${f('position', T('f.position'))}${f('rotation', T('f.rotation'), 'text', 'placeholder="11/1"')}${f('department', T('f.department'))}${f('area', T('f.area'))}
         ${f('mobile', T('f.mobile'), 'tel')}${f('nationality', T('f.nationality'))}${f('pin', T('f.pin'), 'text', 'inputmode="numeric"')}
         <label class="field"><span>${T('f.active')}</span><select data-m="active" data-bool>${opt('true', T('ui.yes'), String(e.active !== false))}${opt('false', T('ui.no'), String(e.active !== false))}</select></label></div>
       <div class="row" style="justify-content:space-between">${m.isNew ? '<span></span>' : `<button class="btn danger" data-action="emp-delete">${T('ui.delete')}</button>`}<div class="row"><button class="btn" data-action="modal-close">${T('ui.cancel')}</button><button class="btn primary" data-action="emp-save">${T('ui.save')}</button></div></div></div>`;
@@ -761,7 +890,7 @@
   // ---------------- settings (white-label)
   function draft() { if (!ui.coDraft || ui.coDraft.id !== co().id) ui.coDraft = C.clone(co()); return ui.coDraft; }
   const clientsToText = (cls) => cls.map((x) => [x.code, x.name.en, x.name.ar, (x.contracts || []).map((k) => `${k.code}:${k.name}`).join(';')].join(' | ')).join('\n');
-  const sitesToText = (ss) => ss.map((x) => [x.code, x.name.en, x.name.ar, x.kind, x.group, x.country].join(' | ')).join('\n');
+  const sitesToText = (ss) => ss.map((x) => [x.code, x.name.en, x.name.ar, x.kind, x.group, x.country, x.client || '', x.wbs || ''].join(' | ')).join('\n');
   function parseClients(text, prev) {
     return text.split('\n').map((l) => l.split('|').map((s) => s.trim())).filter((p) => p[0]).map(([code, en, ar, contracts]) => ({
       id: prev.find((x) => x.code === code)?.id || `cl_${code.toLowerCase().replace(/\W+/g, '')}`, code, name: { en: en || code, ar: ar || en || code },
@@ -769,7 +898,7 @@
     }));
   }
   function parseSites(text, prev) {
-    return text.split('\n').map((l) => l.split('|').map((s) => s.trim())).filter((p) => p[0]).map(([code, en, ar, kind, group, country]) => ({
+    return text.split('\n').map((l) => l.split('|').map((s) => s.trim())).filter((p) => p[0]).map(([code, en, ar, kind, group, country, client, wbs]) => ({ client: client || '', wbs: wbs || '',
       id: prev.find((x) => x.code === code)?.id || `st_${code.toLowerCase().replace(/\W+/g, '')}`, code, name: { en: en || code, ar: ar || en || code }, kind: kind || 'Site', group: group || kind || 'Site', country: (country || co().homeCountry || 'SA').toUpperCase(),
     }));
   }
@@ -1039,7 +1168,7 @@
       try { await Cloud.fn('ops-admin', { action: 'remove', companyId: co().id, userId: el.dataset.id }); ui.cloud.members = null; render(); } catch (e) { toast(`⚠ ${e.message}`, 'bad'); }
     },
     // WBS
-    'wbs-view': (el) => { ui.wbsView = el.dataset.v; render(); },
+    'wbs-view': (el) => { ui.wbsView = el.dataset.v; sess.setItem('ops:wbsView', ui.wbsView); render(); },
     'job-new': () => {
       const c = co(), cl = c.lists.clients[0], site = c.lists.sites[0];
       const j = { id: C.uid('job'), client: cl?.code, contract: cl?.contracts?.[0]?.code, site: site?.id, sizes: [], status: 'Planned', start: today(), end: '', crew: [], equipment: [], notes: '', safety: '' };
@@ -1070,12 +1199,67 @@
     },
     'emp-delete': () => { if (confirm(`${T('ui.delete')} ${ui.modal.draft.empNo}?`) && act('emp/delete', { id: ui.modal.draft.id }).ok) { ui.modal = null; render(); } },
     // timesheet
-    'ts-shift': (el) => { const p = C.shiftPeriod(tsPeriod(), Number(el.dataset.dir), { weekStart: co().lists.periods.weekStart }); ui.ts.anchor = p.from; if ((ui.ts.type || co().lists.periods.default) === 'custom') { ui.ts.from = p.from; ui.ts.to = p.to; } ui.sel = null; render(); },
+    'ts-shift': (el) => { if ((ui.ts.type || co().lists.periods.default) === 'all') return; { const p = C.shiftPeriod(tsPeriod(), Number(el.dataset.dir), { weekStart: co().lists.periods.weekStart }); ui.ts.anchor = p.from; if ((ui.ts.type || co().lists.periods.default) === 'custom') { ui.ts.from = p.from; ui.ts.to = p.to; } ui.sel = null; render(); } },
     'ts-lock': () => { const p = tsPeriod(); act('lock/add', { from: p.from, to: p.to }); },
     'ts-unlock': () => { const p = tsPeriod(); for (const l of data().locks.filter((x) => x.from <= p.to && x.to >= p.from)) act('lock/remove', { from: l.from, to: l.to }); },
     'ed-code': (el) => { const dr = ui.editor.draft; dr.c = el.dataset.setCode; const e = C.empById(data(), ui.editor.emp); dr.b = dr.b.filter((b) => C.bonusEligible(co(), e, { ...dr, site: dr.site || e?.site }, b).ok); renderEditor(); },
     'ed-cty': (el) => { ui.editor.draft.cty = el.dataset.setCty; renderEditor(); },
     'ed-bonus': (el) => { const dr = ui.editor.draft, b = el.dataset.setBonus; dr.b = dr.b.includes(b) ? dr.b.filter((x) => x !== b) : [...dr.b, b]; renderEditor(); },
+    'range-save': () => {
+      const r = ui.rng;
+      if (!r.emp) return toast(`⚠ ${T('f.name')}`, 'bad');
+      try {
+        const items = C.rangeItems(co(), { emp: r.emp, from: r.from || today(), to: r.to || r.from || today(), code: r.code || 'P', wbs: r.wbs, size: r.size, revenue: r.rev, note: r.note });
+        const e = C.empById(data(), r.emp);
+        items.forEach((it) => { it.entry = cleanEntry(co(), e, { ...it.entry, b: it.entry.b || [] }); });
+        if (act('ts/bulk', { items }).ok) { toast(`✓ ${T('rng.saved', { n: items.length, code: r.code || 'P' })}`); ui.rng.rev = ''; render(); }
+      } catch (err) { toast(`⚠ ${err.message}`, 'bad'); }
+    },
+    'dispatch-open': async () => {
+      const c = co(), f = ui.dp;
+      if (!f.wbs.trim() || !f.crew.length) return toast(`⚠ WBS / ${T('dp.crew')}`, 'bad');
+      const site = f.site || C.siteByWbs(c, f.wbs)?.id || '';
+      const schedule = f.schedule || `${today()}T06:00`;
+      const code = f.code || $('#dp-code')?.value || 'P';
+      const job = { id: C.uid('job'), wbs: f.wbs.trim(), client: C.siteOf(c, site)?.client || '', contract: '', site, sizes: f.size ? [f.size] : [], status: 'In Progress', start: schedule.slice(0, 10), end: '', schedule, jobCode: code,
+        crew: f.crew.map((id) => ({ emp: id, role: C.empById(data(), id)?.position || '' })), equipment: [], notes: f.note, safety: '', thread: [] };
+      if (!act('job/save', job).ok) return;
+      const files = await saveFiles(f.files);
+      if (f.note || files.length) act('job/thread', { jobId: job.id, msg: { id: C.uid('msg'), text: f.note || T('dp.attach'), files } });
+      if (f.push) act('ts/bulk', { items: C.jobPushItems(c, job) });
+      ui.dp = { wbs: '', site: '', size: '', schedule: '', code: f.code, crew: [], push: true, note: '', files: null };
+      toast(`✓ ${T('dp.opened', { wbs: job.wbs })}`); render();
+    },
+    'thread-send': async (el) => {
+      const id = el.dataset.id, ta = document.querySelector(`textarea[data-thread="${CSS.escape(id)}"]`), fi = document.querySelector(`input[data-thread-files="${CSS.escape(id)}"]`);
+      const text = ta?.value.trim() || '';
+      const files = await saveFiles(fi?.files);
+      if (!text && !files.length) return;
+      act('job/thread', { jobId: id, msg: { id: C.uid('msg'), text: text || T('dp.attach'), files } });
+      render();
+    },
+    'open-file': async (el) => {
+      const f = await FilesDB.get(el.dataset.file).catch(() => null);
+      if (!f) return toast('⚠ file is on another device', 'bad');
+      const url = URL.createObjectURL(f.blob); window.open(url, '_blank', 'noopener'); setTimeout(() => URL.revokeObjectURL(url), 60000);
+    },
+    'dp-wa': (el) => {
+      const j = data().jobs.find((x) => x.id === el.dataset.id), e = C.empById(data(), el.dataset.emp);
+      if (!j || !e) return;
+      const l = C.WA.link(e.mobile || '', crewBrief(j, e));
+      window.open(l.missing ? `https://wa.me/?text=${encodeURIComponent(crewBrief(j, e))}` : l.url, '_blank', 'noopener');
+    },
+    'dp-toggle': (el) => { const j = data().jobs.find((x) => x.id === el.dataset.id); if (j) act('job/save', { ...j, status: isOpenJob(j) ? 'Completed' : 'In Progress', end: isOpenJob(j) ? today() : '' }); },
+    'rig-add': () => { rigDraft().push({ id: C.uid('st'), code: '', name: { en: '', ar: '' }, kind: 'Rig', group: 'Rig', country: co().homeCountry || 'SA', client: '', wbs: '' }); render(); },
+    'rigs-save': () => {
+      const list = rigDraft().filter((r) => r.code.trim());
+      if (new Set(list.map((r) => r.code.trim().toUpperCase())).size !== list.length) return toast('⚠ duplicate code', 'bad');
+      const sites = list.map((r) => ({ ...r, code: r.code.trim(), name: { en: r.name.en || r.code, ar: r.name.ar || r.name.en || r.code }, wbs: String(r.wbs || '').trim() }));
+      if (act('company/save', { ...co(), lists: { ...co().lists, sites } }).ok) { ui.rigDraft = null; ui.coDraft = null; toast(`✓ ${T('ui.saved')}`); render(); }
+    },
+    'an-code': (el) => { const all = C.symbolColumns(co()); const cur = ui.an.codes || [...(co().lists.combos || []).map((x) => x.symbol), C.statusSym(co(), 'P'), C.statusSym(co(), 'AL')].filter((x) => all.includes(x)); const k = el.dataset.code; ui.an.codes = cur.includes(k) ? cur.filter((x) => x !== k) : [...cur, k]; render(); },
+    'an-all': () => { ui.an.codes = C.symbolColumns(co()); render(); },
+    'an-none': () => { ui.an.codes = []; render(); },
     'cell-save': () => {
       const ed = ui.editor; if (!ed.draft.c) return toast(`⚠ ${T('f.code')}`, 'bad');
       const e = C.empById(data(), ed.emp);
@@ -1175,7 +1359,10 @@
   document.addEventListener('click', (e) => {
     const exp = e.target.closest('[data-export]');
     if (exp) { const [w, f] = exp.dataset.export.split(':'); exportFile(w, f); return; }
+    const wcell = e.target.closest('table.matrix td.wcell');
+    if (wcell && canEdit()) { openEditor(wcell.dataset.wbsEmp, wcell.dataset.wbsDate, wcell, true); return; }
     const cell = e.target.closest('table.matrix td.cell');
+    if (cell && canEdit() && ui.ts.brush !== 'edit' && !e.shiftKey) { ui.editor = null; brushApply(cell.dataset.emp, cell.dataset.date); return; }
     if (cell && canEdit()) {
       const k = { emp: cell.dataset.emp, date: cell.dataset.date };
       if (e.shiftKey && ui.sel?.anchor) {
@@ -1199,7 +1386,7 @@
       H[a.dataset.action](a, e);
       return;
     }
-    if (ui.editor && !e.target.closest('.cell-editor')) { ui.editor = null; renderEditor(); }
+    if (ui.editor && !e.target.closest('.cell-editor') && !e.target.closest('td.wcell')) { ui.editor = null; renderEditor(); }
   });
   document.addEventListener('submit', (e) => e.preventDefault());
 
@@ -1218,6 +1405,8 @@
     if (el.dataset.d) { setPath(draft(), el.dataset.d, el.dataset.num !== undefined ? Number(v) : el.dataset.d === 'homeCountry' || el.dataset.d === 'currency' ? v.toUpperCase() : v); return; }
     if (el.dataset.list && !live) { const dr = draft(); dr.lists[el.dataset.list] = el.dataset.list === 'clients' ? parseClients(v, dr.lists.clients) : el.dataset.list === 'sites' ? parseSites(v, dr.lists.sites) : v.split('\n').map((s) => s.trim()).filter(Boolean); return; }
     if (el.dataset.period && !live) { const dr = draft(); if (el.dataset.period === '__default') dr.lists.periods.default = v; else dr.lists.periods.byType[el.dataset.period] = v; return; }
+    if (el.dataset.dpCrew) { const id2 = el.dataset.dpCrew; ui.dp.crew = el.checked ? [...new Set([...ui.dp.crew, id2])] : ui.dp.crew.filter((x) => x !== id2); return; }
+    if (el.dataset.rigf) { const [i, k] = el.dataset.rigf.split(':'); const r = rigDraft()[Number(i)]; if (k === 'name.en' || k === 'name.ar') r.name[k.slice(5)] = v; else r[k] = k === 'country' ? v.toUpperCase() : v; return; }
     if (el.dataset.codesym !== undefined) { draft().lists.attendanceCodes[Number(el.dataset.codesym)].symbol = v.trim().toUpperCase(); return; }
     if (el.dataset.combof) {
       const [i, k, key] = el.dataset.combof.split(':'); const x = draft().lists.combos[Number(i)];
@@ -1251,6 +1440,16 @@
       case 'ci-note': ciDraft().note = v; return;
       case 'ed-site': if (ui.editor) { ui.editor.draft.site = v; if (!live) renderEditor(); } return;
       case 'ed-note': if (ui.editor) ui.editor.draft.note = v; return;
+      case 'ed-wbs': if (ui.editor) { ui.editor.draft.wbs = v; const st = C.siteByWbs(co(), v); if (st) { ui.editor.draft.site = st.id; const sel = $('#ed-site'); if (sel) sel.value = st.id; } } return;
+      case 'ed-size': if (ui.editor) ui.editor.draft.size = v; return;
+      case 'ed-rev': if (ui.editor) ui.editor.draft.revenue = v; return;
+      case 'ts-brush': if (!live) { ui.ts.brush = v; ui.editor = null; render(); } return;
+      case 'ts-brush-wbs': ui.ts.brushWbs = v; return;
+      case 'rng-emp': case 'rng-from': case 'rng-to': case 'rng-code': case 'rng-wbs': case 'rng-size': case 'rng-rev': case 'rng-note': ui.rng[id.slice(4)] = v; return;
+      case 'dp-wbs': ui.dp.wbs = v; { const st = C.siteByWbs(co(), v); if (st && !live) { ui.dp.site = st.id; render(); } } return;
+      case 'dp-site': case 'dp-size': case 'dp-schedule': case 'dp-code': case 'dp-note': ui.dp[id.slice(3)] = v; return;
+      case 'dp-push': ui.dp.push = el.checked; return;
+      case 'dp-files': if (!live) ui.dp.files = el.files; return;
       case 'wa-text': if (isMgmt()) { ui.wa.text = v; ui.wa.dirty = true; } else { ui.waT.text = v; ui.waT.dirty = true; } return;
       case 'wa-job': case 'wa-template': case 'wa-date': case 'wa-alert': case 'wa-hours': case 'wa-reason': case 'wa-kind': case 'wa-details': {
         if (live && !['wa-alert', 'wa-hours', 'wa-reason', 'wa-details'].includes(id)) return;

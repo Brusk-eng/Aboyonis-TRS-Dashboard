@@ -564,3 +564,109 @@ describe('Per-company code scheme (symbols for status, bonus, food and combinati
     assert.deepEqual(store.get().data[id].ts[e]['2026-12-01'].b, ['BONUS', 'FOOD']);
   });
 });
+
+describe('Step 2 — Field-Time-Sheet features in the core', () => {
+  const base = () => {
+    const co = C.defaultCompany();
+    const rig = co.lists.sites.find((s) => s.kind === 'Rig');
+    rig.wbs = '2356'; rig.client = 'NESR';
+    const data = C.emptyData();
+    data.employees = [
+      { id: 'a', empNo: '9964', name: { en: 'Abdullah Essa', ar: '' }, position: 'Tong Operator', role: 'Field', type: 'Direct', site: rig.id, rotation: '11/1', department: 'TRS - SAPESCO', active: true },
+      { id: 'b', empNo: '9932', name: { en: 'Hakeem Salim', ar: '' }, position: 'Stabber', role: 'Field', type: 'Consultant', site: rig.id, active: true },
+    ];
+    return { co, rig, data };
+  };
+  test('WBS → rig lookup (rigs registry)', () => {
+    const { co, rig } = base();
+    assert.equal(C.siteByWbs(co, '2356').id, rig.id);
+    assert.equal(C.siteByWbs(co, ' 2356 ').id, rig.id);
+    assert.equal(C.siteByWbs(co, '9999'), null);
+  });
+  test('date-range entry → one item per day, WBS fills the rig, company code parsed', () => {
+    const { co, rig } = base();
+    const items = C.rangeItems(co, { emp: 'a', from: '2026-12-01', to: '2026-12-03', code: 'JBFS', wbs: '2356', size: '9 5/8"', revenue: 1200 });
+    assert.equal(items.length, 3);
+    assert.deepEqual(items[0], { emp: 'a', date: '2026-12-01', entry: { c: 'P', b: ['BONUS', 'FOOD'], wbs: '2356', site: rig.id, size: '9 5/8"', revenue: 1200 } });
+    assert.equal(items[2].date, '2026-12-03');
+    assert.throws(() => C.rangeItems(co, { emp: 'a', from: '2026-12-03', to: '2026-12-01', code: 'P' }), /range/);
+    assert.throws(() => C.rangeItems(co, { emp: 'a', from: '2026-12-01', to: '2026-12-01', code: 'ZZ' }), /code/);
+  });
+  test('all-time period spans the earliest record to today', () => {
+    const { data } = base();
+    data.ts.a = { '2026-01-03': { c: 'P' } };
+    data.jobs = [{ id: 'j', start: '2025-12-30', crew: [] }];
+    const days = C.allTimeDays(data, '2026-01-05');
+    assert.equal(days[0], '2025-12-30');
+    assert.equal(days[days.length - 1], '2026-01-05');
+  });
+  test('brush cycle follows the company code order and wraps to blank', () => {
+    const { co } = base();
+    const order = ['', ...C.symbolColumns(co)];
+    assert.equal(C.cycleCode(co, ''), order[1]);
+    assert.equal(C.cycleCode(co, order[order.length - 1]), '');
+  });
+  test('dispatch: push-to-timesheet writes the job code for the crew on the job date', () => {
+    const { co, rig } = base();
+    const job = { id: 'j1', wbs: '2356', site: rig.id, sizes: ['13 3/8"'], schedule: '2026-12-05T06:00', jobCode: '30', revenue: 5000, crew: [{ emp: 'a' }, { emp: 'b' }] };
+    const items = C.jobPushItems(co, job);
+    assert.deepEqual(items.map((x) => [x.emp, x.date]), [['a', '2026-12-05'], ['b', '2026-12-05']]);
+    assert.deepEqual(items[0].entry, { c: 'P', b: ['BONUS'], wbs: '2356', site: rig.id, size: '13 3/8"' });
+  });
+  test('dispatch thread messages are appended through the store (and synced)', () => {
+    const store = C.createStore({ storage: memoryStorage(), deviceId: 'd', now: () => NOW, initial: () => C.seed(NOW) });
+    const id = store.get().activeId;
+    const job = store.get().data[id].jobs[0];
+    const r = store.dispatch({ type: 'job/thread', payload: { jobId: job.id, msg: { id: 'm1', text: 'Crew on location 06:00', files: [{ id: 'f1', name: 'permit.pdf', type: 'application/pdf', size: 1234 }] } } }, { role: 'mgmt', level: 'supervisor', name: 'Sup' });
+    assert.equal(r.ok, true);
+    const t = store.get().data[id].jobs[0].thread;
+    assert.equal(t.length, 1);
+    assert.equal(t[0].by, 'Sup');
+    assert.equal(t[0].files[0].name, 'permit.pdf');
+    assert.ok(store.get().data[id].outbox.some((a) => a.type === 'job/thread'));
+    assert.equal(store.dispatch({ type: 'job/thread', payload: { jobId: job.id, msg: { id: 'm2', text: 'x' } } }, { role: 'mgmt', level: 'viewer' }).error, 'forbidden');
+  });
+  test('analytics: jobs by size and by client (jobs + WBS from the timesheet), crew activity by selected codes', () => {
+    const { co, rig, data } = base();
+    data.jobs = [{ id: 'j1', wbs: '2356', client: 'NESR', site: rig.id, sizes: ['13 3/8"'], start: '2026-12-02', status: 'Completed', revenue: 5000, crew: [{ emp: 'a' }, { emp: 'b' }] }];
+    data.ts.a = { '2026-12-02': { c: 'P', b: ['BONUS', 'FOOD'], wbs: '2356' }, '2026-12-03': { c: 'P', b: ['BONUS'], wbs: '7777', size: '7"', revenue: 800 }, '2026-12-04': { c: 'AL' } };
+    data.ts.b = { '2026-12-03': { c: 'P', b: ['FOOD'], wbs: '7777', size: '7"' } };
+    const days = C.D.range('2026-12-01', '2026-12-10');
+    const a = C.analytics(co, data, days, { codes: ['JBFS', '30'] });
+    const size = Object.fromEntries(a.bySize.map((x) => [x.label, x]));
+    assert.equal(size['13 3/8"'].jobs, 1);
+    assert.equal(size['13 3/8"'].crew, 2);
+    assert.equal(size['13 3/8"'].revenue, 5000);
+    assert.equal(size['7"'].jobs, 1, 'timesheet-only WBS 7777 counts as a job');
+    assert.equal(size['7"'].crew, 2);
+    assert.equal(size['7"'].revenue, 800);
+    const cl = Object.fromEntries(a.byClient.map((x) => [x.label, x]));
+    assert.equal(cl.NESR.jobs, 1);
+    const crewA = a.crew.find((x) => x.emp.id === 'a');
+    assert.equal(crewA.counts.JBFS, 1);
+    assert.equal(crewA.counts['30'], 1);
+    assert.equal(crewA.selected, 2);
+    assert.equal(crewA.workDays, 2);
+  });
+  test('search matches ID, name, position, department and WBS/size worked in the period', () => {
+    const { co, data } = base();
+    data.ts.b = { '2026-12-03': { c: 'P', wbs: '7777', size: '7"' } };
+    const days = C.D.range('2026-12-01', '2026-12-10');
+    const hit = (q) => data.employees.filter((e) => C.matchesSearch(co, data, e, q, days)).map((e) => e.id);
+    assert.deepEqual(hit('9964'), ['a']);
+    assert.deepEqual(hit('stabber'), ['b']);
+    assert.deepEqual(hit('sapesco'), ['a']);
+    assert.deepEqual(hit('7777'), ['b']);
+    assert.deepEqual(hit('7"'), ['b']);
+  });
+  test('employee import/export carries rotation, department and area (FTS columns)', () => {
+    const { co, data } = base();
+    const pv = C.importEmployees(co, data, [['ID Number', 'Name', 'Position', 'Rotation', 'Department', 'Area'], ['9999', 'New Tech', 'Helper', '2/1', 'TRS - GID', 'KSA']]);
+    assert.equal(pv.add[0].rotation, '2/1');
+    assert.equal(pv.add[0].department, 'TRS - GID');
+    assert.equal(pv.add[0].area, 'KSA');
+    assert.equal(pv.add[0].position, 'Helper');
+    const rows = C.employeesTable(co, data, 'en');
+    assert.ok(rows[0].includes('Rotation') && rows[0].includes('Department'));
+  });
+});

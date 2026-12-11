@@ -19,6 +19,10 @@ describe('Server authorization rules', () => {
     assert.equal(authorizeAction({ role: 'supervisor' }, act('job/save', { id: 'j' }), { today: TODAY }).ok, true);
     assert.equal(authorizeAction({ role: 'supervisor' }, act('company/save', { id: 'co' }), { today: TODAY }).reason, 'forbidden');
   });
+  test('job dispatch thread messages sync for admins and supervisors only', () => {
+    assert.equal(authorizeAction({ role: 'supervisor' }, act('job/thread', { jobId: 'j', msg: { id: 'm' } }), { today: TODAY }).ok, true);
+    assert.equal(authorizeAction({ role: 'tech', emp_id: 'e' }, act('job/thread', { jobId: 'j', msg: { id: 'm' } }), { today: TODAY }).reason, 'forbidden');
+  });
   test('viewer is read-only', () => assert.equal(authorizeAction({ role: 'viewer' }, ts('emp_X', TODAY), { today: TODAY }).reason, 'forbidden'));
   test('technician: only own timesheet, only inside the edit window', () => {
     assert.equal(authorizeAction(tech, ts('emp_E1001', TODAY), { today: TODAY }).ok, true);
