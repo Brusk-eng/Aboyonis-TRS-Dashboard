@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Deploy the ops.html cloud sync backend to a Supabase project.
 //   SUPABASE_ACCESS_TOKEN=sbp_… npm run deploy:supabase -- <project-ref> [--autoconfirm]
-// 1. applies supabase/migrations/*_ops_cloud_sync.sql through the Management API (no DB password needed)
+// 1. applies supabase/migrations/*.sql (in order, re-runnable) through the Management API (no DB password needed)
 // 2. deploys the Edge Functions ops-sync and ops-admin (bundled server-side, no Docker)
 // 3. prints the project URL + public anon key to paste into ops.html → Import/Export → Sync → Supabase
 // --autoconfirm turns off e-mail confirmation so the first admin can sign up from inside ops.html.
@@ -26,7 +26,7 @@ const api = async (method, p, body) => {
 };
 
 const migDir = path.join(root, 'supabase/migrations');
-for (const f of readdirSync(migDir).filter((x) => x.endsWith('_ops_cloud_sync.sql')).sort()) {
+for (const f of readdirSync(migDir).filter((x) => x.endsWith('.sql')).sort()) {
   process.stdout.write(`• applying ${f} … `);
   await api('POST', '/database/query', { query: readFileSync(path.join(migDir, f), 'utf8') });
   console.log('ok');

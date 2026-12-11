@@ -85,6 +85,7 @@
     waT: { template: 'status', date: today(), hours: '', reason: '', kind: 'Equipment', details: '', text: '', dirty: false },
     ci: { date: today(), draft: null, forDate: null },
     hist: { anchor: today() },
+    eq: { q: '', status: '', tab: 'assets' }, tm: { month: today().slice(0, 7) },
     ticket: { file: null, busy: false, status: '', draft: null },
     ai: { busy: false, q: '', answer: '', error: '' },
     io: { kind: 'timesheet', layout: 'matrix', mode: 'merge', file: null, preview: null, year: Number(today().slice(0, 4)) },
@@ -102,10 +103,14 @@
   const L = (o) => C.L(o, lang());
   const isMgmt = () => session?.role === 'mgmt';
   const level = () => session?.level;
-  const canEdit = () => isMgmt() && level() !== 'viewer';
+  const dept = () => (isMgmt() ? C.deptOf(session) : null);
+  // Write rights follow the department (ERP stage 1): a page is editable when the user's level and department allow the page's main action.
+  const PAGE_WRITE = { dashboard: 'job/save', wbs: 'job/save', pob: 'job/save', timesheet: 'ts/set', smart: 'ts/bulk', people: 'emp/save', whatsapp: 'wa/save', io: 'import/apply', equipment: 'eq/save', workshop: 'prep/save', hse: 'cert/save' };
+  const can = (type, payload) => !!session && C.canDo(actor(), type, payload);
+  const canEdit = () => { if (!isMgmt() || level() === 'viewer') return false; const pg = route().page; return !C.pageReadOnly(dept(), pg) && (!PAGE_WRITE[pg] || can(PAGE_WRITE[pg])); };
   const isAdmin = () => isMgmt() && level() === 'admin';
   const me = () => (session?.role === 'tech' ? C.empById(data(), session.empId) : null);
-  const actor = () => (isMgmt() ? { role: 'mgmt', level: level(), name: session.name } : session?.role === 'tech' ? { role: 'tech', empId: session.empId, name: me()?.empNo } : null);
+  const actor = () => (isMgmt() ? { role: 'mgmt', level: level(), name: session.name, dept: C.deptOf(session) } : session?.role === 'tech' ? { role: 'tech', empId: session.empId, name: me()?.empNo } : null);
   const currency = () => co().currency || 'SAR';
   const pct = (x) => (x === null || x === undefined || Number.isNaN(x) ? '—' : `${(x * 100).toFixed(1)}%`);
   const n1 = (x) => (x === null || x === undefined ? '—' : (Math.round(x * 100) / 100).toLocaleString('en-US'));
@@ -120,7 +125,9 @@
   function act(type, payload) {
     try {
       const r = store.dispatch({ type, payload }, actor());
-      if (!r.ok) toast(r.error === 'locked' ? T('ci.locked') : r.error === 'window' ? T('ci.window', { n: co().techWindowDays }) : r.error === 'forbidden' ? T('ci.forbidden') : `⚠ ${r.error}`, 'bad');
+      if (!r.ok && r.error === 'blocked-asset') toast(T('ws.blocked', { why: (r.issues || []).map(issueText).join(' · ') }), 'bad');
+      else if (!r.ok && r.error === 'duplicate') toast(`⚠ ${T('ws.dup')}`, 'bad');
+      else if (!r.ok) toast(r.error === 'locked' ? T('ci.locked') : r.error === 'window' ? T('ci.window', { n: co().techWindowDays }) : r.error === 'forbidden' ? T('ci.forbidden') : `⚠ ${r.error}`, 'bad');
       else if (type !== 'prefs/set') queueSync();
       return r;
     } catch (e) {
@@ -171,13 +178,14 @@
   }
 
   // ---------------------------------------------------------------- routing
-  const MGMT = [['dashboard', '📊'], ['smart', '✨'], ['wbs', '🗂'], ['pob', '👷'], ['timesheet', '🗓'], ['summary', '🧾'], ['analytics', '📈'], ['people', '👥'], ['whatsapp', '💬'], ['io', '⇅'], ['settings', '⚙']];
-  const TECH = [['home', '🔧'], ['checkin', '✅'], ['history', '🗓'], ['report', '💬']];
+  const MGMT = [['dashboard', '📊'], ['smart', '✨'], ['wbs', '🗂'], ['pob', '👷'], ['timesheet', '🗓'], ['summary', '🧾'], ['analytics', '📈'], ['people', '👥'], ['whatsapp', '💬'], ['io', '⇅'], ['equipment', '🧰'], ['workshop', '🛠'], ['hse', '🦺'], ['settings', '⚙']];
+  const TECH = [['home', '🔧'], ['checkin', '✅'], ['month', '📅'], ['history', '🗓'], ['report', '💬']];
+  const myPages = () => MGMT.filter(([p]) => C.pageAllowed(dept(), p));
   const route = () => { const m = /^#\/(m|t)\/([\w-]+)/.exec(location.hash); return m ? { area: m[1], page: m[2] } : { area: '', page: '' }; };
   function guard() {
     if (!session) return true;
     const r = route();
-    if (isMgmt() && (r.area !== 'm' || !MGMT.some(([p]) => p === r.page))) { location.replace('#/m/dashboard'); return false; }
+    if (isMgmt() && (r.area !== 'm' || !myPages().some(([p]) => p === r.page))) { location.replace(`#/m/${myPages()[0][0]}`); return false; }
     if (session.role === 'tech' && (r.area !== 't' || !TECH.some(([p]) => p === r.page))) { location.replace('#/t/home'); return false; }
     return true;
   }
@@ -291,18 +299,19 @@
   function shell() {
     const r = route();
     const mg = isMgmt();
-    const pages = mg ? MGMT : TECH;
-    const roleLabel = mg ? `${T('role.mgmt')} · ${esc(session.name)}` : `${T('role.tech')} · ${esc(me()?.empNo)}`;
+    const pages = mg ? myPages() : TECH;
+    const roleLabel = mg ? `${dept() === 'mgmt' ? T('role.mgmt') : T(`dept.${dept()}`)}${session.name && session.name !== T(`dept.${dept()}`) ? ` · ${esc(session.name)}` : ''}` : `${T('role.tech')} · ${esc(me()?.empNo)}`;
     const view = mg ? mgmtPage(r.page) : techPage(r.page);
     const link = ([p, ico]) => `<a class="nav-link" href="#/${mg ? 'm' : 't'}/${p}" ${r.page === p ? 'aria-current="page"' : ''}><span aria-hidden="true">${ico}</span> ${T(`nav.${p}`)}</a>`;
-    const bottom = mg ? ['dashboard', 'wbs', 'timesheet', 'whatsapp'].map((n) => MGMT.find(([p]) => p === n)) : TECH;
+    const bottom = mg ? (dept() === 'mgmt' ? ['dashboard', 'wbs', 'timesheet', 'whatsapp'].map((n) => MGMT.find(([p]) => p === n)) : pages.slice(0, 4)) : TECH;
+    const navS = (p) => { const k = `nav.s.${p}`, v = T(k); return v === k ? T(`nav.${p}`) : v; };
     return `<div class="app ${ui.drawer ? 'drawer-open' : ''}" data-view="${mg ? 'mgmt' : 'tech'}">
       <header class="topbar" data-slot="topbar">
         ${mg ? `<button class="btn ghost icon menu-btn" data-action="drawer" aria-label="Menu">☰</button>` : ''}
         <div class="brand">${logo()}<div class="grow">${brandName()}<div class="tagline" data-brand="tagline">${esc(L(co().tagline))}</div></div></div>
         <span class="badge role-badge hide-sm">${roleLabel}</span>
         ${syncPill()}
-        ${mg ? (() => { const n = C.alerts(co(), data(), today()).length; return `<a class="btn ghost icon bell" href="#/m/smart" data-testid="alert-bell" title="${esc(T('al.count', { n }))}" aria-label="${esc(T('al.count', { n }))}">🔔${n ? `<span class="bell-n">${n}</span>` : ''}</a>`; })() : ''}
+        ${mg && C.pageAllowed(dept(), 'smart') ? (() => { const n = C.alertsForDept(C.alerts(co(), data(), today()), dept()).length; return `<a class="btn ghost icon bell" href="#/m/smart" data-testid="alert-bell" title="${esc(T('al.count', { n }))}" aria-label="${esc(T('al.count', { n }))}">🔔${n ? `<span class="bell-n">${n}</span>` : ''}</a>`; })() : ''}
         <button class="btn ghost icon hide-sm" data-action="share-summary" title="${T('ui.share')}" aria-label="${T('ui.share')}">⤴</button>
         <button class="btn ghost icon hide-sm" data-action="print" title="${T('ui.print')}" aria-label="${T('ui.print')}">🖨</button>
         <button class="btn ghost icon" data-action="pdf" data-testid="pdf-top" title="${T('pdf.title')}" aria-label="${T('pdf.title')}">📄</button>
@@ -312,7 +321,7 @@
       </header>
       ${mg ? `<aside class="sidebar" aria-label="navigation"><div class="side-brand" data-slot="sidebar">${logo()}<div>${brandName()}<div class="small muted" data-brand="tagline">${esc(L(co().tagline))}</div></div></div>
         <nav>${pages.map(link).join('')}</nav>
-        <div class="side-foot"><div><b>${esc(session.name)}</b> · ${esc(level())}</div>${level() === 'viewer' ? `<div class="badge warn">${T('ui.readonly')}</div>` : ''}</div></aside>
+        <div class="side-foot"><div><b>${esc(session.name)}</b> · ${esc(level())}</div>${dept() !== 'mgmt' ? `<div class="badge info" data-testid="dept-badge">${T('dept.only', { dept: T(`dept.${dept()}`) })}</div>` : ''}${level() === 'viewer' ? `<div class="badge warn">${T('ui.readonly')}</div>` : ''}</div></aside>
         <div class="drawer-scrim" data-action="drawer"></div>` : ''}
       <main id="main">
         <div class="print-header" data-slot="print-header">${logo()}<div class="grow">${brandName()} <span data-brand="name-alt">· ${esc(altName())}</span>
@@ -320,7 +329,7 @@
         ${view}
         <div class="print-footer" data-slot="print-footer">${logo(false)}${brandName('span')}<span>· ${T('ui.page')}</span><span class="grow"></span><span>${esc(today())}</span></div>
       </main>
-      <nav class="bottom-nav" aria-label="navigation">${bottom.map(([p, ico]) => `<a href="#/${mg ? 'm' : 't'}/${p}" ${r.page === p ? 'aria-current="page"' : ''}><span class="ico" aria-hidden="true">${ico}</span><span class="lbl">${T(mg ? `nav.s.${p}` : `nav.${p}`)}</span></a>`).join('')}
+      <nav class="bottom-nav" aria-label="navigation">${bottom.map(([p, ico]) => `<a href="#/${mg ? 'm' : 't'}/${p}" ${r.page === p ? 'aria-current="page"' : ''}><span class="ico" aria-hidden="true">${ico}</span><span class="lbl">${mg ? navS(p) : T(`nav.${p}`)}</span></a>`).join('')}
         ${mg ? `<button data-action="drawer" aria-label="Menu"><span class="ico" aria-hidden="true">☰</span><span class="lbl">${T('nav.s.more')}</span></button>` : ''}</nav>
     </div>`;
   }
@@ -346,7 +355,7 @@
 
   // ================================================================= MANAGEMENT PAGES
   function mgmtPage(p) {
-    return ({ dashboard: viewDashboard, smart: viewSmart, wbs: viewWbs, pob: viewPob, timesheet: viewTimesheet, summary: viewSummary, analytics: viewAnalytics, people: viewPeople, whatsapp: viewWaMgmt, io: viewIO, settings: viewSettings }[p] || viewDashboard)();
+    return ({ dashboard: viewDashboard, smart: viewSmart, wbs: viewWbs, pob: viewPob, timesheet: viewTimesheet, summary: viewSummary, analytics: viewAnalytics, people: viewPeople, whatsapp: viewWaMgmt, io: viewIO, settings: viewSettings, equipment: viewEquipment, workshop: viewWorkshop, hse: viewHse }[p] || viewDashboard)();
   }
 
   // ---------------- dashboard
@@ -392,7 +401,7 @@
         ${kpi('jph', T('k.jph'), n1(k.jph), `${k.joints} ${T('f.joints')}`)}
         ${kpi('revenue', T('k.revenue'), money(k.revenue))}
       </section>
-      <section class="grid-cards">${alertsCard(C.alerts(c, d, t), 5)}</section>
+      <section class="grid-cards">${alertsCard(C.alertsForDept(C.alerts(c, d, t), dept()), 5)}</section>
       ${dashCrewFleet()}
       <section class="grid-cards">
         <div class="card"><div class="card-head"><h2>${T('k.byClient')}</h2></div>${bars(k.byClient, money)}</div>
@@ -577,6 +586,8 @@
     async put(file) { const id = C.uid('file'); const db = await this.open(); await new Promise((res, rej) => { const tx = db.transaction('files', 'readwrite'); tx.objectStore('files').put({ name: file.name, type: file.type, blob: file }, id); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); return { id, name: file.name, type: file.type, size: file.size }; },
     async get(id) { const db = await this.open(); return new Promise((res, rej) => { const r = db.transaction('files').objectStore('files').get(id); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); },
   };
+  /** Close a certificate / maintenance form: back to its asset when opened from one, else to the page. */
+  function subBack(m) { const a = m?.back && C.assetById(data(), m.back); ui.modal = a ? { kind: 'asset', draft: C.clone(a) } : null; render(); }
   async function saveFiles(list) { const out = []; for (const f of [...(list || [])]) { if (f.size > 15 * 1024 * 1024) { toast(`⚠ ${f.name} > 15 MB`, 'bad'); continue; } out.push(await FilesDB.put(f)); } return out; }
   function crewBrief(j, e) {
     const c = co(), last = (j.thread || []).slice(-1)[0], files = (j.thread || []).flatMap((m) => m.files || []).map((f) => f.name);
@@ -667,7 +678,7 @@
       <select id="ts-site" aria-label="${T('f.site')}">${opt('', `${T('f.site')}: ${T('ui.all')}`, s.site)}${c.lists.sites.map((x) => opt(x.id, L(x.name), s.site)).join('')}</select>
       <select id="ts-client" aria-label="${T('f.client')}">${opt('', `${T('f.client')}: ${T('ui.all')}`, s.client)}${c.lists.clients.map((x) => opt(x.code, x.code, s.client)).join('')}</select>
       <input id="ts-search" type="search" placeholder="${T('ui.search')}" value="${esc(s.q)}" aria-label="${T('ui.search')}">
-      ${withLock && canEdit() ? (locked ? `<button class="btn" data-action="ts-unlock">🔓 ${T('ts.unlock')}</button>` : `<button class="btn" data-action="ts-lock">🔒 ${T('ts.lock')}</button>`) : ''}
+      ${withLock && can('lock/add') && level() !== 'viewer' ? (locked ? `<button class="btn" data-action="ts-unlock">🔓 ${T('ts.unlock')}</button>` : `<button class="btn" data-action="ts-lock">🔒 ${T('ts.lock')}</button>`) : ''}
       <button class="btn" data-action="pdf" title="${T('pdf.title')}">📄</button><button class="btn" data-action="print">🖨</button>`;
   }
   function legend() {
@@ -989,6 +1000,7 @@
   function alertRow(a) {
     const act = a.kind === 'missing' && canEdit() ? `<button class="btn sm" data-action="alert-fill" data-emp="${esc(a.emp)}" data-from="${esc(a.dates[0])}" data-to="${esc(a.dates[a.dates.length - 1])}">✍ ${T('al.fill')}</button>`
       : a.kind === 'fleet' ? `<a class="btn sm" href="#/m/wbs" data-action="wbs-view" data-v="fleet">${T('al.open')}</a>`
+        : a.kind === 'cert' || a.kind === 'maint' ? `<button class="btn sm" data-action="eq-goto" data-v="${a.kind === 'cert' ? 'certs' : 'schedule'}">${T('al.open')}</button>`
         : `<a class="btn sm" href="#/m/people">${T('al.open')}</a>`;
     return `<li data-alert="${esc(a.id)}" data-kind="${a.kind}" data-level="${a.level}"><span class="badge ${LEVEL_TONE[a.level]}">${T(`al.k.${a.kind}`)}</span><span class="grow">${esc(C.alertText(a, lang()))}</span>${act}</li>`;
   }
@@ -1022,8 +1034,9 @@
     </section>`;
   }
   function viewSmart() {
-    const list = C.alerts(co(), data(), today());
-    return `${pageHead(`✨ ${T('nav.smart')}`, esc(fmtDate(today())))}${alertsCard(list)}${crewPlanCard()}${aiPanel()}`;
+    const list = C.alertsForDept(C.alerts(co(), data(), today()), dept());
+    const opsSide = ['mgmt', 'ops'].includes(dept()); // crew planning and the assistant read rota / timesheet data
+    return `${pageHead(`✨ ${T('nav.smart')}`, esc(fmtDate(today())))}${alertsCard(list)}${opsSide ? crewPlanCard() + aiPanel() : ''}`;
   }
   function aiCard() {
     const cfg = aiCfg(), on = aiOn(), dis = canEdit() ? '' : 'disabled';
@@ -1469,7 +1482,7 @@
         ${ro ? '' : `<div><button class="btn sm" data-action="combo-add">＋ ${T('set.addCombo')}</button></div>`}
         <label class="field"><span>${T('set.aliases')}</span><textarea data-aliases class="mono" style="min-height:70px" ${dis}>${esc(Object.entries(dr.lists.aliases || {}).map(([k, v]) => `${k} = ${v}`).join('\n'))}</textarea></label>
       </section>
-      ${isAdmin() ? `<section class="card stack"><h2>🔐 ${T('set.users')}</h2><div class="table-wrap"><table><tbody>${dr.users.map((u, i) => `<tr><td><input data-userf="${i}:name" value="${esc(u.name)}"></td><td><select data-userf="${i}:level">${['admin', 'supervisor', 'viewer'].map((l) => opt(l, l, u.level)).join('')}</select></td><td><input data-userf="${i}:pin" value="${esc(u.pin)}" inputmode="numeric" class="mono"></td><td><button class="btn ghost sm" data-action="user-del" data-i="${i}">✕</button></td></tr>`).join('')}</tbody></table></div>
+      ${isAdmin() ? `<section class="card stack"><h2>🔐 ${T('set.users')}</h2><div class="table-wrap"><table><tbody>${dr.users.map((u, i) => `<tr><td><input data-userf="${i}:name" value="${esc(u.name)}"></td><td><select data-userf="${i}:level">${['admin', 'supervisor', 'viewer'].map((l) => opt(l, l, u.level)).join('')}</select></td><td><select data-userf="${i}:dept" aria-label="${T('f.dept')}">${C.DEPTS.map((x) => opt(x, T(`dept.${x}`), C.deptOf(u))).join('')}</select></td><td><input data-userf="${i}:pin" value="${esc(u.pin)}" inputmode="numeric" class="mono"></td><td><button class="btn ghost sm" data-action="user-del" data-i="${i}">✕</button></td></tr>`).join('')}</tbody></table></div>
         <div><button class="btn" data-action="user-add">＋ ${T('ui.add')}</button></div>
         <h3>${T('wa.mgmtNumber')}</h3><div class="row"><input id="wa-mgmt" class="mono grow" value="${esc(d.settings.wa.mgmt)}"><button class="btn" data-action="wa-mgmt-save">💾</button></div>
         <p class="small muted">${T('set.storage', { kb: Math.round(storageKb()) })}</p></section>` : ''}
@@ -1483,14 +1496,15 @@
     const emps = d.employees.filter((e) => e.active !== false);
     return `<section class="card stack" data-testid="cloud-users"><h2>☁ ${T('cloud.users')}</h2>
       <label class="field"><span>${T('cloud.link')}</span><div class="row"><input id="connect-link" class="mono grow" readonly value="${esc(Cloud.link())}"><button class="btn" data-action="cloud-copy-link">📋</button><button class="btn wa" data-action="cloud-wa-link">🟢</button></div><span class="small muted">${T('cloud.linkHint')}</span></label>
-      <div class="table-wrap"><table><thead><tr><th>${T('cloud.email')}</th><th>${T('f.role')}</th><th>${T('f.empNo')}</th><th></th></tr></thead><tbody>
-        ${(u.members || []).map((m) => `<tr><td>${esc(m.email || m.display_name)}</td><td><span class="badge">${esc(m.role)}</span></td><td class="mono">${esc(C.empById(d, m.emp_id)?.empNo || m.emp_id || '')}</td><td>${m.user_id === Cloud.auth()?.user?.id ? '' : `<button class="btn ghost sm" data-action="cloud-remove" data-id="${esc(m.user_id)}">✕ ${T('cloud.remove')}</button>`}</td></tr>`).join('') || `<tr><td colspan="4" class="muted">${u.membersLoading ? T('cloud.loading') : ''}</td></tr>`}
+      <div class="table-wrap"><table><thead><tr><th>${T('cloud.email')}</th><th>${T('f.role')}</th><th>${T('f.dept')}</th><th>${T('f.empNo')}</th><th></th></tr></thead><tbody>
+        ${(u.members || []).map((m) => `<tr><td>${esc(m.email || m.display_name)}</td><td><span class="badge">${esc(m.role)}</span></td><td>${m.role === 'tech' ? '' : esc(T(`dept.${C.deptOf(m)}`))}</td><td class="mono">${esc(C.empById(d, m.emp_id)?.empNo || m.emp_id || '')}</td><td>${m.user_id === Cloud.auth()?.user?.id ? '' : `<button class="btn ghost sm" data-action="cloud-remove" data-id="${esc(m.user_id)}">✕ ${T('cloud.remove')}</button>`}</td></tr>`).join('') || `<tr><td colspan="5" class="muted">${u.membersLoading ? T('cloud.loading') : ''}</td></tr>`}
       </tbody></table></div>
       <h3>${T('cloud.invite')}</h3>
       <div class="grid4">
         <label class="field"><span>${T('cloud.email')}</span><input id="inv-email" type="email" value="${fv('inv-email')}"></label>
         <label class="field"><span>${T('cloud.tempPassword')}</span><input id="inv-password" type="text" autocomplete="off" value="${fv('inv-password')}"></label>
         <label class="field"><span>${T('f.role')}</span><select id="inv-role">${['tech', 'supervisor', 'viewer', 'admin'].map((r) => opt(r, r, ui.form['inv-role'] || 'tech')).join('')}</select></label>
+        <label class="field"><span>${T('f.dept')}</span><select id="inv-dept">${C.DEPTS.map((x) => opt(x, T(`dept.${x}`), ui.form['inv-dept'] || 'mgmt')).join('')}</select></label>
         <label class="field"><span>${T('f.empNo')} (tech)</span><select id="inv-emp">${opt('', '—', ui.form['inv-emp'])}${emps.map((e) => opt(e.id, `${e.empNo} · ${empName(e)}`, ui.form['inv-emp'])).join('')}</select></label>
       </div>
       <div class="row"><button class="btn primary" data-action="cloud-invite">✉ ${T('cloud.invite')}</button></div>
@@ -1512,7 +1526,7 @@
   const refreshLogoPreview = () => { const p = $('#co-logo-preview'); if (p) p.src = C.Brand.logoSrc(ui.coDraft, lang()); };
 
   // ================================================================= TECHNICIAN PAGES
-  function techPage(p) { return ({ home: viewTechHome, checkin: viewCheckin, history: viewHistory, report: viewReport }[p] || viewTechHome)(); }
+  function techPage(p) { return ({ home: viewTechHome, checkin: viewCheckin, month: viewTechMonth, history: viewHistory, report: viewReport }[p] || viewTechHome)(); }
   function viewTechHome() {
     const c = co(), d = data(), e = me(), t = today();
     const j = C.activeJobFor(d, e.id, t);
@@ -1534,7 +1548,7 @@
     const e = me(), en = data().ts[e.id]?.[ui.ci.date];
     if (!ui.ci.draft || ui.ci.forDate !== ui.ci.date) {
       const j = C.activeJobFor(data(), e.id, ui.ci.date);
-      ui.ci.draft = en ? { c: en.c, cty: en.cty, site: en.site, b: [...(en.b || [])], note: en.note || '' } : { c: '', b: [], note: '', site: j?.site || e.site };
+      ui.ci.draft = en ? { c: en.c, cty: en.cty, site: en.site, wbs: en.wbs || '', b: [...(en.b || [])], note: en.note || '' } : { c: '', b: [], note: '', site: j?.site || e.site, wbs: j?.wbs || '' };
       ui.ci.forDate = ui.ci.date;
     }
     return ui.ci.draft;
@@ -1552,6 +1566,7 @@
         <div class="field"><span>📍 ${T('ci.where')}</span>
           <div class="seg" role="group">${['IN', 'OUT'].map((v) => `<button type="button" data-action="ci-cty" data-cty="${v}" aria-pressed="${(dr.cty || C.entryCountry(c, dr)) === v}">${v === 'IN' ? '🏠' : '✈'} ${T(`cty.${v}`)}</button>`).join('')}</div>
           ${!def || def.pob ? `<select id="ci-site">${c.lists.sites.map((s) => opt(s.id, L(s.name), dr.site || e.site)).join('')}</select>` : ''}</div>
+        ${!def || def.worked || def.pob ? `<label class="field"><span>🗂 ${T('tm.wbs')}</span><input id="ci-wbs" class="mono" list="ci-wbs-list" value="${esc(dr.wbs || '')}" autocomplete="off"><datalist id="ci-wbs-list">${[...new Set(data().jobs.filter((j) => (j.crew || []).some((x) => x.emp === e.id)).map((j) => j.wbs))].map((w) => `<option value="${esc(w)}">`).join('')}</datalist></label>` : ''}
         <div class="field"><span>💰 ${T('f.bonus')}</span><div class="bonus-grid tech-bonus">${c.lists.bonusCodes.map((b) => { const ok = dr.c && C.bonusEligible(c, e, { ...dr, site: dr.site || e.site }, b.code).ok; return `<button type="button" data-action="ci-bonus" data-bonus="${b.code}" aria-pressed="${dr.b.includes(b.code)}" ${ok ? '' : 'disabled'} title="${esc(L(b.name))}">${allowLabel(b)}</button>`; }).join('')}</div></div>
         ${codePreview(dr)}
         <label class="field"><span>${T('ui.notes')}</span><textarea id="ci-note" style="min-height:60px">${esc(dr.note)}</textarea></label>
@@ -1603,13 +1618,168 @@
       </section>`;
   }
 
+  // ================================================================= ERP STAGE 1: EQUIPMENT, WORKSHOP, HSE
+  const ST_TONE = { Available: 'good', 'On job': 'info', 'In maintenance': 'warn', Quarantine: 'bad', Retired: '' };
+  const CS_TONE = { expired: 'bad', soon: 'warn', ok: 'good' };
+  const FL_TONE_WS = { OVERDUE: 'bad', DUE_SOON: 'warn', OK: 'good', NONE: '' };
+  const stBadge = (s) => `<span class="badge ${ST_TONE[s] || ''}" data-asset-status="${esc(s)}">${esc(T(`ws.st.${s}`))}</span>`;
+  const issueText = (x) => T(x.key, { ...x.vars, status: x.vars.status ? T(`ws.st.${x.vars.status}`) : '', kind: x.vars.kind ? T(`ws.ck.${x.vars.kind}`) : '' });
+  const issueBadges = (list) => list.map((x) => `<span class="badge ${x.level === 'block' ? 'bad' : 'warn'}" data-issue="${esc(x.level)}">${x.level === 'block' ? '⛔' : '⚠'} ${esc(issueText(x))}</span>`).join(' ');
+  const filesLinks = (files) => (files || []).map((fl) => `<button class="btn sm ghost" data-file="${esc(fl.id)}" data-action="open-file">📎 ${esc(fl.name)}</button>`).join('');
+  const assetLabel = (a) => (a ? `${a.assetNo}${a.type ? ` · ${a.type}` : ''}${a.size ? ` · ${a.size}` : ''}` : '—');
+  function certSummary(a, t) {
+    const list = C.currentCerts(data(), a.id);
+    if (!list.length) return '<span class="muted small">—</span>';
+    return list.map((c) => { const s = C.certState(c, t, C.smartCfg(co()).certWarnDays); return `<span class="badge ${CS_TONE[s]}" title="${esc(c.expires || '')}">${esc(T(`ws.ck.${c.kind}`))}</span>`; }).join(' ');
+  }
+  function viewEquipment() {
+    const d = data(), t = today(), s = ui.eq, q = s.q.toLowerCase();
+    const list = (d.assets || []).filter((a) => (!s.status || a.status === s.status) && (!q || [a.assetNo, a.type, a.serial, a.maker, a.model, a.location, a.size].some((x) => String(x || '').toLowerCase().includes(q))))
+      .sort((a, b) => String(a.assetNo).localeCompare(String(b.assetNo), undefined, { numeric: true }));
+    const count = (st) => (d.assets || []).filter((a) => a.status === st).length;
+    const tabs = ['assets', 'certs', 'schedule'].map((k) => `<button type="button" data-action="eq-tab" data-v="${k}" aria-pressed="${s.tab === k}">${T(k === 'assets' ? 'ws.assets' : k === 'certs' ? 'ws.certs' : 'ws.schedule')}</button>`).join('');
+    const sched = C.maintSchedule(co(), d, t);
+    let body;
+    if (s.tab === 'certs') {
+      const rows = (d.assets || []).flatMap((a) => C.currentCerts(d, a.id).map((c) => ({ a, c, st: C.certState(c, t, C.smartCfg(co()).certWarnDays) }))).sort((x, y) => (x.c.expires || '9999').localeCompare(y.c.expires || '9999'));
+      body = rows.length ? `<div class="table-wrap"><table data-testid="cert-table"><thead><tr><th>${T('ws.assetNo')}</th><th>${T('ws.kind')}</th><th>${T('ws.number')}</th><th>${T('ws.issuer')}</th><th>${T('ws.issued')}</th><th>${T('ws.expires')}</th><th>${T('ws.status')}</th><th>${T('ws.files')}</th></tr></thead><tbody>
+        ${rows.map(({ a, c, st }) => `<tr class="click" data-action="eq-open" data-id="${esc(a.id)}" data-cert-row="${esc(c.id)}"><td class="mono">${esc(a.assetNo)}</td><td>${esc(T(`ws.ck.${c.kind}`))}</td><td class="mono">${esc(c.number || '')}</td><td>${esc(c.issuer || '')}</td><td class="mono">${esc(c.issued || '')}</td><td class="mono">${esc(c.expires || '—')}</td><td><span class="badge ${CS_TONE[st]}">${T(`ws.cs.${st}`)}</span></td><td data-action="noop">${filesLinks(c.files)}</td></tr>`).join('')}</tbody></table></div>` : `<div class="empty">${T('empty.none')}</div>`;
+    } else if (s.tab === 'schedule') {
+      body = sched.length ? `<div class="table-wrap"><table data-testid="pm-table"><thead><tr><th>${T('ws.assetNo')}</th><th>${T('ws.type')}</th><th>${T('ws.every')}</th><th>${T('ws.last')}</th><th>${T('ws.nextDue')}</th><th>${T('ws.status')}</th><th></th></tr></thead><tbody>
+        ${sched.map((r) => `<tr data-pm="${esc(r.asset.id)}"><td class="mono">${esc(r.asset.assetNo)}</td><td>${esc(r.asset.type || '')}</td><td class="num">${esc(r.every || '—')}</td><td class="mono">${esc(r.lastPrev?.date || '—')}</td><td class="mono">${esc(r.due || '—')}</td><td><span class="badge ${FL_TONE_WS[r.flag]}">${T(`ws.fl.${r.flag}`)}${r.days !== null && r.flag !== 'OK' ? ` · ${Math.abs(r.days)}` : ''}</span></td>
+          <td>${canEdit() ? `<button class="btn sm" data-action="maint-new" data-asset="${esc(r.asset.id)}">🔧 ${T('ws.addMaint')}</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : `<div class="empty">${T('empty.none')}</div>`;
+    } else {
+      body = list.length ? `<div class="table-wrap"><table data-testid="asset-table"><thead><tr><th>${T('ws.assetNo')}</th><th>${T('ws.type')}</th><th>${T('ws.serial')}</th><th>${T('ws.size')}</th><th>${T('ws.maker')}</th><th>${T('ws.location')}</th><th>${T('ws.status')}</th><th>${T('ws.certs')}</th><th>${T('ws.nextDue')}</th></tr></thead><tbody>
+        ${list.map((a) => { const m = sched.find((r) => r.asset.id === a.id); const job = a.jobId ? d.jobs.find((j) => j.id === a.jobId) : null; return `<tr class="click" data-action="eq-open" data-id="${esc(a.id)}" data-asset="${esc(a.assetNo)}"><td class="mono"><b>${esc(a.assetNo)}</b></td><td>${esc(a.type || '')}${a.model ? `<div class="small muted">${esc(a.model)}</div>` : ''}</td><td class="mono small">${esc(a.serial || '')}</td><td>${sz(a.size)}</td><td>${esc(a.maker || '')}</td><td>${esc(a.location || '')}</td><td>${stBadge(a.status)}${job ? `<div class="small mono">${esc(job.wbs)}</div>` : ''}</td><td>${certSummary(a, t)}</td><td class="mono small">${m?.due ? `<span class="badge ${FL_TONE_WS[m.flag]}">${esc(m.due)}</span>` : '—'}</td></tr>`; }).join('')}</tbody></table></div>`
+        : `<div class="empty">${(d.assets || []).length ? T('empty.none') : T('ws.none')}</div>`;
+    }
+    return `${pageHead(`🧰 ${T('nav.equipment')}`, `${(d.assets || []).length} · ${C.ASSET_STATUSES.map((x) => `${T(`ws.st.${x}`)} ${count(x)}`).join(' · ')}`,
+      `<input id="eq-q" type="search" placeholder="${T('ui.search')}" value="${esc(s.q)}"><select id="eq-status" aria-label="${T('ws.status')}">${opt('', T('ws.allStatus'), s.status)}${C.ASSET_STATUSES.map((x) => opt(x, T(`ws.st.${x}`), s.status)).join('')}</select>${canEdit() ? `<button class="btn primary" data-action="eq-new" data-testid="eq-new">＋ ${T('ws.newAsset')}</button>` : ''}<button class="btn" data-action="pdf" title="${T('pdf.title')}">📄</button>`)}
+      <div class="seg no-print" role="group">${tabs}</div>
+      <section class="card flush">${body}</section>`;
+  }
+  function assetModal(m) {
+    const c = co(), a = m.draft, ro = !canEdit(), dis = ro ? 'disabled' : '', d = data(), t = today();
+    const f = (k, label, type = 'text', extra = '') => `<label class="field"><span>${label}</span><input type="${type}" id="as-${k}" data-m="${k}" value="${esc(a[k] ?? '')}" ${extra} ${dis}></label>`;
+    const certs = m.isNew ? [] : (d.certs || []).filter((x) => x.assetId === a.id).sort((x, y) => (y.issued || '').localeCompare(x.issued || ''));
+    const maint = m.isNew ? [] : (d.maint || []).filter((x) => x.assetId === a.id).sort((x, y) => (y.date || '').localeCompare(x.date || ''));
+    const cur = new Set(m.isNew ? [] : C.currentCerts(d, a.id).map((x) => x.id));
+    const editCert = can('cert/save'), editMaint = can('maint/save');
+    return `<div class="modal wide" role="dialog" data-testid="asset-modal"><div class="card-head"><h2>🧰 ${esc(a.assetNo || T('ws.newAsset'))}</h2><button class="btn ghost icon" data-action="modal-close">✕</button></div>
+      <div class="grid3">${f('assetNo', T('ws.assetNo'), 'text', 'class="mono" required')}${f('type', T('ws.type'), 'text', 'list="eq-types"')}${f('serial', T('ws.serial'), 'text', 'class="mono"')}
+        <label class="field"><span>${T('ws.size')}</span><select id="as-size" data-m="size" ${dis}>${opt('', '—', a.size)}${c.lists.sizes.map((x) => opt(x, x, a.size)).join('')}</select></label>
+        ${f('maker', T('ws.maker'))}${f('model', T('ws.model'))}${f('location', T('ws.location'))}
+        <label class="field"><span>${T('ws.status')}</span><select id="as-status" data-m="status" ${dis}>${C.ASSET_STATUSES.map((x) => opt(x, T(`ws.st.${x}`), a.status)).join('')}</select></label>
+        ${f('maintIntervalDays', T('ws.every'), 'number', 'min="0" data-num')}${f('inService', T('ws.inService'), 'date')}</div>
+      <datalist id="eq-types">${[...new Set((d.assets || []).map((x) => x.type).filter(Boolean))].map((x) => `<option value="${esc(x)}">`).join('')}</datalist>
+      <label class="field"><span>${T('ui.notes')}</span><textarea data-m="notes" ${dis}>${esc(a.notes || '')}</textarea></label>
+      ${m.isNew ? '' : `<h3>📜 ${T('ws.certs')}</h3>${certs.length ? `<ul class="crew-list" data-testid="asset-certs">${certs.map((x) => { const s = C.certState(x, t, C.smartCfg(c).certWarnDays); return `<li class="${cur.has(x.id) ? '' : 'muted'}"><span><b>${esc(T(`ws.ck.${x.kind}`))}</b> <span class="mono small">${esc(x.number || '')}</span> · ${esc(x.issued || '')} → <span class="mono">${esc(x.expires || '—')}</span> ${cur.has(x.id) ? `<span class="badge ${CS_TONE[s]}">${T(`ws.cs.${s}`)}</span>` : ''} ${filesLinks(x.files)}</span>${editCert ? `<span class="row"><button class="btn sm" data-action="cert-open" data-id="${esc(x.id)}">✎</button></span>` : ''}</li>`; }).join('')}</ul>` : `<p class="muted small">${T('ui.none')}</p>`}
+        ${editCert ? `<div><button class="btn sm" data-action="cert-new" data-asset="${esc(a.id)}" data-testid="cert-new">＋ ${T('ws.addCert')}</button></div>` : ''}
+        <h3>🔧 ${T('ws.maint')}</h3>${maint.length ? `<ul class="crew-list">${maint.map((x) => `<li><span><span class="mono small">${esc(x.date)}</span> <span class="badge">${esc(T(`ws.mk.${x.kind}`))}</span> ${esc(x.desc || '')}${x.by ? ` · ${esc(x.by)}` : ''}${x.nextDue ? ` · ${T('ws.nextDue')} <span class="mono">${esc(x.nextDue)}</span>` : ''} ${filesLinks(x.files)}</span>${editMaint ? `<button class="btn sm" data-action="maint-open" data-id="${esc(x.id)}">✎</button>` : ''}</li>`).join('')}</ul>` : `<p class="muted small">${T('ui.none')}</p>`}
+        ${editMaint ? `<div><button class="btn sm" data-action="maint-new" data-asset="${esc(a.id)}">＋ ${T('ws.addMaint')}</button></div>` : ''}`}
+      ${ro ? '' : `<div class="row" style="justify-content:space-between">${m.isNew || !can('eq/delete') ? '<span></span>' : `<button class="btn danger" data-action="eq-delete">${T('ui.delete')}</button>`}<div class="row"><button class="btn" data-action="modal-close">${T('ui.cancel')}</button><button class="btn primary" data-action="eq-save" data-testid="eq-save">${T('ui.save')}</button></div></div>`}</div>`;
+  }
+  function certModal(m) {
+    const x = m.draft, a = C.assetById(data(), x.assetId);
+    const f = (k, label, type = 'text', extra = '') => `<label class="field"><span>${label}</span><input type="${type}" id="cert-${k}" data-m="${k}" value="${esc(x[k] ?? '')}" ${extra}></label>`;
+    return `<div class="modal" role="dialog" data-testid="cert-modal"><div class="card-head"><h2>📜 ${esc(assetLabel(a))}</h2><button class="btn ghost icon" data-action="modal-close">✕</button></div>
+      <div class="grid3"><label class="field"><span>${T('ws.kind')}</span><select id="cert-kind" data-m="kind">${C.CERT_KINDS.map((k) => opt(k, T(`ws.ck.${k}`), x.kind)).join('')}</select></label>
+        ${f('number', T('ws.number'), 'text', 'class="mono"')}${f('issuer', T('ws.issuer'))}${f('issued', T('ws.issued'), 'date')}${f('expires', T('ws.expires'), 'date')}
+        <label class="field"><span>${T('ws.files')}</span><input type="file" id="cert-files" multiple accept=".pdf,image/*"></label></div>
+      ${(x.files || []).length ? `<div class="row">${filesLinks(x.files)}</div>` : ''}
+      <div class="row" style="justify-content:space-between">${m.isNew ? '<span></span>' : `<button class="btn danger" data-action="cert-delete">${T('ui.delete')}</button>`}<div class="row"><button class="btn" data-action="sub-back">${T('ui.cancel')}</button><button class="btn primary" data-action="cert-save" data-testid="cert-save">${T('ui.save')}</button></div></div></div>`;
+  }
+  function maintModal(m) {
+    const x = m.draft, a = C.assetById(data(), x.assetId);
+    const f = (k, label, type = 'text', extra = '') => `<label class="field"><span>${label}</span><input type="${type}" id="mt-${k}" data-m="${k}" value="${esc(x[k] ?? '')}" ${extra}></label>`;
+    return `<div class="modal" role="dialog" data-testid="maint-modal"><div class="card-head"><h2>🔧 ${esc(assetLabel(a))}</h2><button class="btn ghost icon" data-action="modal-close">✕</button></div>
+      <div class="grid3">${f('date', T('f.date'), 'date')}<label class="field"><span>${T('ws.kind')}</span><select id="mt-kind" data-m="kind">${C.MAINT_KINDS.map((k) => opt(k, T(`ws.mk.${k}`), x.kind)).join('')}</select></label>
+        ${f('by', T('ws.by'))}${f('cost', T('ws.cost'), 'number', 'step="any" data-num')}${f('nextDue', T('ws.nextDue'), 'date')}
+        <label class="field"><span>${T('ws.files')}</span><input type="file" id="mt-files" multiple accept=".pdf,image/*"></label></div>
+      <label class="field"><span>${T('ws.desc')}</span><textarea id="mt-desc" data-m="desc">${esc(x.desc || '')}</textarea></label>
+      ${(x.files || []).length ? `<div class="row">${filesLinks(x.files)}</div>` : ''}
+      <div class="row" style="justify-content:space-between">${m.isNew ? '<span></span>' : `<button class="btn danger" data-action="maint-delete">${T('ui.delete')}</button>`}<div class="row"><button class="btn" data-action="sub-back">${T('ui.cancel')}</button><button class="btn primary" data-action="maint-save" data-testid="maint-save">${T('ui.save')}</button></div></div></div>`;
+  }
+
+  // ---------------- workshop prep board
+  const jobLabel = (j) => (j ? `${j.wbs} · ${siteName(j.site)}` : '—');
+  function viewWorkshop() {
+    const d = data(), t = today(), preps = d.preps || [];
+    const col = (st) => preps.filter((p) => p.status === st).sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999'));
+    const card = (p) => {
+      const j = d.jobs.find((x) => x.id === p.jobId), iss = C.prepIssues(co(), d, p, t);
+      const done = (p.checklist || []).filter((x) => x.done).length, all = (p.checklist || []).length;
+      const nb = iss.filter((x) => x.level === 'block').length, nw = iss.filter((x) => x.level === 'warn').length;
+      return `<button type="button" class="prep-card" data-action="prep-open" data-id="${esc(p.id)}" data-prep="${esc(j?.wbs || p.jobId)}">
+        <b class="mono">${esc(j?.wbs || p.jobId)}</b><span class="small">${esc(j ? siteName(j.site) : '')}</span>
+        <span class="small muted">${p.due ? `${T('ws.required')}: <bdi class="mono nowrap" dir="ltr">${esc(p.due)}</bdi>` : j?.start ? `<bdi class="mono nowrap" dir="ltr">${esc(j.start)}</bdi>` : ''}</span>
+        <span class="row small"><span>🧰 ${(p.assets || []).length}</span><span>👷 ${(p.people || []).length}</span><span>☑ ${done}/${all}</span>${nb ? `<span class="badge bad">⛔ ${nb}</span>` : ''}${nw ? `<span class="badge warn">⚠ ${nw}</span>` : ''}</span></button>`;
+    };
+    return `${pageHead(`🛠 ${T('nav.workshop')}`, T('ws.preps'), `${canEdit() ? `<button class="btn primary" data-action="prep-new" data-testid="prep-new">＋ ${T('ws.newPrep')}</button>` : ''}<a class="btn" href="#/m/equipment">🧰 ${T('nav.equipment')}</a><button class="btn" data-action="pdf" title="${T('pdf.title')}">📄</button>`)}
+      ${preps.length ? `<div class="prep-board" data-testid="prep-board">${C.PREP_STATUSES.map((st) => `<section class="card prep-col" data-col="${esc(st)}"><h3>${T(`ws.ps.${st}`)} <span class="badge">${col(st).length}</span></h3>${col(st).map(card).join('')}</section>`).join('')}</div>`
+        : `<section class="card"><div class="empty">${T('ws.noPreps')}</div></section>`}`;
+  }
+  function prepModal(m) {
+    const d = data(), p = m.draft, ro = !canEdit(), dis = ro ? 'disabled' : '', t = today();
+    const jobs = d.jobs.filter((j) => isOpenJob(j) || j.id === p.jobId);
+    const iss = C.prepIssues(co(), d, p, t);
+    const avail = (d.assets || []).filter((a) => !(p.assets || []).includes(a.id) && a.status !== 'Retired');
+    const emps = d.employees.filter((e) => e.active !== false && !(p.people || []).includes(e.id));
+    return `<div class="modal wide" role="dialog" data-testid="prep-modal"><div class="card-head"><h2>🛠 ${esc(jobLabel(d.jobs.find((j) => j.id === p.jobId)))}</h2><button class="btn ghost icon" data-action="modal-close">✕</button></div>
+      <div class="grid3"><label class="field"><span>${T('ws.job')}</span><select id="prep-job" data-m="jobId" data-rerender ${dis}>${jobs.map((j) => opt(j.id, jobLabel(j), p.jobId)).join('')}</select></label>
+        <label class="field"><span>${T('ws.status')}</span><select id="prep-status" data-m="status" ${dis}>${C.PREP_STATUSES.map((x) => opt(x, T(`ws.ps.${x}`), p.status)).join('')}</select></label>
+        <label class="field"><span>${T('ws.required')}</span><input type="date" id="prep-due" data-m="due" value="${esc(p.due || '')}" ${dis}></label></div>
+      <h3>🧰 ${T('f.equipment')}</h3>
+      <ul class="crew-list" data-testid="prep-assets">${(p.assets || []).map((id, i) => { const a = C.assetById(d, id); const mine = iss.filter((x) => x.assetId === id); return `<li data-prep-asset="${esc(a?.assetNo || id)}"><span>${esc(assetLabel(a))} ${a ? stBadge(a.status) : ''} ${mine.length ? issueBadges(mine) : `<span class="badge good">✓ ${T('ws.fit')}</span>`}</span>${ro ? '' : `<button class="btn ghost sm" data-action="prep-asset-del" data-i="${i}">✕</button>`}</li>`; }).join('') || `<li class="muted">${T('ui.none')}</li>`}</ul>
+      ${ro ? '' : `<div class="row"><select id="prep-asset-add" class="grow" aria-label="${T('ws.addAsset')}">${opt('', T('ws.pick'), '')}${avail.map((a) => { const bad = C.assetIssues(co(), d, a, { ...C.prepWindow(d, p, t), prepId: p.id }).some((x) => x.level === 'block'); return opt(a.id, `${bad ? '⛔ ' : ''}${assetLabel(a)} · ${T(`ws.st.${a.status}`)}`, ''); }).join('')}</select><button class="btn" data-action="prep-asset-add" data-testid="prep-asset-add">＋ ${T('ws.addAsset')}</button></div>`}
+      <h3>👷 ${T('ws.people')}</h3>
+      <ul class="crew-list">${(p.people || []).map((id, i) => { const e = C.empById(d, id); return `<li><span>${esc(empName(e))} <span class="mono small muted">${esc(e?.empNo || '')}</span></span>${ro ? '' : `<button class="btn ghost sm" data-action="prep-person-del" data-i="${i}">✕</button>`}</li>`; }).join('') || `<li class="muted">${T('ui.none')}</li>`}</ul>
+      ${ro ? '' : `<div class="row"><select id="prep-person-add" class="grow">${opt('', '—', '')}${emps.map((e) => opt(e.id, `${e.empNo} · ${empName(e)}`, '')).join('')}</select><button class="btn" data-action="prep-person-add">＋</button></div>`}
+      <h3>☑ ${T('ws.checklist')}</h3>
+      <div class="stack">${(p.checklist || []).map((x, i) => `<label class="row"><input type="checkbox" data-prep-check="${i}" ${x.done ? 'checked' : ''} ${dis}> <span class="grow">${esc(x.text)}</span>${ro ? '' : `<button class="btn ghost sm" data-action="prep-check-del" data-i="${i}">✕</button>`}</label>`).join('')}</div>
+      ${ro ? '' : `<div class="row"><input id="prep-check-new" class="grow" placeholder="${esc(T('ws.addItem'))}"><button class="btn" data-action="prep-check-add">＋</button></div>`}
+      <label class="field"><span>${T('ui.notes')}</span><textarea data-m="notes" ${dis}>${esc(p.notes || '')}</textarea></label>
+      ${ro ? '' : `<div class="row" style="justify-content:space-between">${m.isNew ? '<span></span>' : `<button class="btn danger" data-action="prep-delete">${T('ui.delete')}</button>`}<div class="row"><button class="btn" data-action="modal-close">${T('ui.cancel')}</button><button class="btn primary" data-action="prep-save" data-testid="prep-save">${T('ui.save')}</button></div></div>`}</div>`;
+  }
+
+  // ---------------- HSE section
+  function viewHse() {
+    const d = data(), t = today(), cfg = C.smartCfg(co());
+    const rows = (d.assets || []).filter((a) => a.status !== 'Retired').flatMap((a) => C.currentCerts(d, a.id).map((c) => ({ a, c, st: C.certState(c, t, cfg.certWarnDays) }))).filter((x) => x.st !== 'ok').sort((x, y) => (x.c.expires || '').localeCompare(y.c.expires || ''));
+    const out = (d.assets || []).filter((a) => ['In maintenance', 'Quarantine'].includes(a.status));
+    const open = d.jobs.filter(isOpenJob);
+    const canCert = can('cert/save');
+    return `${pageHead(`🦺 ${T('hse.title')}`, T('hse.sub'), `<button class="btn" data-action="pdf" title="${T('pdf.title')}">📄</button>`)}
+      <div class="kpis">${kpi('expired', T('ws.cs.expired'), rows.filter((x) => x.st === 'expired').length)}${kpi('soon', T('ws.cs.soon'), rows.filter((x) => x.st === 'soon').length)}${kpi('out', T('hse.out'), out.length)}</div>
+      <section class="card flush"><div class="card-head" style="padding:12px 16px"><h2>📜 ${T('ws.certs')}</h2></div>${rows.length ? `<div class="table-wrap"><table data-testid="hse-certs"><thead><tr><th>${T('ws.assetNo')}</th><th>${T('ws.type')}</th><th>${T('ws.kind')}</th><th>${T('ws.number')}</th><th>${T('ws.expires')}</th><th>${T('ws.status')}</th><th>${T('ws.files')}</th><th></th></tr></thead><tbody>
+        ${rows.map(({ a, c, st }) => `<tr data-hse-cert="${esc(c.id)}"><td class="mono">${esc(a.assetNo)}</td><td>${esc(a.type || '')}</td><td>${esc(T(`ws.ck.${c.kind}`))}</td><td class="mono">${esc(c.number || '')}</td><td class="mono">${esc(c.expires)}</td><td><span class="badge ${CS_TONE[st]}">${T(`ws.cs.${st}`)}</span></td><td>${filesLinks(c.files)}</td><td>${canCert ? `<button class="btn sm" data-action="cert-renew" data-id="${esc(c.id)}">↻ ${T('ws.addCert')}</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : `<p class="muted small" style="padding:0 16px 16px">${T('al.none')}</p>`}</section>
+      <section class="card"><h2>⛔ ${T('hse.out')}</h2>${out.length ? `<ul class="crew-list">${out.map((a) => `<li><span class="mono">${esc(a.assetNo)}</span><span>${esc(a.type || '')}</span>${stBadge(a.status)}</li>`).join('')}</ul>` : `<p class="muted small">${T('ui.none')}</p>`}</section>
+      <section class="card"><h2>🦺 ${T('hse.tbm')}</h2>${open.length ? `<ul class="crew-list">${open.map((j) => `<li><span class="mono">${esc(j.wbs)}</span><span>${esc(siteName(j.site))}</span><button class="btn sm" data-action="tbm-new" data-id="${esc(j.id)}">🦺 TBM${(j.tbm || []).length ? ` · ${j.tbm.length}` : ''}</button></li>`).join('')}</ul>` : `<p class="muted small">${T('ui.none')}</p>`}</section>`;
+  }
+
+  // ---------------- technician: my month
+  function viewTechMonth() {
+    const c = co(), d = data(), e = me(), mo = ui.tm.month, m = C.techMonth(c, d, e.id, mo), tt = m.totals;
+    const lead = (C.D.dow(m.from) - (c.lists.periods.weekStart ?? 0) + 7) % 7;
+    const box = (k, label, v) => `<div class="t"><span class="small muted">${label}</span><b data-total="${k}">${v}</b></div>`;
+    const title = new Intl.DateTimeFormat(lang() === 'ar' ? 'ar-SA-u-ca-gregory-nu-latn' : 'en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(C.D.parse(m.from));
+    return `${pageHead(`📅 ${T('tm.title')}`, `${esc(empName(e))} · ${esc(e.empNo)} · ${esc(title)}`, `<button class="btn icon" data-action="tm-shift" data-dir="-1" aria-label="previous"><span class="flip">◀</span></button><button class="btn icon" data-action="tm-shift" data-dir="1" aria-label="next"><span class="flip">▶</span></button><a class="btn accent" href="#/t/checkin">✅ ${T('tm.log')}</a><button class="btn" data-action="pdf" title="${T('pdf.title')}">📄</button>`)}
+      <section class="card"><h2>${T('tm.totals')}</h2><div class="totals" style="margin-top:12px" data-testid="tm-totals">
+        ${box('worked', T('ts.worked'), tt.worked)}${box('jobs', T('tm.jobs'), m.jobs.length)}${box('paid', T('ts.paid'), tt.paid)}${box('unpaid', T('ts.unpaid'), tt.unpaid)}${box('blank', T('ts.blank'), tt.blank)}
+        ${C.symbolColumns(c).map((x) => box(x, esc(x), tt.symbols[x] || 0)).join('')}</div></section>
+      <section class="card"><h2>🗂 ${T('tm.jobs')}</h2>${m.jobs.length ? `<div class="table-wrap"><table data-testid="tm-jobs"><thead><tr><th>${T('tm.wbs')}</th><th>${T('f.site')}</th><th>${T('f.client')}</th><th>${T('f.start')}</th><th>${T('f.end')}</th><th>${T('tm.days')}</th></tr></thead><tbody>
+        ${m.jobs.map((g) => `<tr data-tm-job="${esc(g.wbs || g.site)}"><td class="mono"><b>${esc(g.wbs || '—')}</b>${g.logged && g.logged !== g.wbs ? `<div class="small muted">${esc(g.logged)}</div>` : ''}</td><td>${esc(siteName(g.site))}</td><td>${esc(g.client || '—')}</td><td class="mono">${esc(g.from)}</td><td class="mono">${esc(g.to)}</td><td class="num">${g.days}</td></tr>`).join('')}</tbody></table></div>` : `<p class="muted small">${T('tm.noJobs')}</p>`}</section>
+      <section class="card"><h2>🗓 ${T('tm.days')}</h2><div class="cal tm-cal" data-testid="tm-cal">${Array.from({ length: 7 }, (_, i) => `<div class="h">${esc(dowShort(C.D.add(m.from, i - lead)))}</div>`).join('')}${'<div></div>'.repeat(lead)}
+        ${m.days.map((x) => `<div class="d ${x.date === today() ? 'today' : ''}" data-day="${x.date}"><span class="muted">${x.date.slice(8)}</span>${chip(x.entry)}${x.worked && (x.site || x.wbs) ? `<span class="tm-where small">${x.site ? esc(siteName(x.site)) : ''}${x.wbs ? `<bdi class="mono" dir="ltr">${esc(x.wbs)}</bdi>` : ''}</span>` : ''}</div>`).join('')}</div></section>`;
+  }
+
   // ================================================================= MODALS
   function renderModal() {
     const root = $('#modal-root');
     const m = ui.modal;
     if (!m || !session) { root.innerHTML = ''; return; }
     const c = capture();
-    const body = { job: jobModal, emp: empModal, fleet: fleetModal, tbm: tbmModal, report: reportModal }[m.kind] || empModal;
+    const body = { job: jobModal, emp: empModal, fleet: fleetModal, tbm: tbmModal, report: reportModal, asset: assetModal, cert: certModal, maint: maintModal, prep: prepModal }[m.kind] || empModal;
     root.innerHTML = `<div class="modal-bg" data-action="modal-bg">${body(m)}</div>`;
     restore(c);
   }
@@ -1620,8 +1790,8 @@
     'login-mgmt': () => {
       const u = co().users.find((x) => x.id === $('#login-user').value);
       if (!u || String(u.pin) !== $('#login-pin').value) return toast(T('role.badpin'), 'bad');
-      setSession({ role: 'mgmt', level: u.level, name: u.name, userId: u.id });
-      ui.loginRole = null; location.hash = '#/m/dashboard'; render();
+      setSession({ role: 'mgmt', level: u.level, name: u.name, userId: u.id, dept: C.deptOf(u) });
+      ui.loginRole = null; location.hash = `#/m/${myPages()[0][0]}`; render();
     },
     'login-tech': () => {
       const e = C.empById(data(), $('#login-emp').value);
@@ -1678,7 +1848,7 @@
     'cloud-wa-link': () => window.open(`https://wa.me/?text=${encodeURIComponent(`🏢 ${L(co().name)}\n☁ ${T('cloud.linkHint')}\n${Cloud.link()}`)}`, '_blank', 'noopener'),
     'cloud-invite': async () => {
       const f = ui.form;
-      const body = { action: 'invite', companyId: co().id, email: String(f['inv-email'] || '').trim(), password: f['inv-password'] || '', role: f['inv-role'] || 'tech', empId: f['inv-emp'] || undefined };
+      const body = { action: 'invite', companyId: co().id, email: String(f['inv-email'] || '').trim(), password: f['inv-password'] || '', role: f['inv-role'] || 'tech', empId: f['inv-emp'] || undefined, dept: f['inv-dept'] || 'mgmt' };
       if (body.role === 'tech') body.displayName = empName(C.empById(data(), body.empId));
       try { await Cloud.fn('ops-admin', body); toast(`✓ ${body.email}`); for (const k of ['inv-email', 'inv-password', 'inv-emp']) delete ui.form[k]; ui.cloud.members = null; render(); } catch (e) { toast(`⚠ ${e.message}`, 'bad'); }
     },
@@ -1707,6 +1877,65 @@
     },
     'job-delete': () => { if (confirm(`${T('ui.delete')} ${ui.modal.draft.wbs}?`) && act('job/delete', { id: ui.modal.draft.id }).ok) { ui.modal = null; render(); } },
     'modal-close': () => { ui.modal = null; renderModal(); },
+    // ERP stage 1 — equipment & workshop
+    'eq-tab': (el) => { ui.eq.tab = el.dataset.v; render(); },
+    'eq-goto': (el) => { ui.eq.tab = el.dataset.v; location.hash = '#/m/equipment'; },
+    'eq-new': () => { ui.modal = { kind: 'asset', isNew: true, draft: { id: C.uid('ast'), assetNo: '', type: '', serial: '', size: '', maker: '', model: '', location: '', status: 'Available', notes: '' } }; renderModal(); setTimeout(() => $('#as-assetNo')?.focus(), 0); },
+    'eq-open': (el) => { const a = C.assetById(data(), el.dataset.id); if (a) { ui.modal = { kind: 'asset', draft: C.clone(a) }; renderModal(); } },
+    'eq-save': () => {
+      const a = ui.modal.draft;
+      if (!String(a.assetNo || '').trim()) return toast(`⚠ ${T('ws.assetNo')}`, 'bad');
+      if (act('eq/save', a).ok) { ui.modal = null; toast(T('ui.saved')); render(); }
+    },
+    'eq-delete': () => { if (confirm(`${T('ui.delete')} ${ui.modal.draft.assetNo}?`) && act('eq/delete', { id: ui.modal.draft.id }).ok) { ui.modal = null; render(); } },
+    'cert-new': (el) => { ui.modal = { kind: 'cert', isNew: true, back: ui.modal?.kind === 'asset' ? el.dataset.asset : null, draft: { id: C.uid('cert'), assetId: el.dataset.asset, kind: 'COC', number: '', issuer: '', issued: today(), expires: '', files: [] } }; renderModal(); },
+    'cert-open': (el) => { const x = (data().certs || []).find((c) => c.id === el.dataset.id); if (x) { ui.modal = { kind: 'cert', back: x.assetId, draft: C.clone(x) }; renderModal(); } },
+    'cert-renew': (el) => { const x = (data().certs || []).find((c) => c.id === el.dataset.id); if (x) { ui.modal = { kind: 'cert', isNew: true, back: null, draft: { id: C.uid('cert'), assetId: x.assetId, kind: x.kind, number: '', issuer: x.issuer || '', issued: today(), expires: '', files: [] } }; renderModal(); } },
+    'cert-save': async () => {
+      const m = ui.modal, x = m.draft;
+      if (x.expires && x.issued && x.expires < x.issued) return toast(`⚠ ${T('ws.expires')}`, 'bad');
+      const files = await saveFiles($('#cert-files')?.files);
+      if (act('cert/save', { ...x, files: [...(x.files || []), ...files] }).ok) { toast(T('ui.saved')); subBack(m); }
+    },
+    'cert-delete': () => { const m = ui.modal; if (confirm(`${T('ui.delete')}?`) && act('cert/delete', { id: m.draft.id }).ok) subBack(m); },
+    'maint-new': (el) => { const a = C.assetById(data(), el.dataset.asset); ui.modal = { kind: 'maint', isNew: true, back: ui.modal?.kind === 'asset' ? el.dataset.asset : null, draft: { id: C.uid('mnt'), assetId: el.dataset.asset, date: today(), kind: 'Preventive', desc: '', by: '', nextDue: a?.maintIntervalDays ? C.D.add(today(), Number(a.maintIntervalDays)) : '', files: [] } }; renderModal(); },
+    'maint-open': (el) => { const x = (data().maint || []).find((c) => c.id === el.dataset.id); if (x) { ui.modal = { kind: 'maint', back: x.assetId, draft: C.clone(x) }; renderModal(); } },
+    'maint-save': async () => {
+      const m = ui.modal, x = m.draft;
+      if (!x.date) return toast(`⚠ ${T('f.date')}`, 'bad');
+      const files = await saveFiles($('#mt-files')?.files);
+      if (act('maint/save', { ...x, files: [...(x.files || []), ...files] }).ok) { toast(T('ui.saved')); subBack(m); }
+    },
+    'maint-delete': () => { const m = ui.modal; if (confirm(`${T('ui.delete')}?`) && act('maint/delete', { id: m.draft.id }).ok) subBack(m); },
+    'sub-back': () => subBack(ui.modal),
+    'prep-new': () => {
+      const jobs = data().jobs.filter(isOpenJob);
+      if (!jobs.length) return toast(T('brief.none'), 'warn');
+      ui.modal = { kind: 'prep', isNew: true, draft: { id: C.uid('prep'), jobId: jobs[0].id, status: 'Requested', due: jobs[0].start || '', assets: [], people: [], checklist: C.DEFAULT_PREP_CHECKLIST.map((text, i) => ({ text: T(`ws.cl.${i}`), done: false })), notes: '', createdAt: new Date().toISOString() } };
+      renderModal();
+    },
+    'prep-open': (el) => { const p = (data().preps || []).find((x) => x.id === el.dataset.id); if (p) { ui.modal = { kind: 'prep', draft: C.clone(p) }; renderModal(); } },
+    'prep-asset-add': () => {
+      const id = $('#prep-asset-add')?.value, p = ui.modal.draft;
+      if (!id) return;
+      const iss = C.assetIssues(co(), data(), C.assetById(data(), id), { ...C.prepWindow(data(), p, today()), prepId: p.id });
+      const block = iss.filter((x) => x.level === 'block');
+      if (block.length) return toast(T('ws.blocked', { why: block.map(issueText).join(' · ') }), 'bad');
+      p.assets = [...(p.assets || []), id];
+      if (iss.length) toast(`⚠ ${iss.map(issueText).join(' · ')}`, 'warn');
+      renderModal();
+    },
+    'prep-asset-del': (el) => { ui.modal.draft.assets.splice(Number(el.dataset.i), 1); renderModal(); },
+    'prep-person-add': () => { const id = $('#prep-person-add')?.value; if (id) { ui.modal.draft.people = [...(ui.modal.draft.people || []), id]; renderModal(); } },
+    'prep-person-del': (el) => { ui.modal.draft.people.splice(Number(el.dataset.i), 1); renderModal(); },
+    'prep-check-add': () => { const v = $('#prep-check-new')?.value.trim(); if (v) { ui.modal.draft.checklist = [...(ui.modal.draft.checklist || []), { text: v, done: false }]; renderModal(); setTimeout(() => $('#prep-check-new')?.focus(), 0); } },
+    'prep-check-del': (el) => { ui.modal.draft.checklist.splice(Number(el.dataset.i), 1); renderModal(); },
+    'prep-save': () => {
+      const r = act('prep/save', ui.modal.draft);
+      if (r.ok) { if (r.issues?.length) toast(`⚠ ${r.issues.map(issueText).join(' · ')}`, 'warn'); else toast(T('ui.saved')); ui.modal = null; render(); }
+    },
+    'prep-delete': () => { if (confirm(`${T('ui.delete')}?`) && act('prep/delete', { id: ui.modal.draft.id }).ok) { ui.modal = null; render(); } },
+    'tm-shift': (el) => { ui.tm.month = C.D.add(`${ui.tm.month}-${Number(el.dataset.dir) > 0 ? '28' : '01'}`, Number(el.dataset.dir) > 0 ? 7 : -1).slice(0, 7); render(); },
     'modal-bg': (el, e) => { if (e.target === el) { ui.modal = null; renderModal(); } },
     // people
     'emp-new': () => { const c = co(); ui.modal = { kind: 'emp', isNew: true, draft: { id: C.uid('emp'), empNo: '', name: { en: '', ar: '' }, role: c.lists.roles[c.lists.roles.length - 1], type: c.lists.employmentTypes[0], site: c.lists.sites[0]?.id, client: '', mobile: '', nationality: '', pin: '0000', active: true } }; renderModal(); },
@@ -1933,7 +2162,7 @@
     'logo-svg': () => { const s = C.Brand.sanitizeSvg($('#co-logo-svg').value); if (!/^<svg/i.test(s.trim())) return toast('⚠ SVG', 'bad'); draft().logo = { kind: 'svg', src: s }; refreshLogoPreview(); },
     'logo-none': () => { draft().logo = { kind: 'monogram', src: '' }; refreshLogoPreview(); },
     'reset-colors': () => { const dr = draft(); dr.colors = { ...C.DEFAULT_COLORS }; $('#co-primary').value = dr.colors.primary; $('#co-accent').value = dr.colors.accent; updateContrast(); },
-    'user-add': () => { draft().users.push({ id: C.uid('u'), name: 'User', level: 'supervisor', pin: '0000' }); render(); },
+    'user-add': () => { draft().users.push({ id: C.uid('u'), name: 'User', level: 'supervisor', dept: 'mgmt', pin: '0000' }); render(); },
     'user-del': (el) => { const dr = draft(); if (dr.users.filter((u) => u.level === 'admin').length <= 1 && dr.users[el.dataset.i].level === 'admin') return toast('⚠ admin', 'bad'); dr.users.splice(Number(el.dataset.i), 1); render(); },
     'allow-add': () => {
       const L0 = draft().lists; let n = 1;
@@ -2003,6 +2232,7 @@
     const id = el.id;
     const v = el.type === 'checkbox' ? el.checked : el.value;
     const live = e.type === 'input';
+    if (el.dataset.prepCheck !== undefined && ui.modal?.kind === 'prep') { ui.modal.draft.checklist[Number(el.dataset.prepCheck)].done = !!v; return; }
     // modal draft binding
     if (el.dataset.m && ui.modal) { let val = el.dataset.num !== undefined ? (v === '' ? undefined : Number(v)) : el.dataset.bool !== undefined ? v === 'true' : v; setPath(ui.modal.draft, el.dataset.m, val); if (el.dataset.m === 'client') { const cl = co().lists.clients.find((x) => x.code === v); ui.modal.draft.contract = cl?.contracts?.[0]?.code || ''; } if (el.dataset.rerender !== undefined && !live) renderModal(); return; }
     if (el.dataset.mLines && ui.modal) { ui.modal.draft[el.dataset.mLines] = v.split('\n').map((s) => s.trim()).filter(Boolean).map((name) => ({ name, done: false })); return; }
@@ -2058,6 +2288,9 @@
       case 'ci-date': if (!live) { ui.ci.date = v; ui.ci.draft = null; render(); } return;
       case 'ci-site': ciDraft().site = v; if (!live) render(); return;
       case 'ci-note': ciDraft().note = v; return;
+      case 'ci-wbs': ciDraft().wbs = v; return;
+      case 'eq-q': ui.eq.q = v; if (!live) render(); else { clearTimeout(ui.eqT); ui.eqT = setTimeout(render, 250); } return;
+      case 'eq-status': ui.eq.status = v; render(); return;
       case 'ed-site': if (ui.editor) { ui.editor.draft.site = v; if (!live) renderEditor(); } return;
       case 'ed-note': if (ui.editor) ui.editor.draft.note = v; return;
       case 'ed-wbs': if (ui.editor) { ui.editor.draft.wbs = v; const st = C.siteByWbs(co(), v); if (st) { ui.editor.draft.site = st.id; const sel = $('#ed-site'); if (sel) sel.value = st.id; } } return;
@@ -2109,7 +2342,7 @@
   window.addEventListener('resize', () => { if (ui.editor) { ui.editor = null; renderEditor(); } });
 
   // ---------------------------------------------------------------- cloud flows
-  const sessionFor = (m, user) => (m.role === 'tech' ? { role: 'tech', empId: m.emp_id, cloud: true, email: user.email } : { role: 'mgmt', level: m.role, name: m.display_name || user.email, cloud: true, email: user.email });
+  const sessionFor = (m, user) => (m.role === 'tech' ? { role: 'tech', empId: m.emp_id, cloud: true, email: user.email } : { role: 'mgmt', level: m.role, dept: C.deptOf(m), name: m.display_name || user.email, cloud: true, email: user.email });
   async function enterCompany(m, user) {
     if (!store.get().companies[m.company_id]) store.dispatch({ type: 'company/save', payload: C.defaultCompany({ id: m.company_id, name: m.company_name || { en: m.company_id, ar: m.company_id } }) });
     store.dispatch({ type: 'company/activate', payload: { id: m.company_id } });
@@ -2121,7 +2354,7 @@
     ui.cloud = { memberships: null, busy: false, members: null, membersLoading: false, error: '' };
     delete ui.form['cloud-password'];
     setSession(sessionFor(m, user));
-    location.hash = m.role === 'tech' ? '#/t/home' : '#/m/dashboard';
+    location.hash = m.role === 'tech' ? '#/t/home' : `#/m/${myPages()[0][0]}`;
     render();
   }
   async function cloudLogin(getUser, chosen) {
@@ -2174,6 +2407,7 @@
     if (r.ok && session?.cloud && r.role) {
       const want = r.role === 'tech' ? 'tech' : 'mgmt';
       if (want !== session.role || (want === 'mgmt' && r.role !== session.level)) { setSession(null); toast(T('cloud.reauth'), 'bad'); }
+      else if (want === 'mgmt' && r.dept && r.dept !== C.deptOf(session)) setSession({ ...session, dept: r.dept }); // department changed by an admin
     }
     ui.syncMsg = r.ok ? `${T('sync.ok')} · ↑${r.sent} ↓${r.received}${r.conflicts?.length ? ` · ⚠ ${r.conflicts.length}` : ''}` : r.reason === 'offline' ? T('sync.offline') : r.reason === 'error' ? T('sync.fail', { s: Math.round((r.retryInMs || 0) / 1000) }) : ui.syncMsg;
     if (force) toast(ui.syncMsg || r.reason, r.ok ? '' : 'bad');

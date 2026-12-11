@@ -1,4 +1,4 @@
-// Validates supabase/migrations/*_ops_cloud_sync.sql on a real Postgres engine (PGlite/WASM) with Supabase's
+// Validates supabase/migrations/*.sql (cloud sync + departments) on a real Postgres engine (PGlite/WASM) with Supabase's
 // auth schema and roles stubbed. Run: npm run test:ops
 import { test, describe, before } from 'node:test';
 import assert from 'node:assert/strict';
@@ -8,8 +8,9 @@ import path from 'node:path';
 import { PGlite } from '@electric-sql/pglite';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const migration = readdirSync(path.join(root, 'supabase/migrations')).filter((f) => f.endsWith('_ops_cloud_sync.sql'))[0];
-const U1 = '11111111-1111-1111-1111-111111111111', U2 = '22222222-2222-2222-2222-222222222222';
+const migrations = readdirSync(path.join(root, 'supabase/migrations')).filter((f) => f.endsWith('.sql')).sort();
+const runMigrations = async () => { for (const f of migrations) await db.exec(readFileSync(path.join(root, 'supabase/migrations', f), 'utf8')); };
+const U1 = '11111111-1111-1111-1111-111111111111', U2 = '22222222-2222-2222-2222-222222222222', U3 = '33333333-3333-3333-3333-333333333333', U4 = '44444444-4444-4444-4444-444444444444';
 let db;
 
 before(async () => {
@@ -21,9 +22,9 @@ before(async () => {
     create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
     grant usage on schema auth to anon, authenticated, service_role;
     grant execute on function auth.uid() to anon, authenticated, service_role;
-    insert into auth.users values ('${U1}', 'admin@example.test'), ('${U2}', 'other@evil.test');
+    insert into auth.users values ('${U1}', 'admin@example.test'), ('${U2}', 'other@evil.test'), ('${U3}', 'workshop@example.test'), ('${U4}', 'tech@example.test');
   `);
-  await db.exec(readFileSync(path.join(root, 'supabase/migrations', migration), 'utf8'));
+  await runMigrations();
   await db.exec(`
     grant usage on schema public to anon, authenticated, service_role;
     grant select on all tables in schema public to authenticated;
@@ -37,7 +38,7 @@ before(async () => {
 const rows = (r) => r.rows;
 describe('ops cloud sync SQL', () => {
   test('migration is re-runnable (idempotent DDL)', async () => {
-    await db.exec(readFileSync(path.join(root, 'supabase/migrations', migration), 'utf8'));
+    await runMigrations();
   });
   test('ops_insert_actions inserts in order and ignores duplicate ids', async () => {
     const batch = JSON.stringify([
@@ -75,6 +76,24 @@ describe('ops cloud sync SQL', () => {
       await assert.rejects(db.query("select ops_user_id_by_email('admin@example.test')"));
       await db.exec(`select set_config('request.jwt.claim.sub', '${U1}', false);`);
       assert.equal(rows(await db.query("select count(*)::int as n from ops_actions where company_id = 'co_a'"))[0].n, 2, 'own company visible');
+    } finally { await db.exec('reset role;'); }
+  });
+  test('departments: existing members default to management; department values are restricted', async () => {
+    assert.equal(rows(await db.query("select dept from ops_members where company_id = 'co_a' and user_id = $1", [U1]))[0].dept, 'mgmt');
+    await assert.rejects(db.query("insert into ops_members (company_id, user_id, role, dept) values ('co_a', $1, 'supervisor', 'sales')", [U3]));
+    await db.query("insert into ops_members (company_id, user_id, role, dept) values ('co_a', $1, 'supervisor', 'workshop')", [U3]);
+    await db.query("insert into ops_members (company_id, user_id, role, emp_id) values ('co_a', $1, 'tech', 'e1')", [U4]);
+    await db.query("insert into ops_snapshots (company_id, seq, snapshot) values ('co_a', 1, '{}')");
+  });
+  test('RLS: only admins / management read the raw action log and snapshots; department members and technicians do not', async () => {
+    try {
+      await db.exec('set role authenticated;');
+      for (const [u, n, label] of [[U1, 2, 'admin'], [U3, 0, 'workshop supervisor'], [U4, 0, 'technician']]) {
+        await db.exec(`select set_config('request.jwt.claim.sub', '${u}', false);`);
+        assert.equal(rows(await db.query("select count(*)::int as n from ops_actions where company_id = 'co_a'"))[0].n, n, `${label}: actions`);
+        assert.equal(rows(await db.query("select count(*)::int as n from ops_snapshots where company_id = 'co_a'"))[0].n, n ? 1 : 0, `${label}: snapshot`);
+        assert.deepEqual(rows(await db.query('select id from ops_companies')).map((r) => r.id), ['co_a'], `${label}: still sees its company`);
+      }
     } finally { await db.exec('reset role;'); }
   });
 });

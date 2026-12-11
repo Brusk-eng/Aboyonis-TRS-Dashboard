@@ -14,6 +14,7 @@ A white-label, bilingual (Arabic RTL / English LTR) operations system in **one H
 | Management · نسخة الإدارة | Admin (everything) | `1234` |
 | | Supervisor (operations + timesheets + WhatsApp numbers, no branding or sync) | `2222` |
 | | Viewer (read-only + export) | `3333` |
+| | Department users (one section each): Operations `4441` · Workshop `4442` · HSE `4443` · Admin / HR `4444` · Finance `4445` | |
 | Technicians · نسخة الفنيين | any employee (e.g. `E1001 · Employee 1`) | `0000` |
 
 **Demo data.** The demo workspace ships with fictional data, generated relative to today's date:
@@ -60,7 +61,10 @@ Notes:
 | **Summary:** per-employee totals (codes, AL/UL In/Out, worked/paid/unpaid/blank, allowances, attendance %) plus POB by day | |
 | **WhatsApp hub:** per-job crew number or group link; dispatch / reminder / safety-alert templates; editable preview; `wa.me` or copy | |
 | **Import / Export:** employees · timesheet (matrix or long) · combined · summary · jobs as CSV (UTF-8 BOM) or Excel (`.xlsx` / `.xls`); the company timesheet workbook (one sheet per year, code + WBS rows); **jobs from an Excel / CSV sheet** (column mapping, preview, optional crew days); Field-Time-Sheet data (from this browser or its JSON); vacation schedule; service tickets (PDF / scan); JSON snapshot; import with preview; sync settings | |
-| **Settings:** company profiles, branding, lists, codes, allowance rules, periods per employment type (Consultant = 16th–15th, Direct = monthly), users, management WhatsApp number | |
+| **Equipment:** asset register (asset no., type, serial, size, maker, location, status); certificates & inspections (COC, load test, NDT, calibration, inspection) with expiry and files; maintenance log and preventive schedule | **My month:** own calendar with code, rig and WBS per day, the jobs worked (WBS, rig, dates, days) and month totals |
+| **Workshop:** prep per job (Requested → In prep → Ready → Dispatched → Returned), checklist, assigned people, equipment with fitness checks | |
+| **HSE:** expired / expiring certificates, equipment out of service, toolbox talks on open jobs | |
+| **Settings:** company profiles, branding, lists, codes, allowance rules, periods per employment type (Consultant = 16th–15th, Direct = monthly), users and their department, management WhatsApp number | |
 
 **Shared to both views:**
 - AR/EN and dark/light toggles,
@@ -135,6 +139,37 @@ The thresholds can be changed in Settings → Smart rules: due-soon days, look-b
   - the PDF maker (html2pdf.js 0.14.0) downloads from cdn.jsdelivr.net only the first time 📄 is pressed. It runs only if it matches its SHA-384 fingerprint;
   - without internet, the app says so and opens Print instead.
 
+## Departments, equipment & workshop, technician month (ERP stage 1)
+
+**Departments.** Every management user (Settings → Users) and every cloud member (Settings → Cloud users → invite) belongs to one department and works only in its own section:
+
+| Department | Pages | Can change |
+|---|---|---|
+| Operations | Dashboard, Smart ops, WBS & Jobs, POB, Timesheet, Summary, Analytics, WhatsApp, Import / Export | jobs, dispatch, fleet, crew status, TBM, timesheets, period locks, imports of jobs / days |
+| Workshop | Equipment, Workshop, Smart ops (equipment alerts) | assets, certificates, maintenance, workshop preps |
+| HSE | HSE, Equipment (read-only), Smart ops (certificate alerts) | certificates and inspections, toolbox talks |
+| Admin / HR | People, Timesheet (read-only), Summary (read-only) | staff records, crew status |
+| Finance | Summary, Analytics (read-only), Timesheet | period locks only |
+| Management | everything | everything (as before) |
+
+- The level still applies: a *viewer* reads only, a *supervisor* writes in their section, an *admin* does everything.
+- Users and members saved before departments existed count as **Management**, so nothing changes for them.
+- The rule is enforced three times, not only by hiding menus:
+  1. the app's engine refuses the change (`OpsCore.canDo` inside `authorize`);
+  2. the `ops-sync` server function refuses it (`sync-logic.js`, the same table — a test keeps both equal);
+  3. on pull, each member receives only their section's collections. A technician receives only his own days, the jobs he is on, his own full record, and other staff reduced to name and number. Direct reads of the raw log and snapshots (RLS) are limited to admins and Management.
+
+**Equipment & workshop.**
+- An asset's certificate of each kind is the newest one; a renewal replaces the older one.
+- The preventive due date is the last preventive job plus the asset's interval, unless the latest record sets a next-due date.
+- Assigning equipment to a workshop prep is **blocked** when the item is quarantined, in maintenance or retired, or a certificate has expired by the job's start. It **warns** when a certificate expires before the job ends or within 30 days, maintenance falls due, or the item is already on another open prep.
+- Moving a prep to *Ready* or *Dispatched* checks every item again.
+- *Dispatched* puts the items *On job*; *Returned* frees them.
+- Smart ops adds certificate-expiry and maintenance-due alerts.
+- Certificate and maintenance files stay on the device, like dispatch attachments.
+
+**Technician month.** Each technician's *My month* page shows the month's days (code, rig, WBS), the jobs he worked (grouped by job, with WBS, rig, first and last day, days) and the month totals. Check-in has a WBS field with his jobs suggested. He sees and changes only his own data, within the edit window set in Settings.
+
 ## Service tickets (PDF / scan)
 
 **Import / Export → Service ticket** (Admin and Supervisor):
@@ -185,7 +220,7 @@ Ineligible allowance flags are reported, not counted. The rate and the maximum p
 
 | Part | Location |
 |---|---|
-| Database | `supabase/migrations/*_ops_cloud_sync.sql` |
+| Database | `supabase/migrations/*_ops_cloud_sync.sql`, `*_ops_departments.sql` |
 | Edge Functions | `supabase/functions/ops-sync` (push/pull) and `ops-admin` (me / bootstrap / invite / members / remove) |
 | Shared server rules | `supabase/functions/_shared/` (the same files run on Supabase and in the tests) |
 
@@ -194,13 +229,14 @@ Ineligible allowance flags are reported, not counted. The rate and the maximum p
 | Table | Holds |
 |---|---|
 | `ops_companies` | One row per company |
-| `ops_members` | Who has access and their role: `admin` / `supervisor` / `viewer` / `tech` + employee ID |
+| `ops_members` | Who has access, their role (`admin` / `supervisor` / `viewer` / `tech`), department (`ops` / `workshop` / `hse` / `hr` / `finance` / `mgmt`) and, for technicians, employee ID |
 | `ops_actions` | Append-only change log |
 | `ops_snapshots` | Latest full company snapshot |
 | `ops_locks` | Locked periods |
 
 **How it is protected**
-- RLS lets members read only their own company.
+- RLS lets members read only their own company; the raw change log and snapshots only for admins and Management.
+- Each member pulls only their department's part (see *Departments* above).
 - Browsers can never write directly; every change goes through the functions.
 - The server checks every change:
   - a technician may only edit **their own** timesheet, and only today and the last N days;
@@ -227,6 +263,8 @@ Ineligible allowance flags are reported, not counted. The rate and the maximum p
    This creates the company in the cloud and uploads this device's data as the first snapshot.
 4. In **Settings → Cloud users & roles**, invite each person with an e-mail, a temporary password and a role. A technician is linked to their employee ID.
 5. Share the **device connect link** (copy, or WhatsApp) with every phone and PC. It fills in the URL and key. Then each person signs in with their own account.
+
+**Updating an existing cloud backend for departments.** Run the same deploy command again. It applies the new `*_ops_departments.sql` migration, which only adds the `dept` column (existing members get `mgmt`, so their access is unchanged) and narrows who may read the raw log directly. It deletes nothing. Then redeploy the functions (the same command does both). Until the functions are redeployed, everyone keeps the access they have today.
 
 **How a cloud device works**
 - **Sign-in:** a cloud-connected device shows only the account sign-in; local PINs are no longer accepted there.

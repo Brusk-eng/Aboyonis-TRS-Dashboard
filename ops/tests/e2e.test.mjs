@@ -1111,3 +1111,118 @@ describe('Step 7 — jobs import, POB Excel, jump to day, one-click PDF (UI)', (
     await o.ctx.close();
   });
 });
+
+// ---------------- ERP stage 1: department sections, equipment & workshop, technician month
+describe('ERP stage 1 — departments, equipment & workshop, technician month (UI)', () => {
+  const navPages = (page) => page.$$eval('.sidebar nav a', (as) => as.map((a) => a.getAttribute('href').replace('#/m/', '')));
+  test('a workshop user sees only the workshop section; other pages redirect; register, certificate, prep with blocking', async () => {
+    const { ctx, page, errors } = await open();
+    await loginMgmt(page, '4442', 'u_ws');
+    assert.deepEqual(await navPages(page), ['smart', 'equipment', 'workshop', 'settings']);
+    assert.match(page.url(), /#\/m\/smart$/);
+    await go(page, '#/m/timesheet');
+    assert.match(page.url(), /#\/m\/smart$/, 'timesheet is not in the workshop section');
+    assert.ok(await page.$('[data-testid=dept-badge]'));
+    // Smart ops shows only equipment alerts, no crew planning
+    const kinds = await page.$$eval('[data-alert]', (li) => [...new Set(li.map((x) => x.dataset.kind))]);
+    assert.deepEqual(kinds.sort(), ['cert', 'maint']);
+    assert.equal(await page.$('[data-testid=crew-plan]'), null);
+    // asset register
+    await go(page, '#/m/equipment');
+    assert.ok(await page.$('[data-asset="PT-001"]'));
+    await page.click('[data-testid=eq-new]');
+    await page.fill('#as-assetNo', 'PT-001');
+    await page.click('[data-testid=eq-save]');
+    await page.waitForTimeout(100);
+    assert.ok(await page.$('[data-testid=asset-modal]'), 'duplicate asset no. refused');
+    await page.fill('#as-assetNo', 'TT-900');
+    await page.fill('#as-type', 'Torque tool');
+    await page.click('[data-testid=eq-save]');
+    await page.waitForSelector('[data-asset="TT-900"]');
+    // certificate with a file
+    await page.click('[data-asset="TT-900"]');
+    await page.click('[data-testid=cert-new]');
+    await page.selectOption('#cert-kind', 'Load test');
+    await page.fill('#cert-expires', '2030-01-01');
+    await page.setInputFiles('#cert-files', { name: 'load-test.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 test') });
+    await page.click('[data-testid=cert-save]');
+    await page.waitForSelector('[data-testid=asset-certs]');
+    assert.match(await page.textContent('[data-testid=asset-certs]'), /load-test\.pdf/);
+    await page.click('[data-action=modal-close]');
+    // workshop prep: quarantined item is blocked, a fit one is added
+    await go(page, '#/m/workshop');
+    assert.ok(await page.$('[data-testid=prep-board]'));
+    await page.click('[data-testid=prep-new]');
+    await page.selectOption('#prep-asset-add', 'ast_EL-001');
+    await page.click('[data-testid=prep-asset-add]');
+    await page.waitForTimeout(100);
+    assert.match(await page.textContent('#toasts, .toasts, body'), /EL-001/);
+    assert.equal(await page.$('[data-prep-asset="EL-001"]'), null, 'quarantined elevator not added');
+    const tt = await page.$eval('#prep-asset-add', (sel) => [...sel.options].find((o) => o.textContent.startsWith('TT-900')).value);
+    await page.selectOption('#prep-asset-add', tt);
+    await page.click('[data-testid=prep-asset-add]');
+    await page.waitForSelector('[data-prep-asset="TT-900"]');
+    await page.click('[data-testid=prep-save]');
+    await page.waitForTimeout(150);
+    assert.equal(await page.evaluate(() => window.__ops.store.data().preps.length), 3);
+    assert.equal(await page.evaluate(() => window.__ops.store.data().outbox.filter((a) => /^(eq|cert|prep)\//.test(a.type)).length), 3, 'queued for sync');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+  test('HSE sees the compliance board and equipment read-only; operations has no equipment pages', async () => {
+    const { ctx, page, errors } = await open();
+    await loginMgmt(page, '4443', 'u_hse');
+    assert.deepEqual(await navPages(page), ['smart', 'equipment', 'hse', 'settings']);
+    await go(page, '#/m/hse');
+    assert.match(await page.textContent('[data-testid=hse-certs]'), /PT-002/);
+    assert.ok(await page.$('[data-action=cert-renew]'), 'HSE may record a renewed certificate');
+    await go(page, '#/m/equipment');
+    assert.equal(await page.$('[data-testid=eq-new]'), null, 'equipment is read-only for HSE');
+    await page.click('[data-action=logout]');
+    await loginMgmt(page, '4441', 'u_ops');
+    const pages = await navPages(page);
+    assert.ok(pages.includes('timesheet') && !pages.includes('equipment') && !pages.includes('people'));
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+  test('admin sets each user\'s department in Settings; existing users default to Management', async () => {
+    const { ctx, page, errors } = await open();
+    await loginMgmt(page);
+    assert.ok((await navPages(page)).includes('equipment'));
+    await go(page, '#/m/settings');
+    assert.equal(await page.inputValue('[data-userf="1:dept"]'), 'mgmt');
+    await page.selectOption('[data-userf="1:dept"]', 'finance');
+    await page.click('[data-action=save-company]');
+    await page.waitForTimeout(100);
+    await page.click('[data-action=logout]');
+    await loginMgmt(page, '2222', 'u_sup');
+    assert.deepEqual(await navPages(page), ['timesheet', 'summary', 'analytics', 'settings']);
+    assert.ok(await page.$('[data-action=ts-lock], [data-action=ts-unlock]'), 'finance closes periods');
+    await page.click('table.matrix td.cell');
+    await page.waitForTimeout(100);
+    assert.equal(await page.$('.cell-editor'), null, 'finance cannot edit day entries');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+  test('technician: My month with days, jobs (WBS, rig, dates) and totals; logs a day with a WBS', async () => {
+    const { ctx, page, errors } = await open();
+    await loginTech(page, 'E1003');
+    await go(page, '#/t/checkin');
+    await page.click('[data-action=ci-code][data-code=P]');
+    await page.fill('#ci-wbs', 'CLA-C01-RIG101-001');
+    await page.click('[data-action=checkin-save]');
+    await page.waitForTimeout(100);
+    await go(page, '#/t/month');
+    await page.waitForSelector('[data-testid=tm-cal]');
+    const t = await today(page);
+    assert.match(await page.textContent(`[data-day="${t}"]`), /CLA-C01-RIG101-001/);
+    assert.ok(await page.$('[data-tm-job="CLA-C01-RIG101-001"]'));
+    const worked = Number(await page.textContent('[data-testid=tm-totals] [data-total=worked]'));
+    assert.ok(worked >= 1);
+    await page.click('[data-action=tm-shift][data-dir="-1"]');
+    await page.waitForTimeout(100);
+    assert.notEqual(await page.textContent('h1'), '');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+});
