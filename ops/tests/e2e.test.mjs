@@ -709,6 +709,153 @@ describe('Step 5 — service tickets (UI)', () => {
   });
 });
 
+describe('Step 6 — smart ops (UI)', () => {
+  test('alerts: bell count, Smart ops list, "Fill in" opens the range form for the missing days', async () => {
+    const { ctx, page, errors } = await open();
+    await loginMgmt(page);
+    const t = await today(page);
+    const [d1, d2] = await page.evaluate((t) => [OpsCore.D.add(t, -2), OpsCore.D.add(t, -1)], t);
+    await page.evaluate(([a, b]) => { for (const date of [a, b]) window.__ops.store.dispatch({ type: 'ts/set', payload: { emp: 'emp_E1003', date, entry: null } }, { role: 'mgmt', level: 'admin' }); }, [d1, d2]);
+    await go(page, '#/m/smart');
+    assert.ok(Number(await page.textContent('[data-testid=alert-bell] .bell-n')) >= 2);
+    const row = page.locator('[data-alert="missing:emp_E1003"]');
+    assert.match(await row.textContent(), /E1003/);
+    await row.locator('[data-action=alert-fill]').click();
+    await page.waitForSelector('[data-testid=range-form][open]');
+    assert.equal(await page.inputValue('#rng-emp'), 'emp_E1003');
+    assert.equal(await page.inputValue('#rng-from'), d1);
+    assert.equal(await page.inputValue('#rng-to'), d2);
+    assert.ok(await page.isVisible('[data-testid=range-form] [data-testid=fill-chip]'), 'suggested WBS and code for that person');
+    await page.click('[data-testid=range-form] [data-action=rng-suggest]');
+    assert.notEqual(await page.inputValue('#rng-wbs'), '');
+    await page.click('[data-action=range-save]');
+    await go(page, '#/m/smart');
+    assert.equal(await page.$('[data-alert="missing:emp_E1003"]'), null, 'alert gone once filled');
+    await go(page, '#/m/dashboard');
+    assert.ok(await page.isVisible('[data-testid=alerts]'));
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('crew planning: suggestions with reasons → "Dispatch this crew" fills Dispatch; Suggest crew in the form', async () => {
+    const { ctx, page, errors } = await open();
+    await loginMgmt(page);
+    await go(page, '#/m/smart');
+    const plan = page.locator('[data-plan-site="st_rig205"]');
+    assert.match(await plan.textContent(), /rested|راحة/);
+    const picks = await plan.locator('[data-action=plan-dispatch]').getAttribute('data-crew');
+    assert.equal(picks.split(',').length, 3);
+    assert.match(await page.textContent('[data-plan-site="st_rig310"]'), /GID-C03-RIG310-001/, 'rig already crewed shows its dispatch');
+    await plan.locator('[data-action=plan-dispatch]').click();
+    await page.waitForSelector('#dp-wbs');
+    assert.equal(await page.inputValue('#dp-site'), 'st_rig205');
+    for (const id of picks.split(',')) assert.ok(await page.isChecked(`[data-dp-crew="${id}"]`));
+    // the form's own button: clear the crew, pick a date, suggest
+    for (const id of picks.split(',')) await page.uncheck(`[data-dp-crew="${id}"]`);
+    await page.click('[data-action=dp-suggest]');
+    assert.ok((await page.$$('[data-dp-crew]:checked')).length >= 3);
+    assert.match(await page.textContent('[data-testid=dp-why]'), /E\d{4}/);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('smart fill-in in the timesheet editor: suggested code + WBS for an empty day, one tap to use', async () => {
+    const { ctx, page, errors } = await open();
+    await loginMgmt(page);
+    const t = await today(page);
+    await page.evaluate((t) => window.__ops.store.dispatch({ type: 'ts/set', payload: { emp: 'emp_E1001', date: t, entry: null } }, { role: 'mgmt', level: 'admin' }), t);
+    await go(page, '#/m/timesheet');
+    await page.click(`td[data-emp="emp_E1001"][data-date="${t}"]`);
+    await page.waitForSelector('.cell-editor [data-testid=fill-chip]');
+    const opts = await page.$$eval('#wbs-list option', (o) => o.map((x) => x.value));
+    assert.equal(opts[0], '2346', 'the open job E1001 is dispatched to comes first');
+    await page.click('[data-action=ed-suggest]');
+    assert.equal(await page.inputValue('#ed-wbs'), '2346');
+    await page.click('[data-action=cell-save]');
+    const en = await page.evaluate((t) => window.__ops.store.data().ts.emp_E1001[t], t);
+    assert.deepEqual([en.c, en.wbs, en.site], ['P', '2346', 'st_rig101']);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('AI assistant: off and silent without a key; with a key it sends only to api.anthropic.com, key stays on the device', async () => {
+    const { ctx, page, errors } = await open();
+    const calls = [];
+    await ctx.route('https://api.anthropic.com/**', async (route) => {
+      const r = route.request();
+      calls.push({ url: r.url(), headers: r.headers(), body: JSON.parse(r.postData() || '{}') });
+      return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' },
+        body: JSON.stringify({ id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-opus-5-5', stop_reason: 'end_turn', content: [{ type: 'text', text: 'Rig 310 is due in 2 days. Crew is ready.' }] }) });
+    });
+    const outside = [];
+    ctx.on('request', (r) => { if (/anthropic/.test(r.url())) outside.push(r.url()); });
+    await loginMgmt(page);
+    for (const h of ['#/m/dashboard', '#/m/smart', '#/m/wbs', '#/m/timesheet', '#/m/settings']) await go(page, h);
+    await go(page, '#/m/smart');
+    assert.match(await page.textContent('[data-testid=ai-panel]'), /off|متوقف/i);
+    assert.equal(await page.$('[data-action=ai-report]'), null);
+    assert.equal(outside.length, 0, 'nothing sent before a key is added');
+    // a wrong key is refused
+    await go(page, '#/m/settings');
+    await page.fill('#ai-key', 'not-a-key');
+    await page.click('[data-action=ai-save]');
+    assert.equal(await page.$('[data-action=ai-remove]'), null);
+    await page.fill('#ai-key', 'sk-ant-test-0123456789abcdef');
+    await page.click('[data-action=ai-save]');
+    await page.waitForSelector('[data-action=ai-remove]');
+    assert.ok(!(await page.textContent('[data-testid=ai-settings]')).includes('0123456789abcdef'.slice(0, 8)), 'key not shown again');
+    // the key never enters the shared store, snapshot or sync
+    const leak = await page.evaluate(() => Object.keys(localStorage).filter((k) => k !== 'ops:ai' && String(localStorage.getItem(k)).includes('sk-ant-test')));
+    assert.deepEqual(leak, []);
+    assert.ok(!(await page.evaluate(() => JSON.stringify(OpsCore.snapshot(window.__ops.store.get(), window.__ops.store.get().activeId, {})))).includes('sk-ant'));
+    await go(page, '#/m/smart');
+    await page.click('[data-action=ai-report]');
+    await page.waitForSelector('[data-testid=ai-answer]');
+    assert.match(await page.textContent('[data-testid=ai-answer]'), /Rig 310 is due/);
+    assert.equal(calls.length, 1);
+    const c0 = calls[0];
+    assert.equal(c0.url, 'https://api.anthropic.com/v1/messages');
+    assert.equal(c0.headers['x-api-key'], 'sk-ant-test-0123456789abcdef');
+    assert.equal(c0.headers['anthropic-dangerous-direct-browser-access'], 'true');
+    assert.ok(c0.headers['anthropic-version']);
+    assert.equal(c0.body.model, 'claude-opus-5-5');
+    assert.ok(c0.body.messages[0].content.includes('Khalid'), 'names sent when not hidden');
+    // hide names → the next request carries none
+    await go(page, '#/m/settings');
+    await page.check('#ai-anon');
+    await go(page, '#/m/smart');
+    assert.ok(!(await page.textContent('[data-testid=ai-context]')).includes('Khalid'));
+    await page.fill('#ai-q', 'Which rigs need a crew?');
+    await page.click('[data-action=ai-ask]');
+    await page.waitForFunction(() => document.querySelector('[data-testid=ai-answer]'));
+    assert.equal(calls.length, 2);
+    const names = await page.evaluate(() => window.__ops.store.data().employees.flatMap((e) => [e.name.en, e.name.ar, e.empNo]));
+    assert.deepEqual(names.filter((n) => calls[1].body.messages[0].content.includes(n)), []);
+    assert.ok(calls[1].body.messages[0].content.endsWith('Which rigs need a crew?'));
+    // remove the key → off again, nothing more sent
+    await go(page, '#/m/settings');
+    await page.click('[data-action=ai-remove]');
+    await go(page, '#/m/smart');
+    assert.equal(await page.$('[data-action=ai-report]'), null);
+    assert.equal(await page.evaluate(() => localStorage.getItem('ops:ai')), null);
+    assert.equal(calls.length, 2);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('AI assistant: API errors are shown, not thrown', async () => {
+    const { ctx, page, errors } = await open();
+    await ctx.route('https://api.anthropic.com/**', (route) => route.fulfill({ status: 401, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify({ type: 'error', error: { type: 'authentication_error', message: 'invalid x-api-key' } }) }));
+    await page.evaluate(() => localStorage.setItem('ops:ai', JSON.stringify({ key: 'sk-ant-test-0123456789abcdef', model: 'claude-opus-5-5' })));
+    await loginMgmt(page);
+    await go(page, '#/m/smart');
+    await page.click('[data-action=ai-report]');
+    await page.waitForFunction(() => /invalid x-api-key/.test(document.querySelector('#ai-status')?.textContent || ''));
+    assert.deepEqual(errors.filter((e) => !/status of 401/.test(e)), [], 'only the browser\'s own 401 resource notice');
+    await ctx.close();
+  });
+});
+
 describe('Two-way WhatsApp hub', () => {
   test('management → crew dispatch opens wa.me with the job brief', async () => {
     const { ctx, page } = await open();

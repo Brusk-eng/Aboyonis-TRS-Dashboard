@@ -380,5 +380,11 @@ Companies use different symbols for the same things (the FTS `30` / `FA` / `JBFS
    - save: adds to the planned job with the same WBS, or creates a Completed job. The ticket file goes to the job thread, and the crew's days go to the timesheet with a chosen code (move days merge the WBS);
    - libraries load on demand from a pinned CDN version and run only if their SHA-384 matches, so nothing is added to the file and nothing loads unless a ticket is read;
    - polish: styled crew pick lists (Dispatch, TBM, tickets), a timing-safe sync test, screenshots in both languages (`ops/docs/screenshots/`), a README guide, and a no-horizontal-scroll check on phone and desktop.
+6. ✅ **Smart ops** (step-6 PR, 160 tests passing). Step 5 was merged first, so this PR is based on `main`.
+   - **Alerts:** rigs due or overdue, missing timesheet days with one-tap fill, and crew near or past the end of their rotation. They appear in a 🔔 count in the top bar, on the Dashboard and on the Smart ops page.
+   - **Crew planning:** ready field crew ranked per waiting rig. The order is longest rest first, then a fair share of field days, then rig and size experience, and positions are spread across the crew. Each person's reasons are shown. Booked or sick people are left out. "Dispatch this crew" and "Suggest crew" fill the Dispatch form.
+   - **Smart fill-in:** the WBS list in the timesheet editor and the range form is ranked per person and day, from open jobs, yesterday, their own history, jobs and tickets. On an empty day a chip offers the usual code, WBS and rig.
+   - **AI assistant:** writes the daily report and answers questions. It is off until the user adds their own Anthropic API key. The key is kept on the device only: it is not synced or exported. Requests go straight to api.anthropic.com. The context sent is built locally and shown to the user first, with an option to hide names. With no key nothing is sent, and a test checks this.
+   - **Smart rules** in Settings set the thresholds.
 
 The remaining §10 questions (2–5) still apply; the defaults in this plan are used unless you say otherwise.

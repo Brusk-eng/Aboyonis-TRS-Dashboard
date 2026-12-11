@@ -380,3 +380,22 @@ details.card > summary { cursor: pointer; }
 .cs-ready { border-inline-start: 4px solid var(--border-strong); }
 table.matrix tr.wbs-row td.move { color: var(--brand-accent, #b35900); font-weight: 800; }
 select.sm { min-height: 30px; padding: 2px 6px; font-size: .8rem; width: auto; }
+
+/* ============ Smart ops (step 6) ============ */
+.bell { position: relative; text-decoration: none; }
+.bell-n { position: absolute; top: 2px; inset-inline-end: 0; min-width: 18px; height: 18px; padding: 0 4px; border-radius: var(--radius-pill); background: var(--bad); color: var(--surface-card); font: 700 11px/18px var(--font-ui); text-align: center; }
+.alert-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.alert-list li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 8px; border-radius: var(--radius-sm); background: var(--surface-raised); }
+.alert-list li[data-level="bad"] { border-inline-start: 3px solid var(--bad); }
+.alert-list li[data-level="warn"] { border-inline-start: 3px solid var(--warn); }
+.alert-list .grow { min-width: 0; overflow-wrap: anywhere; }
+.plan { border-top: 1px solid var(--border); padding-top: 10px; display: grid; gap: 6px; }
+.plan:first-of-type { border-top: 0; padding-top: 0; }
+.cand-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.cand-list li { padding: 6px 10px; border-radius: var(--radius-sm); display: grid; gap: 2px; }
+.cand-list li.pick { background: var(--brand-primary-soft); }
+.warn-text { color: var(--warn); }
+.fill-chip { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 8px; border: 1px dashed var(--brand-primary-on-surface); border-radius: var(--radius-sm); font-size: var(--fs-small, .9rem); }
+.fill-chip span { flex: 1 1 auto; min-width: 0; }
+.ai-answer { white-space: pre-wrap; padding: 12px; border-radius: var(--radius-md); background: var(--surface-raised); border: 1px solid var(--border); line-height: 1.6; }
+.ai-ctx { white-space: pre-wrap; max-height: 300px; overflow: auto; }

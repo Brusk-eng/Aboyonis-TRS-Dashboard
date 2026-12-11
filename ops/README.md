@@ -68,6 +68,8 @@ Notes:
 | | English | العربية |
 |---|---|---|
 | Dashboard (crew status, fleet attention, daily report) | ![](docs/screenshots/dashboard-en.png) | ![](docs/screenshots/dashboard-ar.png) |
+| Smart ops (alerts, crew planning, AI assistant) | ![](docs/screenshots/smart-en.png) | ![](docs/screenshots/smart-ar.png) |
+| Smart ops on a phone | ![](docs/screenshots/phone-smart-en.png) | ![](docs/screenshots/phone-smart-ar.png) |
 | Timesheet (code + WBS rows) | ![](docs/screenshots/timesheet-en.png) | ![](docs/screenshots/timesheet-ar.png) |
 | WBS & Jobs | ![](docs/screenshots/wbs-en.png) | ![](docs/screenshots/wbs-ar.png) |
 | Fleet tracker | ![](docs/screenshots/fleet-en.png) | ![](docs/screenshots/fleet-ar.png) |
@@ -76,6 +78,35 @@ Notes:
 | Phone | ![](docs/screenshots/phone-dashboard-en.png) | ![](docs/screenshots/phone-dashboard-ar.png) |
 
 The data in the screenshots is the fictional demo seed.
+
+## Smart ops
+
+**Smart ops** (✨ in the menu, and the 🔔 bell in the top bar) brings together four helpers. The first three run entirely on the device, with no internet.
+
+1. **Alerts**
+   - **Rigs:** a rig whose target date is near or past. Set target dates in WBS → Fleet.
+   - **Timesheets:** a person with timesheet days missing in the last 7 days. **Fill in** opens the range form for exactly those days.
+   - **Rotation:** someone close to, or past, the end of their rotation. Rotation text like `28/28`, `21x7`, `4w/2w` or `2m/1m` is read as days on. Unclear values such as `2/1` use the company default.
+2. **Crew planning.** For every rig waiting for a crew (a target date or next size in Fleet), the app ranks the *ready* field crew:
+   - longest rest first;
+   - then a fair share of field days over the last 60 days;
+   - then days already worked on that rig and that size.
+
+   Each name shows its reasons. A rig that already has a dispatched crew shows that crew instead. **Dispatch this crew** fills the Dispatch form. In the Dispatch form itself, **Suggest crew** does the same for any rig and date.
+3. **Smart fill-in.** In the timesheet editor and the range form, the WBS list is ranked for that person and day:
+   1. the open job they are dispatched to;
+   2. yesterday's WBS;
+   3. their own history;
+   4. other crews' WBS, and WBS numbers from jobs and service tickets.
+
+   On an empty day a ✨ chip offers the usual code, WBS and rig. **Use** fills all three.
+4. **AI assistant.** Writes the daily report and answers questions in plain words, in Arabic or English. **It is off until you add your own Anthropic API key**, in Settings → AI assistant. Until then nothing is sent anywhere, and the tests check this. Once a key is added:
+   - the key stays only in this browser: it is not synced, exported or shown again, and **Remove key** deletes it;
+   - each request goes straight from the device to `api.anthropic.com` and is billed to your Anthropic account. The default model is `claude-opus-5-5` and can be changed;
+   - only the summary shown under **What is sent** is sent. It is built on the device: the daily report, alerts, KPIs, today's crew, recent jobs and crew suggestions;
+   - **Hide names and IDs** replaces people with `Crew-01`, `Crew-02`, and so on.
+
+The thresholds can be changed in Settings → Smart rules: due-soon days, look-back days, the default rotation, the rotation warning, minimum rest and the fairness window.
 
 ## Service tickets (PDF / scan)
 
