@@ -86,6 +86,7 @@
     ci: { date: today(), draft: null, forDate: null },
     hist: { anchor: today() },
     ticket: { file: null, busy: false, status: '', draft: null },
+    ai: { busy: false, q: '', answer: '', error: '' },
     io: { kind: 'timesheet', layout: 'matrix', mode: 'merge', file: null, preview: null, year: Number(today().slice(0, 4)) },
     coDraft: null, syncMsg: '', syncTarget: null,
     cloud: { memberships: null, busy: false, members: null, membersLoading: false, error: '' },
@@ -170,7 +171,7 @@
   }
 
   // ---------------------------------------------------------------- routing
-  const MGMT = [['dashboard', '📊'], ['wbs', '🗂'], ['pob', '👷'], ['timesheet', '🗓'], ['summary', '🧾'], ['analytics', '📈'], ['people', '👥'], ['whatsapp', '💬'], ['io', '⇅'], ['settings', '⚙']];
+  const MGMT = [['dashboard', '📊'], ['smart', '✨'], ['wbs', '🗂'], ['pob', '👷'], ['timesheet', '🗓'], ['summary', '🧾'], ['analytics', '📈'], ['people', '👥'], ['whatsapp', '💬'], ['io', '⇅'], ['settings', '⚙']];
   const TECH = [['home', '🔧'], ['checkin', '✅'], ['history', '🗓'], ['report', '💬']];
   const route = () => { const m = /^#\/(m|t)\/([\w-]+)/.exec(location.hash); return m ? { area: m[1], page: m[2] } : { area: '', page: '' }; };
   function guard() {
@@ -301,6 +302,7 @@
         <div class="brand">${logo()}<div class="grow">${brandName()}<div class="tagline" data-brand="tagline">${esc(L(co().tagline))}</div></div></div>
         <span class="badge role-badge hide-sm">${roleLabel}</span>
         ${syncPill()}
+        ${mg ? (() => { const n = C.alerts(co(), data(), today()).length; return `<a class="btn ghost icon bell" href="#/m/smart" data-testid="alert-bell" title="${esc(T('al.count', { n }))}" aria-label="${esc(T('al.count', { n }))}">🔔${n ? `<span class="bell-n">${n}</span>` : ''}</a>`; })() : ''}
         <button class="btn ghost icon hide-sm" data-action="share-summary" title="${T('ui.share')}" aria-label="${T('ui.share')}">⤴</button>
         <button class="btn ghost icon hide-sm" data-action="print" title="${T('ui.print')}" aria-label="${T('ui.print')}">🖨</button>
         <button class="btn ghost" data-action="toggle-lang" aria-label="language"><span class="hide-sm">${T('ui.lang')}</span><span class="show-sm">${lang() === 'ar' ? 'EN' : 'ع'}</span></button>
@@ -343,7 +345,7 @@
 
   // ================================================================= MANAGEMENT PAGES
   function mgmtPage(p) {
-    return ({ dashboard: viewDashboard, wbs: viewWbs, pob: viewPob, timesheet: viewTimesheet, summary: viewSummary, analytics: viewAnalytics, people: viewPeople, whatsapp: viewWaMgmt, io: viewIO, settings: viewSettings }[p] || viewDashboard)();
+    return ({ dashboard: viewDashboard, smart: viewSmart, wbs: viewWbs, pob: viewPob, timesheet: viewTimesheet, summary: viewSummary, analytics: viewAnalytics, people: viewPeople, whatsapp: viewWaMgmt, io: viewIO, settings: viewSettings }[p] || viewDashboard)();
   }
 
   // ---------------- dashboard
@@ -380,6 +382,7 @@
         ${kpi('jph', T('k.jph'), n1(k.jph), `${k.joints} ${T('f.joints')}`)}
         ${kpi('revenue', T('k.revenue'), money(k.revenue))}
       </section>
+      <section class="grid-cards">${alertsCard(C.alerts(c, d, t), 5)}</section>
       ${dashCrewFleet()}
       <section class="grid-cards">
         <div class="card"><div class="card-head"><h2>${T('k.byClient')}</h2></div>${bars(k.byClient, money)}</div>
@@ -539,7 +542,7 @@
       <label class="field span2"><span>${T('ui.notes')}</span><textarea id="dp-note" style="min-height:44px">${esc(f.note)}</textarea></label>
       <label class="field"><span>${T('dp.attach')}</span><input type="file" id="dp-files" multiple></label></div>
       <div class="field"><span>${T('dp.crew')} (${f.crew.length})</span><div class="check-grid">${crew.map((e) => `<label class="check"><input type="checkbox" data-dp-crew="${esc(e.id)}" ${f.crew.includes(e.id) ? 'checked' : ''}> <span class="mono">${esc(e.empNo)}</span> ${esc(empName(e))} <span class="muted micro">${esc(e.position || e.role)}</span></label>`).join('')}</div></div>
-      <div class="row"><label class="check"><input type="checkbox" id="dp-push" ${f.push ? 'checked' : ''}> ${T('dp.push')}</label><span class="grow"></span><button class="btn primary" data-action="dispatch-open">🚀 ${T('dp.open')}</button></div>${wbsDatalist()}
+      <div class="row"><label class="check"><input type="checkbox" id="dp-push" ${f.push ? 'checked' : ''}> ${T('dp.push')}</label><span class="grow"></span><button class="btn" data-action="dp-suggest" title="${esc(T('cp.hint'))}">✨ ${T('cp.suggest')}</button><button class="btn primary" data-action="dispatch-open">🚀 ${T('dp.open')}</button></div>${ui.dpWhy ? `<p class="small muted" data-testid="dp-why">${ui.dpWhy}</p>` : ''}${wbsDatalist()}
     </section>` : '';
     const cards = jobs.map((j) => {
       const open = isOpenJob(j);
@@ -716,7 +719,7 @@
       <label class="field"><span>${T('f.revenue')}</span><input type="number" step="any" id="rng-rev" value="${esc(r.rev)}"></label>
       <label class="field span2"><span>${T('ui.notes')}</span><input id="rng-note" value="${esc(r.note)}"></label>
       <div class="field"><span>&nbsp;</span><button class="btn primary" data-action="range-save">💾 ${T('rng.save')}</button></div>
-    </div>${wbsDatalist()}</details>`;
+    </div>${r.emp ? `${smartDatalist(r.emp, r.from || today())}${!r.wbs ? fillChip(r.emp, r.from || today(), '', 'rng-suggest') : ''}` : wbsDatalist()}</details>`;
   }
   const wbsDatalist = () => `<datalist id="wbs-list">${co().lists.sites.filter((x) => x.wbs).flatMap((x) => String(x.wbs).split(/[\s,;]+/).filter(Boolean).map((w) => `<option value="${esc(w)}">${esc(L(x.name))}${x.client ? ` · ${esc(x.client)}` : ''}</option>`)).join('')}</datalist>`;
   function brushApply(empId, date) {
@@ -757,7 +760,8 @@
       ${codePreview(dr)}
       <div class="grid3"><label class="field"><span>WBS</span><input id="ed-wbs" class="mono" list="wbs-list" value="${esc(dr.wbs)}" title="${esc(T('mv.hint'))}"></label>
         <label class="field"><span>${T('f.size')}</span><select id="ed-size">${opt('', '—', dr.size)}${c.lists.sizes.map((x) => opt(x, x, dr.size)).join('')}</select></label>
-        <label class="field"><span>${T('f.revenue')}</span><input id="ed-rev" type="number" step="any" value="${esc(dr.revenue)}"></label></div>${wbsDatalist()}
+        <label class="field"><span>${T('f.revenue')}</span><input id="ed-rev" type="number" step="any" value="${esc(dr.revenue)}"></label></div>${smartDatalist(ed.emp, ed.date)}
+      ${!dr.c ? fillChip(ed.emp, ed.date, dr.wbs, 'ed-suggest') : ''}
       <input id="ed-note" placeholder="${T('ui.notes')}" value="${esc(dr.note)}">
       <div class="row" style="justify-content:space-between"><button class="btn danger sm" data-action="cell-clear">${T('ts.clear')}</button><div class="row"><button class="btn sm" data-action="cell-cancel">${T('ui.cancel')}</button><button class="btn primary sm" data-action="cell-save">${T('ui.save')}</button></div></div>
     </div>`;    const box = root.firstElementChild; // place by real height so Save never falls off-screen
@@ -934,6 +938,93 @@
           <span class="badge ${d.outbox.length ? 'warn' : 'good'}">${T('sync.queue', { n: d.outbox.length })}</span><span class="small muted">${esc(ui.syncMsg)}${d.lastSync ? ` · ${esc(d.lastSync)}` : ''}</span></div>
         ${d.syncRejected?.length ? `<details><summary class="small">⚠ ${T('cloud.refused')}: ${d.syncRejected.length}</summary><ul class="small mono">${d.syncRejected.slice(0, 20).map((r) => `<li>${esc(r.reason)} · ${esc(r.id)}</li>`).join('')}</ul></details>` : ''}
       </section>` : ''}`;
+  }
+  // ---------------- Step 6: Smart ops — alerts, crew planning, smart fill-in, AI assistant
+  // The AI key lives only in this browser (never in the store: not synced, exported or shown again).
+  const AI_KEY = 'ops:ai';
+  const aiCfg = () => { try { return JSON.parse(storage.getItem(AI_KEY) || 'null') || {}; } catch { return {}; } };
+  const aiOn = () => /^sk-ant-/.test(aiCfg().key || '');
+  const LEVEL_TONE = { bad: 'bad', warn: 'warn' };
+  function alertRow(a) {
+    const act = a.kind === 'missing' && canEdit() ? `<button class="btn sm" data-action="alert-fill" data-emp="${esc(a.emp)}" data-from="${esc(a.dates[0])}" data-to="${esc(a.dates[a.dates.length - 1])}">✍ ${T('al.fill')}</button>`
+      : a.kind === 'fleet' ? `<a class="btn sm" href="#/m/wbs" data-action="wbs-view" data-v="fleet">${T('al.open')}</a>`
+        : `<a class="btn sm" href="#/m/people">${T('al.open')}</a>`;
+    return `<li data-alert="${esc(a.id)}" data-kind="${a.kind}" data-level="${a.level}"><span class="badge ${LEVEL_TONE[a.level]}">${T(`al.k.${a.kind}`)}</span><span class="grow">${esc(C.alertText(a, lang()))}</span>${act}</li>`;
+  }
+  function alertsCard(list, max = 0) {
+    const shown = max ? list.slice(0, max) : list;
+    return `<div class="card" data-testid="alerts"><div class="card-head"><h2>🔔 ${T('al.title')} <span class="badge ${list.some((a) => a.level === 'bad') ? 'bad' : list.length ? 'warn' : 'good'}">${list.length}</span></h2>${max ? `<a class="small" href="#/m/smart">${T('nav.smart')} →</a>` : ''}</div>
+      ${list.length ? `<ul class="alert-list">${shown.map(alertRow).join('')}</ul>${max && list.length > max ? `<p class="small muted">+${list.length - max}</p>` : ''}` : `<p class="muted small">${T('al.none')}</p>`}</div>`;
+  }
+  const reasonsText = (r) => r.reasons.map((x) => T(x.key, x.vars)).join(' · ');
+  function crewPlanCard() {
+    const c = co(), d = data(), plan = C.crewPlan(c, d, today());
+    const emp = (id) => d.employees.find((e) => e.id === id);
+    return `<section class="card stack" data-testid="crew-plan"><h2>🧑‍🤝‍🧑 ${T('cp.title')}</h2><p class="small muted">${T('cp.hint')}</p>
+      ${plan.length ? plan.map((p) => `<div class="plan" data-plan-site="${esc(p.site.id)}"><div class="row"><b class="grow">🛢 ${esc(L(p.site.name))}</b><span class="mono small">${esc(fmtDate(p.date))}</span>${p.size ? `<span class="badge">${sz(p.size)}</span>` : ''}${p.rec.target ? `<span class="badge ${FLAG_TONE[p.flag] || ''}">${T(`fl.${p.flag}`)}</span>` : ''}</div>
+        ${p.assigned.length ? `<p class="small">✅ WBS <span class="mono">${esc(p.job.wbs)}</span>: ${p.assigned.map((id) => esc(empName(emp(id)) || id)).join(', ')}</p>`
+          : p.suggest.rows.length ? `<ul class="cand-list">${p.suggest.rows.slice(0, 8).map((r) => `<li ${p.suggest.picks.includes(r.emp.id) ? 'class="pick"' : ''} data-cand="${esc(r.emp.id)}"><div><span aria-hidden="true">${p.suggest.picks.includes(r.emp.id) ? '✨' : '·'}</span> <b class="mono">${esc(r.emp.empNo)}</b> ${esc(empName(r.emp))} <span class="muted small">${esc(r.emp.position || r.emp.role)}</span></div><div class="small ${r.shortRest ? 'warn-text' : 'muted'}">${esc(reasonsText(r))}</div></li>`).join('')}</ul>
+            ${canEdit() && p.suggest.picks.length ? `<div class="row" style="justify-content:flex-end"><button class="btn primary sm" data-action="plan-dispatch" data-site="${esc(p.site.id)}" data-date="${esc(p.date)}" data-size="${esc(p.size)}" data-crew="${esc(p.suggest.picks.join(','))}">🚀 ${T('cp.use')}</button></div>` : ''}`
+            : `<p class="small muted">${T('cp.noReady')}</p>`}</div>`).join('') : `<p class="muted small">${T('cp.none')}</p>`}
+    </section>`;
+  }
+  function aiPanel() {
+    const s = ui.ai;
+    if (!aiOn()) return `<section class="card stack" data-testid="ai-panel"><h2>🤖 ${T('ai.title')} <span class="badge">${T('ai.offShort')}</span></h2><p class="small">${T('ai.off')}</p><div><a class="btn" href="#/m/settings" data-action="goto-ai">⚙ ${T('ai.goSettings')}</a></div></section>`;
+    const ctx = C.aiContext(co(), data(), today(), lang(), { anonymize: !!aiCfg().anon });
+    return `<section class="card stack" data-testid="ai-panel"><h2>🤖 ${T('ai.title')} <span class="badge good">${T('ai.on')}</span></h2>
+      <div class="row"><button class="btn primary" data-action="ai-report" ${s.busy ? 'disabled' : ''}>📝 ${T('ai.report')}</button></div>
+      <div class="row"><input id="ai-q" class="grow" placeholder="${esc(T('ai.askPh'))}" value="${esc(s.q)}" aria-label="${esc(T('ai.ask'))}"><button class="btn" data-action="ai-ask" ${s.busy ? 'disabled' : ''}>💬 ${T('ai.send')}</button></div>
+      <div id="ai-status" class="small" role="status" aria-live="polite">${s.busy ? `⏳ ${T('ai.thinking')}` : esc(s.error || '')}</div>
+      ${s.answer ? `<div class="ai-answer" data-testid="ai-answer" dir="auto">${esc(s.answer)}</div><div class="row" style="justify-content:flex-end"><button class="btn sm" data-action="ai-copy">📋 ${T('ai.copy')}</button><button class="btn wa sm" data-action="ai-wa">🟢 WhatsApp</button></div>` : ''}
+      <details><summary class="small">🔎 ${T('ai.sent')} (${Math.round(ctx.length / 100) / 10} KB)</summary><p class="small muted">${T('ai.sentHint')}</p><pre class="small mono ai-ctx" data-testid="ai-context">${esc(ctx)}</pre></details>
+    </section>`;
+  }
+  function viewSmart() {
+    const list = C.alerts(co(), data(), today());
+    return `${pageHead(`✨ ${T('nav.smart')}`, esc(fmtDate(today())))}${alertsCard(list)}${crewPlanCard()}${aiPanel()}`;
+  }
+  function aiCard() {
+    const cfg = aiCfg(), on = aiOn(), dis = canEdit() ? '' : 'disabled';
+    return `<section class="card stack" id="ai-settings" data-testid="ai-settings"><h2>🤖 ${T('ai.title')} <span class="badge ${on ? 'good' : ''}">${on ? T('ai.on') : T('ai.offShort')}</span></h2>
+      <p class="small muted">${T('ai.keyNote')}</p>
+      ${on ? `<div class="row"><span class="mono small grow">sk-ant-…${esc((cfg.key || '').slice(-4))} · ${esc(cfg.model || C.AI_MODEL)}</span><label class="check"><input type="checkbox" id="ai-anon" ${cfg.anon ? 'checked' : ''} ${dis}> ${T('ai.anon')}</label><button class="btn danger sm" data-action="ai-remove" ${dis}>🗑 ${T('ai.remove')}</button></div>`
+        : `<div class="grid3"><label class="field span2"><span>${T('ai.key')}</span><input id="ai-key" type="password" autocomplete="off" spellcheck="false" class="mono" placeholder="${T('ai.keyPh')}" ${dis}></label>
+          <label class="field"><span>${T('ai.model')}</span><input id="ai-model" class="mono" value="${esc(cfg.model || C.AI_MODEL)}" ${dis}></label></div>
+          <div class="row"><label class="check grow"><input type="checkbox" id="ai-anon" ${cfg.anon ? 'checked' : ''} ${dis}> ${T('ai.anon')}</label><button class="btn primary" data-action="ai-save" ${dis}>🔑 ${T('ai.save')}</button></div>`}
+    </section>`;
+  }
+  async function aiCall(question) {
+    const cfg = aiCfg();
+    if (!aiOn()) return; // never send anything without the user's own key
+    ui.ai.busy = true; ui.ai.error = ''; ui.ai.answer = ''; render();
+    try {
+      const body = C.aiRequest(C.aiContext(co(), data(), today(), lang(), { anonymize: !!cfg.anon }), question, lang(), { model: cfg.model || C.AI_MODEL });
+      const res = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST', credentials: 'omit', cache: 'no-store',
+        headers: { 'content-type': 'application/json', 'x-api-key': cfg.key, 'anthropic-version': '2026-10-21', 'anthropic-beta': 'server-side-fallback-2026-07-01', 'anthropic-dangerous-direct-browser-access': 'true' },
+        body: JSON.stringify(body),
+      });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(j?.error?.message || `HTTP ${res.status}`);
+      if (j.stop_reason === 'refusal') throw new Error(T('ai.refused'));
+      ui.ai.answer = (j.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('\n').trim();
+      if (!ui.ai.answer) throw new Error(`${T('ai.err')} (${j.stop_reason || 'empty'})`);
+    } catch (e) { ui.ai.error = `⛔ ${T('ai.err')}: ${e.message}`; }
+    ui.ai.busy = false; render();
+  }
+  /** Smart fill-in: ranked WBS options for an employee and date (open jobs they are on, their past days, tickets). */
+  function smartDatalist(emp, date) {
+    const c = co(), list = C.fillSuggest(c, data(), { emp, date }).slice(0, 15);
+    return `<datalist id="wbs-list">${list.map((x) => `<option value="${esc(x.wbs)}">${esc(x.site ? siteName(x.site) : '')}${x.uses ? ` · ${x.uses}×` : ''}</option>`).join('')}</datalist>`;
+  }
+  /** Suggestion chip: the WBS this person most likely worked that day + their usual code there. */
+  function fillChip(emp, date, wbs, action) {
+    const d = data(), c = co();
+    const w = wbs || C.fillSuggest(c, d, { emp, date })[0]?.wbs || '';
+    if (!w) return '';
+    const s = C.fillCode(c, d, { emp, wbs: w });
+    return `<div class="fill-chip" data-testid="fill-chip"><span>✨ ${T('sf.suggest')}: <b class="mono">${esc(s.code)}</b> · WBS <b class="mono">${esc(w)}</b>${s.site ? ` · ${esc(siteName(s.site))}` : ''}</span><button type="button" class="btn sm" data-action="${action}" data-wbs="${esc(w)}" data-code="${esc(s.code)}" data-site="${esc(s.site)}" title="${esc(T('sf.from'))}">${T('sf.apply')}</button></div>`;
   }
   // ---------------- Service tickets (CD): PDF text via pdf.js, scans via OCR (tesseract) — both loaded only when used,
   // from a pinned CDN version, and run only if the downloaded file matches its SHA-384 fingerprint.
@@ -1218,6 +1309,8 @@
         <h3>${T('set.periods')}</h3>
         <div class="grid4">${dr.lists.employmentTypes.map((tp) => `<label class="field"><span>${T('set.periodFor', { type: esc(tp) })}</span><select data-period="${esc(tp)}" ${dis}>${['semi-monthly-16-15', 'semi-monthly-1-15', 'monthly', 'weekly', 'daily'].map((x) => opt(x, T(`p.${x}`), dr.lists.periods.byType[tp] || dr.lists.periods.default)).join('')}</select></label>`).join('')}
           <label class="field"><span>${T('ui.period')} (default)</span><select data-period="__default" ${dis}>${['semi-monthly-16-15', 'semi-monthly-1-15', 'monthly', 'weekly', 'daily'].map((x) => opt(x, T(`p.${x}`), dr.lists.periods.default)).join('')}</select></label></div>
+        <h3>✨ ${T('sm.title')}</h3>
+        <div class="grid3" data-testid="smart-rules">${Object.keys(C.SMART_DEFAULTS).map((k) => `<label class="field"><span>${T(`sm.${k}`)}</span><input type="number" min="0" data-d="smart.${k}" data-num value="${esc(C.smartCfg(dr)[k])}" ${dis}></label>`).join('')}</div>
         <h3>🔣 ${T('set.codesTitle')}</h3>
         <p class="small muted">${T('set.codesHelp')}</p>
         ${(() => { const w = C.checkScheme(dr); return w.length ? `<div class="lock-banner" data-testid="scheme-warnings">⚠ ${w.map(esc).join(' · ')}</div>` : ''; })()}
@@ -1243,6 +1336,7 @@
         <h3>${T('wa.mgmtNumber')}</h3><div class="row"><input id="wa-mgmt" class="mono grow" value="${esc(d.settings.wa.mgmt)}"><button class="btn" data-action="wa-mgmt-save">💾</button></div>
         <p class="small muted">${T('set.storage', { kb: Math.round(storageKb()) })}</p></section>` : ''}
       ${isAdmin() && session.cloud ? cloudUsersPanel() : ''}
+      ${aiCard()}
       ${isAdmin() ? `<div class="row no-print save-bar"><button class="btn" data-action="co-discard">${T('ui.cancel')}</button><button class="btn primary" data-action="save-company">💾 ${T('ui.save')}</button></div>` : ''}`;
   }
   function cloudUsersPanel() {
@@ -1568,6 +1662,40 @@
     // io
     'io-layout': (el) => { ui.io.layout = el.dataset.v; render(); },
     'import-preview': () => importPreview(),
+    'alert-fill': (el) => { ui.rng = { ...ui.rng, emp: el.dataset.emp, from: el.dataset.from, to: el.dataset.to, wbs: '' }; ui.rngOpen = true; location.hash = '#/m/timesheet'; },
+    'plan-dispatch': (el) => {
+      const st = C.siteOf(co(), el.dataset.site);
+      ui.dp = { ...ui.dp, site: el.dataset.site, wbs: C.wbsList(st?.wbs)[0] || '', size: el.dataset.size || '', schedule: `${el.dataset.date}T06:00`, crew: el.dataset.crew.split(',').filter(Boolean) };
+      ui.dpWhy = ''; ui.wbsView = 'dispatch'; sess.setItem('ops:wbsView', 'dispatch'); location.hash = '#/m/wbs'; render(); toast(T('cp.applied'));
+    },
+    'dp-suggest': () => {
+      const f = ui.dp, date = String(f.schedule || today()).slice(0, 10) || today();
+      const r = C.suggestCrew(co(), data(), { site: f.site, date, size: f.size, n: Math.max(3, f.crew.length) });
+      if (!r.picks.length) { ui.dpWhy = esc(T('cp.noReady')); return render(); }
+      f.crew = r.picks;
+      ui.dpWhy = `✨ ${r.rows.filter((x) => r.picks.includes(x.emp.id)).map((x) => `<b class="mono">${esc(x.emp.empNo)}</b> ${esc(reasonsText(x))}`).join(' — ')}`;
+      render(); toast(T('cp.applied'));
+    },
+    'ed-suggest': (el) => {
+      const dr = ui.editor.draft, p = C.parseCompanyCode(co(), el.dataset.code);
+      if (p) { dr.c = p.c; dr.b = p.b; }
+      dr.wbs = el.dataset.wbs; if (el.dataset.site) dr.site = el.dataset.site;
+      renderEditor();
+    },
+    'rng-suggest': (el) => { ui.rng.wbs = el.dataset.wbs; ui.rng.code = el.dataset.code; render(); },
+    'goto-ai': () => { location.hash = '#/m/settings'; setTimeout(() => $('#ai-settings')?.scrollIntoView({ block: 'start' }), 60); },
+    'ai-report': () => aiCall(T('ai.reportQ')),
+    'ai-ask': () => { const q = ($('#ai-q')?.value || ui.ai.q || '').trim(); if (!q) return toast(`⚠ ${T('ai.ask')}`, 'bad'); ui.ai.q = q; aiCall(q); },
+    'ai-copy': async () => { await copy(ui.ai.answer); toast(T('rep.copied')); },
+    'ai-wa': () => { const l = C.WA.link(data().settings.wa?.mgmt || '', ui.ai.answer); if (l.copyFirst) copy(ui.ai.answer); window.open(l.missing ? `https://wa.me/?text=${encodeURIComponent(ui.ai.answer)}` : l.url, '_blank', 'noopener'); },
+    'ai-save': () => {
+      if (!canEdit()) return toast(`⛔ ${T('ci.forbidden')}`, 'bad');
+      const key = ($('#ai-key')?.value || '').trim();
+      if (!/^sk-ant-[\w-]{10,}$/.test(key)) return toast(`⚠ ${T('ai.badKey')}`, 'bad');
+      storage.setItem(AI_KEY, JSON.stringify({ key, model: ($('#ai-model')?.value || '').trim() || C.AI_MODEL, anon: !!$('#ai-anon')?.checked }));
+      render(); toast(T('ai.saved'));
+    },
+    'ai-remove': () => { storage.removeItem(AI_KEY); ui.ai = { busy: false, q: '', answer: '', error: '' }; render(); toast(T('ai.removed')); },
     'ticket-read': () => ticketRead('text'),
     'ticket-ocr': () => ticketRead('ocr'),
     'tk-size': (el) => { const t = ui.ticket.draft, z = el.dataset.size; t.sizes = t.sizes.includes(z) ? t.sizes.filter((x) => x !== z) : [...t.sizes, z]; render(); },
@@ -1743,6 +1871,8 @@
       case 'tk-date': case 'tk-wbs': case 'tk-site': case 'tk-client': case 'tk-code': if (ui.ticket.draft) { ui.ticket.draft[id.slice(3)] = v; if (id === 'tk-wbs' && !live) { const st = C.siteByWbs(co(), v); if (st) { ui.ticket.draft.site = st.id; render(); } } } return;
       case 'tk-joints': case 'tk-hours': case 'tk-amount': if (ui.ticket.draft) ui.ticket.draft[id.slice(3)] = v === '' ? '' : Number(v); return;
       case 'tk-push': if (ui.ticket.draft) ui.ticket.draft.push = el.checked; return;
+      case 'ai-q': ui.ai.q = v; return;
+      case 'ai-anon': if (aiOn() && !live && canEdit()) { storage.setItem(AI_KEY, JSON.stringify({ ...aiCfg(), anon: el.checked })); render(); } return;
       case 'tbm-template': if (!live && ui.modal?.kind === 'tbm') { const tp = (co().lists.tbmTemplates || []).find((x) => x.id === v); Object.assign(ui.modal.draft, { template: v }, tp ? { topic: L(tp.topic), hazards: L(tp.hazards), controls: L(tp.controls) } : {}); renderModal(); } return;
       case 'wb-year': ui.io.year = v; return;
       case 'sync-target': if (!live) { ui.syncTarget = v; render(); } return;
@@ -1756,7 +1886,7 @@
       case 'ed-rev': if (ui.editor) ui.editor.draft.revenue = v; return;
       case 'ts-brush': if (!live) { ui.ts.brush = v; ui.editor = null; render(); } return;
       case 'ts-brush-wbs': ui.ts.brushWbs = v; return;
-      case 'rng-emp': case 'rng-from': case 'rng-to': case 'rng-code': case 'rng-wbs': case 'rng-size': case 'rng-rev': case 'rng-note': ui.rng[id.slice(4)] = v; return;
+      case 'rng-emp': case 'rng-from': case 'rng-to': case 'rng-code': case 'rng-wbs': case 'rng-size': case 'rng-rev': case 'rng-note': ui.rng[id.slice(4)] = v; if (!live && ['rng-emp', 'rng-from'].includes(id)) render(); return;
       case 'dp-wbs': ui.dp.wbs = v; { const st = C.siteByWbs(co(), v); if (st && !live) { ui.dp.site = st.id; render(); } } return;
       case 'dp-site': case 'dp-size': case 'dp-schedule': case 'dp-code': case 'dp-note': ui.dp[id.slice(3)] = v; return;
       case 'dp-push': ui.dp.push = el.checked; return;

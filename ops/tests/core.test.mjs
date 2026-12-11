@@ -1013,3 +1013,130 @@ Grand Total (SAR): 48,250.00`;
     assert.equal(r2.items.length, 0, 'no code → nothing pushed to the timesheet');
   });
 });
+
+describe('Step 6 — smart ops', () => {
+  // a small, fully controlled company: 4 field crew, 1 mechanic, one rig with WBS 7001, today = 2026-12-20
+  const TODAY = '2026-12-20';
+  function smart() {
+    const co = C.defaultCompany({ name: { en: 'Acme Energy', ar: 'أكمي للطاقة' } });
+    const rig = co.lists.sites.find((s) => s.kind === 'Rig');
+    rig.wbs = '7001';
+    const base = co.lists.sites.find((s) => s.kind !== 'Rig');
+    const data = C.emptyData();
+    const mk = (id, no, position, role = 'Field', rotation = '28/28') => ({ id, empNo: no, name: { en: `Name ${no}`, ar: `اسم ${no}` }, role, type: 'Direct', site: rig.id, position, rotation, active: true });
+    data.employees = [mk('a', 'A1', 'Tong Operator'), mk('b', 'B1', 'Tong Operator'), mk('c', 'C1', 'Stabber'), mk('d', 'D1', 'CRT Operator'), mk('m', 'M1', 'Mechanic', 'Workshop')];
+    // every day filled for the last 70 days: OFF by default
+    for (const e of data.employees) { data.ts[e.id] = {}; for (let i = 0; i <= 70; i++) data.ts[e.id][C.D.add(TODAY, -i)] = { c: 'OFF', b: [] }; }
+    const work = (id, from, to, wbs = '7001', extra = {}) => { for (const d of C.D.range(from, to)) data.ts[id][d] = { c: 'P', b: ['BONUS', 'FOOD'], site: rig.id, wbs, ...extra }; };
+    return { co, data, rig, base, work };
+  }
+
+  test('rotation text → days on duty; unclear values fall back to the company default', () => {
+    assert.deepEqual(['28/28', '21x7', '14/14', '4w/2w', '2m/1m', '14d/7d', '2/1', '11/1', '', 'n/a'].map(C.rotationOnDays), [28, 21, 14, 28, 60, 14, null, null, null, null]);
+    const { co } = smart();
+    assert.equal(C.smartCfg(co).rotationDays, 28);
+    co.smart = { rotationDays: '21', dueSoonDays: -1 };
+    assert.equal(C.smartCfg(co).rotationDays, 21);
+    assert.equal(C.smartCfg(co).dueSoonDays, 3, 'invalid values keep the default');
+  });
+
+  test('alerts: rig overdue / due soon, missing timesheet days, crew coming off or past rotation', () => {
+    const { co, data, rig, work } = smart();
+    const rig2 = { ...rig, id: 'st_r2', code: 'R2', name: { en: 'Rig Two', ar: 'حفار 2' }, wbs: '7002' };
+    co.lists.sites.push(rig2);
+    data.fleet = { [rig.id]: { target: C.D.add(TODAY, -2) }, [rig2.id]: { target: C.D.add(TODAY, 1) } };
+    delete data.ts.c[C.D.add(TODAY, -1)]; delete data.ts.c[C.D.add(TODAY, -3)];
+    work('a', C.D.add(TODAY, -26), TODAY); // 27 days on a 28/28 rotation → 1 day left
+    work('b', C.D.add(TODAY, -31), TODAY); // 32 days → past it
+    const al = C.alerts(co, data, TODAY);
+    const by = Object.fromEntries(al.map((a) => [a.id, a]));
+    assert.equal(by[`fleet:${rig.id}`].level, 'bad');
+    assert.equal(C.alertText(by[`fleet:${rig.id}`], 'en'), `${rig.name.en}: target date passed 2 days ago (${C.D.add(TODAY, -2)})`);
+    assert.equal(by['fleet:st_r2'].level, 'warn');
+    assert.match(C.alertText(by['fleet:st_r2'], 'ar'), /حفار 2: موعده بعد 1 يوم/);
+    assert.deepEqual(by['missing:c'].dates, [C.D.add(TODAY, -3), C.D.add(TODAY, -1)]);
+    assert.equal(by['missing:c'].level, 'warn');
+    assert.deepEqual([by['rotation:a'].level, by['rotation:a'].vars.n, by['rotation:a'].vars.left], ['warn', 27, 1]);
+    assert.deepEqual([by['rotation:b'].level, by['rotation:b'].key], ['bad', 'al.rotOver']);
+    assert.ok(!by['rotation:c'] && !by['missing:a']);
+    assert.deepEqual(al.map((a) => a.level), [...al.map((a) => a.level)].sort((x, y) => (x === y ? 0 : x === 'bad' ? -1 : 1)), 'most urgent first');
+    // settings: a shorter look-back ignores the older gap; a wider due-soon window
+    co.smart = { lookbackDays: 2, dueSoonDays: 0 };
+    const al2 = C.alerts(co, data, TODAY);
+    assert.deepEqual(al2.find((a) => a.id === 'missing:c').dates, [C.D.add(TODAY, -1)]);
+    assert.ok(!al2.some((a) => a.id === 'fleet:st_r2'));
+  });
+
+  test('crew planning: ready crew only, rested and fair first, rig experience counts, positions spread', () => {
+    const { co, data, rig, work } = smart();
+    work('a', C.D.add(TODAY, -40), C.D.add(TODAY, -2)); // just back, worked a lot
+    work('b', C.D.add(TODAY, -30), C.D.add(TODAY, -15)); // rested 14 days
+    work('c', C.D.add(TODAY, -25), C.D.add(TODAY, -10)); // rested 9 days
+    work('d', C.D.add(TODAY, -30), C.D.add(TODAY, -20), '9999'); // rested 19 days, never on this rig
+    const r = C.suggestCrew(co, data, { site: rig.id, date: TODAY, n: 3 });
+    assert.ok(!r.rows.some((x) => x.emp.id === 'm'), 'workshop staff are not offered for a rig crew');
+    const order = r.rows.map((x) => x.emp.id);
+    assert.deepEqual(order, ['d', 'b', 'c', 'a']);
+    assert.equal(r.rows.find((x) => x.emp.id === 'a').shortRest, true);
+    assert.deepEqual(r.rows.find((x) => x.emp.id === 'b').reasons.map((x) => x.key), ['cp.rest', 'cp.field', 'cp.site']);
+    assert.deepEqual(r.picks, ['d', 'b', 'c'], 'two tong operators only after the other positions');
+    // sick today → not offered; booked on another open job that day → not offered
+    data.crewStatus = { d: { status: 'SICK' } };
+    data.jobs = [{ id: 'j1', wbs: '7001', site: rig.id, status: 'Planned', start: TODAY, end: C.D.add(TODAY, 3), crew: [{ emp: 'b' }] }];
+    const r2 = C.suggestCrew(co, data, { site: rig.id, date: TODAY, n: 2 });
+    assert.deepEqual(r2.rows.map((x) => x.emp.id), ['c', 'a']);
+    // a booked job that ends before the date counts as worked until its end (no fake rest)
+    const r3 = C.suggestCrew(co, data, { site: rig.id, date: C.D.add(TODAY, 4), n: 1 });
+    assert.equal(r3.rows.find((x) => x.emp.id === 'b').rest, 0);
+  });
+
+  test('crew plan per waiting rig: shows the crew already dispatched, else suggestions, nobody twice', () => {
+    const { co, data, rig } = smart();
+    const rig2 = { ...rig, id: 'st_r2', code: 'R2', name: { en: 'Rig Two', ar: 'حفار 2' }, wbs: '7002' };
+    co.lists.sites.push(rig2);
+    data.fleet = { [rig.id]: { nextSize: '7"', target: C.D.add(TODAY, 2) }, [rig2.id]: { nextSize: '9 5/8"', target: C.D.add(TODAY, 5) } };
+    let plan = C.crewPlan(co, data, TODAY, { n: 2 });
+    assert.deepEqual(plan.map((p) => p.site.id), [rig.id, rig2.id]);
+    const all = plan.flatMap((p) => p.suggest.picks);
+    assert.equal(new Set(all).size, all.length);
+    data.jobs = [{ id: 'j1', wbs: '7001', site: rig.id, status: 'Planned', start: C.D.add(TODAY, 1), end: C.D.add(TODAY, 6), crew: [{ emp: 'a' }, { emp: 'b' }] }];
+    plan = C.crewPlan(co, data, TODAY, { n: 2 });
+    assert.deepEqual(plan[0].assigned, ['a', 'b']);
+    assert.deepEqual(plan[0].suggest.picks, []);
+  });
+
+  test('smart fill-in: the open job you are on that day comes first, then your history; usual code and rig', () => {
+    const { co, data, rig, work } = smart();
+    work('a', C.D.add(TODAY, -10), C.D.add(TODAY, -1), '7001', { b: ['BONUS'] });
+    work('c', C.D.add(TODAY, -5), C.D.add(TODAY, -1), '8123');
+    data.jobs = [{ id: 'j9', wbs: '8123', site: rig.id, status: 'In Progress', start: C.D.add(TODAY, -5), end: C.D.add(TODAY, 2), crew: [{ emp: 'a' }] }];
+    const s = C.fillSuggest(co, data, { emp: 'a', date: TODAY });
+    assert.equal(s[0].wbs, '8123', 'dispatched job covering today');
+    assert.equal(s[1].wbs, '7001', 'then the WBS worked yesterday');
+    assert.equal(s[0].site, rig.id);
+    assert.deepEqual(C.fillSuggest(co, data, { emp: 'a', date: TODAY, q: '70' }).map((x) => x.wbs), ['7001']);
+    const fc = C.fillCode(co, data, { emp: 'a', wbs: '7001' });
+    assert.deepEqual([fc.code, fc.site], [C.companyCode(co, { c: 'P', b: ['BONUS'] }), rig.id]);
+    assert.equal(C.fillCode(co, data, { emp: 'b', wbs: '8123' }).code, C.companyCode(co, { c: 'P', b: ['BONUS', 'FOOD'] }), "another crew member's usual code at that WBS");
+  });
+
+  test('AI: the context is built locally (names can be hidden) and the request carries no key', () => {
+    const st = C.seed(new Date('2026-12-11T09:00:00Z'));
+    const co = st.companies[st.activeId], data = st.data[st.activeId];
+    const t = '2026-12-11';
+    const ctx = C.aiContext(co, data, t, 'en');
+    assert.match(ctx, /## Alerts/);
+    assert.match(ctx, /## Crew suggestions for the next rigs/);
+    assert.ok(ctx.includes(data.employees[0].name.en));
+    const anon = C.aiContext(co, data, t, 'en', { anonymize: true }) + C.aiContext(co, data, t, 'ar', { anonymize: true });
+    assert.deepEqual(data.employees.filter((e) => anon.includes(e.name.en) || anon.includes(e.name.ar) || anon.includes(e.empNo)).map((e) => e.empNo), []);
+    assert.match(anon, /Crew-01/);
+    const req = C.aiRequest(ctx, 'Which rigs are late?', 'ar');
+    assert.equal(req.model, C.AI_MODEL);
+    assert.equal(req.model, 'claude-opus-5-5');
+    assert.match(req.system, /Arabic/);
+    assert.ok(req.messages[0].content.endsWith('Which rigs are late?'));
+    assert.ok(!JSON.stringify(req).includes('sk-ant'), 'no key in the body');
+    assert.ok(!('temperature' in req) && !('thinking' in req));
+  });
+});

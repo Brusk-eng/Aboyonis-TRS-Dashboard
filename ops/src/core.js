@@ -107,6 +107,21 @@ const OpsCore = (() => {
       'tk.read': 'Read PDF text', 'tk.ocr': 'Read a scan (OCR)', 'tk.ocrHint': 'For scanned PDFs and photos. The first use downloads about 8 MB.', 'tk.pick': 'Choose a PDF or photo first', 'tk.notPdf': 'This is not a PDF — use “Read a scan (OCR)” for photos.',
       'tk.loading': 'Loading the reader…', 'tk.noText': 'No text in this PDF (it looks scanned) — use “Read a scan (OCR)”.', 'tk.libBad': 'The downloaded reader did not match its fingerprint, so it was not run.', 'tk.libNet': 'Could not download the reader',
       'tk.found': 'Fields found', 'tk.no': 'Ticket no.', 'tk.hours': 'Hours', 'tk.push': 'Add crew days to the timesheet with code', 'tk.save': 'Save ticket to job', 'tk.saved': 'Ticket saved to WBS {wbs}', 'tk.text': 'Text read from the file', 'tk.newJob': 'New job', 'tk.existing': 'Adds to job', 'mv.hint': 'Two or more WBS on one day (e.g. 2346, 2356) count as a move day.',
+      'nav.smart': 'Smart ops', 'nav.s.smart': 'Smart',
+      'al.title': 'Alerts', 'al.none': 'No alerts — all rigs on track, timesheets complete, no one due off rotation.', 'al.overdue': '{rig}: target date passed {n} days ago ({date})', 'al.dueToday': '{rig}: due today ({date})', 'al.dueSoon': '{rig}: due in {n} days ({date})',
+      'al.missing': '{name} ({emp}): {n} timesheet days missing ({from} → {to})', 'al.rotDue': '{name} ({emp}): {n} days on, {left} days left of {on} — due off {date}', 'al.rotOver': '{name} ({emp}): {n} days on — past the {on}-day rotation',
+      'al.k.fleet': 'Rigs', 'al.k.missing': 'Timesheets', 'al.k.rotation': 'Rotation', 'al.fill': 'Fill in', 'al.open': 'Open', 'al.count': '{n} alerts',
+      'cp.title': 'Crew planning', 'cp.hint': 'Ready crew ranked for each rig that needs one: longest rest first, a fair share of field days, then experience on that rig and size.', 'cp.none': 'No rig is waiting for a crew. Set a target date or next size in WBS → Fleet.',
+      'cp.rest': 'rested {n} days', 'cp.restNone': 'no recent field days', 'cp.field': '{n} field days in {days}', 'cp.site': '{n} days on this rig before', 'cp.size': '{n} days on {size}', 'cp.short': 'only {n} days rest (min {min})',
+      'cp.suggest': 'Suggest crew', 'cp.use': 'Dispatch this crew', 'cp.applied': 'Suggested crew selected', 'cp.noReady': 'No ready crew for this date', 'cp.score': 'Score', 'cp.why': 'Why',
+      'sf.suggest': 'Suggested', 'sf.apply': 'Use', 'sf.from': 'from your past jobs, tickets and timesheets',
+      'ai.title': 'AI assistant', 'ai.off': 'The assistant is off. It turns on only when you add your own Anthropic API key in Settings → AI assistant. Until then nothing is sent anywhere.', 'ai.goSettings': 'Open settings',
+      'ai.report': 'Write today\'s daily report', 'ai.ask': 'Ask a question', 'ai.askPh': 'e.g. Who should go to Rig 205 next week? Which rigs are late?', 'ai.send': 'Ask', 'ai.thinking': 'Thinking…', 'ai.sent': 'What is sent', 'ai.sentHint': 'Only this text (and your question) goes to Anthropic, from this device, with your key.',
+      'ai.reportQ': 'Write today\'s daily operations report for management from this data: a short summary first, then rigs, crew, jobs, alerts and what needs a decision today. Plain words, ready to paste into WhatsApp.',
+      'ai.err': 'The assistant could not answer', 'ai.refused': 'The assistant declined this request.', 'ai.copy': 'Copy', 'ai.key': 'API key (kept on this device only)', 'ai.keyPh': 'sk-ant-…', 'ai.model': 'Model', 'ai.anon': 'Hide names and IDs (send Crew-01, Crew-02…)',
+      'ai.save': 'Turn on with this key', 'ai.remove': 'Remove key and turn off', 'ai.on': 'On — using your key on this device', 'ai.offShort': 'Off', 'ai.keyNote': 'Your key is stored only in this browser. It is never synced, exported or shown again. Requests go straight from this device to api.anthropic.com and are billed to your Anthropic account.',
+      'ai.badKey': 'That does not look like an Anthropic API key.', 'ai.saved': 'AI assistant turned on', 'ai.removed': 'Key removed — AI assistant off',
+      'sm.title': 'Smart rules', 'sm.dueSoonDays': 'Rig "due soon" (days before target)', 'sm.lookbackDays': 'Check missing timesheet days (last N days)', 'sm.rotationDays': 'Default rotation (days on)', 'sm.rotationWarnDays': 'Warn before rotation ends (days)', 'sm.minRestDays': 'Minimum rest before the next rig (days)', 'sm.fairWindowDays': 'Fairness window (days)',
       'io.matrix': 'Matrix (day columns)', 'io.long': 'Long (row per day)', 'io.preview': 'Import preview', 'io.add': 'New', 'io.update': 'Update', 'io.reject': 'Rejected',
       'io.apply': 'Apply import', 'io.replace': 'Replace all', 'io.merge': 'Merge (newest wins)', 'io.done': 'Import applied: {n} records',
       'sync.title': 'Sync', 'sync.enabled': 'Enable sync', 'sync.target': 'Target', 'sync.url': 'Endpoint URL', 'sync.token': 'Bearer token',
@@ -205,6 +220,21 @@ const OpsCore = (() => {
       'tk.read': 'قراءة نص PDF', 'tk.ocr': 'قراءة صورة (OCR)', 'tk.ocrHint': 'لملفات PDF الممسوحة والصور. أول استخدام يحمّل نحو 8 ميجابايت.', 'tk.pick': 'اختر ملف PDF أو صورة أولًا', 'tk.notPdf': 'هذا ليس ملف PDF — استخدم «قراءة صورة (OCR)» للصور.',
       'tk.loading': 'جارٍ تحميل القارئ…', 'tk.noText': 'لا يوجد نص في هذا الملف (يبدو ممسوحًا) — استخدم «قراءة صورة (OCR)».', 'tk.libBad': 'القارئ الذي تم تنزيله لا يطابق بصمته، لذلك لم يتم تشغيله.', 'tk.libNet': 'تعذر تنزيل القارئ',
       'tk.found': 'الحقول المكتشفة', 'tk.no': 'رقم التذكرة', 'tk.hours': 'الساعات', 'tk.push': 'إضافة أيام الطاقم إلى سجل الدوام بالرمز', 'tk.save': 'حفظ التذكرة في المهمة', 'tk.saved': 'تم حفظ التذكرة في WBS {wbs}', 'tk.text': 'النص المقروء من الملف', 'tk.newJob': 'مهمة جديدة', 'tk.existing': 'تُضاف إلى المهمة', 'mv.hint': 'رقمان أو أكثر لـ WBS في يوم واحد (مثل 2346, 2356) تُحسب يوم انتقال.',
+      'nav.smart': 'العمليات الذكية', 'nav.s.smart': 'ذكي',
+      'al.title': 'التنبيهات', 'al.none': 'لا توجد تنبيهات — كل الحفارات في موعدها، وسجل الدوام مكتمل، ولا أحد يقترب من نهاية الروتيشن.', 'al.overdue': '{rig}: تجاوز الموعد المستهدف بـ {n} يوم ({date})', 'al.dueToday': '{rig}: موعده اليوم ({date})', 'al.dueSoon': '{rig}: موعده بعد {n} يوم ({date})',
+      'al.missing': '{name} ({emp}): {n} أيام بدون تسجيل دوام ({from} ← {to})', 'al.rotDue': '{name} ({emp}): {n} يوم عمل متواصل، باقي {left} من {on} — النزول {date}', 'al.rotOver': '{name} ({emp}): {n} يوم عمل متواصل — تجاوز روتيشن {on} يوم',
+      'al.k.fleet': 'الحفارات', 'al.k.missing': 'سجل الدوام', 'al.k.rotation': 'الروتيشن', 'al.fill': 'تسجيل', 'al.open': 'فتح', 'al.count': '{n} تنبيهات',
+      'cp.title': 'تخطيط الطاقم', 'cp.hint': 'الطاقم الجاهز مرتب لكل حفار يحتاج طاقمًا: الأطول راحة أولًا، ثم توزيع عادل لأيام الحقل، ثم الخبرة على نفس الحفار والمقاس.', 'cp.none': 'لا يوجد حفار ينتظر طاقمًا. حدد موعدًا مستهدفًا أو المقاس التالي في هيكل العمل ← الأسطول.',
+      'cp.rest': 'راحة {n} يوم', 'cp.restNone': 'لا أيام حقل مؤخرًا', 'cp.field': '{n} يوم حقل خلال {days}', 'cp.site': '{n} يوم سابق على هذا الحفار', 'cp.size': '{n} يوم على {size}', 'cp.short': 'راحة {n} يوم فقط (الحد الأدنى {min})',
+      'cp.suggest': 'اقتراح الطاقم', 'cp.use': 'إرسال هذا الطاقم', 'cp.applied': 'تم اختيار الطاقم المقترح', 'cp.noReady': 'لا يوجد طاقم جاهز لهذا التاريخ', 'cp.score': 'النقاط', 'cp.why': 'السبب',
+      'sf.suggest': 'مقترح', 'sf.apply': 'استخدام', 'sf.from': 'من مهامك وتذاكرك وسجل الدوام السابق',
+      'ai.title': 'المساعد الذكي', 'ai.off': 'المساعد متوقف. يعمل فقط بعد إضافة مفتاح Anthropic API الخاص بك في الإعدادات ← المساعد الذكي. حتى ذلك الحين لا يُرسل أي شيء إلى أي جهة.', 'ai.goSettings': 'فتح الإعدادات',
+      'ai.report': 'كتابة التقرير اليومي', 'ai.ask': 'اطرح سؤالًا', 'ai.askPh': 'مثال: من يذهب إلى حفار 205 الأسبوع القادم؟ ما الحفارات المتأخرة؟', 'ai.send': 'اسأل', 'ai.thinking': 'جارٍ التفكير…', 'ai.sent': 'ما الذي يُرسل', 'ai.sentHint': 'هذا النص فقط (مع سؤالك) يُرسل إلى Anthropic من هذا الجهاز وبمفتاحك.',
+      'ai.reportQ': 'اكتب تقرير العمليات اليومي للإدارة من هذه البيانات: ملخص قصير أولًا، ثم الحفارات والطاقم والمهام والتنبيهات وما يحتاج قرارًا اليوم. بكلمات بسيطة وجاهز للصق في واتساب.',
+      'ai.err': 'تعذر على المساعد الإجابة', 'ai.refused': 'رفض المساعد هذا الطلب.', 'ai.copy': 'نسخ', 'ai.key': 'مفتاح API (يُحفظ على هذا الجهاز فقط)', 'ai.keyPh': 'sk-ant-…', 'ai.model': 'النموذج', 'ai.anon': 'إخفاء الأسماء والأرقام (إرسال Crew-01، Crew-02…)',
+      'ai.save': 'تشغيل بهذا المفتاح', 'ai.remove': 'حذف المفتاح وإيقاف المساعد', 'ai.on': 'يعمل — بمفتاحك على هذا الجهاز', 'ai.offShort': 'متوقف', 'ai.keyNote': 'يُحفظ مفتاحك في هذا المتصفح فقط، ولا تتم مزامنته أو تصديره أو عرضه مرة أخرى. تذهب الطلبات مباشرة من هذا الجهاز إلى api.anthropic.com وتُحسب على حسابك في Anthropic.',
+      'ai.badKey': 'هذا لا يبدو مفتاح Anthropic API.', 'ai.saved': 'تم تشغيل المساعد الذكي', 'ai.removed': 'تم حذف المفتاح — المساعد متوقف',
+      'sm.title': 'قواعد ذكية', 'sm.dueSoonDays': 'الحفار "قريب الموعد" (أيام قبل الهدف)', 'sm.lookbackDays': 'فحص أيام الدوام الناقصة (آخر N يوم)', 'sm.rotationDays': 'الروتيشن الافتراضي (أيام العمل)', 'sm.rotationWarnDays': 'التنبيه قبل نهاية الروتيشن (أيام)', 'sm.minRestDays': 'أقل راحة قبل الحفار التالي (أيام)', 'sm.fairWindowDays': 'فترة العدالة (أيام)',
       'io.matrix': 'مصفوفة (عمود لكل يوم)', 'io.long': 'طولي (صف لكل يوم)', 'io.preview': 'معاينة الاستيراد', 'io.add': 'جديد', 'io.update': 'تحديث', 'io.reject': 'مرفوض',
       'io.apply': 'تطبيق الاستيراد', 'io.replace': 'استبدال الكل', 'io.merge': 'دمج (الأحدث يفوز)', 'io.done': 'تم الاستيراد: {n} سجل',
       'sync.title': 'المزامنة', 'sync.enabled': 'تفعيل المزامنة', 'sync.target': 'الوجهة', 'sync.url': 'رابط الخدمة', 'sync.token': 'رمز الدخول',
@@ -748,6 +778,244 @@ const OpsCore = (() => {
     });
     pv.people = seen.size;
     return pv;
+  }
+
+  // ---------------------------------------------------------------- Step 6: smart ops — alerts, crew planning, smart fill-in, AI context
+  const SMART_DEFAULTS = { dueSoonDays: 3, lookbackDays: 7, rotationDays: 28, rotationWarnDays: 3, minRestDays: 7, fairWindowDays: 60 };
+  function smartCfg(co) {
+    const s = { ...SMART_DEFAULTS };
+    for (const k of Object.keys(s)) { const v = Number(co.smart?.[k]); if (Number.isFinite(v) && v >= 0) s[k] = v; }
+    return s;
+  }
+  /** Days on duty from a rotation like "28/28", "21x7", "4w/2w", "2m/1m". Ambiguous numbers ("2/1", "11/1") → null (use the company default). */
+  function rotationOnDays(rot) {
+    const m = /^\s*(\d+(?:\.\d+)?)\s*([dwm])?\s*[/x×:-]\s*(\d+(?:\.\d+)?)\s*([dwm])?\s*$/i.exec(String(rot ?? ''));
+    if (!m) return null;
+    const unit = (m[2] || m[4] || '').toLowerCase();
+    const n = Number(m[1]);
+    if (unit === 'w') return Math.round(n * 7);
+    if (unit === 'm') return Math.round(n * 30);
+    if (unit === 'd' || (n >= 7 && Number(m[3]) >= 7)) return Math.round(n); // 28/28, 21/7, 14/14
+    return null;
+  }
+  const isWorked = (co, en) => !!en && !!codeDef(co, en.c)?.worked;
+  /** Consecutive worked days ending on `date` (0 if not worked that day). */
+  function workStreak(co, data, empId, date, max = 400) {
+    const row = data.ts[empId] || {};
+    let n = 0, d = date;
+    while (n < max && isWorked(co, row[d])) { n++; d = D.add(d, -1); }
+    return n;
+  }
+  /** Last worked day on or before `date` ('' if none in the last `max` days). */
+  function lastWorked(co, data, empId, date, max = 366) {
+    const row = data.ts[empId] || {};
+    for (let i = 0, d = date; i <= max; i++, d = D.add(d, -1)) if (isWorked(co, row[d])) return d;
+    return '';
+  }
+  const fieldStaff = (data) => data.employees.filter((e) => e.active !== false && e.role !== 'Office');
+  /** Is the employee on an open job's crew on this date (scheduled jobs and planned jobs with dates)? */
+  function bookedOn(data, empId, date) {
+    return data.jobs.find((j) => !['Completed', 'Cancelled'].includes(j.status) && (j.crew || []).some((c) => (c.emp || c) === empId) && (() => {
+      const s = String(j.schedule || j.start || '').slice(0, 10), e = String(j.end || '').slice(0, 10) || s;
+      return s && date >= s && date <= e;
+    })()) || null;
+  }
+  /**
+   * Alerts: rigs due / overdue, missing timesheet days, crew coming off rotation.
+   * Each alert: { id, kind, level ('bad' | 'warn'), key, vars, site?, emp?, dates? } — text with alertText().
+   */
+  function alerts(co, data, today) {
+    const cfg = smartCfg(co), out = [];
+    for (const r of fleetRows(co, data, today, { dueSoonDays: cfg.dueSoonDays })) {
+      if (r.flag === 'OVERDUE') out.push({ id: `fleet:${r.site.id}`, kind: 'fleet', level: 'bad', key: 'al.overdue', vars: { rig: r.site.name, n: -r.days, date: r.rec.target }, site: r.site.id });
+      else if (r.flag === 'DUE_SOON') out.push({ id: `fleet:${r.site.id}`, kind: 'fleet', level: 'warn', key: r.days === 0 ? 'al.dueToday' : 'al.dueSoon', vars: { rig: r.site.name, n: r.days, date: r.rec.target }, site: r.site.id });
+    }
+    const days = [];
+    for (let i = cfg.lookbackDays; i >= 1; i--) days.push(D.add(today, -i));
+    for (const e of data.employees.filter((x) => x.active !== false)) {
+      const row = data.ts[e.id] || {};
+      const first = Object.keys(row).sort()[0];
+      const miss = days.filter((d) => !row[d] && (!first || d >= first));
+      if (miss.length) out.push({ id: `missing:${e.id}`, kind: 'missing', level: miss.length >= 3 ? 'bad' : 'warn', key: 'al.missing', vars: { name: e.name, emp: e.empNo, n: miss.length, from: miss[0], to: miss[miss.length - 1] }, emp: e.id, dates: miss });
+    }
+    for (const e of fieldStaff(data)) {
+      const streak = workStreak(co, data, e.id, today);
+      if (!streak) continue;
+      const on = rotationOnDays(e.rotation) || cfg.rotationDays;
+      const left = on - streak;
+      if (left <= cfg.rotationWarnDays) out.push({ id: `rotation:${e.id}`, kind: 'rotation', level: left < 0 ? 'bad' : 'warn', key: left < 0 ? 'al.rotOver' : 'al.rotDue', vars: { name: e.name, emp: e.empNo, n: streak, on, left: Math.max(0, left), date: D.add(today, Math.max(0, left)) }, emp: e.id });
+    }
+    const rank = { bad: 0, warn: 1 }, kinds = { fleet: 0, rotation: 1, missing: 2 };
+    return out.sort((a, b) => rank[a.level] - rank[b.level] || kinds[a.kind] - kinds[b.kind] || String(a.id).localeCompare(String(b.id)));
+  }
+  function alertText(a, lang = 'en') {
+    const v = Object.fromEntries(Object.entries(a.vars).map(([k, x]) => [k, x && typeof x === 'object' ? L(x, lang) : x]));
+    return t(lang, a.key, v);
+  }
+  /**
+   * Crew planning: rank ready field staff for a rig on a date — rested first, fair share of field days, then site / size experience.
+   * Returns [{ emp, score, rest, field, siteDays, sizeDays, reasons: [{ key, vars }] }] (best first); `picks` = suggested crew of size n.
+   */
+  function suggestCrew(co, data, { site = '', date, size = '', n = 3, exclude = [] } = {}) {
+    const cfg = smartCfg(co);
+    const win = [];
+    for (let i = 1; i <= cfg.fairWindowDays; i++) win.push(D.add(date, -i));
+    const siteRec = siteOf(co, site);
+    const siteWbs = wbsList(siteRec?.wbs);
+    const rigCrew = siteRec?.kind === 'Rig' && fieldStaff(data).some((e) => e.role === 'Field');
+    const staff = fieldStaff(data).filter((e) => !exclude.includes(e.id) && (!rigCrew || e.role === 'Field'));
+    const fieldCount = new Map(staff.map((e) => [e.id, win.filter((d) => isWorked(co, data.ts[e.id]?.[d])).length]));
+    const avg = staff.length ? [...fieldCount.values()].reduce((a, b) => a + b, 0) / staff.length : 0;
+    const rows = [];
+    for (const e of staff) {
+      const st = crewStatusOf(co, data, e, date);
+      if (st.status !== 'READY') continue;
+      if (bookedOn(data, e.id, date)) continue;
+      const row = data.ts[e.id] || {};
+      let lw = lastWorked(co, data, e.id, D.add(date, -1));
+      for (const j of data.jobs) { // booked on a job that ends before this date counts as worked until its end
+        if (['Cancelled'].includes(j.status) || !(j.crew || []).some((c) => (c.emp || c) === e.id)) continue;
+        const end = String(j.end || '').slice(0, 10);
+        if (D.valid(end) && end < date && end > lw) lw = end;
+      }
+      const rest = lw ? D.diff(lw, date) - 1 : cfg.fairWindowDays;
+      const field = fieldCount.get(e.id);
+      let siteDays = 0, sizeDays = 0;
+      for (const en of Object.values(row)) {
+        if (!isWorked(co, en)) continue;
+        if (site && (en.site === site || wbsList(en.wbs).some((w) => siteWbs.includes(w)))) siteDays++;
+        if (size && en.size === size) sizeDays++;
+      }
+      for (const j of data.jobs) {
+        if (!(j.crew || []).some((c) => (c.emp || c) === e.id)) continue;
+        if (site && j.site === site) siteDays++;
+        if (size && (j.sizes || []).includes(size)) sizeDays++;
+      }
+      const shortRest = lw && rest < cfg.minRestDays;
+      const score = Math.min(rest, 30) + (avg - field) * 0.5 + Math.min(siteDays, 10) * 0.6 + Math.min(sizeDays, 10) * 0.6 - (shortRest ? 15 : 0);
+      const reasons = [{ key: lw ? 'cp.rest' : 'cp.restNone', vars: { n: rest } }, { key: 'cp.field', vars: { n: field, days: cfg.fairWindowDays } }];
+      if (siteDays) reasons.push({ key: 'cp.site', vars: { n: siteDays } });
+      if (sizeDays) reasons.push({ key: 'cp.size', vars: { n: sizeDays, size } });
+      if (shortRest) reasons.push({ key: 'cp.short', vars: { n: rest, min: cfg.minRestDays } });
+      rows.push({ emp: e, score: Math.round(score * 10) / 10, rest, field, siteDays, sizeDays, shortRest: !!shortRest, reasons });
+    }
+    rows.sort((a, b) => b.score - a.score || String(a.emp.empNo).localeCompare(String(b.emp.empNo)));
+    // pick n, spreading positions (a tong operator, a CRT operator, a stabber… before doubling one up)
+    const picks = [], pool = [...rows];
+    while (picks.length < n && pool.length) {
+      const used = new Set(picks.map((p) => p.emp.position || p.emp.role));
+      const best = pool.reduce((b, r) => { const s = r.score - (used.has(r.emp.position || r.emp.role) ? 4 : 0); return !b || s > b.s ? { r, s } : b; }, null).r;
+      picks.push(best); pool.splice(pool.indexOf(best), 1);
+    }
+    return { rows, picks: picks.map((p) => p.emp.id) };
+  }
+  /** Rigs that will need a crew next (requested / due soon / overdue), with suggestions. */
+  function crewPlan(co, data, today, { n = 3 } = {}) {
+    const cfg = smartCfg(co);
+    const rows = fleetRows(co, data, today, { dueSoonDays: cfg.dueSoonDays }).filter((r) => r.rec.nextSize || r.rec.target || r.timing === 'REQUESTED');
+    const taken = [];
+    return rows.sort((a, b) => (a.days ?? 999) - (b.days ?? 999)).map((r) => {
+      const date = r.rec.target && r.rec.target > today ? r.rec.target : today;
+      const job = data.jobs.find((j) => j.site === r.site.id && !['Completed', 'Cancelled'].includes(j.status) && (j.crew || []).length && (() => {
+        const s0 = String(j.schedule || j.start || '').slice(0, 10), e0 = String(j.end || '').slice(0, 10) || s0;
+        return s0 && date >= s0 && date <= e0;
+      })());
+      if (job) return { ...r, date, size: r.rec.nextSize || r.rec.size || '', job, assigned: job.crew.map((c) => c.emp || c), suggest: { rows: [], picks: [] } };
+      const s = suggestCrew(co, data, { site: r.site.id, date, size: r.rec.nextSize || r.rec.size || '', n, exclude: taken });
+      taken.push(...s.picks);
+      return { ...r, date, size: r.rec.nextSize || r.rec.size || '', job: null, assigned: [], suggest: s };
+    });
+  }
+  /**
+   * Smart fill-in: WBS candidates for an employee and date, ranked from open jobs they are on, their own past entries,
+   * other crews' entries, jobs and service tickets; plus the rig and the usual day code for the chosen WBS.
+   */
+  function fillSuggest(co, data, { emp = '', date = '', q = '' } = {}) {
+    const score = new Map();
+    const add = (wbs, pts, extra = {}) => {
+      for (const w of wbsList(wbs)) {
+        const x = score.get(w) || { wbs: w, score: 0, site: '', uses: 0, last: '' };
+        x.score += pts; if (!x.site && extra.site) x.site = extra.site; score.set(w, x);
+      }
+    };
+    const recency = (d) => (date && d ? Math.max(0.2, 1 - Math.abs(D.diff(d, date)) / 90) : 0.5);
+    for (const j of data.jobs) {
+      if (!j.wbs) continue;
+      const on = emp && (j.crew || []).some((c) => (c.emp || c) === emp);
+      const s = String(j.schedule || j.start || '').slice(0, 10), e = String(j.end || '').slice(0, 10) || s;
+      const covers = date && s && date >= s && date <= e;
+      add(j.wbs, (on ? 4 : 0) + (on && covers ? 20 : 0) + (covers ? 2 : 0) + recency(s) + (j.tickets?.length ? 0.5 : 0), { site: j.site });
+    }
+    for (const [eid, row] of Object.entries(data.ts)) {
+      for (const [d, en] of Object.entries(row)) {
+        if (!en?.wbs) continue;
+        const mine = eid === emp;
+        for (const w of wbsList(en.wbs)) {
+          const x = score.get(w) || { wbs: w, score: 0, site: '', uses: 0, last: '' };
+          x.score += (mine ? 1 : 0.15) * recency(d) + (mine && D.valid(d) && date && D.diff(d, date) === 1 ? 6 : 0);
+          x.uses++; if (d > x.last) x.last = d; if (!x.site && en.site) x.site = en.site;
+          score.set(w, x);
+        }
+      }
+    }
+    for (const s of co.lists.sites) for (const w of wbsList(s.wbs)) { const x = score.get(w) || { wbs: w, score: 0, site: '', uses: 0, last: '' }; x.site = s.id; x.score += 0.3; score.set(w, x); }
+    const needle = String(q || '').trim().toLowerCase();
+    const list = [...score.values()].filter((x) => !needle || x.wbs.toLowerCase().includes(needle))
+      .sort((a, b) => (needle ? Number(b.wbs.toLowerCase().startsWith(needle)) - Number(a.wbs.toLowerCase().startsWith(needle)) : 0) || b.score - a.score || b.last.localeCompare(a.last));
+    return list.map((x) => ({ ...x, site: siteByWbs(co, x.wbs)?.id || x.site || '' }));
+  }
+  /** Usual day code for an employee at a WBS: their own most-used code there, else the crew's, else the bonus combo. */
+  function fillCode(co, data, { emp = '', wbs = '' } = {}) {
+    const ws = wbsList(wbs);
+    const tally = (only) => {
+      const m = new Map();
+      for (const [eid, row] of Object.entries(data.ts)) {
+        if (only && eid !== only) continue;
+        for (const en of Object.values(row)) if (isWorked(co, en) && wbsList(en.wbs).some((w) => ws.includes(w))) { const k = companyCode(co, en); m.set(k, (m.get(k) || 0) + 1); }
+      }
+      return [...m.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || '';
+    };
+    const sym = (emp && tally(emp)) || tally('') || co.lists.combos?.find((k) => k.status === 'P' && k.allowances.length === 1 && k.allowances[0] === 'BONUS')?.symbol || statusSym(co, 'P');
+    const site = siteByWbs(co, ws[0])?.id || fillSuggest(co, data, { q: ws[0] }).find((x) => x.wbs === ws[0])?.site || '';
+    return { code: sym, site };
+  }
+  /** Everything the AI assistant may read, as plain text built on this device (shown to the user before sending). */
+  function aiContext(co, data, today, lang = 'en', { anonymize = false } = {}) {
+    const al = alerts(co, data, today);
+    const per = period(co.lists.periods.default, today);
+    const k = kpis(co, data, per.days.filter((d) => d <= today));
+    const aliases = new Map(data.employees.map((e, i) => [e.id, `Crew-${String(i + 1).padStart(2, '0')}`]));
+    const who = (e) => (anonymize ? aliases.get(e.id) : `${L(e.name, 'en')} (${e.empNo})`);
+    let report = dailyReport(co, data, today, lang);
+    if (anonymize) for (const e of data.employees) { report = report.split(`${L(e.name, lang)} (${iso2(e.empNo)})`).join(aliases.get(e.id)).split(L(e.name, lang)).join(aliases.get(e.id)); }
+    const plan = crewPlan(co, data, today).slice(0, 5);
+    const lines = [
+      `Company: ${L(co.name, 'en')}. Today: ${today}. Period: ${per.from} to ${per.to}.`,
+      '', '## Daily report (generated by the app)', report,
+      '', '## Alerts', ...(al.length ? al.map((a) => `- [${a.level}] ${anonymize && a.emp ? alertText({ ...a, vars: { ...a.vars, name: aliases.get(a.emp), emp: '' } }, 'en') : alertText(a, 'en')}`) : ['- none']),
+      '', '## KPIs this period', `Active jobs ${k.activeJobs}, completed ${k.completed}, attendance ${(k.attendanceRate * 100).toFixed(1)}%, utilization ${(k.utilization * 100).toFixed(1)}%, NPT ${(k.nptPct * 100).toFixed(1)}%, joints ${k.joints}, joints/hour ${k.jph.toFixed(2)}, revenue ${k.revenue}`,
+      '', '## Crew today', ...fieldStaff(data).map((e) => { const s = crewStatusOf(co, data, e, today); const en = data.ts[e.id]?.[today]; return `- ${who(e)} · ${e.position || e.role} · rotation ${e.rotation || '-'} · ${s.status}${en ? ` · code ${companyCode(co, en)}${en.wbs ? ` WBS ${en.wbs}` : ''}` : ''} · ${workStreak(co, data, e.id, today)} days on`; }),
+      '', '## Jobs (open and last 30 days)', ...data.jobs.filter((j) => !['Completed', 'Cancelled'].includes(j.status) || String(j.end || j.start || '') >= D.add(today, -30)).slice(0, 40)
+        .map((j) => `- WBS ${j.wbs || '-'} · ${j.status} · ${L(siteOf(co, j.site)?.name, 'en') || '-'} · ${j.client || ''} · ${String(j.start || j.schedule || '').slice(0, 10)}→${String(j.end || '').slice(0, 10)} · sizes ${(j.sizes || []).join(', ') || '-'} · crew ${(j.crew || []).map((c) => { const e = data.employees.find((x) => x.id === (c.emp || c)); return e ? who(e) : ''; }).filter(Boolean).join(', ') || '-'}${j.joints ? ` · joints ${j.joints}` : ''}`),
+      '', '## Crew suggestions for the next rigs', ...(plan.length ? plan.map((p) => `- ${L(p.site.name, 'en')} (${p.date}${p.size ? `, ${p.size}` : ''}): ${p.suggest.picks.map((id) => who(data.employees.find((e) => e.id === id))).join(', ') || 'no ready crew'}`) : ['- none']),
+    ];
+    return lines.join('\n');
+  }
+  const AI_MODEL = 'claude-opus-5-5';
+  /** Messages API request body for the assistant (the caller adds the key; nothing is sent from here). */
+  function aiRequest(context, question, lang = 'en', { model = AI_MODEL } = {}) {
+    const system = [
+      'You are the operations assistant inside a tubular running services (TRS) operations app.',
+      'Answer only from the company data in the user message. If the data does not show something, say so plainly instead of guessing.',
+      `Reply in ${lang === 'ar' ? 'Arabic' : 'English'}, in plain words a field supervisor understands. Keep numbers, WBS codes and employee IDs exactly as written.`,
+      'Keep it short: short paragraphs or bullet points, no tables unless asked.',
+    ].join(' ');
+    return {
+      model, max_tokens: 4000, system,
+      output_config: { effort: 'low' },
+      fallbacks: 'default',
+      messages: [{ role: 'user', content: `<company_data>\n${context}\n</company_data>\n\n${question}` }],
+    };
   }
 
   // ---------------------------------------------------------------- Step 5: service tickets (text from PDF or OCR → job + timesheet)
@@ -2050,6 +2318,11 @@ const OpsCore = (() => {
       data.ts[e.id][today] = { c: 'P', site: e.site, b: e.role === 'Field' ? ['BONUS', 'FOOD'] : [], at: `${today}T05:30:00.000Z`, by: 'seed' };
     }
     data.locks = [{ from: prev.from, to: prev.to, by: 'Admin', at: `${D.add(prev.to, 2)}T08:00:00.000Z` }];
+    // a rig asking for a crew soon, so Smart ops has something to plan in the demo
+    data.fleet = {
+      st_rig310: { area: 'North', activity: 'Casing', size: '', nextSize: '13 3/8"', started: '', target: D.add(today, 2), updatedAt: `${today}T06:00:00.000Z`, by: 'seed' },
+      st_rig205: { area: 'South', activity: 'Casing', size: '9 5/8"', nextSize: '7"', started: D.add(today, -3), target: D.add(today, 5), updatedAt: `${today}T06:00:00.000Z`, by: 'seed' },
+    };
     data.settings.wa = { mgmt: '+966500000000', crew: { [`job_NESR-C01-RIG101-001`]: '+966500000001', [`job_SAPESCO-C02-RIG205-001`]: 'https://chat.whatsapp.com/DemoGroupLink' } };
     const st = initialState(co, data);
     st.prefs = { lang: 'ar', theme: 'light' };
@@ -2066,6 +2339,7 @@ const OpsCore = (() => {
     employeesTable, timesheetMatrix, timesheetLong, summaryTable, jobsTable, snapshot, importSnapshot,
     WA, Brand, seed, KEY_GLOBAL, siteByWbs, rangeItems, allTimeDays, cycleCode, jobPushItems, analytics, matchesSearch,
     parseTicket, ticketToJob, ticketDate,
+    SMART_DEFAULTS, smartCfg, rotationOnDays, workStreak, lastWorked, bookedOn, alerts, alertText, suggestCrew, crewPlan, fillSuggest, fillCode, aiContext, aiRequest, AI_MODEL,
     wbsList, isMoveDay, crewAt, fleetRows, fleetSizes, jobHistory, CREW_STATUSES, FLEET_FLAGS, FLEET_TIMING, crewStatusOf, crewCounts, moveDays, DEFAULT_TBM, dailyReport, toIsoDate, importVacation,
     crc32, Zip, Xlsx, workbookTotals, companyWorkbook, parseCompanyWorkbook, FTS_DB, isFts, fromFieldTime, toFieldTime,
   };
