@@ -233,7 +233,7 @@ table.matrix.locked td.cell { opacity: .6; cursor: not-allowed; }
 .lock-banner { display: flex; gap: var(--space-2); align-items: center; padding: var(--space-2) var(--space-3); background: var(--warn-bg); color: var(--warn); border-radius: var(--radius-md); font-weight: 600; }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: var(--fs-small); color: var(--text-secondary); align-items: center; }
 .legend span { display: inline-flex; gap: 6px; align-items: center; }
-.cell-editor { position: fixed; z-index: 60; width: min(360px, calc(100vw - 24px)); background: var(--surface-card); border: 1px solid var(--border-strong); border-radius: var(--radius-lg); box-shadow: var(--shadow-pop); padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); }
+.cell-editor { position: fixed; z-index: 60; max-height: calc(100vh - 24px); overflow-y: auto; width: min(360px, calc(100vw - 24px)); background: var(--surface-card); border: 1px solid var(--border-strong); border-radius: var(--radius-lg); box-shadow: var(--shadow-pop); padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); }
 .code-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .code-grid button, .bonus-grid button { min-height: 44px; border-radius: var(--radius-md); border: 1.5px solid var(--border-strong); background: var(--surface-card); color: var(--text-primary); font: 700 var(--fs-small) var(--font-mono); cursor: pointer; }
 .code-grid button small { font: 600 var(--fs-micro) var(--font-ui); color: var(--text-secondary); }
@@ -352,3 +352,14 @@ dl.kv dt { color: var(--text-muted); font-size: var(--fs-small); } dl.kv dd { ma
   .grid-cards { grid-template-columns: minmax(0, 1fr); }
   .cell-editor { inset-inline: 12px !important; bottom: 12px !important; top: auto !important; width: auto; }
 }
+
+/* ============ Step 2: dual-row matrix, dispatch, brush ============ */
+table.matrix tr.wbs-row td { height: 20px; font: 600 .62rem var(--font-mono); color: var(--warn); border-bottom: 2px solid var(--border-strong); }
+table.matrix td.wcell { cursor: pointer; }
+table.matrix td.wcell:hover { background: var(--brand-accent-soft); }
+table.matrix td.wcell:empty::after { content: "·"; color: var(--border-strong); }
+.brushbar { padding: 6px 0; }
+.thread-msg { background: var(--surface-raised); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 8px 10px; }
+.dispatch-card .crew-list li { border-bottom: 1px dashed var(--border); padding: 4px 0; }
+details.card > summary { cursor: pointer; }
+@media print { table.matrix tr.wbs-row td { color: #555; } }

@@ -223,7 +223,7 @@ describe('Timesheet grid, summary & import (M7, X1, X3)', () => {
     await page.click('.cell-editor [data-action=cell-save]');
     assert.match(await page.textContent(`td[data-emp="emp_E1007"][data-date="${d}"]`), /AL/);
     await page.fill('#ts-search', 'E1007');
-    assert.equal(await page.$$eval('table.matrix tbody tr', (r) => r.length), 1);
+    assert.equal(await page.$$eval('table.matrix tbody tr[data-emp]', (r) => r.length), 1);
     await go(page, '#/m/summary');
     await page.fill('#ts-search', 'E1007');
     const alOut = await page.textContent('tr[data-emp="emp_E1007"] [data-col="AL_OUT"]');
@@ -294,6 +294,117 @@ describe('Per-company code symbols (UI)', () => {
     const csv = readFileSync(await dl.path(), 'utf8');
     assert.ok(csv.includes(',BF') && !csv.includes('JBFS'));
     assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+});
+
+describe('Step 2 — Field-Time-Sheet features (UI)', () => {
+  const cellText = (page, emp, d) => page.textContent(`td[data-emp="${emp}"][data-date="${d}"]`).then((t) => t.trim());
+  test('dual-row matrix: WBS row editing, brush (set / cycle / clear)', async () => {
+    const { ctx, page, errors } = await open();
+    await loginMgmt(page);
+    await go(page, '#/m/timesheet');
+    const d = await today(page);
+    // WBS row: opens the editor on the WBS field; WBS fills the rig from the registry
+    await page.click(`td[data-wbs-emp="emp_E1007"][data-wbs-date="${d}"]`);
+    await page.click('.cell-editor [data-set-code=P]');
+    await page.fill('#ed-wbs', '2360');
+    await page.click('.cell-editor [data-action=cell-save]');
+    assert.equal((await page.textContent(`td[data-wbs-emp="emp_E1007"][data-wbs-date="${d}"]`)).trim(), '2360');
+    assert.equal(await page.evaluate(([d]) => window.__ops.store.data().ts.emp_E1007[d].site, [d]), 'st_rig310');
+    // brush: set a code directly, then cycle, then clear
+    await page.selectOption('#ts-brush', 'AL');
+    await page.click(`td[data-emp="emp_E1008"][data-date="${d}"]`);
+    assert.match(await cellText(page, 'emp_E1008', d), /^AL/);
+    assert.equal(await page.$('.cell-editor'), null, 'brush does not open the editor');
+    await page.selectOption('#ts-brush', 'clear');
+    await page.click(`td[data-emp="emp_E1008"][data-date="${d}"]`);
+    assert.equal(await cellText(page, 'emp_E1008', d), '');
+    await page.selectOption('#ts-brush', 'cycle');
+    await page.click(`td[data-emp="emp_E1008"][data-date="${d}"]`);
+    assert.equal(await cellText(page, 'emp_E1008', d), 'P', 'blank → first company code');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('date-range form saves every day with code, WBS (→ rig), size and revenue; all-time period and WBS search', async () => {
+    const { ctx, page } = await open();
+    await loginMgmt(page);
+    await go(page, '#/m/timesheet');
+    const d = await today(page);
+    const d1 = await page.evaluate(([d]) => OpsCore.D.add(d, 1), [d]);
+    await page.selectOption('#rng-emp', 'emp_E1012');
+    await page.fill('#rng-from', d);
+    await page.fill('#rng-to', d1);
+    await page.selectOption('#rng-code', 'JBFS');
+    await page.fill('#rng-wbs', '2346');
+    await page.selectOption('#rng-size', '9 5/8"');
+    await page.fill('#rng-rev', '1500');
+    await page.click('[data-action=range-save]');
+    await page.waitForSelector('.toast');
+    const saved = await page.evaluate(([d, d1]) => { const r = window.__ops.store.data().ts.emp_E1012; return [r[d], r[d1]]; }, [d, d1]);
+    for (const e of saved) assert.deepEqual([e.c, e.b, e.wbs, e.site, e.size, e.revenue], ['P', ['BONUS', 'FOOD'], '2346', 'st_rig101', '9 5/8"', 1500]);
+    assert.equal(await cellText(page, 'emp_E1012', d), 'JBFS');
+    await page.selectOption('#ts-type', 'all');
+    await page.fill('#ts-search', '2346');
+    const rows = await page.$$eval('table.matrix tbody tr[data-emp]', (r) => r.map((x) => x.dataset.emp));
+    assert.ok(rows.includes('emp_E1012') && !rows.includes('emp_E1010'), rows.join(','));
+    await ctx.close();
+  });
+
+  test('dispatch: open a job for crew, push to timesheet, thread message with attachment (kept after reload), WhatsApp per crew', async () => {
+    const { ctx, page, errors } = await open();
+    await loginMgmt(page);
+    await go(page, '#/m/wbs');
+    await page.click('[data-action=wbs-view][data-v=dispatch]');
+    const d = await today(page);
+    await page.fill('#dp-wbs', '2356');
+    await page.selectOption('#dp-size', '7"');
+    await page.fill('#dp-schedule', `${d}T06:00`);
+    await page.selectOption('#dp-code', '30');
+    await page.check('input[data-dp-crew="emp_E1007"]');
+    await page.check('input[data-dp-crew="emp_E1009"]');
+    await page.fill('#dp-note', 'Pre-job meeting 05:30');
+    await page.click('[data-action=dispatch-open]');
+    const card = await page.waitForSelector('.dispatch-card');
+    const jobId = await card.getAttribute('data-job');
+    assert.match(await card.textContent(), /2356/);
+    assert.match(await card.textContent(), /Pre-job meeting/);
+    await page.setInputFiles(`input[data-thread-files="${jobId}"]`, { name: 'permit.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 test') });
+    await page.fill(`textarea[data-thread="${jobId}"]`, 'Permit attached');
+    await page.click(`[data-action=thread-send][data-id="${jobId}"]`);
+    await page.waitForFunction(() => document.querySelector('.dispatch-card')?.textContent.includes('permit.pdf'));
+    await page.reload();
+    await page.waitForSelector('.dispatch-card');
+    await page.click('.dispatch-card [data-file]');
+    await page.waitForFunction(() => window.__opened.some((u) => u.startsWith('blob:')));
+    await page.click(`[data-action=dp-wa][data-emp="emp_E1007"]`);
+    const wa = await page.evaluate(() => window.__opened.find((u) => u.includes('wa.me')));
+    assert.ok(wa && decodeURIComponent(wa).includes('2356') && decodeURIComponent(wa).includes('E1007'));
+    await go(page, '#/m/timesheet');
+    assert.equal(await cellText(page, 'emp_E1007', d), '30');
+    assert.equal((await page.textContent(`td[data-wbs-emp="emp_E1009"][data-wbs-date="${d}"]`)).trim(), '2356');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('rigs & WBS registry edits flow into WBS lookup; analytics by size / client / crew activity', async () => {
+    const { ctx, page } = await open();
+    await loginMgmt(page);
+    await go(page, '#/m/wbs');
+    await page.click('[data-action=wbs-view][data-v=rigs]');
+    const i = await page.$$eval('input[data-rigf$=":wbs"]', (els) => els.findIndex((e) => e.closest('tr').querySelector('input[data-rigf$=":code"]').value === 'RIG205'));
+    await page.fill(`input[data-rigf="${i}:wbs"]`, '2356, 4400');
+    await page.click('[data-action=rigs-save]');
+    await page.waitForTimeout(150);
+    assert.equal(await page.evaluate(() => OpsCore.siteByWbs(window.__ops.store.co(), '4400')?.code), 'RIG205');
+    await go(page, '#/m/analytics');
+    assert.ok((await page.$$('[data-testid=an-size] tbody tr')).length >= 1);
+    assert.ok((await page.$$('[data-testid=an-client] tbody tr')).length >= 1);
+    const sel = await page.textContent('[data-testid=an-crew] tbody tr[data-emp="emp_E1001"] [data-col=selected]');
+    await page.click('[data-action=an-code][data-code="P"]');
+    const sel2 = await page.textContent('[data-testid=an-crew] tbody tr[data-emp="emp_E1010"] [data-col=selected]');
+    assert.ok(Number(sel) > 0 && Number(sel2) >= 0);
     await ctx.close();
   });
 });
