@@ -156,6 +156,23 @@ const OpsCore = (() => {
       'jm.ts': 'Also add crew days to the timesheet with code', 'jm.tsNote': 'Only blank days from start to end are filled (up to 62 days per job). Days already filled and locked periods are kept.',
       'jm.days': 'Timesheet days', 'jm.kept': 'Days already filled (kept)', 'jm.warn': 'Warnings', 'jm.rows': 'Rows', 'jm.headerRow': 'Header row', 'jm.template': 'Jobs template (.xlsx)',
       'jm.adminOnly': 'Unknown sites and clients are added only when an admin imports; they are listed as warnings.', 'jm.merge': 'Rows with the same WBS become one job; a WBS that already exists updates that job (crew and sizes are added).',
+      'nav.equipment': 'Equipment', 'nav.workshop': 'Workshop', 'nav.hse': 'HSE', 'nav.month': 'My month',
+      'dept.ops': 'Operations', 'dept.workshop': 'Workshop', 'dept.hse': 'HSE', 'dept.hr': 'Admin / HR', 'dept.finance': 'Finance', 'dept.mgmt': 'Management (all)', 'f.dept': 'Department', 'dept.only': 'Your section: {dept}',
+      'al.k.cert': 'Certificates', 'al.k.maint': 'Maintenance', 'al.certExpired': '{asset}: {kind} certificate expired {n} days ago ({date})', 'al.certSoon': '{asset}: {kind} certificate expires in {n} days ({date})', 'al.maintOver': '{asset}: preventive maintenance overdue by {n} days ({date})', 'al.maintDue': '{asset}: preventive maintenance due in {n} days ({date})',
+      'ws.assets': 'Asset register', 'ws.certs': 'Certificates & inspections', 'ws.maint': 'Maintenance', 'ws.schedule': 'Preventive schedule', 'ws.preps': 'Workshop prep per job',
+      'ws.assetNo': 'Asset no.', 'ws.type': 'Type', 'ws.serial': 'Serial no.', 'ws.size': 'Size', 'ws.maker': 'Maker', 'ws.model': 'Model', 'ws.location': 'Location', 'ws.status': 'Status', 'ws.every': 'PM every (days)', 'ws.inService': 'In service since', 'ws.job': 'Job',
+      'ws.kind': 'Kind', 'ws.number': 'Certificate no.', 'ws.issuer': 'Issued by', 'ws.issued': 'Issued', 'ws.expires': 'Expires', 'ws.files': 'Files', 'ws.desc': 'Work done', 'ws.by': 'Done by', 'ws.cost': 'Cost', 'ws.nextDue': 'Next due', 'ws.last': 'Last PM', 'ws.due': 'Due',
+      'ws.newAsset': 'New asset', 'ws.addCert': 'Add certificate', 'ws.addMaint': 'Log maintenance', 'ws.newPrep': 'New prep', 'ws.people': 'Assigned people', 'ws.checklist': 'Checklist', 'ws.addItem': 'Add item', 'ws.addAsset': 'Add equipment', 'ws.required': 'Needed by',
+      'ws.allStatus': 'All statuses', 'ws.none': 'No equipment yet — add the first asset.', 'ws.noPreps': 'No prep requests yet.', 'ws.blocked': 'Cannot assign: {why}', 'ws.dup': 'This asset no. already exists.', 'ws.pick': 'Choose equipment…', 'ws.fit': 'Fit for the job', 'ws.history': 'History',
+      'ws.st.Available': 'Available', 'ws.st.On job': 'On job', 'ws.st.In maintenance': 'In maintenance', 'ws.st.Quarantine': 'Quarantine', 'ws.st.Retired': 'Retired',
+      'ws.ck.COC': 'COC', 'ws.ck.Load test': 'Load test', 'ws.ck.NDT': 'NDT', 'ws.ck.Calibration': 'Calibration', 'ws.ck.Inspection': 'Inspection',
+      'ws.mk.Preventive': 'Preventive', 'ws.mk.Corrective': 'Corrective', 'ws.mk.Inspection': 'Inspection',
+      'ws.ps.Requested': 'Requested', 'ws.ps.In prep': 'In prep', 'ws.ps.Ready': 'Ready', 'ws.ps.Dispatched': 'Dispatched', 'ws.ps.Returned': 'Returned',
+      'ws.cs.expired': 'Expired', 'ws.cs.soon': 'Expiring', 'ws.cs.ok': 'Valid', 'ws.fl.OVERDUE': 'Overdue', 'ws.fl.DUE_SOON': 'Due soon', 'ws.fl.OK': 'OK', 'ws.fl.NONE': 'No plan',
+      'ws.i.status': '{asset} is {status}', 'ws.i.certExpired': '{asset}: {kind} expired {date}', 'ws.i.certSoon': '{asset}: {kind} expires {date}', 'ws.i.maintDue': '{asset}: maintenance due {date}', 'ws.i.busy': '{asset} is already on prep for {job}', 'ws.i.missing': 'Equipment not found',
+      'hse.title': 'HSE compliance', 'hse.sub': 'Certificates and inspections that are expired or expiring, and equipment out of service.', 'hse.out': 'Out of service', 'hse.tbm': 'Toolbox talks on open jobs',
+      'ws.cl.0': 'Visual inspection', 'ws.cl.1': 'Function test', 'ws.cl.2': 'Certificates attached', 'ws.cl.3': 'Spares & consumables', 'ws.cl.4': 'Packed & tagged',
+      'tm.title': 'My month', 'tm.days': 'Days', 'tm.jobs': 'Jobs this month', 'tm.totals': 'Month totals', 'tm.noJobs': 'No job days logged this month.', 'tm.wbs': 'WBS / job', 'tm.dayN': '{n} days', 'tm.log': 'Log a day',
       'ts.brush': 'Brush', 'ts.brushEdit': 'Edit (popup)', 'ts.brushCycle': 'Cycle codes', 'ts.brushClear': 'Clear', 'ts.brushWbs': 'Brush WBS', 'ts.wbsRow': 'WBS',
       'rng.title': 'Add days (date range)', 'rng.save': 'Save days', 'rng.saved': 'Saved {n} day(s) [{code}]',
       'dp.title': 'Open a job (dispatch)', 'dp.schedule': 'Schedule', 'dp.code': 'Job code pushed to the timesheet', 'dp.push': 'Push to the crew timesheet', 'dp.open': 'Open job',
@@ -277,6 +294,23 @@ const OpsCore = (() => {
       'jm.ts': 'أضف أيضاً أيام الطاقم إلى سجل الدوام بالرمز', 'jm.tsNote': 'تُملأ الأيام الفارغة فقط من البداية إلى النهاية (حتى 62 يوماً لكل عمل). الأيام المعبأة والفترات المقفلة لا تتغير.',
       'jm.days': 'أيام الدوام', 'jm.kept': 'أيام معبأة مسبقاً (بقيت كما هي)', 'jm.warn': 'تنبيهات', 'jm.rows': 'الصفوف', 'jm.headerRow': 'صف العناوين', 'jm.template': 'قالب الأعمال (.xlsx)',
       'jm.adminOnly': 'المواقع والعملاء غير المعروفين يضيفهم المدير فقط عند الاستيراد؛ تظهر هنا كتنبيهات.', 'jm.merge': 'الصفوف بنفس رقم WBS تصبح عملاً واحداً؛ ورقم WBS الموجود يحدّث ذلك العمل (يُضاف الطاقم والمقاسات).',
+      'nav.equipment': 'المعدات', 'nav.workshop': 'الورشة', 'nav.hse': 'السلامة', 'nav.month': 'شهري',
+      'dept.ops': 'العمليات', 'dept.workshop': 'الورشة', 'dept.hse': 'السلامة (HSE)', 'dept.hr': 'الإدارة / الموارد البشرية', 'dept.finance': 'المالية', 'dept.mgmt': 'الإدارة العليا (الكل)', 'f.dept': 'القسم', 'dept.only': 'قسمك: {dept}',
+      'al.k.cert': 'الشهادات', 'al.k.maint': 'الصيانة', 'al.certExpired': '{asset}: شهادة {kind} منتهية منذ {n} يوم ({date})', 'al.certSoon': '{asset}: شهادة {kind} تنتهي بعد {n} يوم ({date})', 'al.maintOver': '{asset}: الصيانة الوقائية متأخرة {n} يوم ({date})', 'al.maintDue': '{asset}: الصيانة الوقائية مستحقة بعد {n} يوم ({date})',
+      'ws.assets': 'سجل الأصول', 'ws.certs': 'الشهادات والفحوصات', 'ws.maint': 'الصيانة', 'ws.schedule': 'جدول الصيانة الوقائية', 'ws.preps': 'تجهيز الورشة لكل مهمة',
+      'ws.assetNo': 'رقم الأصل', 'ws.type': 'النوع', 'ws.serial': 'الرقم التسلسلي', 'ws.size': 'المقاس', 'ws.maker': 'الصانع', 'ws.model': 'الموديل', 'ws.location': 'الموقع', 'ws.status': 'الحالة', 'ws.every': 'صيانة كل (يوم)', 'ws.inService': 'في الخدمة منذ', 'ws.job': 'المهمة',
+      'ws.kind': 'النوع', 'ws.number': 'رقم الشهادة', 'ws.issuer': 'الجهة المصدرة', 'ws.issued': 'تاريخ الإصدار', 'ws.expires': 'تاريخ الانتهاء', 'ws.files': 'الملفات', 'ws.desc': 'العمل المنجز', 'ws.by': 'المنفذ', 'ws.cost': 'التكلفة', 'ws.nextDue': 'الاستحقاق التالي', 'ws.last': 'آخر صيانة', 'ws.due': 'الاستحقاق',
+      'ws.newAsset': 'أصل جديد', 'ws.addCert': 'إضافة شهادة', 'ws.addMaint': 'تسجيل صيانة', 'ws.newPrep': 'تجهيز جديد', 'ws.people': 'الأشخاص المكلفون', 'ws.checklist': 'قائمة التحقق', 'ws.addItem': 'إضافة بند', 'ws.addAsset': 'إضافة معدة', 'ws.required': 'مطلوب بتاريخ',
+      'ws.allStatus': 'كل الحالات', 'ws.none': 'لا توجد معدات بعد — أضف أول أصل.', 'ws.noPreps': 'لا توجد طلبات تجهيز بعد.', 'ws.blocked': 'لا يمكن التخصيص: {why}', 'ws.dup': 'رقم الأصل موجود مسبقًا.', 'ws.pick': 'اختر معدة…', 'ws.fit': 'صالحة للمهمة', 'ws.history': 'السجل',
+      'ws.st.Available': 'متاحة', 'ws.st.On job': 'في مهمة', 'ws.st.In maintenance': 'في الصيانة', 'ws.st.Quarantine': 'محجورة', 'ws.st.Retired': 'خارج الخدمة نهائيًا',
+      'ws.ck.COC': 'شهادة المطابقة COC', 'ws.ck.Load test': 'اختبار التحميل', 'ws.ck.NDT': 'فحص NDT', 'ws.ck.Calibration': 'المعايرة', 'ws.ck.Inspection': 'الفحص الدوري',
+      'ws.mk.Preventive': 'وقائية', 'ws.mk.Corrective': 'تصحيحية', 'ws.mk.Inspection': 'فحص',
+      'ws.ps.Requested': 'مطلوب', 'ws.ps.In prep': 'قيد التجهيز', 'ws.ps.Ready': 'جاهز', 'ws.ps.Dispatched': 'تم الإرسال', 'ws.ps.Returned': 'عاد',
+      'ws.cs.expired': 'منتهية', 'ws.cs.soon': 'قاربت على الانتهاء', 'ws.cs.ok': 'سارية', 'ws.fl.OVERDUE': 'متأخرة', 'ws.fl.DUE_SOON': 'قريبًا', 'ws.fl.OK': 'سليمة', 'ws.fl.NONE': 'بلا خطة',
+      'ws.i.status': '{asset} حالتها {status}', 'ws.i.certExpired': '{asset}: {kind} منتهية {date}', 'ws.i.certSoon': '{asset}: {kind} تنتهي {date}', 'ws.i.maintDue': '{asset}: صيانة مستحقة {date}', 'ws.i.busy': '{asset} مخصصة لتجهيز {job}', 'ws.i.missing': 'المعدة غير موجودة',
+      'hse.title': 'امتثال السلامة', 'hse.sub': 'الشهادات والفحوصات المنتهية أو القريبة من الانتهاء، والمعدات خارج الخدمة.', 'hse.out': 'خارج الخدمة', 'hse.tbm': 'اجتماعات السلامة للمهام المفتوحة',
+      'ws.cl.0': 'فحص بصري', 'ws.cl.1': 'اختبار التشغيل', 'ws.cl.2': 'إرفاق الشهادات', 'ws.cl.3': 'قطع الغيار والمستهلكات', 'ws.cl.4': 'تغليف ووضع البطاقات',
+      'tm.title': 'شهري', 'tm.days': 'الأيام', 'tm.jobs': 'مهام هذا الشهر', 'tm.totals': 'إجماليات الشهر', 'tm.noJobs': 'لا توجد أيام عمل مسجلة هذا الشهر.', 'tm.wbs': 'WBS / المهمة', 'tm.dayN': '{n} يوم', 'tm.log': 'تسجيل يوم',
       'ts.brush': 'الفرشاة', 'ts.brushEdit': 'تعديل (نافذة)', 'ts.brushCycle': 'تدوير الرموز', 'ts.brushClear': 'مسح', 'ts.brushWbs': 'WBS للفرشاة', 'ts.wbsRow': 'WBS',
       'rng.title': 'إضافة أيام (نطاق تواريخ)', 'rng.save': 'حفظ الأيام', 'rng.saved': 'تم حفظ {n} يوم [{code}]',
       'dp.title': 'فتح مهمة (إرسال)', 'dp.schedule': 'الموعد', 'dp.code': 'رمز المهمة في سجل الدوام', 'dp.push': 'إضافة إلى دوام الطاقم', 'dp.open': 'فتح المهمة',
@@ -349,7 +383,7 @@ const OpsCore = (() => {
   }
 
   function emptyData() {
-    return { employees: [], jobs: [], ts: {}, fleet: {}, crewStatus: {}, locks: [], outbox: [], audit: [], settings: { sync: { enabled: false, target: 'rest', url: '', token: '' }, wa: { mgmt: '', crew: {} } }, lastSync: null, syncCursor: null, syncRejected: [], cloudUser: null };
+    return { employees: [], jobs: [], ts: {}, assets: [], certs: [], maint: [], preps: [], fleet: {}, crewStatus: {}, locks: [], outbox: [], audit: [], settings: { sync: { enabled: false, target: 'rest', url: '', token: '' }, wa: { mgmt: '', crew: {} } }, lastSync: null, syncCursor: null, syncRejected: [], cloudUser: null };
   }
   const emptyDataWith = (employees) => ({ ...emptyData(), employees: clone(employees) });
   function initialState(company, data) {
@@ -777,7 +811,7 @@ const OpsCore = (() => {
   }
 
   // ---------------------------------------------------------------- Step 6: smart ops — alerts, crew planning, smart fill-in, AI context
-  const SMART_DEFAULTS = { dueSoonDays: 3, lookbackDays: 7, rotationDays: 28, rotationWarnDays: 3, minRestDays: 7, fairWindowDays: 60 };
+  const SMART_DEFAULTS = { dueSoonDays: 3, lookbackDays: 7, rotationDays: 28, rotationWarnDays: 3, minRestDays: 7, fairWindowDays: 60, certWarnDays: 30, maintWarnDays: 7 };
   function smartCfg(co) {
     const s = { ...SMART_DEFAULTS };
     for (const k of Object.keys(s)) { const v = Number(co.smart?.[k]); if (Number.isFinite(v) && v >= 0) s[k] = v; }
@@ -841,7 +875,16 @@ const OpsCore = (() => {
       const left = on - streak;
       if (left <= cfg.rotationWarnDays) out.push({ id: `rotation:${e.id}`, kind: 'rotation', level: left < 0 ? 'bad' : 'warn', key: left < 0 ? 'al.rotOver' : 'al.rotDue', vars: { name: e.name, emp: e.empNo, n: streak, on, left: Math.max(0, left), date: D.add(today, Math.max(0, left)) }, emp: e.id });
     }
-    const rank = { bad: 0, warn: 1 }, kinds = { fleet: 0, rotation: 1, missing: 2 };
+    for (const a of (data.assets || []).filter((x) => x.status !== 'Retired')) {
+      for (const c of currentCerts(data, a.id)) {
+        const s = certState(c, today, cfg.certWarnDays);
+        if (s !== 'ok') out.push({ id: `cert:${c.id}`, kind: 'cert', level: s === 'expired' ? 'bad' : 'warn', key: s === 'expired' ? 'al.certExpired' : 'al.certSoon', vars: { asset: a.assetNo, kind: c.kind, date: c.expires, n: Math.abs(D.diff(today, c.expires)) }, asset: a.id });
+      }
+    }
+    for (const r of maintSchedule(co, data, today)) {
+      if (r.flag === 'OVERDUE' || r.flag === 'DUE_SOON') out.push({ id: `maint:${r.asset.id}`, kind: 'maint', level: r.flag === 'OVERDUE' ? 'bad' : 'warn', key: r.flag === 'OVERDUE' ? 'al.maintOver' : 'al.maintDue', vars: { asset: r.asset.assetNo, date: r.due, n: Math.abs(r.days) }, asset: r.asset.id });
+    }
+    const rank = { bad: 0, warn: 1 }, kinds = { fleet: 0, rotation: 1, missing: 2, cert: 3, maint: 4 };
     return out.sort((a, b) => rank[a.level] - rank[b.level] || kinds[a.kind] - kinds[b.kind] || String(a.id).localeCompare(String(b.id)));
   }
   function alertText(a, lang = 'en') {
@@ -1147,16 +1190,146 @@ const OpsCore = (() => {
     .sort((a, b) => (Math.abs(D.diff(a.start, date)) - Math.abs(D.diff(b.start, date))))
     .find((j) => date >= D.add(j.start, -14) && date <= (j.end || '9999')) || null;
 
+  // ---------------------------------------------------------------- departments (ERP stage 1)
+  // Each management user / cloud member belongs to one department and works only in its own section. Users saved
+  // before departments existed carry no `dept` and keep full access ('mgmt') — read that way, never rewritten.
+  // The server (supabase/functions/_shared/sync-logic.js) holds the same table and is the real enforcement point.
+  const DEPTS = ['ops', 'workshop', 'hse', 'hr', 'finance', 'mgmt'];
+  const WS_ACTIONS = ['eq/save', 'eq/delete', 'cert/save', 'cert/delete', 'maint/save', 'maint/delete', 'prep/save', 'prep/delete'];
+  const DEPT_DEF = {
+    ops: { pages: ['dashboard', 'smart', 'wbs', 'pob', 'timesheet', 'summary', 'analytics', 'whatsapp', 'io', 'settings'], readOnly: [], write: ['job/save', 'job/delete', 'job/thread', 'job/tbm', 'fleet/set', 'crew/status', 'ts/set', 'ts/bulk', 'lock/add', 'lock/remove', 'import/apply', 'wa/save'], read: ['employees', 'jobs', 'ts', 'fleet', 'crewStatus', 'locks', 'preps'], alerts: ['fleet', 'rotation', 'missing'] },
+    workshop: { pages: ['equipment', 'workshop', 'smart', 'settings'], readOnly: [], write: WS_ACTIONS, read: ['employees', 'jobs', 'locks', 'assets', 'certs', 'maint', 'preps'], alerts: ['cert', 'maint'] },
+    hse: { pages: ['hse', 'equipment', 'smart', 'settings'], readOnly: ['equipment'], write: ['cert/save', 'cert/delete', 'job/tbm'], read: ['employees', 'jobs', 'locks', 'assets', 'certs', 'maint', 'preps'], alerts: ['cert'] },
+    hr: { pages: ['people', 'timesheet', 'summary', 'settings'], readOnly: ['timesheet', 'summary'], write: ['emp/save', 'emp/delete', 'crew/status'], read: ['employees', 'jobs', 'ts', 'crewStatus', 'locks'], alerts: [] },
+    finance: { pages: ['summary', 'analytics', 'timesheet', 'settings'], readOnly: ['summary', 'analytics'], write: ['lock/add', 'lock/remove'], read: ['employees', 'jobs', 'ts', 'locks'], alerts: [] },
+    mgmt: { pages: '*', readOnly: [], write: '*', read: '*', alerts: '*' },
+  };
+  const deptOf = (x) => (DEPTS.includes(x?.dept) ? x.dept : 'mgmt');
+  const deptDef = (dept) => DEPT_DEF[DEPTS.includes(dept) ? dept : 'mgmt'];
+  const pageAllowed = (dept, page) => { const p = deptDef(dept).pages; return p === '*' || p.includes(page); };
+  const pageReadOnly = (dept, page) => deptDef(dept).readOnly.includes(page);
+  /** Pages of a department's section, in the order of `all` (the app's menu). */
+  const deptPages = (dept, all) => all.filter((p) => pageAllowed(dept, p));
+  const alertsForDept = (list, dept) => { const k = deptDef(dept).alerts; return k === '*' ? list : list.filter((a) => k.includes(a.kind)); };
+  /** Action types a management actor may write (null = everything, i.e. admin). */
+  function writeList(actor) {
+    if (!actor || actor.role !== 'mgmt') return [];
+    if (actor.level === 'admin') return null;
+    if (actor.level !== 'supervisor') return [];
+    const w = deptDef(deptOf(actor)).write;
+    return w === '*' ? [...MGMT_WRITE.supervisor, ...WS_ACTIONS] : w;
+  }
+  /** An import carries employees, jobs and day entries; each part needs its own right. */
+  const importAllowed = (list, p = {}) => (!(p.employees || []).length || list.includes('emp/save')) && (!(p.jobs || []).length || list.includes('job/save')) && (!(p.entries || []).length || list.includes('ts/set') || list.includes('ts/bulk'));
+  const canDo = (actor, type, payload) => {
+    if (actor?.role === 'tech') return type === 'ts/set' && (!payload || payload.emp === actor.empId);
+    const list = writeList(actor);
+    if (list === null) return true;
+    return list.includes(type) && (type !== 'import/apply' || !payload || importAllowed(list, payload));
+  };
+
+  // ---------------------------------------------------------------- equipment & workshop (ERP stage 1)
+  const ASSET_STATUSES = ['Available', 'On job', 'In maintenance', 'Quarantine', 'Retired'];
+  const BLOCKED_STATUSES = ['In maintenance', 'Quarantine', 'Retired'];
+  const CERT_KINDS = ['COC', 'Load test', 'NDT', 'Calibration', 'Inspection'];
+  const MAINT_KINDS = ['Preventive', 'Corrective', 'Inspection'];
+  const PREP_STATUSES = ['Requested', 'In prep', 'Ready', 'Dispatched', 'Returned'];
+  const DEFAULT_PREP_CHECKLIST = ['Visual inspection', 'Function test', 'Certificates attached', 'Spares & consumables', 'Packed & tagged'];
+  const assetById = (data, id) => (data.assets || []).find((a) => a.id === id) || null;
+  const later = (a, b) => (!a ? b : !b ? a : a > b ? a : b);
+  /** Valid certificate of each kind for an asset: a renewed certificate (newer issue date) replaces the older one. */
+  function currentCerts(data, assetId) {
+    const by = new Map();
+    for (const c of (data.certs || []).filter((x) => x.assetId === assetId)) {
+      const cur = by.get(c.kind);
+      if (!cur || (c.issued || '') > (cur.issued || '') || ((c.issued || '') === (cur.issued || '') && (c.expires || '') > (cur.expires || ''))) by.set(c.kind, c);
+    }
+    return [...by.values()].sort((a, b) => (a.expires || '9999').localeCompare(b.expires || '9999'));
+  }
+  /** 'expired' | 'soon' | 'ok' for a certificate on a date (no expiry date = ok). */
+  const certState = (cert, date, warnDays = 30) => { if (!cert?.expires) return 'ok'; const n = D.diff(date, cert.expires); return n < 0 ? 'expired' : n <= warnDays ? 'soon' : 'ok'; };
+  /** Preventive maintenance: next due date from the latest record that sets one, else last preventive + interval. */
+  function maintDue(data, asset) {
+    const recs = (data.maint || []).filter((m) => m.assetId === asset.id).sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+    const last = recs[recs.length - 1] || null;
+    const lastPrev = [...recs].reverse().find((m) => m.kind === 'Preventive') || null;
+    const withNext = [...recs].reverse().find((m) => m.nextDue) || null;
+    const every = Number(asset.maintIntervalDays) || 0;
+    const base = lastPrev?.date || asset.inService || null;
+    const byInterval = every && base ? D.add(base, every) : null;
+    const due = withNext && (!lastPrev || withNext.date >= lastPrev.date) ? withNext.nextDue : byInterval;
+    return { last, lastPrev, due, every };
+  }
+  function maintSchedule(co, data, today) {
+    const cfg = smartCfg(co);
+    return (data.assets || []).filter((a) => a.status !== 'Retired').map((a) => {
+      const m = maintDue(data, a);
+      const days = m.due ? D.diff(today, m.due) : null;
+      return { asset: a, ...m, days, flag: days === null ? 'NONE' : days < 0 ? 'OVERDUE' : days <= cfg.maintWarnDays ? 'DUE_SOON' : 'OK' };
+    }).sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999') || String(a.asset.assetNo).localeCompare(String(b.asset.assetNo)));
+  }
+  /**
+   * Problems with sending an asset out between `from` and `to`: level 'block' (status not usable, certificate expired)
+   * or 'warn' (certificate expires before the job ends / soon, maintenance due, already on another open prep).
+   */
+  function assetIssues(co, data, asset, { from, to, prepId } = {}) {
+    const cfg = smartCfg(co), out = [];
+    if (!asset) return [{ level: 'block', key: 'ws.i.missing', vars: {} }];
+    const end = to && to > from ? to : from;
+    if (BLOCKED_STATUSES.includes(asset.status)) out.push({ level: 'block', key: 'ws.i.status', vars: { asset: asset.assetNo, status: asset.status } });
+    for (const c of currentCerts(data, asset.id)) {
+      if (!c.expires) continue;
+      if (c.expires < from) out.push({ level: 'block', key: 'ws.i.certExpired', vars: { asset: asset.assetNo, kind: c.kind, date: c.expires } });
+      else if (c.expires < end || D.diff(from, c.expires) <= cfg.certWarnDays) out.push({ level: 'warn', key: 'ws.i.certSoon', vars: { asset: asset.assetNo, kind: c.kind, date: c.expires } });
+    }
+    const m = maintDue(data, asset);
+    if (m.due && m.due <= end) out.push({ level: 'warn', key: 'ws.i.maintDue', vars: { asset: asset.assetNo, date: m.due } });
+    const other = (data.preps || []).find((p) => p.id !== prepId && !['Returned'].includes(p.status) && (p.assets || []).includes(asset.id));
+    if (other) out.push({ level: 'warn', key: 'ws.i.busy', vars: { asset: asset.assetNo, job: (data.jobs.find((j) => j.id === other.jobId) || {}).wbs || other.jobId || '' } });
+    return out;
+  }
+  /** Window a prep's assets must be fit for: from max(day, job start) to the job end. */
+  function prepWindow(data, prep, day) {
+    const job = data.jobs.find((j) => j.id === prep.jobId) || null;
+    const from = later(day, job?.start) || day;
+    return { job, from, to: later(from, job?.end || prep.due || null) };
+  }
+  function prepIssues(co, data, prep, day) {
+    const w = prepWindow(data, prep, day);
+    return (prep.assets || []).flatMap((id) => assetIssues(co, data, assetById(data, id), { ...w, prepId: prep.id }).map((x) => ({ ...x, assetId: id })));
+  }
+  const PREP_CHECKED = ['Ready', 'Dispatched']; // moving to these re-checks every asset
+
+  // ---------------------------------------------------------------- technician month (ERP stage 1)
+  /** One technician's month: days with code / rig / WBS, the jobs he worked (grouped by WBS) and the period totals. */
+  function techMonth(co, data, empId, month) {
+    const from = `${month}-01`;
+    const days = [];
+    for (let d = from; d.slice(0, 7) === month; d = D.add(d, 1)) days.push(d);
+    const row = data.ts[empId] || {};
+    const jobOn = (d) => data.jobs.find((j) => j.status !== 'Cancelled' && (j.crew || []).some((c) => c.emp === empId) && d >= j.start && d <= (j.end || '9999')) || null;
+    const rows = days.map((d) => {
+      const en = row[d] || null;
+      const byWbs = en?.wbs ? (data.jobs.find((j) => j.wbs === en.wbs && (j.crew || []).some((c) => c.emp === empId)) || data.jobs.find((j) => j.wbs === en.wbs)) : null;
+      const job = byWbs || (en && isWorked(co, en) ? jobOn(d) : null);
+      const site = en?.site || job?.site || '';
+      return { date: d, entry: en, wbs: en?.wbs || job?.wbs || '', site, job, worked: isWorked(co, en) };
+    });
+    const groups = new Map();
+    for (const r of rows.filter((x) => x.worked && (x.wbs || x.site))) {
+      const k = r.job ? `job:${r.job.id}` : r.wbs || `site:${r.site}`;
+      const g = groups.get(k) || { wbs: r.job?.wbs || r.wbs, logged: r.wbs, site: r.site, client: r.job?.client || siteOf(co, r.site)?.client || '', job: r.job, from: r.date, to: r.date, days: 0 };
+      g.to = r.date; g.days++; groups.set(k, g);
+    }
+    return { month, from, to: days[days.length - 1], days: rows, jobs: [...groups.values()].sort((a, b) => a.from.localeCompare(b.from)), totals: totals(co, data, empId, days) };
+  }
+
   // ---------------------------------------------------------------- authorization
   const MGMT_WRITE = { supervisor: ['emp/save', 'emp/delete', 'job/save', 'job/delete', 'ts/set', 'ts/bulk', 'lock/add', 'lock/remove', 'import/apply', 'wa/save', 'job/thread', 'fleet/set', 'crew/status', 'job/tbm'], admin: '*' };
   const LOCAL = new Set(['prefs/set', 'outbox/ack', 'sync/status', 'sync/reset']);
   function authorize(state, action, actor, today) {
     if (!actor || LOCAL.has(action.type)) return { ok: true };
-    if (actor.role === 'mgmt') {
-      if (actor.level === 'admin') return { ok: true };
-      const allowed = MGMT_WRITE[actor.level];
-      return allowed && allowed.includes(action.type) ? { ok: true } : { ok: false, error: 'forbidden' };
-    }
+    if (actor.role === 'mgmt') return canDo(actor, action.type, action.payload) ? { ok: true } : { ok: false, error: 'forbidden' };
     if (actor.role === 'tech') {
       if (action.type !== 'ts/set' || action.payload.emp !== actor.empId) return { ok: false, error: 'forbidden' };
       const co = state.companies[state.activeId];
@@ -1175,6 +1348,7 @@ const OpsCore = (() => {
     const data = s.data[cid];
     const p = action.payload || {};
     const at = action.at;
+    const co0 = () => s.companies[cid];
     const upsert = (arr, item) => { const i = arr.findIndex((x) => x.id === item.id); if (i >= 0) arr[i] = item; else arr.push(item); };
     switch (action.type) {
       case 'company/save': {
@@ -1278,6 +1452,49 @@ const OpsCore = (() => {
         }
         return { ok: true, n };
       }
+      case 'eq/save': {
+        const list = (data.assets ??= []);
+        const no = String(p.assetNo || '').trim();
+        if (!p.id || !no) return { ok: false, error: 'invalid' };
+        if (list.some((a) => a.id !== p.id && String(a.assetNo).trim().toLowerCase() === no.toLowerCase())) return { ok: false, error: 'duplicate' };
+        if (p.status && !ASSET_STATUSES.includes(p.status)) return { ok: false, error: 'invalid' };
+        upsert(list, { status: 'Available', ...p, assetNo: no, updatedAt: at }); return { ok: true };
+      }
+      case 'eq/delete':
+        data.assets = (data.assets || []).filter((a) => a.id !== p.id);
+        data.certs = (data.certs || []).filter((c) => c.assetId !== p.id);
+        data.maint = (data.maint || []).filter((m) => m.assetId !== p.id);
+        for (const pr of data.preps || []) pr.assets = (pr.assets || []).filter((id) => id !== p.id);
+        return { ok: true };
+      case 'cert/save':
+        if (!p.id || !p.assetId || !CERT_KINDS.includes(p.kind)) return { ok: false, error: 'invalid' };
+        upsert((data.certs ??= []), { ...p, updatedAt: at }); return { ok: true };
+      case 'cert/delete': data.certs = (data.certs || []).filter((c) => c.id !== p.id); return { ok: true };
+      case 'maint/save':
+        if (!p.id || !p.assetId || !p.date) return { ok: false, error: 'invalid' };
+        upsert((data.maint ??= []), { kind: 'Preventive', ...p, updatedAt: at }); return { ok: true };
+      case 'maint/delete': data.maint = (data.maint || []).filter((m) => m.id !== p.id); return { ok: true };
+      case 'prep/save': {
+        if (!p.id || !p.jobId || (p.status && !PREP_STATUSES.includes(p.status))) return { ok: false, error: 'invalid' };
+        const preps = (data.preps ??= []);
+        const prev = preps.find((x) => x.id === p.id);
+        const next = { status: 'Requested', checklist: [], people: [], assets: [], ...p, updatedAt: at };
+        // deterministic on every device: checked against the day the change was made (action.at), not the reader's today
+        const day = String(at || '').slice(0, 10) || D.today();
+        const recheck = PREP_CHECKED.includes(next.status) && prev?.status !== next.status;
+        const added = new Set(next.assets.filter((id) => recheck || !(prev?.assets || []).includes(id)));
+        const blocked = prepIssues(co0(), data, next, day).filter((x) => x.level === 'block' && added.has(x.assetId));
+        if (blocked.length) return { ok: false, error: 'blocked-asset', issues: blocked };
+        upsert(preps, next);
+        if (next.status === 'Dispatched' && prev?.status !== 'Dispatched') {
+          for (const a of (data.assets || []).filter((x) => next.assets.includes(x.id) && x.status === 'Available')) Object.assign(a, { status: 'On job', jobId: next.jobId, updatedAt: at });
+        }
+        if (next.status === 'Returned' && prev?.status !== 'Returned') {
+          for (const a of (data.assets || []).filter((x) => next.assets.includes(x.id) && x.status === 'On job' && x.jobId === next.jobId)) Object.assign(a, { status: 'Available', jobId: null, updatedAt: at });
+        }
+        return { ok: true, issues: prepIssues(co0(), data, next, day).filter((x) => x.level === 'warn') };
+      }
+      case 'prep/delete': data.preps = (data.preps || []).filter((x) => x.id !== p.id); return { ok: true };
       default: return { ok: false, error: 'unknown-action' };
     }
   }
@@ -1285,7 +1502,7 @@ const OpsCore = (() => {
   // ---------------------------------------------------------------- store (localStorage-compatible + broadcast)
   const KEY_GLOBAL = 'ops:v1:global';
   const keyCo = (id) => `ops:v1:co:${id}`;
-  const SYNCED = new Set(['emp/save', 'emp/delete', 'job/save', 'job/delete', 'job/thread', 'fleet/set', 'crew/status', 'job/tbm', 'ts/set', 'ts/bulk', 'lock/add', 'lock/remove', 'import/apply', 'company/save']);
+  const SYNCED = new Set(['emp/save', 'emp/delete', 'job/save', 'job/delete', 'job/thread', 'fleet/set', 'crew/status', 'job/tbm', 'ts/set', 'ts/bulk', 'lock/add', 'lock/remove', 'import/apply', 'company/save', ...WS_ACTIONS]);
 
   function readState(storage) {
     const g = storage.getItem(KEY_GLOBAL);
@@ -1413,7 +1630,7 @@ const OpsCore = (() => {
       busy = true;
       let sent = 0, received = 0;
       const conflicts = [], rejected = [];
-      let role = null;
+      let role = null, dept = null;
       try {
         let headers = { 'Content-Type': 'application/json' };
         if (sb) {
@@ -1441,11 +1658,11 @@ const OpsCore = (() => {
           const remote = (reply.actions || []).filter((a) => reply.snapshot || a.deviceId !== dev);
           if (remote.length) { const m = store.applyRemote(remote); received += m.applied; conflicts.push(...m.conflicts); }
           store.dispatch({ type: 'outbox/ack', payload: { ids: outbox.map((a) => a.id), cursor: sb ? reply.cursor : undefined, rejected: reply.rejected || [] } });
-          sent += outbox.length; rejected.push(...(reply.rejected || [])); role = reply.role || role;
+          sent += outbox.length; rejected.push(...(reply.rejected || [])); role = reply.role || role; dept = reply.dept || dept;
           if (!(sb && reply.hasMore) && !(page === 0 && store.get().data[cid].outbox.length && outbox.length === 200)) break;
         }
         failures = 0; nextRetryMs = 0;
-        return (last = { ok: true, sent, received, conflicts, rejected, role });
+        return (last = { ok: true, sent, received, conflicts, rejected, role, dept });
       } catch (e) {
         failures++;
         const delay = Math.min(5000 * 2 ** (failures - 1), 300000);
@@ -2310,6 +2527,7 @@ const OpsCore = (() => {
         for (const [d, e] of Object.entries(row)) if (!r[d] || (e.at || '') > (r[d].at || '')) r[d] = e;
       }
       for (const l of incoming.locks) if (!cur.locks.some((x) => x.from === l.from && x.to === l.to)) cur.locks.push(l);
+      for (const k of ['assets', 'certs', 'maint', 'preps']) cur[k] = mergeArr(cur[k] || [], incoming[k] || []);
     }
     s.activeId = id;
     return migrate(s);
@@ -2541,6 +2759,27 @@ const OpsCore = (() => {
       st_rig205: { area: 'South', activity: 'Casing', size: '9 5/8"', nextSize: '7"', started: D.add(today, -3), target: D.add(today, 5), updatedAt: `${today}T06:00:00.000Z`, by: 'seed' },
     };
     data.settings.wa = { mgmt: '+966500000000', crew: { [`job_CLA-C01-RIG101-001`]: '+966500000001', [`job_CLB-C02-RIG205-001`]: 'https://chat.whatsapp.com/DemoGroupLink' } };
+    // ERP stage 1 demo (fictional): one user per department, equipment with certificates and maintenance, workshop preps
+    co.users = [...co.users, ...[['u_ops', 'Operations', 'ops', '4441'], ['u_ws', 'Workshop', 'workshop', '4442'], ['u_hse', 'HSE', 'hse', '4443'], ['u_hr', 'Admin / HR', 'hr', '4444'], ['u_fin', 'Finance', 'finance', '4445']]
+      .map(([id, name, dept, pin]) => ({ id, name, level: 'supervisor', dept, pin }))];
+    const asset = (no, type, size, maker, status, extra = {}) => ({ id: `ast_${no}`, assetNo: no, type, serial: `SN-${no}`, size, maker, model: '', location: 'Main base', status, maintIntervalDays: 90, inService: D.add(today, -400), ...extra });
+    data.assets = [
+      asset('PT-001', 'Power tong', '9 5/8"', 'Maker A', 'On job', { jobId: 'job_CLA-C01-RIG101-001', location: 'Rig 101' }),
+      asset('PT-002', 'Power tong', '7"', 'Maker A', 'Available'),
+      asset('CRT-001', 'Casing running tool', '13 3/8"', 'Maker B', 'Available'),
+      asset('EL-001', 'Elevator', '5 1/2"', 'Maker C', 'Quarantine', { notes: 'Crack found on the latch — waiting for NDT.' }),
+      asset('HPU-001', 'Hydraulic power unit', '', 'Maker A', 'In maintenance'),
+      asset('SL-001', 'Slips', '4 1/2"', 'Maker C', 'Available'),
+    ];
+    const cert = (no, kind, from, to) => ({ id: `cert_${no}_${kind.replace(/\s/g, '')}`, assetId: `ast_${no}`, kind, number: `${kind.slice(0, 3).toUpperCase()}-${no}`, issuer: 'Inspection body', issued: D.add(today, from), expires: D.add(today, to), files: [] });
+    data.certs = [cert('PT-001', 'COC', -300, 65), cert('PT-001', 'Load test', -170, 12), cert('PT-002', 'COC', -200, 165), cert('PT-002', 'NDT', -380, -15), cert('CRT-001', 'COC', -100, 265), cert('CRT-001', 'Load test', -100, 265), cert('EL-001', 'NDT', -400, -35), cert('SL-001', 'Inspection', -60, 120)];
+    const mnt = (n, no, off, kind, desc, extra = {}) => ({ id: `mnt_${n}`, assetId: `ast_${no}`, date: D.add(today, off), kind, desc, by: 'Workshop', ...extra });
+    data.maint = [mnt(1, 'PT-001', -85, 'Preventive', 'Jaw dies replaced, hoses checked'), mnt(2, 'PT-002', -95, 'Preventive', 'Full service'), mnt(3, 'CRT-001', -20, 'Preventive', 'Seals replaced'),
+      mnt(4, 'EL-001', -60, 'Preventive', 'Service'), mnt(5, 'SL-001', -30, 'Preventive', 'Inserts replaced'), mnt(6, 'HPU-001', -1, 'Corrective', 'Pump leak — under repair', { nextDue: D.add(today, 3) })];
+    data.preps = [
+      { id: 'prep_1', jobId: 'job_CLC-C03-RIG310-001', status: 'In prep', due: D.add(today, 1), assets: ['ast_CRT-001', 'ast_SL-001'], people: [E('E1010')], checklist: DEFAULT_PREP_CHECKLIST.map((text, i) => ({ text, done: i < 2 })), notes: '', createdAt: `${today}T06:00:00.000Z` },
+      { id: 'prep_2', jobId: 'job_CLA-C01-RIG101-003', status: 'Requested', due: D.add(today, 4), assets: [], people: [], checklist: DEFAULT_PREP_CHECKLIST.map((text) => ({ text, done: false })), notes: '', createdAt: `${today}T06:00:00.000Z` },
+    ];
     const st = initialState(co, data);
     st.prefs = { lang: 'ar', theme: 'light' };
     return st;
@@ -2560,6 +2799,8 @@ const OpsCore = (() => {
     wbsList, isMoveDay, crewAt, fleetRows, fleetSizes, jobHistory, CREW_STATUSES, FLEET_FLAGS, FLEET_TIMING, crewStatusOf, crewCounts, moveDays, DEFAULT_TBM, dailyReport, toIsoDate, importVacation,
     crc32, Zip, Xlsx, workbookTotals, companyWorkbook, parseCompanyWorkbook, FTS_DB, isFts, fromFieldTime, toFieldTime,
     JOB_COLUMNS, guessJobColumns, importJobs, pobDayTable, pobSiteTable, pobSeriesTable, pobWorkbook,
+    DEPTS, DEPT_DEF, WS_ACTIONS, deptOf, pageAllowed, pageReadOnly, deptPages, alertsForDept, writeList, canDo, importAllowed,
+    ASSET_STATUSES, BLOCKED_STATUSES, CERT_KINDS, MAINT_KINDS, PREP_STATUSES, DEFAULT_PREP_CHECKLIST, assetById, currentCerts, certState, maintDue, maintSchedule, assetIssues, prepWindow, prepIssues, techMonth,
   };
 })();
 if (typeof window !== 'undefined') window.OpsCore = OpsCore;

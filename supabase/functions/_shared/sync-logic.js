@@ -1,9 +1,40 @@
 // Server-side rules for ops.html cloud sync. Pure JS (runs in Supabase Edge Functions/Deno and in Node tests).
 // Mirrors OpsCore.authorize in ops/src/core.js — the server is the real enforcement point.
 
-export const SYNCABLE = new Set(['emp/save', 'emp/delete', 'job/save', 'job/delete', 'job/thread', 'fleet/set', 'crew/status', 'job/tbm', 'ts/set', 'ts/bulk', 'lock/add', 'lock/remove', 'import/apply', 'company/save']);
-const SUPERVISOR = new Set(['emp/save', 'emp/delete', 'job/save', 'job/delete', 'job/thread', 'fleet/set', 'crew/status', 'job/tbm', 'ts/set', 'ts/bulk', 'lock/add', 'lock/remove', 'import/apply']);
+export const WS_ACTIONS = ['eq/save', 'eq/delete', 'cert/save', 'cert/delete', 'maint/save', 'maint/delete', 'prep/save', 'prep/delete'];
+export const SYNCABLE = new Set(['emp/save', 'emp/delete', 'job/save', 'job/delete', 'job/thread', 'fleet/set', 'crew/status', 'job/tbm', 'ts/set', 'ts/bulk', 'lock/add', 'lock/remove', 'import/apply', 'company/save', ...WS_ACTIONS]);
+const SUPERVISOR = ['emp/save', 'emp/delete', 'job/save', 'job/delete', 'job/thread', 'fleet/set', 'crew/status', 'job/tbm', 'ts/set', 'ts/bulk', 'lock/add', 'lock/remove', 'import/apply', ...WS_ACTIONS];
 export const ROLES = ['admin', 'supervisor', 'viewer', 'tech'];
+
+// ---------------------------------------------------------------- departments (ERP stage 1)
+// Same table as OpsCore.DEPT_DEF (ops/src/core.js; a test keeps them equal). A member without a department is 'mgmt'
+// (everything, as before departments existed). Admins write everything; viewers write nothing; supervisors write
+// their department's actions. Reads: members only receive the collections of their section (see viewAction).
+export const DEPTS = ['ops', 'workshop', 'hse', 'hr', 'finance', 'mgmt'];
+export const DEPT_WRITE = {
+  ops: ['job/save', 'job/delete', 'job/thread', 'job/tbm', 'fleet/set', 'crew/status', 'ts/set', 'ts/bulk', 'lock/add', 'lock/remove', 'import/apply', 'wa/save'],
+  workshop: WS_ACTIONS,
+  hse: ['cert/save', 'cert/delete', 'job/tbm'],
+  hr: ['emp/save', 'emp/delete', 'crew/status'],
+  finance: ['lock/add', 'lock/remove'],
+  mgmt: '*',
+};
+export const DEPT_READ = {
+  ops: ['employees', 'jobs', 'ts', 'fleet', 'crewStatus', 'locks', 'preps'],
+  workshop: ['employees', 'jobs', 'locks', 'assets', 'certs', 'maint', 'preps'],
+  hse: ['employees', 'jobs', 'locks', 'assets', 'certs', 'maint', 'preps'],
+  hr: ['employees', 'jobs', 'ts', 'crewStatus', 'locks'],
+  finance: ['employees', 'jobs', 'ts', 'locks'],
+  mgmt: '*',
+};
+export const deptOf = (m) => (DEPTS.includes(m?.dept) ? m.dept : 'mgmt');
+const COLLECTION = { emp: 'employees', job: 'jobs', ts: 'ts', fleet: 'fleet', crew: 'crewStatus', lock: 'locks', eq: 'assets', cert: 'certs', maint: 'maint', prep: 'preps' };
+export const COLLECTIONS = ['employees', 'jobs', 'ts', 'fleet', 'crewStatus', 'locks', 'assets', 'certs', 'maint', 'preps'];
+const collectionOf = (type) => COLLECTION[String(type).split('/')[0]] || null;
+/** Full readers get the whole company (and may read the raw tables through RLS): admins and the management department. */
+export const isFullReader = (m) => m?.role === 'admin' || ((m?.role === 'supervisor' || m?.role === 'viewer') && deptOf(m) === 'mgmt');
+const writeList = (m) => (m.role === 'supervisor' ? (DEPT_WRITE[deptOf(m)] === '*' ? SUPERVISOR : DEPT_WRITE[deptOf(m)]) : []);
+const importAllowed = (list, p = {}) => (!(p.employees || []).length || list.includes('emp/save')) && (!(p.jobs || []).length || list.includes('job/save')) && (!(p.entries || []).length || list.includes('ts/set') || list.includes('ts/bulk'));
 export const MAX_BATCH = 500;
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
@@ -16,7 +47,12 @@ export function authorizeAction(member, a, { today, techWindowDays = 2 } = {}) {
   if (a.type === 'ts/set' && (!ISO.test(a.payload.date || '') || !a.payload.emp)) return { ok: false, reason: 'invalid' };
   switch (member?.role) {
     case 'admin': return { ok: true };
-    case 'supervisor': return SUPERVISOR.has(a.type) ? { ok: true } : { ok: false, reason: 'forbidden' };
+    case 'supervisor': {
+      const list = writeList(member);
+      if (!list.includes(a.type)) return { ok: false, reason: 'forbidden' };
+      if (a.type === 'import/apply' && !importAllowed(list, a.payload)) return { ok: false, reason: 'forbidden' };
+      return { ok: true };
+    }
     case 'tech': {
       if (a.type !== 'ts/set' || !member.emp_id || a.payload.emp !== member.emp_id) return { ok: false, reason: 'forbidden' };
       const back = dayDiff(a.payload.date, today);
@@ -48,4 +84,59 @@ export function planBatch({ member, actions, locks, today, techWindowDays = 2 })
     accepted.push(out);
   }
   return { accepted, rejected, locks: cur };
+}
+
+// ---------------------------------------------------------------- reads (what a member receives on pull)
+const EMP_PUBLIC = ['id', 'empNo', 'name', 'role', 'position', 'active'];
+const pick = (o, keys) => Object.fromEntries(keys.filter((k) => o && o[k] !== undefined).map((k) => [k, o[k]]));
+const onCrew = (job, empId) => (job?.crew || []).some((c) => c && c.emp === empId);
+
+/** The part of one logged action a member may see, or null. Technicians: own day entries, own jobs, own record (others reduced to name/no.). */
+export function viewAction(member, a) {
+  if (!a || isFullReader(member)) return a;
+  const p = a.payload || {};
+  if (a.type === 'company/save') return a;
+  if (member.role === 'tech') {
+    const me = member.emp_id;
+    switch (a.type) {
+      case 'ts/set': return p.emp === me ? a : null;
+      case 'ts/bulk': { const items = (p.items || []).filter((it) => it && it.emp === me); return items.length ? { ...a, payload: { ...p, items } } : null; }
+      case 'job/save': return onCrew(p, me) ? a : null;
+      case 'job/delete': case 'emp/delete': case 'lock/add': case 'lock/remove': return a;
+      case 'emp/save': return p.id === me ? a : { ...a, payload: pick(p, EMP_PUBLIC) };
+      case 'import/apply': {
+        const out = { employees: (p.employees || []).map((e) => (e?.id === me ? e : pick(e, EMP_PUBLIC))), jobs: (p.jobs || []).filter((j) => onCrew(j, me)), entries: (p.entries || []).filter((it) => it && it.emp === me) };
+        return { ...a, payload: { ...p, ...out } };
+      }
+      default: return null;
+    }
+  }
+  const read = DEPT_READ[deptOf(member)];
+  if (read === '*') return a;
+  if (a.type === 'import/apply') {
+    return { ...a, payload: { ...p, employees: read.includes('employees') ? p.employees || [] : [], jobs: read.includes('jobs') ? p.jobs || [] : [], entries: read.includes('ts') ? p.entries || [] : [] } };
+  }
+  const col = collectionOf(a.type);
+  return col && read.includes(col) ? a : null;
+}
+
+/** The part of the company snapshot a member may see (same rules as viewAction). */
+export function viewSnapshot(member, snap) {
+  if (!snap || isFullReader(member)) return snap;
+  const d = snap.data || {};
+  const empty = (k) => (Array.isArray(d[k]) ? [] : {});
+  const data = { ...d, audit: [], outbox: [] };
+  data.settings = { ...(d.settings || {}), sync: { enabled: false, target: 'rest', url: '', token: '' }, wa: { mgmt: d.settings?.wa?.mgmt || '', crew: {} } };
+  if (member.role === 'tech') {
+    const me = member.emp_id;
+    for (const k of COLLECTIONS) if (!['employees', 'jobs', 'ts', 'locks'].includes(k)) data[k] = empty(k);
+    data.jobs = (d.jobs || []).filter((j) => onCrew(j, me));
+    data.employees = (d.employees || []).map((e) => (e.id === me ? e : pick(e, EMP_PUBLIC)));
+    data.ts = d.ts?.[me] ? { [me]: d.ts[me] } : {};
+    return { ...snap, data };
+  }
+  const read = DEPT_READ[deptOf(member)];
+  for (const k of COLLECTIONS) if (!read.includes(k) && d[k] !== undefined) data[k] = empty(k);
+  if (deptOf(member) === 'ops') data.settings.wa = d.settings?.wa || data.settings.wa;
+  return { ...snap, data };
 }

@@ -430,3 +430,17 @@ table.matrix .jumped { animation: jumpflash 1.8s ease-out; }
 .pdf-sheet .matrix-wrap, .pdf-sheet .table-wrap { overflow: visible !important; max-height: none !important; }
 .pdf-sheet table.matrix .sticky-1, .pdf-sheet table.matrix .sticky-2, .pdf-sheet th { position: static !important; box-shadow: none !important; }
 .pdf-sheet table.matrix .jumped, .pdf-sheet table.matrix .today { animation: none; }
+
+/* ---------- ERP stage 1: equipment, workshop, technician month ---------- */
+.modal.wide { width: min(980px, 100%); }
+.prep-board { display: grid; grid-template-columns: repeat(5, minmax(200px, 1fr)); gap: var(--space-3); overflow-x: auto; padding-bottom: 4px; }
+.prep-col { display: flex; flex-direction: column; gap: 8px; min-width: 200px; }
+.prep-col h3 { display: flex; justify-content: space-between; align-items: center; margin: 0; }
+.prep-card { all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-card); }
+.prep-card:hover, .prep-card:focus-visible { border-color: var(--brand-accent); outline: 2px solid transparent; box-shadow: var(--shadow-pop); }
+.prep-card .row { gap: 6px; flex-wrap: wrap; }
+.tm-cal .d { min-height: 72px; }
+.tm-where { display: flex; flex-direction: column; align-items: center; line-height: 1.15; text-align: center; overflow-wrap: anywhere; }
+.tm-where bdi { font-size: 10px; color: var(--text-muted); }
+@media (max-width: 599px) { .prep-board { grid-template-columns: 1fr; } .tm-cal .d { min-height: 60px; } .tm-where bdi { display: none; } }
+.prep-card .nowrap, .nowrap { white-space: nowrap; }

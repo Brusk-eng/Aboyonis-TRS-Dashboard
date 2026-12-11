@@ -5,7 +5,7 @@
 //          upsertMember(m) · listMembers(cid) · removeMember(cid, uid) · findOrCreateUser(email, password)
 //          getLocks(cid) · setLocks(cid, locks) · insertActions(cid, rows) · listActions(cid, afterSeq, limit) · maxSeq(cid)
 //          getSnapshot(cid) · putSnapshot(cid, seq, snapshot, uid)
-import { planBatch, ROLES, MAX_BATCH } from './sync-logic.js';
+import { planBatch, ROLES, MAX_BATCH, DEPTS, deptOf, viewAction, viewSnapshot } from './sync-logic.js';
 
 export const CORS = {
   'Access-Control-Allow-Origin': '*', // ops.html runs from file://, WebView2 virtual hosts and any intranet origin
@@ -72,14 +72,15 @@ export async function handleSync(db, req, { now = () => new Date() } = {}) {
   let snapshot = null;
   if (after === null) {
     const s = await db.getSnapshot(cid);
-    if (s) { snapshot = s.snapshot; after = s.seq; } else after = 0;
+    if (s) { snapshot = viewSnapshot(member, s.snapshot); after = s.seq; } else after = 0;
   }
   const limit = Math.max(1, Math.min(Number(body.limit) || 1000, 1000));
   const rows = await db.listActions(cid, after, limit);
   const fresh = body.since === null || body.since === undefined;
-  const out = rows.filter((r) => fresh || r.device_id !== String(body.deviceId || ''));
+  const out = rows.filter((r) => fresh || r.device_id !== String(body.deviceId || ''))
+    .map((r) => { const v = viewAction(member, { id: r.id, type: r.type, payload: r.payload }); return v ? { ...r, payload: v.payload } : null; }).filter(Boolean);
   return json(200, {
-    ok: true, role: member.role, empId: member.emp_id || null,
+    ok: true, role: member.role, dept: member.role === 'tech' ? null : deptOf(member), empId: member.emp_id || null,
     accepted: plan.accepted.map((a) => a.id), rejected: plan.rejected,
     snapshot, actions: out.map((r) => ({ id: r.id, type: r.type, payload: r.payload, at: r.at, by: r.by_name, deviceId: r.device_id, seq: r.seq })),
     cursor: rows.length ? rows[rows.length - 1].seq : after, hasMore: rows.length === limit, serverTime: now().toISOString(),
@@ -104,7 +105,7 @@ export async function handleAdmin(db, req) {
         return m?.role === 'admin' ? json(200, { ok: true, existing: true }) : json(409, { error: 'company-exists' });
       }
       await db.createCompany({ id: c.id, name: c.name || {}, settings: { techWindowDays: c.settings?.techWindowDays ?? 2 }, created_by: user.id });
-      await db.upsertMember({ company_id: c.id, user_id: user.id, role: 'admin', emp_id: null, display_name: body.displayName || user.email, email: user.email });
+      await db.upsertMember({ company_id: c.id, user_id: user.id, role: 'admin', dept: 'mgmt', emp_id: null, display_name: body.displayName || user.email, email: user.email });
       return json(200, { ok: true });
     }
     case 'members': {
@@ -117,10 +118,11 @@ export async function handleAdmin(db, req) {
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json(400, { error: 'bad-email' });
       if (!ROLES.includes(body.role)) return json(400, { error: 'bad-role' });
       if (body.role === 'tech' && !body.empId) return json(400, { error: 'tech-needs-employee' });
+      if (body.dept !== undefined && body.dept !== null && !DEPTS.includes(body.dept)) return json(400, { error: 'bad-dept' });
       if (body.password && String(body.password).length < 8) return json(400, { error: 'weak-password' });
       const u = await db.findOrCreateUser(email, body.password);
       if (!u) return json(400, { error: 'user-create-failed' });
-      await db.upsertMember({ company_id: body.companyId, user_id: u.id, role: body.role, emp_id: body.role === 'tech' ? String(body.empId) : null, display_name: body.displayName || email, email });
+      await db.upsertMember({ company_id: body.companyId, user_id: u.id, role: body.role, emp_id: body.role === 'tech' ? String(body.empId) : null, dept: body.role === 'tech' || body.role === 'admin' ? 'mgmt' : (body.dept || 'mgmt'), display_name: body.displayName || email, email });
       return json(200, { ok: true, userId: u.id, created: !!u.created });
     }
     case 'remove': {

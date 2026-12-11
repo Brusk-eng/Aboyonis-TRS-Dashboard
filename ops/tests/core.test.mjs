@@ -1310,3 +1310,141 @@ describe('Step 7 — closing the old timesheet site gaps (core)', () => {
     assert.deepEqual(byDay.slice(1).map((r) => [r[0], r[total]]), [['2026-11-19', 1], ['2026-11-20', 3]]);
   });
 });
+
+// ---------------- ERP stage 1: departments, equipment & workshop, technician month
+describe('ERP stage 1 — departments, equipment & workshop, technician month (core)', () => {
+  const T0 = '2026-12-01';
+  const store = () => C.createStore({ storage: memoryStorage(), now: () => NOW, initial: () => C.seed(NOW) });
+  const sup = (dept) => ({ role: 'mgmt', level: 'supervisor', name: dept, dept });
+  const asset = (id, extra = {}) => ({ id, assetNo: id.toUpperCase(), type: 'Power tong', status: 'Available', maintIntervalDays: 90, ...extra });
+
+  test('a new company starts with empty equipment, certificates, maintenance and preps', () => {
+    const d = C.emptyData();
+    assert.deepEqual([d.assets, d.certs, d.maint, d.preps], [[], [], [], []]);
+    const st = C.emptyState ? C.emptyState() : null;
+    if (st) for (const k of ['assets', 'certs', 'maint', 'preps']) assert.deepEqual(Object.values(st.data)[0][k], [], k);
+  });
+  test('users saved before departments (no dept) keep full access; each department writes only its section', () => {
+    assert.equal(C.deptOf({}), 'mgmt');
+    assert.equal(C.deptOf({ dept: 'nonsense' }), 'mgmt');
+    const old = { role: 'mgmt', level: 'supervisor', name: 'Old' };
+    for (const t of ['job/save', 'emp/save', 'ts/set', 'eq/save', 'prep/save']) assert.equal(C.canDo(old, t), true, t);
+    assert.equal(C.canDo(sup('workshop'), 'eq/save'), true);
+    assert.equal(C.canDo(sup('workshop'), 'ts/set'), false);
+    assert.equal(C.canDo(sup('ops'), 'eq/save'), false);
+    assert.equal(C.canDo(sup('hse'), 'cert/save'), true);
+    assert.equal(C.canDo(sup('hse'), 'eq/save'), false);
+    assert.equal(C.canDo(sup('hr'), 'emp/save'), true);
+    assert.equal(C.canDo(sup('hr'), 'job/save'), false);
+    assert.equal(C.canDo(sup('finance'), 'lock/add'), true);
+    assert.equal(C.canDo(sup('finance'), 'ts/set'), false);
+    assert.equal(C.canDo({ role: 'mgmt', level: 'viewer', dept: 'workshop' }, 'eq/save'), false);
+    assert.equal(C.canDo({ role: 'mgmt', level: 'admin', dept: 'finance' }, 'eq/save'), true);
+    assert.equal(C.canDo(sup('ops'), 'import/apply', { employees: [{ id: 'x' }] }), false, 'import parts are checked');
+    assert.equal(C.canDo(sup('ops'), 'import/apply', { jobs: [{ id: 'x' }] }), true);
+  });
+  test('the store refuses writes outside the section (enforced in the engine, not only by hiding menus)', () => {
+    const s = store();
+    assert.equal(s.dispatch({ type: 'eq/save', payload: asset('a9') }, sup('ops')).error, 'forbidden');
+    assert.equal(s.dispatch({ type: 'ts/set', payload: { emp: 'emp_E1003', date: T0, entry: { c: 'P' } } }, sup('workshop')).error, 'forbidden');
+    assert.equal(s.dispatch({ type: 'eq/save', payload: asset('a9') }, sup('workshop')).ok, true);
+    assert.equal(s.data().outbox.at(-1).type, 'eq/save', 'workshop actions are queued for sync');
+  });
+  test('pages per department; read-only pages; alerts per department', () => {
+    const all = ['dashboard', 'smart', 'wbs', 'timesheet', 'people', 'equipment', 'workshop', 'hse', 'settings'];
+    assert.deepEqual(C.deptPages('workshop', all), ['smart', 'equipment', 'workshop', 'settings']);
+    assert.deepEqual(C.deptPages('mgmt', all), all);
+    assert.equal(C.pageAllowed('hr', 'equipment'), false);
+    assert.equal(C.pageReadOnly('hse', 'equipment'), true);
+    const list = [{ kind: 'cert' }, { kind: 'fleet' }, { kind: 'maint' }, { kind: 'missing' }];
+    assert.deepEqual(C.alertsForDept(list, 'workshop').map((a) => a.kind), ['cert', 'maint']);
+    assert.deepEqual(C.alertsForDept(list, 'ops').map((a) => a.kind), ['fleet', 'missing']);
+    assert.equal(C.alertsForDept(list, 'mgmt').length, 4);
+  });
+  test('asset register: unique asset no., valid status; delete removes its certificates and maintenance', () => {
+    const { company, data } = fixture();
+    const st = C.initialState(company, data);
+    assert.equal(C.reduce(st, { type: 'eq/save', payload: asset('a1'), at: `${T0}T08:00:00Z` }).ok, true);
+    assert.equal(C.reduce(st, { type: 'eq/save', payload: asset('a2', { assetNo: 'a1' }), at: `${T0}T08:00:00Z` }).error, 'duplicate');
+    assert.equal(C.reduce(st, { type: 'eq/save', payload: asset('a3', { status: 'Lost' }), at: `${T0}T08:00:00Z` }).error, 'invalid');
+    C.reduce(st, { type: 'cert/save', payload: { id: 'c1', assetId: 'a1', kind: 'COC', expires: '2027-01-01' }, at: `${T0}T08:00:00Z` });
+    C.reduce(st, { type: 'maint/save', payload: { id: 'm1', assetId: 'a1', date: T0 }, at: `${T0}T08:00:00Z` });
+    assert.equal(C.reduce(st, { type: 'cert/save', payload: { id: 'c2', assetId: 'a1', kind: 'Unknown' }, at: `${T0}T08:00:00Z` }).error, 'invalid');
+    C.reduce(st, { type: 'eq/delete', payload: { id: 'a1' } });
+    const d = st.data[company.id];
+    assert.deepEqual([d.assets.length, d.certs.length, d.maint.length], [0, 0, 0]);
+  });
+  test('certificates: a renewal replaces the older one; expired / expiring / valid', () => {
+    const data = { certs: [{ id: 'old', assetId: 'a', kind: 'COC', issued: '2025-01-01', expires: '2026-01-01' }, { id: 'new', assetId: 'a', kind: 'COC', issued: '2026-01-01', expires: '2027-01-01' }, { id: 'n', assetId: 'a', kind: 'NDT', issued: '2026-06-01', expires: '2026-12-20' }] };
+    assert.deepEqual(C.currentCerts(data, 'a').map((c) => c.id), ['n', 'new']);
+    assert.equal(C.certState({ expires: '2026-11-30' }, T0), 'expired');
+    assert.equal(C.certState({ expires: '2026-12-20' }, T0, 30), 'soon');
+    assert.equal(C.certState({ expires: '2027-06-01' }, T0, 30), 'ok');
+    assert.equal(C.certState({}, T0), 'ok');
+  });
+  test('preventive schedule: interval from the last preventive job, an explicit next-due date wins', () => {
+    const co = C.defaultCompany();
+    const data = { assets: [asset('a', { maintIntervalDays: 30 }), asset('b', { maintIntervalDays: 0 }), asset('r', { status: 'Retired' })], maint: [{ id: 'm1', assetId: 'a', date: '2026-10-20', kind: 'Preventive' }, { id: 'm2', assetId: 'b', date: '2026-11-25', kind: 'Corrective', nextDue: '2026-12-05' }] };
+    const rows = C.maintSchedule(co, data, T0);
+    assert.deepEqual(rows.map((r) => [r.asset.id, r.due, r.flag]), [['a', '2026-11-19', 'OVERDUE'], ['b', '2026-12-05', 'DUE_SOON']], 'retired assets are left out');
+  });
+  test('Smart ops: certificate expiry and maintenance-due alerts', () => {
+    const st = C.seed(NOW), co = st.companies.co_demo, d = st.data.co_demo;
+    const list = C.alerts(co, d, C.D.today(NOW));
+    const ws = list.filter((a) => ['cert', 'maint'].includes(a.kind));
+    assert.ok(ws.some((a) => a.kind === 'cert' && a.level === 'bad' && /PT-002/.test(C.alertText(a, 'en'))), 'expired NDT on PT-002');
+    assert.ok(ws.some((a) => a.kind === 'cert' && a.level === 'warn'), 'certificate expiring soon');
+    assert.ok(ws.some((a) => a.kind === 'maint' && a.level === 'bad'), 'maintenance overdue');
+    assert.ok(ws.every((a) => !/\{\w+\}/.test(C.alertText(a, 'ar'))), 'Arabic texts filled in');
+  });
+  test('assigning equipment to a job: quarantined / expired is blocked, expiring warns; the check uses the day of the change', () => {
+    const st = C.seed(NOW), co = st.companies.co_demo, d = st.data.co_demo;
+    const job = d.jobs.find((j) => j.status === 'Planned');
+    const day = C.D.today(NOW);
+    const win = C.prepWindow(d, { jobId: job.id }, day);
+    const iss = (no) => C.assetIssues(co, d, d.assets.find((a) => a.assetNo === no), win);
+    assert.ok(iss('EL-001').some((x) => x.level === 'block' && x.key === 'ws.i.status'), 'quarantine blocks');
+    assert.ok(iss('PT-002').some((x) => x.level === 'block' && x.key === 'ws.i.certExpired'), 'expired certificate blocks');
+    assert.ok(iss('CRT-001').every((x) => x.level !== 'block'));
+    const prep = (assets, extra = {}) => ({ type: 'prep/save', payload: { id: 'px', jobId: job.id, status: 'Requested', assets, checklist: [], people: [], ...extra }, at: `${day}T10:00:00Z` });
+    const blocked = C.reduce(st, prep(['ast_EL-001']));
+    assert.equal(blocked.error, 'blocked-asset');
+    assert.equal(blocked.issues[0].assetId, 'ast_EL-001');
+    assert.equal(C.reduce(st, prep(['ast_CRT-001'])).ok, true);
+    // the asset breaks later: saving the prep again (e.g. ticking the checklist) still works…
+    d.assets.find((a) => a.assetNo === 'CRT-001').status = 'Quarantine';
+    assert.equal(C.reduce(st, prep(['ast_CRT-001'], { notes: 'tick' })).ok, true);
+    // …but it cannot be marked Ready / Dispatched with a quarantined item
+    assert.equal(C.reduce(st, prep(['ast_CRT-001'], { status: 'Ready' })).error, 'blocked-asset');
+  });
+  test('dispatching a prep puts its equipment on the job; returning frees it', () => {
+    const st = C.seed(NOW), d = st.data.co_demo, day = C.D.today(NOW);
+    const p = { ...C.clone(d.preps[0]), status: 'Dispatched' };
+    assert.equal(C.reduce(st, { type: 'prep/save', payload: p, at: `${day}T10:00:00Z` }).ok, true);
+    const crt = d.assets.find((a) => a.id === 'ast_CRT-001');
+    assert.deepEqual([crt.status, crt.jobId], ['On job', p.jobId]);
+    C.reduce(st, { type: 'prep/save', payload: { ...p, status: 'Returned' }, at: `${day}T18:00:00Z` });
+    assert.deepEqual([crt.status, crt.jobId], ['Available', null]);
+  });
+  test('technician month: days with rig / WBS, jobs grouped with dates, totals', () => {
+    const st = C.seed(NOW), co = st.companies.co_demo, d = st.data.co_demo;
+    const emp = 'emp_E1003', month = C.D.today(NOW).slice(0, 7);
+    d.ts[emp][`${month}-01`] = { c: 'P', site: 'st_rig101', wbs: 'CLA-C01-RIG101-001', b: [] };
+    const m = C.techMonth(co, d, emp, month);
+    assert.equal(m.days.length, 31);
+    assert.equal(m.days[0].wbs, 'CLA-C01-RIG101-001');
+    assert.equal(m.days[0].job.id, 'job_CLA-C01-RIG101-001');
+    const g = m.jobs.find((x) => x.wbs === 'CLA-C01-RIG101-001');
+    assert.ok(g && g.from === `${month}-01` && g.days >= 1 && g.site === 'st_rig101');
+    assert.equal(m.totals.worked, m.days.filter((x) => x.worked).length);
+  });
+  test('snapshot merge keeps equipment, certificates, maintenance and preps', () => {
+    const st = C.seed(NOW);
+    const snap = C.snapshot(st, 'co_demo');
+    const other = C.clone(st);
+    other.data.co_demo.assets = [];
+    const merged = C.importSnapshot(other, snap, 'merge');
+    assert.equal(merged.data.co_demo.assets.length, st.data.co_demo.assets.length);
+    assert.equal(merged.data.co_demo.preps.length, 2);
+  });
+});

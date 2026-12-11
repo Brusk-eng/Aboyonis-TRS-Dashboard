@@ -2,7 +2,8 @@
 // Run: npm run test:ops
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { authorizeAction, planBatch, isLocked } from '../../supabase/functions/_shared/sync-logic.js';
+import { authorizeAction, planBatch, isLocked, DEPTS, DEPT_WRITE, DEPT_READ, WS_ACTIONS, SYNCABLE, viewAction, viewSnapshot, isFullReader } from '../../supabase/functions/_shared/sync-logic.js';
+import { loadCore } from './load-core.mjs';
 import { handleSync, handleAdmin } from '../../supabase/functions/_shared/handler.js';
 import { memoryAdapter } from './memory-adapter.mjs';
 
@@ -184,3 +185,105 @@ describe('ops-sync function', () => {
     assert.equal(r.status, 413);
   });
 });
+
+// ---------- ERP stage 1: departments ----------
+describe('Departments — server rules (ERP stage 1)', () => {
+  const sup = (dept) => ({ role: 'supervisor', dept });
+  const ok = (m, a) => authorizeAction(m, a, { today: TODAY }).ok;
+  test('the server table matches the app (OpsCore.DEPT_DEF) and workshop actions sync', () => {
+    const C = loadCore();
+    assert.deepEqual(DEPTS, C.DEPTS);
+    for (const d of DEPTS) {
+      assert.deepEqual(DEPT_WRITE[d], C.DEPT_DEF[d].write, `write ${d}`);
+      assert.deepEqual(DEPT_READ[d], C.DEPT_DEF[d].read, `read ${d}`);
+    }
+    assert.deepEqual(WS_ACTIONS, C.WS_ACTIONS);
+    for (const t of WS_ACTIONS) assert.ok(SYNCABLE.has(t), t);
+  });
+  test('members without a department keep full supervisor rights (existing companies unchanged)', () => {
+    for (const t of ['job/save', 'emp/save', 'ts/set', 'eq/save', 'prep/save', 'lock/add']) assert.equal(ok({ role: 'supervisor' }, act(t, { id: 'x', emp: 'e', date: TODAY, from: TODAY, to: TODAY })), true, t);
+  });
+  test('each department writes only its own section', () => {
+    const eq = act('eq/save', { id: 'a1', assetNo: 'T-1' }), job = act('job/save', { id: 'j' }), emp = act('emp/save', { id: 'e' }), day = ts('emp_X', TODAY), cert = act('cert/save', { id: 'c', assetId: 'a1', kind: 'COC' }), lock = act('lock/add', { from: TODAY, to: TODAY });
+    assert.deepEqual([eq, job, emp, day, cert, lock].map((a) => ok(sup('workshop'), a)), [true, false, false, false, true, false]);
+    assert.deepEqual([eq, job, emp, day, cert, lock].map((a) => ok(sup('ops'), a)), [false, true, false, true, false, true]);
+    assert.deepEqual([eq, job, emp, day, cert, lock].map((a) => ok(sup('hse'), a)), [false, false, false, false, true, false]);
+    assert.deepEqual([eq, job, emp, day, cert, lock].map((a) => ok(sup('hr'), a)), [false, false, true, false, false, false]);
+    assert.deepEqual([eq, job, emp, day, cert, lock].map((a) => ok(sup('finance'), a)), [false, false, false, false, false, true]);
+    assert.equal(ok({ role: 'viewer', dept: 'workshop' }, eq), false, 'viewers stay read-only');
+    assert.equal(ok({ role: 'admin', dept: 'finance' }, eq), true, 'admins write everything');
+    assert.equal(ok({ role: 'tech', emp_id: 'e' }, eq), false);
+  });
+  test('an import needs the right for each part it carries', () => {
+    const imp = (p) => act('import/apply', { employees: [], jobs: [], entries: [], ...p });
+    assert.equal(ok(sup('ops'), imp({ jobs: [{ id: 'j' }], entries: [{ emp: 'e', date: TODAY, entry: { c: 'P' } }] })), true);
+    assert.equal(ok(sup('ops'), imp({ employees: [{ id: 'e' }] })), false, 'operations cannot add staff records through an import');
+  });
+});
+
+describe('Departments — what each member receives', () => {
+  const snap = {
+    app: 'ops', company: { id: 'co_demo' },
+    data: {
+      employees: [{ id: 'e1', empNo: 'E1', name: { en: 'One' }, role: 'Field', mobile: '+100', pin: '9' }, { id: 'e2', empNo: 'E2', name: { en: 'Two' }, role: 'Field', mobile: '+200', pin: '8' }],
+      jobs: [{ id: 'j1', wbs: 'W1', crew: [{ emp: 'e1' }] }, { id: 'j2', wbs: 'W2', crew: [{ emp: 'e2' }] }],
+      ts: { e1: { [TODAY]: { c: 'P' } }, e2: { [TODAY]: { c: 'SL' } } }, fleet: { s: {} }, crewStatus: { e1: {} }, locks: [],
+      assets: [{ id: 'a1', assetNo: 'T-1' }], certs: [{ id: 'c1', assetId: 'a1' }], maint: [{ id: 'm1' }], preps: [{ id: 'p1' }],
+      audit: [{ type: 'x' }], settings: { sync: { token: 'secret' }, wa: { mgmt: '+1', crew: { e1: '+100' } } },
+    },
+  };
+  test('admins and management see everything', () => {
+    assert.equal(isFullReader({ role: 'admin', dept: 'workshop' }), true);
+    assert.equal(isFullReader({ role: 'viewer' }), true);
+    assert.equal(viewSnapshot({ role: 'supervisor', dept: 'mgmt' }, snap), snap);
+  });
+  test('workshop gets equipment, jobs and staff names — not timesheets, rigs or crew phones', () => {
+    const v = viewSnapshot({ role: 'supervisor', dept: 'workshop' }, snap).data;
+    assert.equal(v.assets.length, 1); assert.equal(v.certs.length, 1); assert.equal(v.preps.length, 1); assert.equal(v.jobs.length, 2);
+    assert.deepEqual(v.ts, {}); assert.deepEqual(v.fleet, {}); assert.deepEqual(v.audit, []);
+    assert.equal(v.settings.sync.token, ''); assert.deepEqual(v.settings.wa.crew, {});
+    assert.equal(viewAction({ role: 'supervisor', dept: 'workshop' }, ts('e1', TODAY)), null);
+    assert.ok(viewAction({ role: 'supervisor', dept: 'workshop' }, act('cert/save', { id: 'c' })));
+  });
+  test('finance and HR get timesheets but no equipment', () => {
+    for (const dept of ['finance', 'hr']) {
+      const v = viewSnapshot({ role: 'viewer', dept }, snap).data;
+      assert.equal(Object.keys(v.ts).length, 2, dept); assert.deepEqual(v.assets, [], dept); assert.deepEqual(v.certs, [], dept);
+      assert.equal(viewAction({ role: 'viewer', dept }, act('eq/save', { id: 'a' })), null, dept);
+    }
+  });
+  test('a technician gets only his own days, his own jobs and his own full record', () => {
+    const me = { role: 'tech', emp_id: 'e1' };
+    const v = viewSnapshot(me, snap).data;
+    assert.deepEqual(Object.keys(v.ts), ['e1']);
+    assert.deepEqual(v.jobs.map((j) => j.id), ['j1']);
+    assert.equal(v.employees.find((e) => e.id === 'e1').mobile, '+100');
+    assert.equal(v.employees.find((e) => e.id === 'e2').mobile, undefined, "other staff: no phone / PIN");
+    assert.equal(v.employees.find((e) => e.id === 'e2').pin, undefined);
+    assert.deepEqual(v.assets, []);
+    assert.equal(viewAction(me, ts('e2', TODAY)), null);
+    assert.ok(viewAction(me, ts('e1', TODAY)));
+    assert.equal(viewAction(me, act('job/save', { id: 'j2', crew: [{ emp: 'e2' }] })), null);
+    const bulk = viewAction(me, act('ts/bulk', { items: [{ emp: 'e1', date: TODAY }, { emp: 'e2', date: TODAY }] }));
+    assert.deepEqual(bulk.payload.items.map((x) => x.emp), ['e1']);
+    const imp = viewAction(me, act('import/apply', { employees: [snap.data.employees[1]], jobs: [], entries: [{ emp: 'e2', date: TODAY }] }));
+    assert.equal(imp.payload.employees[0].mobile, undefined); assert.equal(imp.payload.entries.length, 0);
+  });
+  test('ops-sync applies the filters: a workshop member and a technician pull only their part; members are invited into a department', async () => {
+    const { db, admin, call } = await setup();
+    assert.equal((await call('ops-admin', admin.token, { action: 'invite', companyId: 'co_demo', email: 'ws@example.test', password: 'pw123456', role: 'supervisor', dept: 'sales' })).status, 400, 'unknown department');
+    await call('ops-admin', admin.token, { action: 'invite', companyId: 'co_demo', email: 'ws@example.test', password: 'pw123456', role: 'supervisor', dept: 'workshop' });
+    await call('ops-admin', admin.token, { action: 'invite', companyId: 'co_demo', email: 'tech@example.test', password: 'pw123456', role: 'tech', empId: 'e1' });
+    const list = await call('ops-admin', admin.token, { action: 'members', companyId: 'co_demo' });
+    assert.equal(list.body.members.find((m) => m.email === 'ws@example.test').dept, 'workshop');
+    const ws = db.signIn('ws@example.test', 'pw123456'), tech = db.signIn('tech@example.test', 'pw123456');
+    await call('ops-sync', admin.token, { companyId: 'co_demo', deviceId: 'devA', since: 0, actions: [ts('e1', TODAY), ts('e2', TODAY), act('eq/save', { id: 'a1', assetNo: 'T-1' }), act('job/save', { id: 'j2', crew: [{ emp: 'e2' }] })] });
+    const w = await call('ops-sync', ws.token, { companyId: 'co_demo', deviceId: 'devW', since: 0, actions: [ts('e1', TODAY), act('prep/save', { id: 'p1', jobId: 'j2' })] });
+    assert.equal(w.body.dept, 'workshop');
+    assert.deepEqual(w.body.actions.map((a) => a.type).sort(), ['eq/save', 'job/save']);
+    assert.deepEqual(w.body.rejected.map((r) => r.reason), ['forbidden'], 'timesheet write refused for workshop');
+    const t = await call('ops-sync', tech.token, { companyId: 'co_demo', deviceId: 'devT', since: 0, actions: [] });
+    assert.deepEqual(t.body.actions.map((a) => [a.type, a.payload.emp || a.payload.id]), [['ts/set', 'e1']]);
+  });
+});
+
