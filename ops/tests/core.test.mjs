@@ -2,6 +2,7 @@
 // Run: npm run test:ops
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { loadCore, memoryStorage } from './load-core.mjs';
 
 const C = loadCore();
@@ -678,5 +679,143 @@ describe('Step 2 — Field-Time-Sheet features in the core', () => {
     assert.equal(pv.add[0].position, 'Helper');
     const rows = C.employeesTable(co, data, 'en');
     assert.ok(rows[0].includes('Rotation') && rows[0].includes('Department'));
+  });
+});
+
+describe('Step 3 — Excel workbook (.xlsx) and Field-Time-Sheet import', () => {
+  const seedCo = () => { const st = C.seed(); return { st, co: st.companies[st.activeId], data: st.data[st.activeId] }; };
+
+  test('zip round trip and CRC-32', async () => {
+    assert.equal(C.crc32(new TextEncoder().encode('123456789')), 0xcbf43926);
+    const z = C.Zip.write([{ name: 'a.txt', data: 'hello' }, { name: 'dir/ب.xml', data: '<x>مرحبا</x>' }]);
+    const m = await C.Zip.read(z);
+    assert.equal(new TextDecoder().decode(m.get('a.txt')), 'hello');
+    assert.equal(new TextDecoder().decode(m.get('dir/ب.xml')), '<x>مرحبا</x>');
+  });
+
+  test('xlsx write → read keeps numbers, text (Arabic, symbols, XML specials), blanks and sheet names', async () => {
+    const rows = [[2026, 'Name & <ID>', '', 'خالد'], [], ['', 30, 'JBFS', true]];
+    const bytes = C.Xlsx.write([{ name: 'TS 2026', rows, rtl: true, freeze: { rows: 3, cols: 2 }, bold: [0] }, { name: 'TS 2026', rows: [['x']] }]);
+    const sheets = await C.Xlsx.read(bytes);
+    assert.deepEqual(sheets.map((s) => s.name), ['TS 2026', 'TS 2026 2']);
+    assert.deepEqual(sheets[0].rows, [[2026, 'Name & <ID>', '', 'خالد'], [], ['', 30, 'JBFS', true]]);
+  });
+
+  test('xlsx reader handles shared strings with rich-text runs, absolute targets and sparse cells (deflate is covered by the Excel-made fixture)', async () => {
+    const sheet = '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="2"><c r="B2" t="s"><v>0</v></c><c r="D2"><v>7.5</v></c></row></sheetData></worksheet>';
+    const files = [
+      { name: 'xl/workbook.xml', data: '<workbook xmlns:r="r"><sheets><sheet name="Data &amp; more" sheetId="1" r:id="rId1"/></sheets></workbook>' },
+      { name: 'xl/_rels/workbook.xml.rels', data: '<Relationships><Relationship Id="rId1" Type="ws" Target="/xl/worksheets/s1.xml"/></Relationships>' },
+      { name: 'xl/sharedStrings.xml', data: '<sst><si><r><t>JB</t></r><r><t xml:space="preserve">FS</t></r></si></sst>' },
+      { name: 'xl/worksheets/s1.xml', data: sheet },
+    ];
+    const stored = C.Zip.write(files);
+    const sheets = await C.Xlsx.read(stored);
+    assert.deepEqual(sheets, [{ name: 'Data & more', rows: [[], ['', 'JBFS', '', 7.5]] }]);
+    await assert.rejects(C.Xlsx.read(new Uint8Array([1, 2, 3])), /xlsx|zip/i);
+  });
+
+  test('company workbook export: 8 employee columns, 38-column months, code + WBS rows, totals by company symbols', () => {
+    const { co, data } = seedCo();
+    const e = data.employees.find((x) => x.empNo === 'E1001');
+    data.ts[e.id] = { '2026-01-01': { c: 'P', b: ['BONUS', 'FOOD'], wbs: '2346' }, '2026-01-02': { c: 'P', b: ['BONUS'] }, '2026-02-03': { c: 'SL', b: [] } };
+    const rows = C.companyWorkbook(co, data, 2026, [e]);
+    assert.equal(rows[0][0], 2026);
+    assert.equal(rows[1][8], 'January'); assert.equal(rows[1][8 + 38], 'February');
+    assert.deepEqual(rows[2].slice(0, 8), ['ID Number', 'Name', 'Position', 'Category', 'Rotation', 'Department', 'Area', 'Status']);
+    assert.equal(rows[2][8], 1); assert.equal(rows[2][8 + 30], 31);
+    assert.deepEqual(C.workbookTotals(co), ['30', 'JBFS', 'FA', 'SL', 'AL']);
+    assert.deepEqual(rows[2].slice(8 + 32, 8 + 37), [30, 'JBFS', 'FA', 'SL', 'AL']);
+    const [a, w] = [rows[3], rows[4]];
+    assert.equal(a[0], 'E1001'); assert.equal(a[3], 'FIELD'); assert.match(a[7], /CONSULTANT|DIRECT EMPLOYEE/);
+    assert.equal(a[8], 'JBFS'); assert.equal(w[8], 2346); assert.equal(a[9], 30);
+    assert.deepEqual(a.slice(8 + 32, 8 + 37), [1, 1, 0, 0, 0]);
+    assert.equal(a[8 + 38 + 2], 'SL'); assert.equal(a[8 + 38 + 32 + 3], 1);
+  });
+
+  test('company workbook round trip through .xlsx', async () => {
+    const { co, data } = seedCo();
+    const rows = C.companyWorkbook(co, data, 2026, data.employees);
+    const sheets = await C.Xlsx.read(C.Xlsx.write([{ name: 'TRS 2026 TimeSheet', rows }]));
+    const pv = C.parseCompanyWorkbook(co, data, sheets);
+    const expected = data.employees.reduce((n, e) => n + Object.keys(data.ts[e.id] || {}).filter((d) => d.startsWith('2026-')).length, 0);
+    assert.equal(pv.employees.add.length, 0);
+    assert.equal(pv.entries.length, expected);
+    assert.deepEqual(pv.errors, []);
+    for (const it of pv.entries.slice(0, 50)) {
+      const orig = data.ts[it.emp][it.date];
+      assert.equal(C.companyCode(co, it.entry), C.companyCode(co, orig), `${it.emp} ${it.date}`);
+      assert.equal(it.entry.wbs || '', String(orig.wbs || ''));
+    }
+  });
+
+  test('company workbook import from an Excel-made file: aliases, WBS-only days, new employees, unknown codes', async () => {
+    const { co, data } = seedCo();
+    const sheets = await C.Xlsx.read(readFileSync(new URL('./fixtures/company-timesheet.xlsx', import.meta.url)));
+    const pv = C.parseCompanyWorkbook(co, data, sheets);
+    assert.deepEqual(pv.years, [2026]);
+    assert.equal(pv.sheets.length, 1, 'the Employees sheet is not a timesheet');
+    const [t200, t201] = pv.employees.add;
+    assert.equal(t200.empNo, 'T200'); assert.equal(t200.name.en, 'Demo Operator One'); assert.equal(t200.position, 'TONG Operator'); assert.equal(t200.rotation, '11/1'); assert.equal(t200.department, 'TRS - DEMO');
+    assert.equal(t201.name.ar, 'مشغل تجريبي'); assert.equal(t201.role, 'Workshop'); assert.equal(t201.type, 'Consultant');
+    const at = (emp, d) => pv.entries.find((x) => x.emp === emp.id && x.date === d)?.entry;
+    assert.deepEqual(at(t200, '2026-01-01'), { c: 'P', b: ['BONUS'], wbs: '2346', site: co.lists.sites.find((s) => s.code === 'RIG101').id });
+    assert.deepEqual(at(t200, '2026-01-02').b, ['BONUS', 'FOOD'], 'JPFS alias → JBFS');
+    assert.deepEqual(at(t200, '2026-01-03'), { c: 'P', b: ['FOOD'] });
+    assert.equal(at(t200, '2026-02-01').c, 'AL', 'V alias → AL');
+    assert.equal(at(t200, '2026-02-02').c, 'SL');
+    assert.equal(at(t200, '2026-01-31'), undefined);
+    assert.equal(pv.entries.filter((x) => x.emp === t200.id).length, 5, 'totals columns are not read as days');
+    assert.deepEqual(at(t201, '2026-01-05'), { c: 'P', b: ['BONUS'], wbs: '2360', site: co.lists.sites.find((s) => s.code === 'RIG310').id });
+    assert.equal(pv.errors.length, 1); assert.match(pv.errors[0].reason, /ZZ/);
+  });
+
+  test('Field-Time-Sheet state → rigs/WBS, clients, employees (matched by ID), entries, dispatch jobs', () => {
+    const { co, data } = seedCo();
+    const fts = {
+      employees: [
+        { id: 'E1001', name: 'Changed Name', phone: '966511111111', position: 'Stabber', workSite: 'FIELD', contractType: 'DIRECT EMPLOYEE', rotation: '14/7' },
+        { id: '9100', name: 'Demo Tech', phone: '', position: 'TONG Operator.', workSite: 'WORKSHOP', contractType: 'CONSULTANT', rotation: '2/1', department: 'TRS - DEMO', area: 'KSA' },
+      ],
+      entries: [
+        { id: 'a', empId: '9100', date: '2026-01-03', code: 'JPFS', wbs: '2356', size: '13 3/8', rig: 'HP-700 DEMO', revenue: '1200' },
+        { id: 'b', empId: '9100', date: '2026-01-04', code: '30', wbs: '7777', size: '7', rig: 'HP-999 NEWCO' },
+        { id: 'c', empId: 'NOPE', date: '2026-01-04', code: '30' },
+        null,
+      ],
+      opsJobs: [{ id: 'JOB_1', wbs: '7777', rig: 'HP-999 NEWCO', client: 'NEWCO', size: '7', revenue: 5000, schedule: '2026-01-04 06:00', jobCode: '30', crewIds: ['9100'], status: 'OPEN', messages: [{ text: 'Go', attachments: [{ name: 'permit.pdf' }], time: '1/4/2026' }] }],
+      rigsList: [{ id: 'r1', name: 'RIG205', client: 'SAPESCO', wbs: '2356' }, { id: 'r2', name: 'HP-999', client: 'NEWCO', wbs: '7777' }],
+    };
+    assert.equal(C.isFts(fts), true);
+    assert.throws(() => C.fromFieldTime(co, data, { app: 'ops' }), /Field-Time-Sheet/);
+    const r = C.fromFieldTime(co, data, fts);
+    assert.equal(r.counts.sites, 1); assert.equal(r.counts.clients, 1);
+    const hp = r.company.lists.sites.find((s) => s.code === 'HP-999');
+    assert.equal(hp.wbs, '7777'); assert.equal(hp.client, 'NEWCO');
+    assert.equal(r.employees.update.length, 1); assert.equal(r.employees.update[0].mobile, '966511111111'); assert.equal(r.employees.update[0].rotation, '14/7');
+    const demo = r.employees.add[0];
+    assert.equal(demo.type, 'Consultant'); assert.equal(demo.role, 'Workshop');
+    const a = r.entries.find((x) => x.date === '2026-01-03').entry;
+    assert.deepEqual([a.c, a.b, a.wbs, a.size, a.revenue], ['P', ['BONUS', 'FOOD'], '2356', '13 3/8"', 1200]);
+    assert.equal(a.site, co.lists.sites.find((s) => s.code === 'RIG205').id);
+    assert.equal(r.entries.find((x) => x.date === '2026-01-04').entry.site, hp.id);
+    assert.equal(r.errors.length, 1);
+    const j = r.jobs[0];
+    assert.deepEqual([j.wbs, j.site, j.schedule, j.jobCode, j.status, j.crew[0].emp, j.thread[0].files[0].name], ['7777', hp.id, '2026-01-04T06:00', '30', 'In Progress', demo.id, 'permit.pdf']);
+  });
+
+  test('import/apply accepts jobs; FTS export shape round-trips back', () => {
+    const st = C.seed(); const co = st.companies[st.activeId];
+    const by = { kind: 'mgmt', role: 'admin', name: 'Admin' };
+    const r = C.reduce(st, { type: 'import/apply', payload: { employees: [], entries: [], jobs: [{ id: 'job_fts_1', wbs: '2356', schedule: '2026-01-04T06:00', crew: [] }] }, by, at: '2026-12-01T00:00:00Z' });
+    assert.equal(r.ok, true); assert.ok(st.data[st.activeId].jobs.some((j) => j.id === 'job_fts_1'));
+    const data = st.data[st.activeId];
+    const fts = C.toFieldTime(co, data);
+    assert.equal(fts.employees.length, data.employees.length);
+    assert.ok(fts.rigsList.some((x) => x.wbs === '2346' && x.name === 'RIG101'));
+    const back = C.fromFieldTime(co, data, fts);
+    assert.equal(back.employees.add.length, 0);
+    assert.equal(back.entries.length, fts.entries.length);
+    assert.deepEqual(back.errors, []);
   });
 });

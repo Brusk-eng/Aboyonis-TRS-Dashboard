@@ -476,6 +476,9 @@ const OpsCore = (() => {
       'wa.kind.Equipment': 'Equipment', 'wa.kind.Leave': 'Leave', 'wa.reason': 'Reason / description', 'wa.hours': 'NPT hours', 'wa.alertText': 'Alert text',
       'io.export': 'Export', 'io.import': 'Import', 'io.employees': 'Employees', 'io.timesheet': 'Timesheet', 'io.combined': 'Combined (employees + timesheet)',
       'io.summary': 'Summary', 'io.jobs': 'Jobs / WBS', 'io.snapshot': 'Snapshot (JSON)', 'io.csv': 'CSV (UTF-8)', 'io.xls': 'Excel (.xls)', 'io.layout': 'Layout',
+      'io.xlsx': 'Excel (.xlsx)', 'io.workbook': 'Company timesheet workbook', 'io.workbookHint': 'One sheet per year: 8 employee columns, 38 columns per month, a code row and a WBS row per person, totals by your symbols.',
+      'io.year': 'Year', 'io.fieldtime': 'Field-Time-Sheet backup (JSON)', 'io.ftsLocal': 'Import from Field-Time-Sheet on this browser', 'io.ftsNone': 'No Field-Time-Sheet data was found in this browser.',
+      'io.ftsHint': 'Reads the old Field-Time-Sheet app saved on this same site and browser. Nothing is changed there.', 'io.newSites': 'New rigs / WBS', 'io.newClients': 'New clients', 'io.jobsN': 'Dispatch jobs', 'io.sheets': 'Sheets',
       'io.matrix': 'Matrix (day columns)', 'io.long': 'Long (row per day)', 'io.preview': 'Import preview', 'io.add': 'New', 'io.update': 'Update', 'io.reject': 'Rejected',
       'io.apply': 'Apply import', 'io.replace': 'Replace all', 'io.merge': 'Merge (newest wins)', 'io.done': 'Import applied: {n} records',
       'sync.title': 'Sync', 'sync.enabled': 'Enable sync', 'sync.target': 'Target', 'sync.url': 'Endpoint URL', 'sync.token': 'Bearer token',
@@ -558,6 +561,9 @@ const OpsCore = (() => {
       'wa.kind.Equipment': 'معدات', 'wa.kind.Leave': 'إجازة', 'wa.reason': 'السبب / الوصف', 'wa.hours': 'ساعات التوقف', 'wa.alertText': 'نص التنبيه',
       'io.export': 'تصدير', 'io.import': 'استيراد', 'io.employees': 'الموظفون', 'io.timesheet': 'سجل الدوام', 'io.combined': 'مدمج (الموظفون + الدوام)',
       'io.summary': 'الملخص', 'io.jobs': 'المهام / هيكل العمل', 'io.snapshot': 'نسخة كاملة (JSON)', 'io.csv': 'CSV (UTF-8)', 'io.xls': 'Excel (.xls)', 'io.layout': 'التنسيق',
+      'io.xlsx': 'Excel (.xlsx)', 'io.workbook': 'ملف دوام الشركة (Excel)', 'io.workbookHint': 'ورقة لكل سنة: 8 أعمدة للموظف، 38 عمودًا لكل شهر، صف للرموز وصف لـ WBS لكل موظف، والإجماليات حسب رموزكم.',
+      'io.year': 'السنة', 'io.fieldtime': 'نسخة Field-Time-Sheet (JSON)', 'io.ftsLocal': 'استيراد من Field-Time-Sheet على هذا المتصفح', 'io.ftsNone': 'لم يتم العثور على بيانات Field-Time-Sheet في هذا المتصفح.',
+      'io.ftsHint': 'يقرأ تطبيق Field-Time-Sheet القديم المحفوظ على نفس الموقع والمتصفح، دون أي تغيير فيه.', 'io.newSites': 'حفارات / WBS جديدة', 'io.newClients': 'عملاء جدد', 'io.jobsN': 'مهام الإرسال', 'io.sheets': 'الأوراق',
       'io.matrix': 'مصفوفة (عمود لكل يوم)', 'io.long': 'طولي (صف لكل يوم)', 'io.preview': 'معاينة الاستيراد', 'io.add': 'جديد', 'io.update': 'تحديث', 'io.reject': 'مرفوض',
       'io.apply': 'تطبيق الاستيراد', 'io.replace': 'استبدال الكل', 'io.merge': 'دمج (الأحدث يفوز)', 'io.done': 'تم الاستيراد: {n} سجل',
       'sync.title': 'المزامنة', 'sync.enabled': 'تفعيل المزامنة', 'sync.target': 'الوجهة', 'sync.url': 'رابط الخدمة', 'sync.token': 'رمز الدخول',
@@ -1102,7 +1108,8 @@ const OpsCore = (() => {
         return { ok: true };
       case 'import/apply': {
         for (const e of p.employees || []) upsert(data.employees, e);
-        let n = (p.employees || []).length;
+        for (const j of p.jobs || []) upsert(data.jobs, { crew: [], sizes: [], equipment: [], ...j, updatedAt: at });
+        let n = (p.employees || []).length + (p.jobs || []).length;
         for (const it of p.entries || []) {
           if (isLocked(data, it.date)) continue;
           (data.ts[it.emp] ??= {})[it.date] = { ...it.entry, b: normAllow(it.entry.b), at, by: action.by }; n++;
@@ -1564,6 +1571,361 @@ const OpsCore = (() => {
       (j.crew || []).map((c) => empName(empById(data, c.emp) || { name: { en: c.emp } }, lang)).join('; '), j.revenue ?? '', j.hours ?? '', j.npt ?? '', j.joints ?? ''])];
   }
 
+  // ---------------------------------------------------------------- IO: .xlsx (built in — no third-party library)
+  // Minimal ZIP + SpreadsheetML reader/writer. Reading needs DecompressionStream (all current browsers and Node 18+).
+  const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  const crc32 = (b) => { let c = 0xffffffff; for (let i = 0; i < b.length; i++) c = CRC_T[(c ^ b[i]) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+  const utf8 = (s) => new TextEncoder().encode(s);
+  const Zip = {
+    /** files: [{ name, data: Uint8Array|string }] → Uint8Array (stored, no compression) */
+    write(files) {
+      const parts = [], central = [];
+      let off = 0;
+      for (const f of files) {
+        const name = utf8(f.name), data = typeof f.data === 'string' ? utf8(f.data) : f.data, crc = crc32(data);
+        const h = new DataView(new ArrayBuffer(30));
+        h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true);
+        h.setUint32(14, crc, true); h.setUint32(18, data.length, true); h.setUint32(22, data.length, true); h.setUint16(26, name.length, true);
+        const c = new DataView(new ArrayBuffer(46));
+        c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true);
+        c.setUint32(16, crc, true); c.setUint32(20, data.length, true); c.setUint32(24, data.length, true); c.setUint16(28, name.length, true); c.setUint32(42, off, true);
+        parts.push(new Uint8Array(h.buffer), name, data);
+        central.push(new Uint8Array(c.buffer), name);
+        off += 30 + name.length + data.length;
+      }
+      const cdSize = central.reduce((a, x) => a + x.length, 0);
+      const e = new DataView(new ArrayBuffer(22));
+      e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, cdSize, true); e.setUint32(16, off, true);
+      const all = [...parts, ...central, new Uint8Array(e.buffer)];
+      const out = new Uint8Array(all.reduce((a, x) => a + x.length, 0));
+      let p = 0; for (const x of all) { out.set(x, p); p += x.length; }
+      return out;
+    },
+    /** Uint8Array → Map(name → Uint8Array); handles stored and deflated entries */
+    async read(bytes) {
+      const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+      const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
+      let eocd = -1;
+      for (let i = b.length - 22; i >= Math.max(0, b.length - 65557); i--) if (v.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+      if (eocd < 0) throw new Error('Not an .xlsx (zip) file');
+      const n = v.getUint16(eocd + 10, true);
+      let p = v.getUint32(eocd + 16, true);
+      const out = new Map();
+      for (let k = 0; k < n; k++) {
+        if (v.getUint32(p, true) !== 0x02014b50) throw new Error('Corrupt zip directory');
+        const method = v.getUint16(p + 10, true), csize = v.getUint32(p + 20, true), nlen = v.getUint16(p + 28, true), xlen = v.getUint16(p + 30, true), clen = v.getUint16(p + 32, true), loff = v.getUint32(p + 42, true);
+        const name = new TextDecoder().decode(b.subarray(p + 46, p + 46 + nlen));
+        const start = loff + 30 + v.getUint16(loff + 26, true) + v.getUint16(loff + 28, true);
+        const raw = b.subarray(start, start + csize);
+        if (method === 0) out.set(name, raw.slice());
+        else if (method === 8) out.set(name, new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()));
+        else throw new Error(`Unsupported zip method ${method}`);
+        p += 46 + nlen + xlen + clen;
+      }
+      return out;
+    },
+  };
+  const colName = (i) => { let s = ''; i++; while (i > 0) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
+  const colIndex = (ref) => { let n = 0; for (const ch of ref) { const c = ch.charCodeAt(0); if (c < 65 || c > 90) break; n = n * 26 + (c - 64); } return n - 1; };
+  const xmlUnescAll = (s) => s.replace(/&(#x[0-9a-f]+|#\d+|lt|gt|quot|apos|amp);/gi, (m, e) => {
+    if (e[0] === '#') return String.fromCodePoint(e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : Number(e.slice(1)));
+    return { lt: '<', gt: '>', quot: '"', apos: "'", amp: '&' }[e.toLowerCase()];
+  });
+  const xmlText = (frag) => { let s = ''; const re = /<(?:\w+:)?t\b[^>]*?(?:\/>|>([\s\S]*?)<\/(?:\w+:)?t>)/g; let m; while ((m = re.exec(frag))) s += xmlUnescAll(m[1] || ''); return s; };
+  const Xlsx = {
+    /** sheets: [{ name, rows: any[][], rtl?, freeze?: {rows, cols}, bold?: number[] (row indexes) }] → Uint8Array */
+    write(sheets) {
+      const safe = (s) => String(s).replace(/[\\/?*[\]:]/g, ' ').slice(0, 31) || 'Sheet';
+      const names = []; for (const sh of sheets) { let nm = safe(sh.name), i = 2; while (names.includes(nm)) nm = `${safe(sh.name).slice(0, 28)} ${i++}`; names.push(nm); }
+      const sheetXml = (sh) => {
+        const bold = new Set(sh.bold || []);
+        const rows = sh.rows.map((r, ri) => {
+          const cells = (r || []).map((v, ci) => {
+            if (v === '' || v == null) return '';
+            const ref = `${colName(ci)}${ri + 1}`, st = bold.has(ri) ? ' s="1"' : '';
+            if (typeof v === 'number' && Number.isFinite(v)) return `<c r="${ref}"${st}><v>${v}</v></c>`;
+            if (typeof v === 'boolean') return `<c r="${ref}" t="b"${st}><v>${v ? 1 : 0}</v></c>`;
+            return `<c r="${ref}" t="inlineStr"${st}><is><t xml:space="preserve">${xmlEsc(v)}</t></is></c>`;
+          }).join('');
+          return cells ? `<row r="${ri + 1}">${cells}</row>` : '';
+        }).join('');
+        const fz = sh.freeze, pane = fz && (fz.rows || fz.cols) ? `<pane ${fz.cols ? `xSplit="${fz.cols}" ` : ''}${fz.rows ? `ySplit="${fz.rows}" ` : ''}topLeftCell="${colName(fz.cols || 0)}${(fz.rows || 0) + 1}" activePane="bottomRight" state="frozen"/>` : '';
+        return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"${sh.rtl ? ' rightToLeft="1"' : ''}>${pane}</sheetView></sheetViews><sheetData>${rows}</sheetData></worksheet>`;
+      };
+      const files = [
+        { name: '[Content_Types].xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${names.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>` },
+        { name: '_rels/.rels', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>' },
+        { name: 'xl/workbook.xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${names.map((nm, i) => `<sheet name="${xmlEsc(nm)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>` },
+        { name: 'xl/_rels/workbook.xml.rels', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${names.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId${names.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>` },
+        { name: 'xl/styles.xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="2"><xf fontId="0"/><xf fontId="1" applyFont="1"/></cellXfs></styleSheet>' },
+        ...sheets.map((sh, i) => ({ name: `xl/worksheets/sheet${i + 1}.xml`, data: sheetXml(sh) })),
+      ];
+      return Zip.write(files);
+    },
+    /** Uint8Array → [{ name, rows }] (values: numbers, strings, booleans; empty cells = '') */
+    async read(bytes) {
+      const z = await Zip.read(bytes);
+      const txt = (n) => (z.has(n) ? new TextDecoder().decode(z.get(n)) : '');
+      const wb = txt('xl/workbook.xml');
+      if (!wb) throw new Error('Not an Excel workbook (.xlsx)');
+      const rels = {}; for (const m of txt('xl/_rels/workbook.xml.rels').matchAll(/<Relationship\b[^>]*>/g)) { const id = /Id="([^"]+)"/.exec(m[0])?.[1], tg = /Target="([^"]+)"/.exec(m[0])?.[1]; if (id && tg) rels[id] = tg.replace(/^\/?xl\//, '').replace(/^\//, ''); }
+      const shared = []; for (const m of txt('xl/sharedStrings.xml').matchAll(/<(?:\w+:)?si\b[^>]*>([\s\S]*?)<\/(?:\w+:)?si>/g)) shared.push(xmlText(m[1]));
+      const out = [];
+      for (const m of wb.matchAll(/<(?:\w+:)?sheet\b[^>]*\/?>/g)) {
+        const name = xmlUnescAll(/\bname="([^"]*)"/.exec(m[0])?.[1] || ''), rid = /r:id="([^"]+)"|\bid="([^"]+)"/.exec(m[0]);
+        const target = rels[rid?.[1] || rid?.[2]] || `worksheets/sheet${out.length + 1}.xml`;
+        const xml = txt(`xl/${target}`);
+        const rows = [];
+        let ri = 0;
+        for (const r of xml.matchAll(/<(?:\w+:)?row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/(?:\w+:)?row>)/g)) {
+          const rn = /\br="(\d+)"/.exec(r[1]); ri = rn ? Number(rn[1]) - 1 : ri;
+          const row = []; let ci = 0;
+          for (const c of (r[2] || '').matchAll(/<(?:\w+:)?c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/(?:\w+:)?c>)/g)) {
+            const ref = /\br="([A-Z]+)\d+"/.exec(c[1]); ci = ref ? colIndex(ref[1]) : ci;
+            const type = /\bt="(\w+)"/.exec(c[1])?.[1] || 'n', body = c[2] || '';
+            const vm = /<(?:\w+:)?v>([\s\S]*?)<\/(?:\w+:)?v>/.exec(body), vv = vm ? xmlUnescAll(vm[1]) : '';
+            let val = '';
+            if (type === 's') val = shared[Number(vv)] ?? '';
+            else if (type === 'inlineStr') val = xmlText(body);
+            else if (type === 'str' || type === 'e') val = vv;
+            else if (type === 'b') val = vv === '1';
+            else val = vv === '' ? '' : Number(vv);
+            while (row.length < ci) row.push('');
+            row[ci] = val; ci++;
+          }
+          while (rows.length < ri) rows.push([]);
+          rows[ri] = row; ri++;
+        }
+        out.push({ name, rows });
+      }
+      return out;
+    },
+  };
+
+  // ---------------------------------------------------------------- IO: company timesheet workbook (FTS format)
+  // One sheet per year: 8 employee columns, then per month a 38-column block (31 days, gap, 5 totals, gap),
+  // two rows per employee (codes, then WBS). Totals columns are the company's symbols.
+  const MONTHS_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const MONTHS_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+  const WB_META = ['ID Number', 'Name', 'Position', 'Category', 'Rotation', 'Department', 'Area', 'Status'];
+  const WB_BLOCK = 38;
+  function workbookTotals(co) {
+    if (Array.isArray(co.lists.workbookTotals) && co.lists.workbookTotals.length) return co.lists.workbookTotals.slice(0, 5);
+    const combos = co.lists.combos || [];
+    const find = (al) => combos.find((x) => x.status === 'P' && [...x.allowances].sort().join('+') === al)?.symbol;
+    return [find('BONUS'), find('BONUS+FOOD'), find('FOOD'), statusSym(co, 'SL'), statusSym(co, 'AL')].filter(Boolean).slice(0, 5);
+  }
+  const numIfDigits = (s) => (/^\d+$/.test(String(s)) ? Number(s) : s);
+  const monthIndex = (v) => {
+    const s = String(v ?? '').trim().toLowerCase();
+    if (!s) return null;
+    const i = MONTHS_EN.findIndex((m) => m.toLowerCase() === s || m.slice(0, 3).toLowerCase() === s);
+    if (i >= 0) return i + 1;
+    const j = MONTHS_AR.indexOf(s);
+    return j >= 0 ? j + 1 : null;
+  };
+  const ftsRole = (co, e) => String(e.role || 'Field').toUpperCase();
+  const ftsType = (e) => (/consult/i.test(e.type || '') ? 'CONSULTANT' : 'DIRECT EMPLOYEE');
+  function companyWorkbook(co, data, year, emps = data.employees, lang = 'en') {
+    const totals = workbookTotals(co);
+    const width = 8 + 12 * WB_BLOCK;
+    const blank = () => Array(width).fill('');
+    const r1 = blank(); r1[0] = year; r1[1] = 'PLEASE USE ONE OF THE FOLLOWING CODES TO REPORT ACTIVITY';
+    symbolColumns(co).forEach((s, i) => { r1[8 + i * 2] = numIfDigits(s); });
+    const r2 = blank(), r3 = blank();
+    WB_META.forEach((h, i) => { r3[i] = h; });
+    for (let m = 0; m < 12; m++) {
+      const s = 8 + m * WB_BLOCK;
+      r2[s] = (lang === 'ar' ? MONTHS_AR : MONTHS_EN)[m];
+      for (let d = 1; d <= 31; d++) r3[s + d - 1] = d;
+      totals.forEach((t, k) => { r3[s + 32 + k] = numIfDigits(t); });
+    }
+    const rows = [r1, r2, r3];
+    for (const e of emps) {
+      const a = blank(), w = blank();
+      a[0] = numIfDigits(e.empNo); a[1] = L(e.name, lang === 'ar' ? 'ar' : 'en') || L(e.name, 'ar');
+      a[2] = e.position || ''; a[3] = ftsRole(co, e); a[4] = e.rotation || ''; a[5] = e.department || ''; a[6] = e.area || ''; a[7] = ftsType(e);
+      w[0] = a[0]; w[1] = a[1];
+      const row = data.ts[e.id] || {};
+      for (let m = 0; m < 12; m++) {
+        const s = 8 + m * WB_BLOCK, counts = {};
+        const days = new Date(Date.UTC(year, m + 1, 0)).getUTCDate();
+        for (let d = 1; d <= days; d++) {
+          const iso = `${year}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+          const en = row[iso];
+          if (!en) continue;
+          const code = companyCode(co, en);
+          a[s + d - 1] = numIfDigits(code);
+          counts[code] = (counts[code] || 0) + 1;
+          if (en.wbs) w[s + d - 1] = numIfDigits(en.wbs);
+        }
+        totals.forEach((t, k) => { a[s + 32 + k] = counts[t] || 0; });
+      }
+      rows.push(a, w);
+    }
+    return rows;
+  }
+  /** Import a company timesheet workbook (any sheet with a 1…31 day header row). Matches employees by ID (unique). */
+  function parseCompanyWorkbook(co, data, sheets, { year: wantYear } = {}) {
+    const pv = { employees: { add: [], update: [] }, entries: [], errors: [], sheets: [], years: [] };
+    const byNo = new Map(data.employees.map((e) => [String(e.empNo), e]));
+    const added = new Map();
+    const wbsDefault = (co.lists.combos || []).find((x) => x.status === 'P' && x.allowances.length === 1 && x.allowances[0] === 'BONUS')?.symbol || statusSym(co, 'P');
+    for (const sh of sheets) {
+      const m = sh.rows;
+      let dayRow = -1, monthRow = -1;
+      for (let r = 0; r < Math.min(25, m.length); r++) {
+        const row = m[r] || [];
+        if (monthRow < 0 && row.some((c) => monthIndex(c))) monthRow = r;
+        if (dayRow < 0 && row.filter((c) => /^\d{1,2}$/.test(String(c).trim()) && Number(c) >= 1 && Number(c) <= 31).length >= 10) dayRow = r;
+      }
+      if (dayRow < 0) continue;
+      const year = Number(String(m[0]?.[0] ?? '').match(/\b(20\d\d)\b/)?.[1] || String(sh.name).match(/\b(20\d\d)\b/)?.[1] || wantYear || new Date().getUTCFullYear());
+      if (wantYear && year !== Number(wantYear)) continue;
+      // day columns: per month block, day numbers must increase; totals headers (e.g. "30") after the days are skipped
+      const markers = new Map();
+      if (monthRow >= 0) (m[monthRow] || []).forEach((c, i) => { const mi = monthIndex(c); if (mi) markers.set(i, mi); });
+      const cols = new Map();
+      const hdr = m[dayRow] || [];
+      let month = markers.size ? 0 : 1, last = 0;
+      for (let c = 2; c < hdr.length; c++) {
+        if (markers.has(c)) { month = markers.get(c); last = 0; }
+        const raw = String(hdr[c] ?? '').trim();
+        if (!/^\d{1,2}$/.test(raw)) continue;
+        const d = Number(raw);
+        if (d < 1 || d > 31) continue;
+        if (d <= last) { if (!markers.size && d === 1) month++; else { last = 99; continue; } }
+        if (!month || month > 12) continue;
+        last = d;
+        if (d <= new Date(Date.UTC(year, month, 0)).getUTCDate()) cols.set(c, `${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`);
+      }
+      let n = 0;
+      for (let r = dayRow + 1; r < m.length; r++) {
+        const a = m[r] || [];
+        const id = String(a[0] ?? '').trim();
+        if (!id || id.startsWith('=') || /^id/i.test(id)) continue;
+        const b = m[r + 1] || [];
+        const idB = String(b[0] ?? '').trim();
+        const hasWbs = r + 1 < m.length && (idB === id || idB.startsWith('=') || (!idB && !String(b[2] ?? '').trim()));
+        let emp = byNo.get(id) || added.get(id);
+        if (!emp) {
+          const nm = String(a[1] ?? '').trim();
+          const role = co.lists.roles.find((x) => x.toLowerCase() === String(a[3] ?? '').trim().toLowerCase()) || 'Field';
+          const type = /consult/i.test(`${a[7] ?? ''}`) ? (co.lists.employmentTypes.find((t) => /consult/i.test(t)) || co.lists.employmentTypes[0]) : co.lists.employmentTypes[0];
+          emp = { id: uid('emp'), active: true, empNo: id, name: { en: hasArabic(nm) ? '' : nm || id, ar: hasArabic(nm) ? nm : '' }, role, type, site: '', client: '', mobile: '', nationality: '',
+            position: String(a[2] ?? '').trim(), rotation: String(a[4] ?? '').trim(), department: String(a[5] ?? '').trim(), area: String(a[6] ?? '').trim() };
+          added.set(id, emp); pv.employees.add.push(emp);
+        }
+        for (const [c, date] of cols) {
+          const raw = String(a[c] ?? '').trim();
+          const wbsRaw = hasWbs ? String(b[c] ?? '').trim() : '';
+          const wbs = !wbsRaw || /^(nan|none|-)$/i.test(wbsRaw) || wbsRaw.startsWith('=') ? '' : wbsRaw;
+          if ((!raw || /^(nan|none|-)$/i.test(raw)) && !wbs) continue;
+          const e = decodeCell(raw && !/^(nan|none|-)$/i.test(raw) ? raw : wbsDefault, co);
+          if (!e || e.unknown || e.badAllowance) { pv.errors.push({ row: r + 1, date, reason: `unknown code ${raw}` }); continue; }
+          const entry = { c: e.c, b: e.b };
+          if (e.cty) entry.cty = e.cty;
+          if (wbs) { entry.wbs = wbs; const st = siteByWbs(co, wbs); if (st) entry.site = st.id; }
+          pv.entries.push({ emp: emp.id, date, entry }); n++;
+        }
+        if (hasWbs) r++;
+      }
+      pv.sheets.push({ name: sh.name, year, entries: n });
+      if (!pv.years.includes(year)) pv.years.push(year);
+    }
+    if (!pv.sheets.length) pv.errors.push({ row: 1, reason: 'no timesheet sheet found (needs a row of day numbers 1…31)' });
+    return pv;
+  }
+
+  // ---------------------------------------------------------------- IO: Field-Time-Sheet (FTS) whole state
+  // FTS keeps { employees, entries, opsJobs, rigsList } in IndexedDB "FieldTimeTRS_Enterprise_DB" / store "app_state".
+  const FTS_DB = { name: 'FieldTimeTRS_Enterprise_DB', store: 'app_state', keys: ['employees', 'entries', 'opsJobs', 'rigsList'] };
+  const isFts = (o) => !!o && typeof o === 'object' && Array.isArray(o.employees) && Array.isArray(o.entries) && !o.app;
+  function ftsSize(co, s) {
+    const raw = String(s ?? '').replace(/["”]/g, '').trim();
+    if (!raw) return '';
+    return co.lists.sizes.find((x) => x.replace(/["”]/g, '').trim() === raw) || `${raw}"`;
+  }
+  /** Convert an FTS state into this app's records. Returns { company, employees:{add,update}, entries, jobs, counts, errors }. */
+  function fromFieldTime(co, data, fts) {
+    if (!isFts(fts)) throw new Error('Not a Field-Time-Sheet backup (needs employees + entries)');
+    const errors = [];
+    const company = clone(co);
+    const sites = company.lists.sites, clients = company.lists.clients;
+    let newSites = 0, newClients = 0;
+    for (const r of fts.rigsList || []) {
+      const name = String(r.name || '').trim(), client = String(r.client || '').trim(), wbs = String(r.wbs ?? '').trim();
+      if (!name && !wbs) continue;
+      if (client && !clients.some((x) => x.code.toLowerCase() === client.toLowerCase())) { clients.push({ id: `cl_${client.toLowerCase().replace(/\W+/g, '')}`, code: client, name: { en: client, ar: client }, contracts: [] }); newClients++; }
+      const cl = clients.find((x) => x.code.toLowerCase() === client.toLowerCase())?.code || '';
+      if (wbs && siteByWbs(company, wbs)) continue;
+      const key = name.replace(/\s+/g, '').toUpperCase();
+      const ex = sites.find((x) => x.code.replace(/\s+/g, '').toUpperCase() === key);
+      if (ex) { ex.wbs = [ex.wbs, wbs].filter(Boolean).join(', '); if (!ex.client) ex.client = cl; continue; }
+      sites.push({ id: uid('st'), code: name || `WBS-${wbs}`, name: { en: name || `WBS ${wbs}`, ar: name || `WBS ${wbs}` }, kind: 'Rig', group: 'Rig', country: company.homeCountry || 'SA', client: cl, wbs });
+      newSites++;
+    }
+    const byNo = new Map(data.employees.map((e) => [String(e.empNo), e]));
+    const emps = { add: [], update: [] };
+    const idOf = new Map();
+    for (const f of fts.employees || []) {
+      const no = String(f.id ?? '').trim();
+      if (!no) continue;
+      const nm = String(f.name || '').trim(), ex = byNo.get(no);
+      const role = company.lists.roles.find((x) => x.toLowerCase() === String(f.workSite || f.category || '').toLowerCase()) || ex?.role || 'Field';
+      const type = /consult/i.test(`${f.contractType || ''} ${f.status || ''}`) ? (company.lists.employmentTypes.find((t) => /consult/i.test(t)) || 'Consultant') : (ex?.type || company.lists.employmentTypes[0]);
+      const e = { ...(ex || { id: uid('emp'), active: true, site: '', client: '', nationality: '' }), empNo: no,
+        name: { en: hasArabic(nm) ? ex?.name?.en || '' : nm || ex?.name?.en || no, ar: hasArabic(nm) ? nm : ex?.name?.ar || '' },
+        role, type, mobile: String(f.phone || '').trim() || ex?.mobile || '', position: f.position || ex?.position || '', rotation: f.rotation || ex?.rotation || '',
+        department: f.department || ex?.department || '', area: f.area || ex?.area || '' };
+      (ex ? emps.update : emps.add).push(e);
+      idOf.set(no, e.id);
+    }
+    const entries = [];
+    for (const f of fts.entries || []) {
+      if (!f) continue;
+      const emp = idOf.get(String(f.empId ?? '').trim()) || byNo.get(String(f.empId ?? '').trim())?.id;
+      if (!emp) { errors.push({ reason: `unknown employee ${f.empId}`, date: f.date }); continue; }
+      if (!D.valid(f.date)) { errors.push({ reason: `bad date ${f.date}` }); continue; }
+      const code = String(f.code || '').trim();
+      if (!code) continue;
+      const e = decodeCell(code, company);
+      if (!e || e.unknown || e.badAllowance) { errors.push({ reason: `unknown code ${code}`, date: f.date }); continue; }
+      const wbs = String(f.wbs ?? '').trim();
+      const entry = compact({ c: e.c, cty: e.cty, wbs, site: siteByWbs(company, wbs)?.id, size: ftsSize(company, f.size), revenue: f.revenue === '' || f.revenue == null || Number.isNaN(Number(f.revenue)) ? '' : Number(f.revenue), note: f.note });
+      entry.b = e.b;
+      entries.push({ emp, date: f.date, entry });
+    }
+    const jobs = [];
+    for (const j of fts.opsJobs || []) {
+      const sched = String(j.schedule || '').replace(' ', 'T');
+      const date = sched.slice(0, 10);
+      const wbs = String(j.wbs ?? '').trim();
+      const site = siteByWbs(company, wbs)?.id || '';
+      const parsed = parseCompanyCode(company, j.jobCode || '') ;
+      const at = D.valid(date) ? `${date}T00:00:00.000Z` : '';
+      jobs.push({ id: `job_fts_${String(j.id || uid('x')).replace(/[^\w-]/g, '')}`, wbs, client: String(j.client || '').trim() || company.lists.sites.find((x) => x.id === site)?.client || '', contract: '', site,
+        sizes: j.size ? [ftsSize(company, j.size)] : [], status: String(j.status).toUpperCase() === 'CLOSED' ? 'Completed' : 'In Progress', start: D.valid(date) ? date : '', end: '', schedule: D.valid(date) ? sched : '',
+        jobCode: parsed ? companyCode(company, { c: parsed.c, b: parsed.b }) : '', revenue: j.revenue === '' || j.revenue == null ? undefined : Number(j.revenue) || undefined,
+        crew: (j.crewIds || []).map((x) => idOf.get(String(x)) || byNo.get(String(x))?.id).filter(Boolean).map((emp) => ({ emp, role: '' })), equipment: [], notes: '', safety: '',
+        thread: (j.messages || []).map((msg, i) => ({ id: `fts_${i}`, text: String(msg.text || ''), files: (msg.attachments || []).map((a, k) => ({ id: `fts_missing_${i}_${k}`, name: String(a?.name || a || 'file'), type: a?.type || '', size: 0 })), at: at || '', by: 'Field-Time-Sheet' })) });
+    }
+    return { company: newSites || newClients ? company : null, employees: emps, entries, jobs, counts: { sites: newSites, clients: newClients, employees: emps.add.length + emps.update.length, entries: entries.length, jobs: jobs.length }, errors };
+  }
+  /** This app → FTS-shaped JSON (to hand data back to Field-Time-Sheet tools or flows). */
+  function toFieldTime(co, data) {
+    const employees = data.employees.map((e) => ({ id: e.empNo, name: L(e.name, 'en') || L(e.name, 'ar'), phone: e.mobile || '', position: e.position || '', workSite: ftsRole(co, e), category: ftsRole(co, e), contractType: ftsType(e), rotation: e.rotation || '', department: e.department || '', area: e.area || '', status: /consult/i.test(e.type) ? 'Consultant' : 'Employee' }));
+    const entries = [];
+    for (const e of data.employees) for (const [date, en] of Object.entries(data.ts[e.id] || {})) {
+      const s = siteOf(co, en.site);
+      entries.push({ id: `${e.empNo}_${date}`, empId: e.empNo, date, code: companyCode(co, en), wbs: en.wbs || '', size: String(en.size || '').replace(/"/g, ''), rig: s ? `${s.code}${s.client ? ` ${s.client}` : ''}` : '', revenue: en.revenue ?? '' });
+    }
+    const rigsList = co.lists.sites.filter((s) => s.wbs).flatMap((s) => String(s.wbs).split(/[\s,;]+/).filter(Boolean).map((w) => ({ id: `${s.id}_${w}`, name: s.code, client: s.client || '', wbs: w })));
+    const opsJobs = data.jobs.filter((j) => j.schedule).map((j) => ({ id: j.id, wbs: j.wbs, rig: siteOf(co, j.site)?.code || '', client: j.client || '', size: String((j.sizes || [])[0] || '').replace(/"/g, ''), revenue: j.revenue ?? '', schedule: j.schedule, jobCode: j.jobCode || '',
+      crewIds: (j.crew || []).map((c) => empById(data, c.emp)?.empNo).filter(Boolean), status: ['Completed', 'Cancelled'].includes(j.status) ? 'CLOSED' : 'OPEN', messages: (j.thread || []).map((m) => ({ text: m.text, attachments: (m.files || []).map((f) => ({ name: f.name })), time: m.at })) }));
+    return { employees, entries, opsJobs, rigsList };
+  }
+
   // ---------------------------------------------------------------- snapshot
   function snapshot(state, cid, meta = {}) {
     const co = clone(state.companies[cid]);
@@ -1803,6 +2165,7 @@ const OpsCore = (() => {
     csv, parseCsv, xls, parseXls, tableFromSheet, encodeCell, decodeCell, importEmployees, importTimesheet,
     employeesTable, timesheetMatrix, timesheetLong, summaryTable, jobsTable, snapshot, importSnapshot,
     WA, Brand, seed, KEY_GLOBAL, siteByWbs, rangeItems, allTimeDays, cycleCode, jobPushItems, analytics, matchesSearch,
+    crc32, Zip, Xlsx, workbookTotals, companyWorkbook, parseCompanyWorkbook, FTS_DB, isFts, fromFieldTime, toFieldTime,
   };
 })();
 if (typeof window !== 'undefined') window.OpsCore = OpsCore;
@@ -1895,7 +2258,7 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
     waT: { template: 'status', date: today(), hours: '', reason: '', kind: 'Equipment', details: '', text: '', dirty: false },
     ci: { date: today(), draft: null, forDate: null },
     hist: { anchor: today() },
-    io: { kind: 'timesheet', layout: 'matrix', mode: 'merge', file: null, preview: null },
+    io: { kind: 'timesheet', layout: 'matrix', mode: 'merge', file: null, preview: null, year: Number(today().slice(0, 4)) },
     coDraft: null, syncMsg: '', syncTarget: null,
     cloud: { memberships: null, busy: false, members: null, membersLoading: false, error: '' },
     form: {}, // controlled values for cloud / invite inputs so re-renders (e.g. live sync) never wipe typing
@@ -2611,20 +2974,23 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
       <section class="card stack"><h2>⬇ ${T('io.export')}</h2>
         <div class="row"><span class="small">${T('io.layout')}:</span><div class="seg">${['matrix', 'long'].map((x) => `<button data-action="io-layout" data-v="${x}" aria-pressed="${ui.io.layout === x}">${T(`io.${x}`)}</button>`).join('')}</div></div>
         <div class="table-wrap"><table><tbody>
-          <tr><td><b>${T('io.employees')}</b></td><td class="row">${ex('employees', 'csv', T('io.csv'))}${ex('employees', 'xls', T('io.xls'))}</td></tr>
-          <tr><td><b>${T('io.timesheet')}</b></td><td class="row">${ex('timesheet', 'csv', T('io.csv'))}${ex('timesheet', 'xls', T('io.xls'))}</td></tr>
-          <tr><td><b>${T('io.combined')}</b></td><td class="row">${ex('combined', 'csv', T('io.csv'))}${ex('combined', 'xls', T('io.xls'))}</td></tr>
-          <tr><td><b>${T('io.summary')}</b></td><td class="row">${ex('summary', 'csv', T('io.csv'))}${ex('summary', 'xls', T('io.xls'))}<button class="btn" data-action="print-summary">🖨 PDF</button></td></tr>
-          <tr><td><b>${T('io.jobs')}</b></td><td class="row">${ex('jobs', 'csv', T('io.csv'))}${ex('jobs', 'xls', T('io.xls'))}</td></tr>
+          <tr><td><b>${T('io.employees')}</b></td><td class="row">${ex('employees', 'csv', T('io.csv'))}${ex('employees', 'xlsx', T('io.xlsx'))}${ex('employees', 'xls', T('io.xls'))}</td></tr>
+          <tr><td><b>${T('io.timesheet')}</b></td><td class="row">${ex('timesheet', 'csv', T('io.csv'))}${ex('timesheet', 'xlsx', T('io.xlsx'))}${ex('timesheet', 'xls', T('io.xls'))}</td></tr>
+          <tr><td><b>${T('io.combined')}</b></td><td class="row">${ex('combined', 'csv', T('io.csv'))}${ex('combined', 'xlsx', T('io.xlsx'))}${ex('combined', 'xls', T('io.xls'))}</td></tr>
+          <tr><td><b>${T('io.summary')}</b></td><td class="row">${ex('summary', 'csv', T('io.csv'))}${ex('summary', 'xlsx', T('io.xlsx'))}${ex('summary', 'xls', T('io.xls'))}<button class="btn" data-action="print-summary">🖨 PDF</button></td></tr>
+          <tr><td><b>${T('io.jobs')}</b></td><td class="row">${ex('jobs', 'csv', T('io.csv'))}${ex('jobs', 'xlsx', T('io.xlsx'))}${ex('jobs', 'xls', T('io.xls'))}</td></tr>
+          <tr><td><b>${T('io.workbook')}</b><div class="small muted">${T('io.workbookHint')}</div></td><td class="row"><label class="row small">${T('io.year')} <input id="wb-year" type="number" min="2000" max="2100" style="max-width:96px" value="${esc(ui.io.year)}"></label>${ex('workbook', 'xlsx', T('io.xlsx'))}</td></tr>
           <tr><td><b>${T('io.snapshot')}</b></td><td class="row">${ex('snapshot', 'json', 'JSON')}</td></tr>
+          <tr><td><b>${T('io.fieldtime')}</b></td><td class="row">${ex('fieldtime', 'json', 'JSON')}</td></tr>
         </tbody></table></div></section>
       ${canEdit() ? `<section class="card stack"><h2>⬆ ${T('io.import')}</h2>
         <div class="grid3">
-          <label class="field"><span>${T('io.import')}</span><select id="import-kind">${['timesheet', 'employees', 'combined', ...(isAdmin() ? ['snapshot'] : [])].map((x) => opt(x, T(`io.${x === 'snapshot' ? 'snapshot' : x}`), ui.io.kind)).join('')}</select></label>
-          <label class="field"><span>CSV / Excel (.xls) / JSON</span><input type="file" id="import-file" accept=".csv,.txt,.xls,.xml,.json,text/csv,application/json"></label>
+          <label class="field"><span>${T('io.import')}</span><select id="import-kind">${['timesheet', 'employees', 'combined', 'workbook', ...(isAdmin() ? ['fieldtime', 'snapshot'] : [])].map((x) => opt(x, T(`io.${x}`), ui.io.kind)).join('')}</select></label>
+          <label class="field"><span>Excel (.xlsx / .xls) / CSV / JSON</span><input type="file" id="import-file" accept=".xlsx,.csv,.txt,.xls,.xml,.json,text/csv,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label>
           ${ui.io.kind === 'snapshot' ? `<label class="field"><span>&nbsp;</span><select id="import-mode">${opt('merge', T('io.merge'), ui.io.mode)}${opt('replace', T('io.replace'), ui.io.mode)}</select></label>` : ''}
         </div>
-        <div class="row"><button class="btn primary" data-action="import-preview" ${ui.io.file ? '' : ''}>👁 ${T('io.preview')}</button><span class="small muted">${esc(ui.io.file?.name || '')}</span></div>
+        <div class="row"><button class="btn primary" data-action="import-preview">👁 ${T('io.preview')}</button><span class="small muted">${esc(ui.io.file?.name || '')}</span>
+          ${isAdmin() ? `<span class="grow"></span><button class="btn" data-action="fts-local" title="${esc(T('io.ftsHint'))}">⇪ ${T('io.ftsLocal')}</button>` : ''}</div>
         ${pv ? `<div class="card" data-testid="import-preview"><h2>${T('io.preview')}</h2>${pv.html}<div class="row" style="margin-top:12px"><button class="btn primary" data-action="import-apply" ${pv.ok ? '' : 'disabled'}>✔ ${T('io.apply')}</button></div></div>` : ''}
       </section>` : ''}
       ${isAdmin() ? `<section class="card stack"><h2>☁ ${T('sync.title')}</h2>
@@ -2657,28 +3023,79 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
       summary: () => { const pr = C.pobRange(c, d, p.days.filter((x) => x <= today())); return [sheet(T('io.summary'), T('sum.title'), C.summaryTable(c, d, p.days, l, emps)), sheet('POB', T('sum.pobTitle'), [['Date', ...Object.keys(pr.series[0]?.groups || {}), 'Total', 'In-Country', 'AL IN', 'AL OUT', 'UL IN', 'UL OUT'], ...pr.series.map((s) => [s.date, ...Object.values(s.groups), s.total, s.inCountry, s.leave.AL?.IN || 0, s.leave.AL?.OUT || 0, s.leave.UL?.IN || 0, s.leave.UL?.OUT || 0])])]; },
       jobs: () => [sheet(T('io.jobs'), T('io.jobs'), C.jobsTable(c, d, l))],
     };
+    const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+    if (what === 'workbook') {
+      const y = Number(ui.io.year) || Number(today().slice(0, 4));
+      const rows = C.companyWorkbook(c, d, y, emps, l);
+      return download(`${slug()}_${y}_TimeSheet.xlsx`, C.Xlsx.write([{ name: `${slug().slice(0, 14)}-${y} TimeSheet`, rows, rtl: l === 'ar', freeze: { rows: 3, cols: 2 }, bold: [0, 1, 2] }]), XLSX_MIME);
+    }
+    if (what === 'fieldtime') return download(`${slug()}_fieldtime_${today()}.json`, JSON.stringify(C.toFieldTime(c, d), null, 2), 'application/json');
     if (what === 'snapshot') return download(`${slug()}_snapshot_${today()}.json`, JSON.stringify(C.snapshot(st(), st().activeId, { by: session?.name || me()?.empNo }), null, 2), 'application/json');
     const sheets = tables[what]();
     if (fmt === 'csv') {
       const rows = sheets[0];
       return download(`${base}.csv`, C.csv([rows.header, ...rows.rows]), 'text/csv;charset=utf-8');
     }
+    if (fmt === 'xlsx') return download(`${base}.xlsx`, C.Xlsx.write(sheets.map((sh) => ({ name: sh.name, rows: [[sh.title], [], sh.header, ...sh.rows], rtl: l === 'ar', freeze: { rows: 3, cols: 2 }, bold: [0, 2] }))), XLSX_MIME);
     download(`${base}.xls`, C.xls({ company: c, lang: l, sheets }), 'application/vnd.ms-excel');
+  }
+  // read the old Field-Time-Sheet app's data (same origin) without creating or changing its database
+  function readFtsLocal() {
+    return new Promise((resolve, reject) => {
+      let req;
+      try { req = indexedDB.open(C.FTS_DB.name); } catch (e) { return reject(e); }
+      req.onupgradeneeded = () => { req.transaction.abort(); }; // database does not exist: don't create it
+      req.onerror = () => resolve(null);
+      req.onsuccess = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(C.FTS_DB.store)) { db.close(); return resolve(null); }
+        const tx = db.transaction(C.FTS_DB.store, 'readonly'), os = tx.objectStore(C.FTS_DB.store), out = {};
+        for (const k of C.FTS_DB.keys) { const g = os.get(k); g.onsuccess = () => { out[k] = g.result ?? []; }; }
+        tx.oncomplete = () => { db.close(); resolve(out); };
+        tx.onerror = () => { db.close(); reject(tx.error); };
+      };
+    });
+  }
+  function ftsPreview(fts, source) {
+    try {
+      const r = C.fromFieldTime(co(), data(), fts);
+      const n = r.counts;
+      ui.io.preview = { ok: n.employees + n.entries + n.jobs + n.sites > 0, company: r.company, out: { employees: [...r.employees.add, ...r.employees.update], entries: r.entries, jobs: r.jobs },
+        html: `<p class="small muted">${esc(source)}</p><p>👷 <span class="badge good">${T('io.add')}: ${r.employees.add.length}</span> <span class="badge info">${T('io.update')}: ${r.employees.update.length}</span>
+          · 🗓 <span class="badge good">${n.entries}</span> · 🛠 ${T('io.jobsN')}: <b>${n.jobs}</b> · 🛢 ${T('io.newSites')}: <b>${n.sites}</b> · 🏢 ${T('io.newClients')}: <b>${n.clients}</b>
+          ${r.errors.length ? `<span class="badge bad">${T('io.reject')}: ${r.errors.length}</span>` : ''}</p>${r.errors.slice(0, 10).map((x) => `<div class="small">${esc(x.date || '')} ${esc(x.reason)}</div>`).join('')}` };
+    } catch (e) { ui.io.preview = { ok: false, html: `<p class="badge bad">⛔ ${esc(e.message)}</p>` }; }
+    render();
+  }
+  async function fileSheets(f) {
+    const buf = new Uint8Array(await f.arrayBuffer());
+    if (buf[0] === 0x50 && buf[1] === 0x4b) return C.Xlsx.read(buf);
+    if (buf[0] === 0xd0 && buf[1] === 0xcf) throw new Error('Old binary .xls (Excel 97-2003) is not supported: in Excel use "Save As → Excel Workbook (.xlsx)".');
+    const text = new TextDecoder().decode(buf);
+    return /<Workbook/i.test(text) ? C.parseXls(text) : [{ name: f.name, rows: C.parseCsv(text) }];
   }
   async function importPreview() {
     const f = ui.io.file;
     if (!f) return toast('⚠ file', 'bad');
-    const text = await f.text();
     const c = co(), d = data();
     let rows;
     try {
-      if (ui.io.kind === 'snapshot' || /\.json$/i.test(f.name)) {
-        const snap = JSON.parse(text);
+      if (['snapshot', 'fieldtime'].includes(ui.io.kind) || /\.json$/i.test(f.name)) {
+        const snap = JSON.parse(await f.text());
+        if (C.isFts(snap) || C.isFts(snap?.data)) { if (!isAdmin()) throw new Error(T('ci.forbidden')); return ftsPreview(C.isFts(snap) ? snap : snap.data, f.name); }
         if (snap.app !== 'ops') throw new Error('Not an ops snapshot');
         ui.io.preview = { ok: true, snap, html: `<p><b>${esc(C.L(snap.meta?.company?.name || snap.company?.name, lang()))}</b> · ${snap.data.employees.length} 👷 · ${snap.data.jobs.length} ${T('nav.wbs')} · ${Object.values(snap.data.ts).reduce((a, r) => a + Object.keys(r).length, 0)} ${T('io.timesheet')}</p><p class="small muted">${esc(snap.meta?.exportedAt || '')}</p>` };
         return render();
       }
-      rows = /<Workbook/i.test(text) ? C.parseXls(text).flatMap((s, i) => (i === 0 ? s.rows : [])) : C.parseCsv(text);
+      const sheets = await fileSheets(f);
+      if (ui.io.kind === 'workbook') {
+        const pv = C.parseCompanyWorkbook(c, d, sheets);
+        ui.io.preview = { ok: pv.entries.length + pv.employees.add.length > 0, out: { employees: pv.employees.add, entries: pv.entries },
+          html: `<p>📄 ${T('io.sheets')}: ${pv.sheets.map((x) => `<b>${esc(x.name)}</b> (${x.year}: ${x.entries})`).join(', ') || '—'}</p>
+            <p>👷 <span class="badge good">${T('io.add')}: ${pv.employees.add.length}</span> · 🗓 <span class="badge good">${pv.entries.length}</span> <span class="badge bad">${T('io.reject')}: ${pv.errors.length}</span></p>${pv.errors.slice(0, 10).map((r) => `<div class="small">#${r.row} ${esc(r.date || '')}: ${esc(r.reason)}</div>`).join('')}` };
+        return render();
+      }
+      rows = (sheets[0]?.rows || []).map((r) => r.map((x) => (x === '' || x == null ? '' : String(x))));
     } catch (e) { ui.io.preview = { ok: false, html: `<p class="badge bad">⛔ ${esc(e.message)}</p>` }; return render(); }
     const out = { employees: [], entries: [] };
     let html = '';
@@ -3110,6 +3527,11 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
     // io
     'io-layout': (el) => { ui.io.layout = el.dataset.v; render(); },
     'import-preview': () => importPreview(),
+    'fts-local': async () => {
+      const fts = await readFtsLocal().catch(() => null);
+      if (!fts || !C.isFts(fts) || (!fts.employees.length && !fts.entries.length)) { ui.io.preview = { ok: false, html: `<p class="badge warn">ℹ ${T('io.ftsNone')}</p>` }; return render(); }
+      ftsPreview(fts, T('io.ftsLocal'));
+    },
     'import-apply': () => {
       const pv = ui.io.preview;
       if (!pv?.ok) return;
@@ -3117,6 +3539,7 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
         if (!isAdmin()) return toast(T('ci.forbidden'), 'bad');
         try { store.replace(C.importSnapshot(st(), pv.snap, ui.io.mode)); toast(T('io.done', { n: pv.snap.data.employees.length })); } catch (e) { toast(`⛔ ${e.message}`, 'bad'); }
       } else {
+        if (pv.company && !act('company/save', { ...pv.company, lists: { ...co().lists, sites: pv.company.lists.sites, clients: pv.company.lists.clients } }).ok) return;
         const r = act('import/apply', pv.out);
         if (r.ok) toast(T('io.done', { n: r.n }));
       }
@@ -3244,6 +3667,7 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
       case 'import-file': if (!live) { ui.io.file = el.files[0] || null; ui.io.preview = null; } return;
       case 'import-kind': if (!live) { ui.io.kind = v; ui.io.preview = null; render(); } return;
       case 'import-mode': ui.io.mode = v; return;
+      case 'wb-year': ui.io.year = v; return;
       case 'sync-target': if (!live) { ui.syncTarget = v; render(); } return;
       case 'ci-date': if (!live) { ui.ci.date = v; ui.ci.draft = null; render(); } return;
       case 'ci-site': ciDraft().site = v; if (!live) render(); return;

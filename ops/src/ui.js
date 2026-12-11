@@ -85,7 +85,7 @@
     waT: { template: 'status', date: today(), hours: '', reason: '', kind: 'Equipment', details: '', text: '', dirty: false },
     ci: { date: today(), draft: null, forDate: null },
     hist: { anchor: today() },
-    io: { kind: 'timesheet', layout: 'matrix', mode: 'merge', file: null, preview: null },
+    io: { kind: 'timesheet', layout: 'matrix', mode: 'merge', file: null, preview: null, year: Number(today().slice(0, 4)) },
     coDraft: null, syncMsg: '', syncTarget: null,
     cloud: { memberships: null, busy: false, members: null, membersLoading: false, error: '' },
     form: {}, // controlled values for cloud / invite inputs so re-renders (e.g. live sync) never wipe typing
@@ -801,20 +801,23 @@
       <section class="card stack"><h2>⬇ ${T('io.export')}</h2>
         <div class="row"><span class="small">${T('io.layout')}:</span><div class="seg">${['matrix', 'long'].map((x) => `<button data-action="io-layout" data-v="${x}" aria-pressed="${ui.io.layout === x}">${T(`io.${x}`)}</button>`).join('')}</div></div>
         <div class="table-wrap"><table><tbody>
-          <tr><td><b>${T('io.employees')}</b></td><td class="row">${ex('employees', 'csv', T('io.csv'))}${ex('employees', 'xls', T('io.xls'))}</td></tr>
-          <tr><td><b>${T('io.timesheet')}</b></td><td class="row">${ex('timesheet', 'csv', T('io.csv'))}${ex('timesheet', 'xls', T('io.xls'))}</td></tr>
-          <tr><td><b>${T('io.combined')}</b></td><td class="row">${ex('combined', 'csv', T('io.csv'))}${ex('combined', 'xls', T('io.xls'))}</td></tr>
-          <tr><td><b>${T('io.summary')}</b></td><td class="row">${ex('summary', 'csv', T('io.csv'))}${ex('summary', 'xls', T('io.xls'))}<button class="btn" data-action="print-summary">🖨 PDF</button></td></tr>
-          <tr><td><b>${T('io.jobs')}</b></td><td class="row">${ex('jobs', 'csv', T('io.csv'))}${ex('jobs', 'xls', T('io.xls'))}</td></tr>
+          <tr><td><b>${T('io.employees')}</b></td><td class="row">${ex('employees', 'csv', T('io.csv'))}${ex('employees', 'xlsx', T('io.xlsx'))}${ex('employees', 'xls', T('io.xls'))}</td></tr>
+          <tr><td><b>${T('io.timesheet')}</b></td><td class="row">${ex('timesheet', 'csv', T('io.csv'))}${ex('timesheet', 'xlsx', T('io.xlsx'))}${ex('timesheet', 'xls', T('io.xls'))}</td></tr>
+          <tr><td><b>${T('io.combined')}</b></td><td class="row">${ex('combined', 'csv', T('io.csv'))}${ex('combined', 'xlsx', T('io.xlsx'))}${ex('combined', 'xls', T('io.xls'))}</td></tr>
+          <tr><td><b>${T('io.summary')}</b></td><td class="row">${ex('summary', 'csv', T('io.csv'))}${ex('summary', 'xlsx', T('io.xlsx'))}${ex('summary', 'xls', T('io.xls'))}<button class="btn" data-action="print-summary">🖨 PDF</button></td></tr>
+          <tr><td><b>${T('io.jobs')}</b></td><td class="row">${ex('jobs', 'csv', T('io.csv'))}${ex('jobs', 'xlsx', T('io.xlsx'))}${ex('jobs', 'xls', T('io.xls'))}</td></tr>
+          <tr><td><b>${T('io.workbook')}</b><div class="small muted">${T('io.workbookHint')}</div></td><td class="row"><label class="row small">${T('io.year')} <input id="wb-year" type="number" min="2000" max="2100" style="max-width:96px" value="${esc(ui.io.year)}"></label>${ex('workbook', 'xlsx', T('io.xlsx'))}</td></tr>
           <tr><td><b>${T('io.snapshot')}</b></td><td class="row">${ex('snapshot', 'json', 'JSON')}</td></tr>
+          <tr><td><b>${T('io.fieldtime')}</b></td><td class="row">${ex('fieldtime', 'json', 'JSON')}</td></tr>
         </tbody></table></div></section>
       ${canEdit() ? `<section class="card stack"><h2>⬆ ${T('io.import')}</h2>
         <div class="grid3">
-          <label class="field"><span>${T('io.import')}</span><select id="import-kind">${['timesheet', 'employees', 'combined', ...(isAdmin() ? ['snapshot'] : [])].map((x) => opt(x, T(`io.${x === 'snapshot' ? 'snapshot' : x}`), ui.io.kind)).join('')}</select></label>
-          <label class="field"><span>CSV / Excel (.xls) / JSON</span><input type="file" id="import-file" accept=".csv,.txt,.xls,.xml,.json,text/csv,application/json"></label>
+          <label class="field"><span>${T('io.import')}</span><select id="import-kind">${['timesheet', 'employees', 'combined', 'workbook', ...(isAdmin() ? ['fieldtime', 'snapshot'] : [])].map((x) => opt(x, T(`io.${x}`), ui.io.kind)).join('')}</select></label>
+          <label class="field"><span>Excel (.xlsx / .xls) / CSV / JSON</span><input type="file" id="import-file" accept=".xlsx,.csv,.txt,.xls,.xml,.json,text/csv,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label>
           ${ui.io.kind === 'snapshot' ? `<label class="field"><span>&nbsp;</span><select id="import-mode">${opt('merge', T('io.merge'), ui.io.mode)}${opt('replace', T('io.replace'), ui.io.mode)}</select></label>` : ''}
         </div>
-        <div class="row"><button class="btn primary" data-action="import-preview" ${ui.io.file ? '' : ''}>👁 ${T('io.preview')}</button><span class="small muted">${esc(ui.io.file?.name || '')}</span></div>
+        <div class="row"><button class="btn primary" data-action="import-preview">👁 ${T('io.preview')}</button><span class="small muted">${esc(ui.io.file?.name || '')}</span>
+          ${isAdmin() ? `<span class="grow"></span><button class="btn" data-action="fts-local" title="${esc(T('io.ftsHint'))}">⇪ ${T('io.ftsLocal')}</button>` : ''}</div>
         ${pv ? `<div class="card" data-testid="import-preview"><h2>${T('io.preview')}</h2>${pv.html}<div class="row" style="margin-top:12px"><button class="btn primary" data-action="import-apply" ${pv.ok ? '' : 'disabled'}>✔ ${T('io.apply')}</button></div></div>` : ''}
       </section>` : ''}
       ${isAdmin() ? `<section class="card stack"><h2>☁ ${T('sync.title')}</h2>
@@ -847,28 +850,79 @@
       summary: () => { const pr = C.pobRange(c, d, p.days.filter((x) => x <= today())); return [sheet(T('io.summary'), T('sum.title'), C.summaryTable(c, d, p.days, l, emps)), sheet('POB', T('sum.pobTitle'), [['Date', ...Object.keys(pr.series[0]?.groups || {}), 'Total', 'In-Country', 'AL IN', 'AL OUT', 'UL IN', 'UL OUT'], ...pr.series.map((s) => [s.date, ...Object.values(s.groups), s.total, s.inCountry, s.leave.AL?.IN || 0, s.leave.AL?.OUT || 0, s.leave.UL?.IN || 0, s.leave.UL?.OUT || 0])])]; },
       jobs: () => [sheet(T('io.jobs'), T('io.jobs'), C.jobsTable(c, d, l))],
     };
+    const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+    if (what === 'workbook') {
+      const y = Number(ui.io.year) || Number(today().slice(0, 4));
+      const rows = C.companyWorkbook(c, d, y, emps, l);
+      return download(`${slug()}_${y}_TimeSheet.xlsx`, C.Xlsx.write([{ name: `${slug().slice(0, 14)}-${y} TimeSheet`, rows, rtl: l === 'ar', freeze: { rows: 3, cols: 2 }, bold: [0, 1, 2] }]), XLSX_MIME);
+    }
+    if (what === 'fieldtime') return download(`${slug()}_fieldtime_${today()}.json`, JSON.stringify(C.toFieldTime(c, d), null, 2), 'application/json');
     if (what === 'snapshot') return download(`${slug()}_snapshot_${today()}.json`, JSON.stringify(C.snapshot(st(), st().activeId, { by: session?.name || me()?.empNo }), null, 2), 'application/json');
     const sheets = tables[what]();
     if (fmt === 'csv') {
       const rows = sheets[0];
       return download(`${base}.csv`, C.csv([rows.header, ...rows.rows]), 'text/csv;charset=utf-8');
     }
+    if (fmt === 'xlsx') return download(`${base}.xlsx`, C.Xlsx.write(sheets.map((sh) => ({ name: sh.name, rows: [[sh.title], [], sh.header, ...sh.rows], rtl: l === 'ar', freeze: { rows: 3, cols: 2 }, bold: [0, 2] }))), XLSX_MIME);
     download(`${base}.xls`, C.xls({ company: c, lang: l, sheets }), 'application/vnd.ms-excel');
+  }
+  // read the old Field-Time-Sheet app's data (same origin) without creating or changing its database
+  function readFtsLocal() {
+    return new Promise((resolve, reject) => {
+      let req;
+      try { req = indexedDB.open(C.FTS_DB.name); } catch (e) { return reject(e); }
+      req.onupgradeneeded = () => { req.transaction.abort(); }; // database does not exist: don't create it
+      req.onerror = () => resolve(null);
+      req.onsuccess = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(C.FTS_DB.store)) { db.close(); return resolve(null); }
+        const tx = db.transaction(C.FTS_DB.store, 'readonly'), os = tx.objectStore(C.FTS_DB.store), out = {};
+        for (const k of C.FTS_DB.keys) { const g = os.get(k); g.onsuccess = () => { out[k] = g.result ?? []; }; }
+        tx.oncomplete = () => { db.close(); resolve(out); };
+        tx.onerror = () => { db.close(); reject(tx.error); };
+      };
+    });
+  }
+  function ftsPreview(fts, source) {
+    try {
+      const r = C.fromFieldTime(co(), data(), fts);
+      const n = r.counts;
+      ui.io.preview = { ok: n.employees + n.entries + n.jobs + n.sites > 0, company: r.company, out: { employees: [...r.employees.add, ...r.employees.update], entries: r.entries, jobs: r.jobs },
+        html: `<p class="small muted">${esc(source)}</p><p>👷 <span class="badge good">${T('io.add')}: ${r.employees.add.length}</span> <span class="badge info">${T('io.update')}: ${r.employees.update.length}</span>
+          · 🗓 <span class="badge good">${n.entries}</span> · 🛠 ${T('io.jobsN')}: <b>${n.jobs}</b> · 🛢 ${T('io.newSites')}: <b>${n.sites}</b> · 🏢 ${T('io.newClients')}: <b>${n.clients}</b>
+          ${r.errors.length ? `<span class="badge bad">${T('io.reject')}: ${r.errors.length}</span>` : ''}</p>${r.errors.slice(0, 10).map((x) => `<div class="small">${esc(x.date || '')} ${esc(x.reason)}</div>`).join('')}` };
+    } catch (e) { ui.io.preview = { ok: false, html: `<p class="badge bad">⛔ ${esc(e.message)}</p>` }; }
+    render();
+  }
+  async function fileSheets(f) {
+    const buf = new Uint8Array(await f.arrayBuffer());
+    if (buf[0] === 0x50 && buf[1] === 0x4b) return C.Xlsx.read(buf);
+    if (buf[0] === 0xd0 && buf[1] === 0xcf) throw new Error('Old binary .xls (Excel 97-2003) is not supported: in Excel use "Save As → Excel Workbook (.xlsx)".');
+    const text = new TextDecoder().decode(buf);
+    return /<Workbook/i.test(text) ? C.parseXls(text) : [{ name: f.name, rows: C.parseCsv(text) }];
   }
   async function importPreview() {
     const f = ui.io.file;
     if (!f) return toast('⚠ file', 'bad');
-    const text = await f.text();
     const c = co(), d = data();
     let rows;
     try {
-      if (ui.io.kind === 'snapshot' || /\.json$/i.test(f.name)) {
-        const snap = JSON.parse(text);
+      if (['snapshot', 'fieldtime'].includes(ui.io.kind) || /\.json$/i.test(f.name)) {
+        const snap = JSON.parse(await f.text());
+        if (C.isFts(snap) || C.isFts(snap?.data)) { if (!isAdmin()) throw new Error(T('ci.forbidden')); return ftsPreview(C.isFts(snap) ? snap : snap.data, f.name); }
         if (snap.app !== 'ops') throw new Error('Not an ops snapshot');
         ui.io.preview = { ok: true, snap, html: `<p><b>${esc(C.L(snap.meta?.company?.name || snap.company?.name, lang()))}</b> · ${snap.data.employees.length} 👷 · ${snap.data.jobs.length} ${T('nav.wbs')} · ${Object.values(snap.data.ts).reduce((a, r) => a + Object.keys(r).length, 0)} ${T('io.timesheet')}</p><p class="small muted">${esc(snap.meta?.exportedAt || '')}</p>` };
         return render();
       }
-      rows = /<Workbook/i.test(text) ? C.parseXls(text).flatMap((s, i) => (i === 0 ? s.rows : [])) : C.parseCsv(text);
+      const sheets = await fileSheets(f);
+      if (ui.io.kind === 'workbook') {
+        const pv = C.parseCompanyWorkbook(c, d, sheets);
+        ui.io.preview = { ok: pv.entries.length + pv.employees.add.length > 0, out: { employees: pv.employees.add, entries: pv.entries },
+          html: `<p>📄 ${T('io.sheets')}: ${pv.sheets.map((x) => `<b>${esc(x.name)}</b> (${x.year}: ${x.entries})`).join(', ') || '—'}</p>
+            <p>👷 <span class="badge good">${T('io.add')}: ${pv.employees.add.length}</span> · 🗓 <span class="badge good">${pv.entries.length}</span> <span class="badge bad">${T('io.reject')}: ${pv.errors.length}</span></p>${pv.errors.slice(0, 10).map((r) => `<div class="small">#${r.row} ${esc(r.date || '')}: ${esc(r.reason)}</div>`).join('')}` };
+        return render();
+      }
+      rows = (sheets[0]?.rows || []).map((r) => r.map((x) => (x === '' || x == null ? '' : String(x))));
     } catch (e) { ui.io.preview = { ok: false, html: `<p class="badge bad">⛔ ${esc(e.message)}</p>` }; return render(); }
     const out = { employees: [], entries: [] };
     let html = '';
@@ -1300,6 +1354,11 @@
     // io
     'io-layout': (el) => { ui.io.layout = el.dataset.v; render(); },
     'import-preview': () => importPreview(),
+    'fts-local': async () => {
+      const fts = await readFtsLocal().catch(() => null);
+      if (!fts || !C.isFts(fts) || (!fts.employees.length && !fts.entries.length)) { ui.io.preview = { ok: false, html: `<p class="badge warn">ℹ ${T('io.ftsNone')}</p>` }; return render(); }
+      ftsPreview(fts, T('io.ftsLocal'));
+    },
     'import-apply': () => {
       const pv = ui.io.preview;
       if (!pv?.ok) return;
@@ -1307,6 +1366,7 @@
         if (!isAdmin()) return toast(T('ci.forbidden'), 'bad');
         try { store.replace(C.importSnapshot(st(), pv.snap, ui.io.mode)); toast(T('io.done', { n: pv.snap.data.employees.length })); } catch (e) { toast(`⛔ ${e.message}`, 'bad'); }
       } else {
+        if (pv.company && !act('company/save', { ...pv.company, lists: { ...co().lists, sites: pv.company.lists.sites, clients: pv.company.lists.clients } }).ok) return;
         const r = act('import/apply', pv.out);
         if (r.ok) toast(T('io.done', { n: r.n }));
       }
@@ -1434,6 +1494,7 @@
       case 'import-file': if (!live) { ui.io.file = el.files[0] || null; ui.io.preview = null; } return;
       case 'import-kind': if (!live) { ui.io.kind = v; ui.io.preview = null; render(); } return;
       case 'import-mode': ui.io.mode = v; return;
+      case 'wb-year': ui.io.year = v; return;
       case 'sync-target': if (!live) { ui.syncTarget = v; render(); } return;
       case 'ci-date': if (!live) { ui.ci.date = v; ui.ci.draft = null; render(); } return;
       case 'ci-site': ciDraft().site = v; if (!live) render(); return;
