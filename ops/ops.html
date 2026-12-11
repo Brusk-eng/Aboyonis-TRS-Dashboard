@@ -1050,7 +1050,8 @@ const OpsCore = (() => {
       case 'emp/save': upsert(data.employees, { ...p, updatedAt: at }); return { ok: true };
       case 'emp/delete': data.employees = data.employees.filter((e) => e.id !== p.id); delete data.ts[p.id]; return { ok: true };
       case 'job/save':
-        if (p.wbs && data.jobs.some((j) => j.wbs === p.wbs && j.id !== p.id)) return { ok: false, error: 'duplicate' };
+        // WBS is unique for planned jobs; FTS dispatch tickets (with a schedule) may repeat a rig's WBS
+        if (p.wbs && !p.schedule && data.jobs.some((j) => j.wbs === p.wbs && j.id !== p.id && !j.schedule)) return { ok: false, error: 'duplicate' };
         upsert(data.jobs, { crew: [], sizes: [], equipment: [], ...p, updatedAt: at }); return { ok: true };
       case 'job/delete': data.jobs = data.jobs.filter((j) => j.id !== p.id); return { ok: true };
       case 'job/thread': { // dispatch message thread (FTS); attachment blobs stay on the device (IndexedDB), metadata syncs

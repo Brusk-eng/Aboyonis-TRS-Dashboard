@@ -566,6 +566,16 @@ describe('Per-company code scheme (symbols for status, bonus, food and combinati
 });
 
 describe('Step 2 — Field-Time-Sheet features in the core', () => {
+  test('dispatch tickets may repeat a WBS; planned jobs may not', () => {
+    const st = C.seed();
+    const cid = st.activeId;
+    const by = { kind: 'mgmt', role: 'admin', name: 'Admin' };
+    const r = (p) => C.reduce(st, { type: 'job/save', payload: p, by, at: '2026-12-01T00:00:00Z' });
+    assert.equal(r({ id: 'j1', wbs: '2356', schedule: '2026-12-01T06:00', crew: [] }).ok, true);
+    assert.equal(r({ id: 'j2', wbs: '2356', schedule: '2026-12-02T06:00', crew: [] }).ok, true);
+    const w = st.data[cid].jobs[0].wbs;
+    assert.equal(r({ id: 'j3', wbs: w, crew: [] }).ok, false);
+  });
   const base = () => {
     const co = C.defaultCompany();
     const rig = co.lists.sites.find((s) => s.kind === 'Rig');
