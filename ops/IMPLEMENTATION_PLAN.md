@@ -201,7 +201,7 @@ Field-first, built for phones and tablets:
 2. **Fast daily check-in**
    - One tap on a big code button: `P`, `AL`, `SL`, `OFF`, `AB` (and `UL` if enabled).
    - A segmented control for location: `In-Country` / `Outside-Country` / pick a site. It defaults to the assignment's site.
-   - Toggle chips for bonus codes `JPFS`, `30`, `FA`. Only the codes allowed for the chosen attendance code and the employee's eligibility are enabled (section 6.2).
+   - Toggle chips for the company's allowance codes (e.g. `B`, `F`). Only the codes allowed for the chosen attendance code and the employee's eligibility are enabled (section 6.2).
    - **Instant save** to the local store and the sync queue, with a visible state: ✓ Saved · ⏳ Queued · ☁️ Synced · ⚠️ Failed (retry).
 3. **History:** own calendar for the current period with totals, matching the Summary tab maths exactly (same `Calc` functions).
 4. **Instant field sharing:** one tap on **WhatsApp** (`https://wa.me/?text=` via `encodeURIComponent`) or **Copy**. The text template:
@@ -289,15 +289,14 @@ These are available in both views:
 
 | Code | Default label (editable) | Default eligibility |
 |---|---|---|
-| `JPFS` | Job performance / field service bonus | requires `P`; role = Field |
-| `30` | "30" allowance | requires `P` |
-| `FA` | Field allowance | requires `P`; site kind = Rig/Site |
+| `B` (example) | Rig bonus | requires `P`; site kind = Rig |
+| `F` (example) | Food allowance | requires `P` |
 
 Each bonus code is configurable:
 - `{ code, label{en,ar}, requires: ['P'], roles: [...], unit: 'day', rate, currency, maxPerPeriod? }`
 - Totals are **counts of days** and optionally **amount = days × rate**.
 
-> ❓ I don't know your exact business meaning of `JPFS`, `30` and `FA`. The labels and rules above are placeholders and fully editable. See question 3 at the end.
+> Each company adds its own allowances in Settings; none are built in. The rows above are examples only.
 
 ### 6.3 Period totals (per employee, for the selected period)
 
@@ -354,7 +353,7 @@ These match the existing Excel dashboard formulas.
 | What | Formats | Notes |
 |---|---|---|
 | Employees | CSV, Excel (.xls), JSON | Separate file or combined |
-| Timesheets | CSV (long: one row per employee per day), **matrix CSV/Excel** (one row per employee, one column per day), JSON | Matrix cell = `P`, `AL@OUT`, `P+JPFS+FA`, etc. |
+| Timesheets | CSV (long: one row per employee per day), **matrix CSV/Excel** (one row per employee, one column per day), JSON | Matrix cell = `P`, `AL@OUT`, `P+B+F`, etc. |
 | Summary | CSV / Excel / print | Same numbers as on screen |
 | Jobs/WBS | CSV / Excel / JSON | |
 | Snapshot | JSON | Everything for one company, including the logo |
@@ -405,7 +404,7 @@ These match the existing Excel dashboard formulas.
 | S4 | Snapshot | Export → reset → import gives a deep-equal state; Merge keeps the newer `updatedAt` |
 | **M1** | Math | Period totals for a fixture month: `P, AL, SL, OFF, AB, UL`, worked, paid, unpaid, blank, attendanceRate |
 | M2 | Math | AL/UL in-country vs outside-country split |
-| M3 | Math | Bonus counts `JPFS`, `30`, `FA` with eligibility (bonus on an `AL` day → validation error, not counted), rates, caps |
+| M3 | Math | Allowance counts (the company's own codes) with eligibility (bonus on an `AL` day → validation error, not counted), rates, caps |
 | M4 | Math | POB per site per day, In-Country POB, average and peak |
 | M5 | Math | Period ranges: 16→15 across Dec→Jan and Jan→Feb (leap and non-leap), weekly with weekStart, monthly, custom |
 | M6 | Math | KPIs equal the Excel dashboard formulas on the imported sample |
@@ -444,7 +443,7 @@ These match the existing Excel dashboard formulas.
 
 1. **Placement.** Is `ops/ops.html` next to the existing React app OK, or should it **replace** the React app as the main product?
 2. **Excel format.** Is SpreadsheetML `.xls` (no dependency, opens in Excel) fine, or do you need true `.xlsx`, which adds about 900 KB to the file?
-3. **Bonus codes.** What exactly are `JPFS`, `30` and `FA`, and the eligibility rules? For example: does `FA` require `P` at a rig? Is `30` a rate or a 30-day rotation marker? Is there a daily amount and currency?
+3. **Allowance codes.** Answered: each company defines its own allowances, symbols, eligibility rules, rates and currency in Settings.
 4. **UL.** Should `UL` (unpaid leave) be a full attendance code as planned? And is "In-Country / Outside-Country" decided by the site's country versus the company's home country, or chosen manually each day? I planned both: it defaults from the site and can be overridden.
 5. **Sync target.** Is there a real endpoint already (SharePoint List via Power Automate, or a custom `/api/sync`)? If so, I'll shape the payload to it; otherwise I'll ship the generic contract plus a mock for tests.
 6. **Default language.** Arabic or English on first launch?

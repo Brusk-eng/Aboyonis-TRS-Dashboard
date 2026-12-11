@@ -14,17 +14,22 @@ A white-label, bilingual (Arabic RTL / English LTR) operations system in **one H
 | Management · نسخة الإدارة | Admin (everything) | `1234` |
 | | Supervisor (operations + timesheets + WhatsApp numbers, no branding or sync) | `2222` |
 | | Viewer (read-only + export) | `3333` |
-| Technicians · نسخة الفنيين | any employee (e.g. `E1001 · Khalid Al-Qahtani`) | `0000` |
+| Technicians · نسخة الفنيين | any employee (e.g. `E1001 · Employee 1`) | `0000` |
 
-**Seed data.** The app ships with realistic demo data, generated relative to today's date:
+**Demo data.** The demo workspace ships with fictional data, generated relative to today's date:
 - company *Aboyonis TRS*,
-- clients **NESR / SAPESCO / GID**,
-- **Rig 101 / 205 / 310** and **Dammam Base**,
-- 14 employees (Field / Workshop / Office, Direct / Consultant),
+- clients **Client A / Client B / Client C** (codes `CLA`, `CLB`, `CLC`),
+- **Rig 101 / 205 / 310** (WBS `1001` / `1002` / `1003`) and a **Main Base**,
+- example allowance codes `B` (rig bonus), `F` (food) and the combination `BF` (both),
+- 14 employees named *Employee 1 … 14* (Field / Workshop / Office, Direct / Consultant),
 - 8 jobs with WBS codes,
 - two 16th–15th cycles of timesheets including AL/UL in- and outside-country, SL, AB and allowances,
 - a locked previous period,
 - WhatsApp numbers.
+
+**Start empty / clear sample data.** The first time it opens, the app saves the demo workspace in the browser. **Settings → Sample data → Start empty** (admin only, asks first) deletes everything saved in this browser — every company profile, employee, job and timesheet — and opens one empty company. Language, theme and the AI key stay; nothing in the cloud is touched. Sign in again as Admin with PIN `1234` and change the PINs.
+
+**A new company starts empty.** Nothing company-specific is built in: a new profile (**Settings → Company profiles → New**) has no clients, contracts, sites, allowance codes or combinations. The dashboard and Jobs pages show a *Set up your company* guide until you add them. The generic attendance statuses (`P`, `AL`, `SL`, `OFF`, `AB`, `UL`) and the automatic move day (`MV`) are always there; their symbols can be renamed.
 
 **Make it yours.** Go to **Settings → Company & brand**. Set the names in Arabic and English, the tagline, the logo (upload, URL or pasted SVG, with a monogram fallback) and the colours. Edit the lists, codes, periods and users there too, then press **Save**. **Settings → Company profiles** keeps several companies, each with its own data.
 
@@ -48,8 +53,8 @@ Notes:
 
 | Management (`#/m/…`) | Technicians (`#/t/…`) |
 |---|---|
-| **Dashboard:** active jobs, POB today (Rig · Dammam, In / Outside-Country), AL / UL In/Out, attendance, utilization, completion, NPT %, joints/hr, revenue; breakdowns by client, site, size, crew; POB trend | **My Job:** active WBS brief, sizes, dates, crew with tap-to-call, equipment checklist, safety callout |
-| **WBS & Jobs:** status board, schedule strip by site with crew-conflict check, job editor with auto WBS code (`{CLIENT}-{CONTRACT}-{SITE}-{SEQ:000}`); Dispatch with message threads; **Fleet** tracker (target dates, overdue flags, rigs by size, job history); toolbox meetings (TBM) with printable sign-off | **Check-in:** one tap for `P` `AL` `SL` `OFF` `AB` `UL`, In/Out-Country + site, allowances `JPFS` `30` `FA` (eligibility enforced), today and the last N days |
+| **Dashboard:** active jobs, POB today (Rig · Base, In / Outside-Country), AL / UL In/Out, attendance, utilization, completion, NPT %, joints/hr, revenue; breakdowns by client, site, size, crew; POB trend | **My Job:** active WBS brief, sizes, dates, crew with tap-to-call, equipment checklist, safety callout |
+| **WBS & Jobs:** status board, schedule strip by site with crew-conflict check, job editor with auto WBS code (`{CLIENT}-{CONTRACT}-{SITE}-{SEQ:000}`); Dispatch with message threads; **Fleet** tracker (target dates, overdue flags, rigs by size, job history); toolbox meetings (TBM) with printable sign-off | **Check-in:** one tap for `P` `AL` `SL` `OFF` `AB` `UL`, In/Out-Country + site, the company's own allowances (eligibility enforced), today and the last N days |
 | **POB:** per day, per site, per group, leave split | **History:** own calendar plus totals, the same maths as the management Summary |
 | **Timesheet:** day-by-day grid with sticky ID and Name columns, filters, ID/name search, popover editor, Shift-click range fill, keyboard codes (P · L · S · O · B · U), period lock | **Report:** WhatsApp to management (daily status · delay/NPT · support/equipment/leave request) |
 | **Summary:** per-employee totals (codes, AL/UL In/Out, worked/paid/unpaid/blank, allowances, attendance %) plus POB by day | |
@@ -140,10 +145,7 @@ All flags can be edited in Settings.
 
 **In/Out-Country** comes from the explicit choice on the day; if none was made, it is taken from the site's country versus the company's home country.
 
-**Allowances** are counted only on eligible days:
-- `JPFS`: `P` + Field role.
-- `30`: `P`.
-- `FA`: `P` at a site of kind Rig.
+**Allowances** are your own: in **Settings → Codes & symbols** press *Add allowance*, give it a symbol and a name, and say when it applies (required status, roles, site kinds). Then add **combinations** — a status plus allowances shown as one day code (for example `P` + bonus + food → `BF`) — and import **aliases** for other spellings. Allowances are counted only on eligible days; for example, a rig bonus limited to site kind `Rig` is not counted at a base.
 
 Ineligible allowance flags are reported, not counted. The rate and the maximum per period are optional.
 
@@ -225,7 +227,7 @@ The request body:
 POST <url>   Authorization: Bearer <token>
 { "app": "ops", "schema": 1, "target": "rest|webhook|powerautomate|sharepoint",
   "companyId": "co_demo", "company": "Aboyonis TRS", "deviceId": "dev_…", "since": "<lastSync>", "sentAt": "…",
-  "actions": [ { "id": "act_…", "type": "ts/set", "payload": { "emp": "emp_E1001", "date": "2026-12-01", "entry": { "c": "P", "site": "st_rig101", "b": ["JPFS","FA"] } }, "at": "…", "by": "…", "deviceId": "…" } ] }
+  "actions": [ { "id": "act_…", "type": "ts/set", "payload": { "emp": "emp_E1001", "date": "2026-12-01", "entry": { "c": "P", "site": "st_rig101", "b": ["BONUS","FOOD"] } }, "at": "…", "by": "…", "deviceId": "…" } ] }
 ```
 
 The reply is `{ "actions": [...], "serverTime": "…" }`. Actions from other devices are merged last-writer-wins, and locked periods always win. Action types:

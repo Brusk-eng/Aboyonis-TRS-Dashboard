@@ -64,7 +64,7 @@ const OpsCore = (() => {
       'f.nationality': 'Nationality', 'f.pin': 'PIN', 'f.active': 'Active', 'f.date': 'Date', 'f.code': 'Code', 'f.country': 'Country',
       'f.bonus': 'Allowances', 'f.wbs': 'WBS', 'f.start': 'Start', 'f.end': 'End', 'f.crew': 'Crew', 'f.equipment': 'Equipment',
       'f.safety': 'Safety notes', 'f.revenue': 'Revenue', 'f.hours': 'Job hours', 'f.npt': 'NPT hours', 'f.joints': 'Joints', 'f.whatsapp': 'WhatsApp number / group link',
-      'k.activeJobs': 'Active jobs', 'k.pobToday': 'POB today', 'k.rigDammam': 'Rig · Dammam', 'k.alInOut': 'Annual leave In / Out', 'k.ulInOut': 'Unpaid leave In / Out',
+      'k.activeJobs': 'Active jobs', 'k.pobToday': 'POB today', 'k.rigBase': 'Rig · Base', 'k.alInOut': 'Annual leave In / Out', 'k.ulInOut': 'Unpaid leave In / Out',
       'k.attendance': 'Attendance rate', 'k.utilization': 'Utilization', 'k.completion': 'Completion', 'k.npt': 'NPT %', 'k.jph': 'Joints / hr', 'k.revenue': 'Revenue',
       'k.byClient': 'Revenue by client', 'k.bySite': 'Jobs by site / rig', 'k.bySize': 'Jobs by size', 'k.byCrew': 'P-days by crew member', 'k.pobTrend': 'POB per day',
       'k.inCountry': 'In-Country', 'k.outCountry': 'Outside-Country', 'k.peak': 'Peak', 'k.avg': 'Average',
@@ -146,7 +146,7 @@ const OpsCore = (() => {
       'cloud.rejected': '{n} change(s) refused by the server', 'cloud.reauth': 'Cloud session expired — sign in again', 'cloud.empMissing': 'Employee {id} not found in the company data',
       'cloud.notice': 'Roles are enforced by the server: each user signs in with their own account.', 'cloud.as': 'Signed in as {email}', 'cloud.remove': 'Remove access', 'cloud.refused': 'Refused by server',
       'cloud.mode': 'Cloud mode', 'cloud.loading': 'Connecting…',
-      'set.codesTitle': 'Codes & symbols', 'set.codesHelp': 'Each company chooses its own symbols. Data is stored by fixed keys, so renaming a symbol never changes past records — only how they are shown and exported.', 'set.key': 'Key', 'set.symbol': 'Symbol', 'set.combos': 'Combinations (status + allowances → one day code)', 'set.addCombo': 'Add combination', 'set.aliases': 'Import aliases (other spellings → your symbol), one per line: ALIAS = SYMBOL', 'ci.code': 'Day code',
+      'set.codesTitle': 'Codes & symbols', 'set.codesHelp': 'Each company chooses its own symbols. Data is stored by fixed keys, so renaming a symbol never changes past records — only how they are shown and exported.', 'set.key': 'Key', 'set.symbol': 'Symbol', 'set.combos': 'Combinations (status + allowances → one day code)', 'reset.title': 'Sample data', 'reset.body': 'Start empty: removes every company profile, employee, job and timesheet saved in this browser and opens one empty company. Your language, theme and AI key stay. Nothing in the cloud is touched. This cannot be undone — export a snapshot first if you need anything.', 'reset.btn': 'Start empty / clear sample data', 'reset.confirm': 'Delete ALL data saved in this browser (every company profile, employee, job and timesheet) and start with one empty company? This cannot be undone.', 'reset.done': 'Cleared. Sign in as Admin with PIN 1234, then change the PINs in Settings.', 'set.addAllow': 'Add allowance', 'setup.title': 'Set up your company', 'setup.body': 'This company has no data yet. Add your own lists and codes in Settings — nothing is built in.', 'setup.clients': 'Clients & contracts', 'setup.sites': 'Sites / rigs (with WBS numbers)', 'setup.codes': 'Allowance codes & combinations', 'setup.open': 'Open settings', 'setup.askAdmin': 'Ask your admin to finish the setup in Settings.', 'setup.needLists': 'Add at least one client and one site in Settings first.', 'set.addCombo': 'Add combination', 'set.aliases': 'Import aliases (other spellings → your symbol), one per line: ALIAS = SYMBOL', 'ci.code': 'Day code',
       'nav.analytics': 'Analytics', 'p.all': 'All time', 'wbs.dispatch': 'Dispatch', 'wbs.rigs': 'Rigs & WBS',
       'ts.brush': 'Brush', 'ts.brushEdit': 'Edit (popup)', 'ts.brushCycle': 'Cycle codes', 'ts.brushClear': 'Clear', 'ts.brushWbs': 'Brush WBS', 'ts.wbsRow': 'WBS',
       'rng.title': 'Add days (date range)', 'rng.save': 'Save days', 'rng.saved': 'Saved {n} day(s) [{code}]',
@@ -154,7 +154,7 @@ const OpsCore = (() => {
       'dp.crew': 'Crew', 'dp.opened': 'Job WBS {wbs} opened', 'dp.send': 'Send', 'dp.attach': 'Attach files', 'dp.close': 'Close', 'dp.reopen': 'Reopen', 'dp.openBadge': 'OPEN', 'dp.closedBadge': 'CLOSED', 'dp.msg': 'Update message…', 'dp.none': 'No dispatched jobs yet.',
       'an.size': 'Jobs by size', 'an.client': 'Jobs by client & revenue', 'an.crew': 'Crew activity (select codes)', 'an.jobs': 'Jobs', 'an.crewUnits': 'Crew', 'an.selected': 'Selected', 'an.workDays': 'Work days', 'an.all': 'Select all', 'an.none': 'Clear',
       'rig.save': 'Save rigs', 'rig.add': 'Add rig / site', 'f.rotation': 'Rotation', 'f.department': 'Department', 'f.area': 'Area', 'f.position': 'Position', 'f.kind': 'Kind', 'f.group': 'POB group',
-      'empty.none': 'Nothing here yet.', 'grp.Rig': 'Rigs', 'grp.Dammam': 'Dammam', 'nav.s.dashboard': 'KPIs', 'nav.s.wbs': 'Jobs', 'nav.s.timesheet': 'Timesheet', 'nav.s.whatsapp': 'WhatsApp', 'nav.s.more': 'More',
+      'empty.none': 'Nothing here yet.', 'grp.Rig': 'Rigs', 'grp.Base': 'Base', 'grp.Dammam': 'Dammam' /* group name in data saved by earlier releases */, 'nav.s.dashboard': 'KPIs', 'nav.s.wbs': 'Jobs', 'nav.s.timesheet': 'Timesheet', 'nav.s.whatsapp': 'WhatsApp', 'nav.s.more': 'More',
     },
     ar: {
       'test.hello': 'مرحبا {name}',
@@ -177,7 +177,7 @@ const OpsCore = (() => {
       'f.nationality': 'الجنسية', 'f.pin': 'الرمز السري', 'f.active': 'نشط', 'f.date': 'التاريخ', 'f.code': 'الرمز', 'f.country': 'الدولة',
       'f.bonus': 'البدلات', 'f.wbs': 'رمز هيكل العمل', 'f.start': 'البداية', 'f.end': 'النهاية', 'f.crew': 'الطاقم', 'f.equipment': 'المعدات',
       'f.safety': 'ملاحظات السلامة', 'f.revenue': 'الإيراد', 'f.hours': 'ساعات العمل', 'f.npt': 'ساعات التوقف', 'f.joints': 'عدد الوصلات', 'f.whatsapp': 'رقم واتساب / رابط مجموعة',
-      'k.activeJobs': 'المهام النشطة', 'k.pobToday': 'الأفراد بالموقع اليوم', 'k.rigDammam': 'الحفار · الدمام', 'k.alInOut': 'إجازة سنوية داخل / خارج', 'k.ulInOut': 'إجازة بدون راتب داخل / خارج',
+      'k.activeJobs': 'المهام النشطة', 'k.pobToday': 'الأفراد بالموقع اليوم', 'k.rigBase': 'الحفار · القاعدة', 'k.alInOut': 'إجازة سنوية داخل / خارج', 'k.ulInOut': 'إجازة بدون راتب داخل / خارج',
       'k.attendance': 'نسبة الحضور', 'k.utilization': 'نسبة الاستغلال', 'k.completion': 'نسبة الإنجاز', 'k.npt': 'نسبة التوقف', 'k.jph': 'وصلة / ساعة', 'k.revenue': 'الإيراد',
       'k.byClient': 'الإيراد حسب العميل', 'k.bySite': 'المهام حسب الموقع', 'k.bySize': 'المهام حسب المقاس', 'k.byCrew': 'أيام الحضور لكل فرد', 'k.pobTrend': 'الأفراد بالموقع يومياً',
       'k.inCountry': 'داخل المملكة', 'k.outCountry': 'خارج المملكة', 'k.peak': 'الأعلى', 'k.avg': 'المتوسط',
@@ -259,7 +259,7 @@ const OpsCore = (() => {
       'cloud.rejected': 'رفض الخادم {n} تغيير/تغييرات', 'cloud.reauth': 'انتهت جلسة السحابة — سجّل الدخول مرة أخرى', 'cloud.empMissing': 'الموظف {id} غير موجود في بيانات الشركة',
       'cloud.notice': 'الصلاحيات يفرضها الخادم: كل مستخدم يدخل بحسابه الخاص.', 'cloud.as': 'مسجّل الدخول باسم {email}', 'cloud.remove': 'إزالة الصلاحية', 'cloud.refused': 'رفضه الخادم',
       'cloud.mode': 'وضع السحابة', 'cloud.loading': 'جارٍ الاتصال…',
-      'set.codesTitle': 'الرموز والاختصارات', 'set.codesHelp': 'كل شركة تختار رموزها. البيانات تُحفظ بمفاتيح ثابتة، لذلك تغيير الرمز لا يغيّر السجلات السابقة — فقط طريقة عرضها وتصديرها.', 'set.key': 'المفتاح', 'set.symbol': 'الرمز', 'set.combos': 'التركيبات (الحالة + البدلات ← رمز يوم واحد)', 'set.addCombo': 'إضافة تركيبة', 'set.aliases': 'أسماء بديلة للاستيراد (تهجئة أخرى ← رمزك)، سطر لكل واحدة: البديل = الرمز', 'ci.code': 'رمز اليوم',
+      'set.codesTitle': 'الرموز والاختصارات', 'set.codesHelp': 'كل شركة تختار رموزها. البيانات تُحفظ بمفاتيح ثابتة، لذلك تغيير الرمز لا يغيّر السجلات السابقة — فقط طريقة عرضها وتصديرها.', 'set.key': 'المفتاح', 'set.symbol': 'الرمز', 'set.combos': 'التركيبات (الحالة + البدلات ← رمز يوم واحد)', 'reset.title': 'البيانات التجريبية', 'reset.body': 'البدء فارغاً: يحذف كل ملفات الشركات والموظفين والمهام وسجلات الدوام المحفوظة في هذا المتصفح ويفتح شركة واحدة فارغة. تبقى اللغة والمظهر ومفتاح الذكاء الاصطناعي. لا يتأثر أي شيء في السحابة. لا يمكن التراجع — صدّر نسخة أولاً إذا احتجت شيئاً.', 'reset.btn': 'ابدأ فارغاً / امسح البيانات التجريبية', 'reset.confirm': 'حذف كل البيانات المحفوظة في هذا المتصفح (كل الشركات والموظفين والمهام وسجلات الدوام) والبدء بشركة واحدة فارغة؟ لا يمكن التراجع.', 'reset.done': 'تم المسح. سجّل الدخول كمدير برمز 1234 ثم غيّر الرموز من الإعدادات.', 'set.addAllow': 'إضافة بدل', 'setup.title': 'جهّز شركتك', 'setup.body': 'لا توجد بيانات لهذه الشركة بعد. أضف قوائمك ورموزك الخاصة من الإعدادات — لا شيء مُدمج مسبقاً.', 'setup.clients': 'العملاء والعقود', 'setup.sites': 'المواقع / الحفارات (مع أرقام WBS)', 'setup.codes': 'رموز البدلات والتركيبات', 'setup.open': 'فتح الإعدادات', 'setup.askAdmin': 'اطلب من المدير إكمال الإعداد من الإعدادات.', 'setup.needLists': 'أضف عميلاً واحداً وموقعاً واحداً على الأقل من الإعدادات أولاً.', 'set.addCombo': 'إضافة تركيبة', 'set.aliases': 'أسماء بديلة للاستيراد (تهجئة أخرى ← رمزك)، سطر لكل واحدة: البديل = الرمز', 'ci.code': 'رمز اليوم',
       'nav.analytics': 'التحليلات', 'p.all': 'كل الفترات', 'wbs.dispatch': 'إرسال المهام', 'wbs.rigs': 'الحفارات و WBS',
       'ts.brush': 'الفرشاة', 'ts.brushEdit': 'تعديل (نافذة)', 'ts.brushCycle': 'تدوير الرموز', 'ts.brushClear': 'مسح', 'ts.brushWbs': 'WBS للفرشاة', 'ts.wbsRow': 'WBS',
       'rng.title': 'إضافة أيام (نطاق تواريخ)', 'rng.save': 'حفظ الأيام', 'rng.saved': 'تم حفظ {n} يوم [{code}]',
@@ -267,7 +267,7 @@ const OpsCore = (() => {
       'dp.crew': 'الطاقم', 'dp.opened': 'تم فتح المهمة WBS {wbs}', 'dp.send': 'إرسال', 'dp.attach': 'إرفاق ملفات', 'dp.close': 'إغلاق', 'dp.reopen': 'إعادة فتح', 'dp.openBadge': 'مفتوحة', 'dp.closedBadge': 'مغلقة', 'dp.msg': 'رسالة تحديث…', 'dp.none': 'لا توجد مهام مُرسلة بعد.',
       'an.size': 'المهام حسب المقاس', 'an.client': 'المهام حسب العميل والإيراد', 'an.crew': 'نشاط الطاقم (اختر الرموز)', 'an.jobs': 'المهام', 'an.crewUnits': 'الطاقم', 'an.selected': 'المختار', 'an.workDays': 'أيام العمل', 'an.all': 'تحديد الكل', 'an.none': 'إلغاء التحديد',
       'rig.save': 'حفظ الحفارات', 'rig.add': 'إضافة حفار / موقع', 'f.rotation': 'الروتيشن', 'f.department': 'القسم', 'f.area': 'المنطقة', 'f.position': 'المسمى الوظيفي', 'f.kind': 'النوع', 'f.group': 'مجموعة الأفراد',
-      'empty.none': 'لا توجد بيانات بعد.', 'grp.Rig': 'الحفارات', 'grp.Dammam': 'الدمام', 'nav.s.dashboard': 'المؤشرات', 'nav.s.wbs': 'المهام', 'nav.s.timesheet': 'الدوام', 'nav.s.whatsapp': 'واتساب', 'nav.s.more': 'المزيد',
+      'empty.none': 'لا توجد بيانات بعد.', 'grp.Rig': 'الحفارات', 'grp.Dammam': 'الدمام', 'grp.Base': 'القاعدة', 'nav.s.dashboard': 'المؤشرات', 'nav.s.wbs': 'المهام', 'nav.s.timesheet': 'الدوام', 'nav.s.whatsapp': 'واتساب', 'nav.s.more': 'المزيد',
     },
   };
   const t = (lang, key, vars) => {
@@ -291,24 +291,15 @@ const OpsCore = (() => {
   const JOB_STATUSES = ['Planned', 'Mobilizing', 'In Progress', 'Standby', 'Completed', 'Cancelled'];
 
   // ---- Per-company code scheme. Data stores stable keys (status c: 'P'…, allowances b: ['BONUS','FOOD']);
-  // every company chooses its own SYMBOLS for statuses, allowances and combinations (e.g. P+BONUS+FOOD → 'JBFS' or 'BF').
+  // every company adds its own allowances and chooses its own SYMBOLS for statuses, allowances and combinations
+  // (e.g. P + bonus + food → 'BF'). A new company starts with no allowances and no combinations.
   // Move day (CD): counted automatically when a worked day has 2+ WBS numbers; never stored on the entry.
   const MOVE_DEF = () => ({ code: 'MOVE', symbol: 'MV', name: { en: 'Move day (2+ WBS)', ar: 'يوم انتقال (2+ WBS)' }, requires: ['P'], roles: [], siteKinds: [], rate: 0, currency: 'SAR', maxPerPeriod: null, auto: 'multiWbs' });
   function defaultScheme() {
-    return {
-      bonusCodes: [
-        { code: 'BONUS', symbol: '30', name: { en: 'Rig bonus (30)', ar: 'بدل الحفار (30)' }, requires: ['P'], roles: [], siteKinds: ['Rig'], rate: 0, currency: 'SAR', maxPerPeriod: null },
-        { code: 'FOOD', symbol: 'FA', name: { en: 'Food allowance', ar: 'بدل الطعام' }, requires: ['P'], roles: [], siteKinds: [], rate: 0, currency: 'SAR', maxPerPeriod: null },
-        MOVE_DEF(),
-      ],
-      combos: [
-        { status: 'P', allowances: ['BONUS', 'FOOD'], symbol: 'JBFS' },
-        { status: 'P', allowances: ['BONUS'], symbol: '30' },
-        { status: 'P', allowances: ['FOOD'], symbol: 'FA' },
-      ],
-      aliases: { JPFS: 'JBFS', A: 'AB', V: 'AL' },
-    };
+    return { bonusCodes: [MOVE_DEF()], combos: [], aliases: { A: 'AB', V: 'AL' } };
   }
+  /** A new, empty allowance definition (Settings → Codes → add). */
+  const newAllowance = (key) => ({ code: key, symbol: '', name: { en: '', ar: '' }, requires: ['P'], roles: [], siteKinds: [], rate: 0, currency: 'SAR', maxPerPeriod: null });
   function defaultCompany(over = {}) {
     const id = over.id || uid('co');
     return {
@@ -321,17 +312,8 @@ const OpsCore = (() => {
       wbsPattern: '{CLIENT}-{CONTRACT}-{SITE}-{SEQ:000}',
       techWindowDays: 2,
       lists: {
-        clients: [
-          { id: 'cl_nesr', code: 'NESR', name: { en: 'NESR', ar: 'نيسر' }, contracts: [{ id: 'ct_nesr1', code: 'C01', name: 'TRS Frame 2025-28' }] },
-          { id: 'cl_sapesco', code: 'SAPESCO', name: { en: 'SAPESCO', ar: 'سابيسكو' }, contracts: [{ id: 'ct_sap1', code: 'C02', name: 'Casing & Tubing Call-off' }] },
-          { id: 'cl_gid', code: 'GID', name: { en: 'GID', ar: 'جي آي دي' }, contracts: [{ id: 'ct_gid1', code: 'C03', name: 'Workover TRS' }] },
-        ],
-        sites: [
-          { id: 'st_rig101', code: 'RIG101', name: { en: 'Rig 101', ar: 'حفار 101' }, kind: 'Rig', group: 'Rig', country: 'SA', client: 'NESR', wbs: '2346' },
-          { id: 'st_rig205', code: 'RIG205', name: { en: 'Rig 205', ar: 'حفار 205' }, kind: 'Rig', group: 'Rig', country: 'SA', client: 'SAPESCO', wbs: '2356' },
-          { id: 'st_rig310', code: 'RIG310', name: { en: 'Rig 310', ar: 'حفار 310' }, kind: 'Rig', group: 'Rig', country: 'SA', client: 'GID', wbs: '2360' },
-          { id: 'st_dmm', code: 'DMM', name: { en: 'Dammam Base', ar: 'قاعدة الدمام' }, kind: 'Base', group: 'Dammam', country: 'SA' },
-        ],
+        clients: [],
+        sites: [],
         roles: ['Office', 'Workshop', 'Field'],
         employmentTypes: ['Direct', 'Consultant'],
         attendanceCodes: clone(ATTENDANCE),
@@ -363,7 +345,7 @@ const OpsCore = (() => {
   const allowDef = (co, k) => co.lists.bonusCodes.find((x) => x.code === k);
   const allowSym = (co, k) => allowDef(co, k)?.symbol || k;
   const sameSet = (a, b) => a.length === b.length && [...a].sort().every((x, i) => x === [...b].sort()[i]);
-  /** Single company code for a day, e.g. {c:'P', b:['BONUS','FOOD']} → 'JBFS' (per the company's scheme). */
+  /** Single company code for a day, e.g. {c:'P', b:['BONUS','FOOD']} → 'BF' (per the company's own combinations). */
   function companyCode(co, e) {
     if (!e || !e.c) return '';
     const b = e.b || [];
@@ -382,7 +364,7 @@ const OpsCore = (() => {
     const st = co.lists.attendanceCodes.find((x) => String(x.symbol || x.code).toUpperCase() === s) || co.lists.attendanceCodes.find((x) => x.code.toUpperCase() === s);
     return st ? { c: st.code, b: [] } : null;
   }
-  /** Map an allowance token (symbol, key, alias or legacy OPS code) → allowance keys. */
+  /** Map an allowance token (symbol, key or alias, per the company's scheme) → allowance keys. */
   function parseAllowance(co, raw) {
     const s = String(raw ?? '').trim().toUpperCase();
     if (!s) return [];
@@ -390,12 +372,10 @@ const OpsCore = (() => {
     if (def) return [def.code];
     const viaCombo = parseCompanyCode(co, s);
     if (viaCombo && viaCombo.b.length) return viaCombo.b;
-    return LEGACY_ALLOW[s] ? [...LEGACY_ALLOW[s]] : null;
+    return null;
   }
-  const LEGACY_ALLOW = { JPFS: ['BONUS', 'FOOD'], JBFS: ['BONUS', 'FOOD'], 30: ['BONUS'], FA: ['FOOD'] };
-  const ALLOW_ORDER = ['BONUS', 'FOOD'];
-  const normAllow = (b) => [...new Set((b || []).flatMap((k) => LEGACY_ALLOW[String(k).toUpperCase()] || [k]))]
-    .sort((x, y) => (ALLOW_ORDER.indexOf(x) + 1 || 99) - (ALLOW_ORDER.indexOf(y) + 1 || 99));
+  /** Allowance keys on an entry: unique, in a stable order. */
+  const normAllow = (b) => [...new Set((b || []).map(String))].sort();
   /** Problems in a company's scheme (duplicate symbols, unknown references). */
   function checkScheme(co) {
     const out = [], seen = new Map();
@@ -471,7 +451,7 @@ const OpsCore = (() => {
       days: Object.fromEntries(codes.map((c) => [c.code, 0])),
       worked: 0, paid: 0, unpaid: 0, recorded: 0, blank: 0,
       country: {}, bonus: Object.fromEntries(co.lists.bonusCodes.map((b) => [b.code, 0])), bonusAmount: {}, bonusInvalid: [], attendanceRate: null,
-      symbols: {}, // counts by company code (e.g. JBFS / 30 / FA / P / AL…) — the FTS summary columns
+      symbols: {}, // counts by company code (e.g. P / AL / the company's combinations) — the FTS summary columns
     };
     for (const c of codes) if (c.trackCountry) out.country[c.code] = { IN: 0, OUT: 0 };
     const row = data.ts[empId] || {};
@@ -562,7 +542,7 @@ const OpsCore = (() => {
     return co.lists.sites.find((x) => String(x.wbs || '').split(/[\s,;]+/).filter(Boolean).includes(w)) || null;
   }
   const compact = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== null && v !== ''));
-  /** FTS date-range entry: one ts/bulk item per day. `code` is a company code (e.g. JBFS); `entry` may be given instead. */
+  /** FTS date-range entry: one ts/bulk item per day. `code` is a company code (e.g. P or a combination); `entry` may be given instead. */
   function rangeItems(co, { emp, from, to, code, entry, wbs, site, size, revenue, note }) {
     if (!D.valid(from) || !D.valid(to || from) || (to || from) < from) throw new Error('bad date range');
     const parsed = entry ? { c: entry.c, b: normAllow(entry.b) } : parseCompanyCode(co, code);
@@ -1306,32 +1286,25 @@ const OpsCore = (() => {
     storage.setItem(KEY_GLOBAL, JSON.stringify({ schema: st.schema, activeId: st.activeId, companies: st.companies, prefs: st.prefs }));
     for (const id of onlyCo ? [onlyCo] : Object.keys(st.data)) storage.setItem(keyCo(id), JSON.stringify(st.data[id]));
   }
+  /** Fill fields newer releases added; never replaces anything a company already has. */
   function migrateCompany(co) {
     const L0 = co.lists;
-    const old = L0.bonusCodes || [];
-    if (!old.some((b) => b.code === 'BONUS' || b.code === 'FOOD')) {
-      const sch = defaultScheme();
-      const rate = (code) => old.find((b) => b.code === code);
-      for (const [key, from] of [['BONUS', '30'], ['FOOD', 'FA']]) {
-        const o = rate(from), d = sch.bonusCodes.find((b) => b.code === key);
-        if (o) Object.assign(d, { rate: o.rate ?? 0, currency: o.currency || d.currency, maxPerPeriod: o.maxPerPeriod ?? null });
-      }
-      L0.bonusCodes = sch.bonusCodes;
-    }
-    L0.bonusCodes.forEach((b) => { b.symbol ??= b.code; });
+    if (!Array.isArray(L0.bonusCodes)) L0.bonusCodes = [];
+    L0.bonusCodes.forEach((b) => { b.symbol ??= b.code; b.name ??= { en: b.code, ar: b.code }; b.requires ??= ['P']; b.roles ??= []; b.siteKinds ??= []; });
     if (!L0.bonusCodes.some((b) => b.code === 'MOVE')) L0.bonusCodes.push(MOVE_DEF());
     if (!Array.isArray(L0.tbmTemplates)) L0.tbmTemplates = clone(DEFAULT_TBM);
-    if (!Array.isArray(L0.combos)) L0.combos = defaultScheme().combos;
+    if (!Array.isArray(L0.combos)) L0.combos = [];
     if (!L0.aliases || typeof L0.aliases !== 'object') L0.aliases = defaultScheme().aliases;
+    if (!Array.isArray(L0.clients)) L0.clients = [];
+    if (!Array.isArray(L0.sites)) L0.sites = [];
     L0.attendanceCodes.forEach((c) => { c.symbol ??= c.code; });
     return co;
   }
   function migrate(st) {
     if (!st.schema) st.schema = 1;
     if (st.schema < 2) {
-      // v1 → v2: allowances become BONUS / FOOD with per-company symbols; legacy JPFS = bonus + food.
-      for (const co of Object.values(st.companies || {})) migrateCompany(co);
-      for (const d of Object.values(st.data || {})) for (const row of Object.values(d.ts || {})) for (const e of Object.values(row)) if (e && e.b) e.b = normAllow(e.b);
+      // v1 → v2 (data saved by the first release): each company keeps the allowance codes it saved, as its own
+      // allowances (key = symbol = the saved code). Saved entries are not rewritten.
       st.schema = 2;
     }
     for (const co of Object.values(st.companies || {})) migrateCompany(co); // fills new fields on partially-shaped profiles
@@ -1391,10 +1364,16 @@ const OpsCore = (() => {
       return { applied, conflicts: conflictsOut };
     }
     function replace(next) { state = migrate(clone(next)); persist(); notify({ replaced: true }); }
+    /** Replace everything saved on this device (e.g. "Start empty"): also removes the stored data of companies that are gone. */
+    function reset(next) {
+      const gone = Object.keys(state.companies || {}).filter((id) => !next.companies[id]);
+      if (storage) for (const id of gone) storage.removeItem(keyCo(id));
+      replace(next);
+    }
     function reload() { if (storage) { const s = readState(storage); if (s) { state = s; notify({ reloaded: true }); } } }
     if (channel) channel.onmessage = (ev) => { if (ev?.data?.type === 'changed' && ev.data.deviceId !== deviceId) reload(); };
     return {
-      get: () => state, dispatch, applyRemote, replace, reload, deviceId,
+      get: () => state, dispatch, applyRemote, replace, reset, reload, deviceId,
       subscribe: (f) => { subs.add(f); return () => subs.delete(f); },
       co: () => state.companies[state.activeId], data: () => state.data[state.activeId],
     };
@@ -1549,7 +1528,7 @@ const OpsCore = (() => {
   }
 
   // ---------------------------------------------------------------- IO: tables (export) & import
-  // Cell token = company code [@IN|@OUT], e.g. 'JBFS', 'AL@OUT'. Without a company: raw keys (legacy).
+  // Cell token = company code [@IN|@OUT], e.g. 'P', 'AL@OUT'. Without a company: raw keys.
   function encodeCell(e, co) {
     if (!e || !e.c) return '';
     if (!co) return `${e.c}${e.cty ? `@${e.cty}` : ''}${(e.b || []).map((b) => `+${b}`).join('')}`;
@@ -1712,7 +1691,7 @@ const OpsCore = (() => {
     }
     return rows;
   }
-  /** Company-code columns in a stable order: each status symbol followed by its combinations (P, JBFS, 30, FA, AL, …). */
+  /** Company-code columns in a stable order: each status symbol followed by its combinations (P, P-combos…, AL, …). */
   function symbolColumns(co) {
     const out = [];
     for (const c of co.lists.attendanceCodes) {
@@ -2239,28 +2218,59 @@ const OpsCore = (() => {
     },
   };
 
+  /** A clean start: one empty company (no clients, sites, codes, employees or jobs), no sample data. */
+  function emptyState(prefs = { lang: 'ar', theme: 'light' }) {
+    const st = initialState(defaultCompany(), emptyData());
+    st.prefs = { lang: prefs.lang || 'ar', theme: prefs.theme || 'light' };
+    return st;
+  }
+
   // ---------------------------------------------------------------- seed (realistic, deterministic, relative to "now")
   function seed(now = new Date()) {
     const today = D.today(now);
-    const co = defaultCompany({ id: 'co_demo', name: { en: 'Aboyonis TRS', ar: 'أبويونس لخدمات تنزيل الأنابيب' }, tagline: { en: 'Tubular Running Services · Eastern Province', ar: 'خدمات تنزيل الأنابيب · المنطقة الشرقية' }, colors: { primary: '#1F3A5F', accent: '#F59E0B' } });
+    const co = defaultCompany({ id: 'co_demo', name: { en: 'Aboyonis TRS', ar: 'أبويونس لخدمات تنزيل الأنابيب' }, tagline: { en: 'Tubular Running Services · Demo data', ar: 'خدمات تنزيل الأنابيب · بيانات تجريبية' }, colors: { primary: '#1F3A5F', accent: '#F59E0B' } });
+    // Demo only: fictional clients, sites and codes so every screen has something to show. A new company starts empty.
+    Object.assign(co.lists, {
+      clients: [
+        { id: 'cl_a', code: 'CLA', name: { en: 'Client A', ar: 'العميل أ' }, contracts: [{ id: 'ct_a1', code: 'C01', name: 'Frame contract' }] },
+        { id: 'cl_b', code: 'CLB', name: { en: 'Client B', ar: 'العميل ب' }, contracts: [{ id: 'ct_b1', code: 'C02', name: 'Call-off contract' }] },
+        { id: 'cl_c', code: 'CLC', name: { en: 'Client C', ar: 'العميل ج' }, contracts: [{ id: 'ct_c1', code: 'C03', name: 'Workover contract' }] },
+      ],
+      sites: [
+        { id: 'st_rig101', code: 'RIG101', name: { en: 'Rig 101', ar: 'حفار 101' }, kind: 'Rig', group: 'Rig', country: 'SA', client: 'CLA', wbs: '1001' },
+        { id: 'st_rig205', code: 'RIG205', name: { en: 'Rig 205', ar: 'حفار 205' }, kind: 'Rig', group: 'Rig', country: 'SA', client: 'CLB', wbs: '1002' },
+        { id: 'st_rig310', code: 'RIG310', name: { en: 'Rig 310', ar: 'حفار 310' }, kind: 'Rig', group: 'Rig', country: 'SA', client: 'CLC', wbs: '1003' },
+        { id: 'st_base', code: 'BASE', name: { en: 'Main Base', ar: 'القاعدة الرئيسية' }, kind: 'Base', group: 'Base', country: 'SA' },
+      ],
+      bonusCodes: [
+        { ...newAllowance('BONUS'), symbol: 'B', name: { en: 'Rig bonus', ar: 'بدل الحفار' }, siteKinds: ['Rig'] },
+        { ...newAllowance('FOOD'), symbol: 'F', name: { en: 'Food allowance', ar: 'بدل الطعام' } },
+        MOVE_DEF(),
+      ],
+      combos: [
+        { status: 'P', allowances: ['BONUS', 'FOOD'], symbol: 'BF' },
+        { status: 'P', allowances: ['BONUS'], symbol: 'B' },
+        { status: 'P', allowances: ['FOOD'], symbol: 'F' },
+      ],
+    });
     const data = emptyData();
     let rnd = 20251116;
     const rand = () => { rnd = (rnd * 1103515245 + 12345) % 2147483648; return rnd / 2147483648; };
     const people = [
-      ['E1001', 'Khalid Al-Qahtani', 'خالد القحطاني', 'Field', 'Direct', 'st_rig101', 'NESR', 'Saudi'],
-      ['E1002', 'Omar Hassan', 'عمر حسن', 'Field', 'Consultant', 'st_rig101', 'NESR', 'Egyptian'],
-      ['E1003', 'Yousef Al-Dossary', 'يوسف الدوسري', 'Field', 'Direct', 'st_rig101', 'NESR', 'Saudi'],
-      ['E1004', 'Mahmoud Saleh', 'محمود صالح', 'Field', 'Consultant', 'st_rig205', 'SAPESCO', 'Egyptian'],
-      ['E1005', 'Faisal Al-Mutairi', 'فيصل المطيري', 'Field', 'Direct', 'st_rig205', 'SAPESCO', 'Saudi'],
-      ['E1006', 'Rami Nasser', 'رامي ناصر', 'Field', 'Consultant', 'st_rig205', 'SAPESCO', 'Jordanian'],
-      ['E1007', 'Hassan Ibrahim', 'حسن إبراهيم', 'Field', 'Consultant', 'st_rig310', 'GID', 'Egyptian'],
-      ['E1008', 'Abdullah Al-Shehri', 'عبدالله الشهري', 'Field', 'Direct', 'st_rig310', 'GID', 'Saudi'],
-      ['E1009', 'Tariq Mansour', 'طارق منصور', 'Field', 'Consultant', 'st_rig310', 'GID', 'Sudanese'],
-      ['E1010', 'Sami Ibrahim', 'سامي إبراهيم', 'Workshop', 'Direct', 'st_dmm', '', 'Egyptian'],
-      ['E1011', 'Majed Al-Harbi', 'ماجد الحربي', 'Workshop', 'Direct', 'st_dmm', '', 'Saudi'],
-      ['E1012', 'Ahmed Fathy', 'أحمد فتحي', 'Workshop', 'Consultant', 'st_dmm', '', 'Egyptian'],
-      ['E1013', 'Nora Al-Zahrani', 'نورة الزهراني', 'Office', 'Direct', 'st_dmm', '', 'Saudi'],
-      ['E1014', 'Mohamed Aboyonis', 'محمد أبويونس', 'Office', 'Direct', 'st_dmm', '', 'Egyptian'],
+      ['E1001', 'Employee 1', 'الموظف 1', 'Field', 'Direct', 'st_rig101', 'CLA', 'Saudi'],
+      ['E1002', 'Employee 2', 'الموظف 2', 'Field', 'Consultant', 'st_rig101', 'CLA', 'Egyptian'],
+      ['E1003', 'Employee 3', 'الموظف 3', 'Field', 'Direct', 'st_rig101', 'CLA', 'Saudi'],
+      ['E1004', 'Employee 4', 'الموظف 4', 'Field', 'Consultant', 'st_rig205', 'CLB', 'Egyptian'],
+      ['E1005', 'Employee 5', 'الموظف 5', 'Field', 'Direct', 'st_rig205', 'CLB', 'Saudi'],
+      ['E1006', 'Employee 6', 'الموظف 6', 'Field', 'Consultant', 'st_rig205', 'CLB', 'Jordanian'],
+      ['E1007', 'Employee 7', 'الموظف 7', 'Field', 'Consultant', 'st_rig310', 'CLC', 'Egyptian'],
+      ['E1008', 'Employee 8', 'الموظف 8', 'Field', 'Direct', 'st_rig310', 'CLC', 'Saudi'],
+      ['E1009', 'Employee 9', 'الموظف 9', 'Field', 'Consultant', 'st_rig310', 'CLC', 'Sudanese'],
+      ['E1010', 'Employee 10', 'الموظف 10', 'Workshop', 'Direct', 'st_base', '', 'Egyptian'],
+      ['E1011', 'Employee 11', 'الموظف 11', 'Workshop', 'Direct', 'st_base', '', 'Saudi'],
+      ['E1012', 'Employee 12', 'الموظف 12', 'Workshop', 'Consultant', 'st_base', '', 'Egyptian'],
+      ['E1013', 'Employee 13', 'الموظف 13', 'Office', 'Direct', 'st_base', '', 'Saudi'],
+      ['E1014', 'Mohamed Aboyonis', 'محمد أبويونس', 'Office', 'Direct', 'st_base', '', 'Egyptian'],
     ];
     data.employees = people.map(([empNo, en, ar, role, type, site, client, nat], i) => ({
       id: `emp_${empNo}`, empNo, name: { en, ar }, role, type, site, client, nationality: nat, mobile: `+9665${String(50000000 + i * 1234567).slice(0, 8)}`, pin: '0000', active: true,
@@ -2277,14 +2287,14 @@ const OpsCore = (() => {
       notes: '', safety: 'H2S area — personal monitors mandatory. Pre-job safety meeting 06:00.', ...extra,
     });
     data.jobs = [
-      job('NESR-C01-RIG101-001', 'NESR', 'C01', 'st_rig101', ['13 3/8"', '9 5/8"'], 'In Progress', -6, 3, [['E1001', 'Supervisor'], ['E1002', 'CRT Operator'], ['E1003', 'Tong Operator']], { notes: 'Run 9 5/8" casing after 13 3/8" cement job.' }),
-      job('SAPESCO-C02-RIG205-001', 'SAPESCO', 'C02', 'st_rig205', ['7"', '4 1/2"'], 'In Progress', -3, 4, [['E1004', 'Supervisor'], ['E1005', 'Tong Operator'], ['E1006', 'Helper']], { notes: '7" liner + 4 1/2" tubing completion.' }),
-      job('GID-C03-RIG310-001', 'GID', 'C03', 'st_rig310', ['2 7/8"', '3 1/2"'], 'Mobilizing', 1, 6, [['E1007', 'Supervisor'], ['E1008', 'Tong Operator'], ['E1009', 'Helper']], { notes: 'Workover — pull & run 3 1/2" tubing.' }),
-      job('NESR-C01-RIG101-002', 'NESR', 'C01', 'st_rig101', ['20"', '30"'], 'Completed', -24, -18, [['E1001', 'Supervisor'], ['E1003', 'Tong Operator']], { revenue: 48500, hours: 41, npt: 3.5, joints: 96 }),
-      job('SAPESCO-C02-RIG205-002', 'SAPESCO', 'C02', 'st_rig205', ['9 5/8"'], 'Completed', -16, -12, [['E1004', 'Supervisor'], ['E1005', 'Tong Operator']], { revenue: 36200, hours: 33, npt: 1.5, joints: 182 }),
-      job('GID-C03-RIG310-002', 'GID', 'C03', 'st_rig310', ['2 3/8"'], 'Completed', -11, -9, [['E1007', 'Supervisor'], ['E1009', 'Helper']], { revenue: 18900, hours: 22, npt: 0, joints: 240 }),
-      job('NESR-C01-RIG101-003', 'NESR', 'C01', 'st_rig101', ['7"'], 'Planned', 5, 9, [['E1002', 'CRT Operator'], ['E1003', 'Tong Operator']], { notes: '7" liner run on drill pipe.' }),
-      job('GID-C03-DMM-001', 'GID', 'C03', 'st_dmm', ['5 1/2"'], 'Standby', -2, null, [['E1010', 'Workshop'], ['E1011', 'Workshop']], { notes: 'Tool preparation & pressure test at Dammam base.', safety: 'Pressure test exclusion zone.' }),
+      job('CLA-C01-RIG101-001', 'CLA', 'C01', 'st_rig101', ['13 3/8"', '9 5/8"'], 'In Progress', -6, 3, [['E1001', 'Supervisor'], ['E1002', 'CRT Operator'], ['E1003', 'Tong Operator']], { notes: 'Run 9 5/8" casing after 13 3/8" cement job.' }),
+      job('CLB-C02-RIG205-001', 'CLB', 'C02', 'st_rig205', ['7"', '4 1/2"'], 'In Progress', -3, 4, [['E1004', 'Supervisor'], ['E1005', 'Tong Operator'], ['E1006', 'Helper']], { notes: '7" liner + 4 1/2" tubing completion.' }),
+      job('CLC-C03-RIG310-001', 'CLC', 'C03', 'st_rig310', ['2 7/8"', '3 1/2"'], 'Mobilizing', 1, 6, [['E1007', 'Supervisor'], ['E1008', 'Tong Operator'], ['E1009', 'Helper']], { notes: 'Workover — pull & run 3 1/2" tubing.' }),
+      job('CLA-C01-RIG101-002', 'CLA', 'C01', 'st_rig101', ['20"', '30"'], 'Completed', -24, -18, [['E1001', 'Supervisor'], ['E1003', 'Tong Operator']], { revenue: 48500, hours: 41, npt: 3.5, joints: 96 }),
+      job('CLB-C02-RIG205-002', 'CLB', 'C02', 'st_rig205', ['9 5/8"'], 'Completed', -16, -12, [['E1004', 'Supervisor'], ['E1005', 'Tong Operator']], { revenue: 36200, hours: 33, npt: 1.5, joints: 182 }),
+      job('CLC-C03-RIG310-002', 'CLC', 'C03', 'st_rig310', ['2 3/8"'], 'Completed', -11, -9, [['E1007', 'Supervisor'], ['E1009', 'Helper']], { revenue: 18900, hours: 22, npt: 0, joints: 240 }),
+      job('CLA-C01-RIG101-003', 'CLA', 'C01', 'st_rig101', ['7"'], 'Planned', 5, 9, [['E1002', 'CRT Operator'], ['E1003', 'Tong Operator']], { notes: '7" liner run on drill pipe.' }),
+      job('CLC-C03-BASE-001', 'CLC', 'C03', 'st_base', ['5 1/2"'], 'Standby', -2, null, [['E1010', 'Workshop'], ['E1011', 'Workshop']], { notes: 'Tool preparation & pressure test at the main base.', safety: 'Pressure test exclusion zone.' }),
     ];
     for (const j of data.jobs) for (const eq of j.equipment) eq.done = j.status === 'Completed';
     // Timesheets: previous + current cycle up to yesterday (today left for the check-in demo)
@@ -2323,7 +2333,7 @@ const OpsCore = (() => {
       st_rig310: { area: 'North', activity: 'Casing', size: '', nextSize: '13 3/8"', started: '', target: D.add(today, 2), updatedAt: `${today}T06:00:00.000Z`, by: 'seed' },
       st_rig205: { area: 'South', activity: 'Casing', size: '9 5/8"', nextSize: '7"', started: D.add(today, -3), target: D.add(today, 5), updatedAt: `${today}T06:00:00.000Z`, by: 'seed' },
     };
-    data.settings.wa = { mgmt: '+966500000000', crew: { [`job_NESR-C01-RIG101-001`]: '+966500000001', [`job_SAPESCO-C02-RIG205-001`]: 'https://chat.whatsapp.com/DemoGroupLink' } };
+    data.settings.wa = { mgmt: '+966500000000', crew: { [`job_CLA-C01-RIG101-001`]: '+966500000001', [`job_CLB-C02-RIG205-001`]: 'https://chat.whatsapp.com/DemoGroupLink' } };
     const st = initialState(co, data);
     st.prefs = { lang: 'ar', theme: 'light' };
     return st;
@@ -2331,9 +2341,9 @@ const OpsCore = (() => {
 
   return {
     SCHEMA, D, I18N, t, L, clone, uid, JOB_STATUSES, SIZES, DEFAULT_COLORS,
-    defaultCompany, emptyData, emptyDataWith, initialState, siteOf, empById, codeDef,
+    defaultCompany, emptyData, emptyDataWith, initialState, emptyState, siteOf, empById, codeDef,
     period, shiftPeriod, periodForEmployee, totals, bonusEligible, entryCountry, pob, pobRange,
-    defaultScheme, companyCode, parseCompanyCode, parseAllowance, checkScheme, symbolColumns, statusSym, allowSym, migrate, normAllow,
+    defaultScheme, newAllowance, companyCode, parseCompanyCode, parseAllowance, checkScheme, symbolColumns, statusSym, allowSym, migrate, normAllow,
     wbsCode, nextWbs, kpis, conflicts, activeJobFor, authorize, isLocked, reduce, createStore, readState, createSync,
     csv, parseCsv, xls, parseXls, tableFromSheet, encodeCell, decodeCell, importEmployees, importTimesheet,
     employeesTable, timesheetMatrix, timesheetLong, summaryTable, jobsTable, snapshot, importSnapshot,

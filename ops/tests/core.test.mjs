@@ -8,23 +8,33 @@ import { loadCore, memoryStorage } from './load-core.mjs';
 const C = loadCore();
 const NOW = new Date('2026-12-01T09:00:00Z');
 
+// A neutral test company: fictional clients, sites and codes (the same lists as the demo seed).
+// A real new company starts empty (see "A new company starts empty").
+function testCompany(over = {}) {
+  const co = C.defaultCompany(over);
+  const demo = C.seed(NOW).companies.co_demo.lists;
+  for (const k of ['clients', 'sites', 'bonusCodes', 'combos']) co.lists[k] = C.clone(demo[k]);
+  co.lists.aliases = { ...co.lists.aliases, XBF: 'BF' }; // a company's own alternative spelling
+  return co;
+}
+
 // ---------- fixture ----------
 function fixture() {
-  const company = C.defaultCompany({ name: { en: 'Acme Energy', ar: 'أكمي للطاقة' } });
+  const company = testCompany({ name: { en: 'Test Company', ar: 'شركة الاختبار' } });
   const rig = company.lists.sites.find((s) => s.kind === 'Rig');
-  const dammam = company.lists.sites.find((s) => s.code === 'DMM');
+  const base = company.lists.sites.find((s) => s.code === 'BASE');
   const data = C.emptyData();
   data.employees = [
-    { id: 'e1', empNo: 'E100', name: { en: 'Omar Hassan', ar: 'عمر حسن' }, role: 'Field', type: 'Consultant', site: rig.id, client: 'NESR', active: true },
-    { id: 'e2', empNo: 'E101', name: { en: 'Ali Saleh', ar: 'علي صالح' }, role: 'Field', type: 'Direct', site: rig.id, client: 'NESR', active: true },
-    { id: 'e3', empNo: 'E102', name: { en: 'Sami Nasser', ar: 'سامي ناصر' }, role: 'Workshop', type: 'Direct', site: dammam.id, active: true },
-    { id: 'e4', empNo: 'E103', name: { en: 'Fahad Ali', ar: 'فهد علي' }, role: 'Field', type: 'Direct', site: rig.id, active: true },
-    { id: 'e5', empNo: 'E104', name: { en: 'Yousef Amin', ar: 'يوسف أمين' }, role: 'Office', type: 'Direct', site: dammam.id, active: true },
+    { id: 'e1', empNo: 'E100', name: { en: 'Tech One', ar: 'فني 1' }, role: 'Field', type: 'Consultant', site: rig.id, client: 'CLA', active: true },
+    { id: 'e2', empNo: 'E101', name: { en: 'Tech Two', ar: 'فني 2' }, role: 'Field', type: 'Direct', site: rig.id, client: 'CLA', active: true },
+    { id: 'e3', empNo: 'E102', name: { en: 'Tech Three', ar: 'فني 3' }, role: 'Workshop', type: 'Direct', site: base.id, active: true },
+    { id: 'e4', empNo: 'E103', name: { en: 'Tech Four', ar: 'فني 4' }, role: 'Field', type: 'Direct', site: rig.id, active: true },
+    { id: 'e5', empNo: 'E104', name: { en: 'Clerk One', ar: 'موظف مكتب 1' }, role: 'Office', type: 'Direct', site: base.id, active: true },
   ];
   const set = (emp, date, entry) => { (data.ts[emp] ??= {})[date] = { at: '2026-12-01T00:00:00Z', ...entry }; };
   const range = (from, n) => Array.from({ length: n }, (_, i) => C.D.add(from, i));
   range('2026-11-16', 10).forEach((d, i) =>
-    set('e1', d, { c: 'P', site: rig.id, b: i < 2 ? ['BONUS', 'FOOD'] : i < 5 ? ['FOOD'] : i < 8 ? ['BONUS'] : [] })); // 2×JBFS, 3×FA, 3×30, 2×P
+    set('e1', d, { c: 'P', site: rig.id, b: i < 2 ? ['BONUS', 'FOOD'] : i < 5 ? ['FOOD'] : i < 8 ? ['BONUS'] : [] })); // 2×BF, 3×F, 3×B, 2×P
   range('2026-11-26', 3).forEach((d) => set('e1', d, { c: 'AL', cty: 'OUT' }));
   set('e1', '2026-11-29', { c: 'AL', cty: 'IN' });
   set('e1', '2026-11-30', { c: 'UL', cty: 'OUT' });
@@ -34,12 +44,12 @@ function fixture() {
   set('e1', '2026-12-04', { c: 'OFF' });
   set('e1', '2026-12-05', { c: 'AB' });
   set('e1', '2026-12-06', { c: 'AL', b: ['BONUS'] }); // bonus on a leave day = invalid, AL defaults In-Country
-  // POB on 2026-11-20: e1 + e2 on rig, e3 at Dammam, e4 AL abroad, e5 UL in country
+  // POB on 2026-11-20: e1 + e2 on rig, e3 at the base, e4 AL abroad, e5 UL in country
   set('e2', '2026-11-20', { c: 'P', site: rig.id });
-  set('e3', '2026-11-20', { c: 'P', site: dammam.id, b: ['BONUS'] }); // rig bonus not eligible at Dammam (not a rig)
+  set('e3', '2026-11-20', { c: 'P', site: base.id, b: ['BONUS'] }); // rig bonus not eligible at the base (not a rig)
   set('e4', '2026-11-20', { c: 'AL', cty: 'OUT' });
   set('e5', '2026-11-20', { c: 'UL', cty: 'IN' });
-  return { company, data, rig, dammam };
+  return { company, data, rig, base };
 }
 
 describe('Periods (M5)', () => {
@@ -89,8 +99,8 @@ describe('Timesheet totals (M1–M3)', () => {
     assert.equal(t2.bonusAmount.FOOD, 150);
   });
   test('attendance rate = worked ÷ (worked + absent); leave, OFF and blanks excluded', () => assert.equal(t.attendanceRate, 10 / 11));
-  test('company codes per day (FTS columns): JBFS / FA / 30 / P', () => {
-    assert.deepEqual(t.symbols, { JBFS: 2, FA: 3, 30: 3, P: 2, AL: 5, UL: 2, SL: 1, OFF: 2, AB: 1 });
+  test('company codes per day (FTS columns): BF / F / B / P', () => {
+    assert.deepEqual(t.symbols, { BF: 2, F: 3, B: 3, P: 2, AL: 5, UL: 2, SL: 1, OFF: 2, AB: 1 });
   });
   test('rig bonus at a non-rig site is not eligible', () => {
     const t3 = C.totals(company, data, 'e3', ['2026-11-20']);
@@ -100,14 +110,14 @@ describe('Timesheet totals (M1–M3)', () => {
 });
 
 describe('POB (M4)', () => {
-  const { company, data, rig, dammam } = fixture();
+  const { company, data, rig, base } = fixture();
   const p = C.pob(company, data, '2026-11-20');
-  test('total and Rig vs Dammam', () => {
+  test('total and Rig vs Base', () => {
     assert.equal(p.total, 3);
     assert.equal(p.groups.Rig, 2);
-    assert.equal(p.groups.Dammam, 1);
+    assert.equal(p.groups.Base, 1);
     assert.equal(p.bySite[rig.id], 2);
-    assert.equal(p.bySite[dammam.id], 1);
+    assert.equal(p.bySite[base.id], 1);
   });
   test('in-country POB and leave split', () => {
     assert.equal(p.inCountry, 3);
@@ -123,14 +133,14 @@ describe('POB (M4)', () => {
 
 describe('KPIs & WBS (M6)', () => {
   test('WBS code from pattern', () => {
-    assert.equal(C.wbsCode('{CLIENT}-{CONTRACT}-{SITE}-{SEQ:000}', { client: 'NESR', contract: 'C01', site: 'RIG101', seq: 7 }), 'NESR-C01-RIG101-007');
+    assert.equal(C.wbsCode('{CLIENT}-{CONTRACT}-{SITE}-{SEQ:000}', { client: 'CLA', contract: 'C01', site: 'RIG101', seq: 7 }), 'CLA-C01-RIG101-007');
   });
   test('KPIs match the Excel dashboard formulas', () => {
     const { company, data } = fixture();
     data.jobs = [
-      { id: 'j1', wbs: 'A', client: 'NESR', site: 'x', sizes: ['7"'], status: 'Completed', start: '2026-11-17', revenue: 100, hours: 10, npt: 1, joints: 100, crew: [] },
-      { id: 'j2', wbs: 'B', client: 'GID', site: 'x', sizes: ['9 5/8"'], status: 'Completed', start: '2026-11-18', revenue: 300, hours: 20, npt: 2, joints: 200, crew: [] },
-      { id: 'j3', wbs: 'C', client: 'GID', site: 'x', sizes: ['7"'], status: 'In Progress', start: '2026-11-25', crew: [] },
+      { id: 'j1', wbs: 'A', client: 'CLA', site: 'x', sizes: ['7"'], status: 'Completed', start: '2026-11-17', revenue: 100, hours: 10, npt: 1, joints: 100, crew: [] },
+      { id: 'j2', wbs: 'B', client: 'CLC', site: 'x', sizes: ['9 5/8"'], status: 'Completed', start: '2026-11-18', revenue: 300, hours: 20, npt: 2, joints: 200, crew: [] },
+      { id: 'j3', wbs: 'C', client: 'CLC', site: 'x', sizes: ['7"'], status: 'In Progress', start: '2026-11-25', crew: [] },
     ];
     const k = C.kpis(company, data, C.period('semi-monthly-16-15', '2026-12-01').days);
     assert.equal(k.activeJobs, 1);
@@ -138,25 +148,25 @@ describe('KPIs & WBS (M6)', () => {
     assert.ok(Math.abs(k.completion - 2 / 3) < 1e-9);
     assert.ok(Math.abs(k.nptPct - 0.1) < 1e-9);
     assert.ok(Math.abs(k.jph - 300 / 27) < 1e-9);
-    assert.deepEqual(k.byClient.map((x) => [x.label, x.value]), [['GID', 300], ['NESR', 100]]);
+    assert.deepEqual(k.byClient.map((x) => [x.label, x.value]), [['CLC', 300], ['CLA', 100]]);
     assert.deepEqual(k.bySize.find((x) => x.label === '7"').value, 2);
   });
 });
 
 describe('Cell codec & CSV (X1, X3)', () => {
   test('encode/decode cell tokens with the company code scheme', () => {
-    const co = C.defaultCompany();
+    const co = testCompany();
     assert.equal(C.encodeCell({ c: 'AL', cty: 'OUT' }, co), 'AL@OUT');
-    assert.equal(C.encodeCell({ c: 'P', b: ['BONUS', 'FOOD'] }, co), 'JBFS');
-    assert.equal(C.encodeCell({ c: 'P', b: ['FOOD'] }, co), 'FA');
-    assert.equal(C.encodeCell({ c: 'P', b: ['BONUS'] }, co), '30');
+    assert.equal(C.encodeCell({ c: 'P', b: ['BONUS', 'FOOD'] }, co), 'BF');
+    assert.equal(C.encodeCell({ c: 'P', b: ['FOOD'] }, co), 'F');
+    assert.equal(C.encodeCell({ c: 'P', b: ['BONUS'] }, co), 'B');
     assert.equal(C.encodeCell({ c: 'P', b: [] }, co), 'P');
-    assert.deepEqual(C.decodeCell('JBFS', co), { c: 'P', b: ['BONUS', 'FOOD'] });
-    assert.deepEqual(C.decodeCell('jpfs', co), { c: 'P', b: ['BONUS', 'FOOD'] }, 'alias');
-    assert.deepEqual(C.decodeCell('30', co), { c: 'P', b: ['BONUS'] });
+    assert.deepEqual(C.decodeCell('BF', co), { c: 'P', b: ['BONUS', 'FOOD'] });
+    assert.deepEqual(C.decodeCell('xbf', co), { c: 'P', b: ['BONUS', 'FOOD'] }, 'alias');
+    assert.deepEqual(C.decodeCell('B', co), { c: 'P', b: ['BONUS'] });
     assert.deepEqual(C.decodeCell('A', co), { c: 'AB', b: [] }, 'alias A → AB');
     assert.deepEqual(C.decodeCell('V', co), { c: 'AL', b: [] }, 'alias V → AL');
-    assert.deepEqual(C.decodeCell('P+JPFS+FA', co), { c: 'P', b: ['BONUS', 'FOOD'] }, 'legacy OPS token');
+    assert.deepEqual(C.decodeCell('P+B+F', co), { c: 'P', b: ['BONUS', 'FOOD'] }, 'status + allowance symbols');
     assert.deepEqual(C.decodeCell('ul@in', co), { c: 'UL', cty: 'IN', b: [] });
     assert.equal(C.decodeCell('', co), null);
   });
@@ -193,7 +203,7 @@ describe('Import / export (X2–X4)', () => {
     const { company, data } = fixture();
     const pv = C.importTimesheet(company, data, [
       ['Employee ID', 'Name', '2026-12-10', '2026-12-11', '2026-12-12'],
-      ['E101', 'Ali', 'P+JPFS', 'AL@OUT', 'ZZ'],
+      ['E101', 'Ali', 'P+XBF', 'AL@OUT', 'ZZ'],
       ['E999', 'Ghost', 'P', '', ''],
     ]);
     assert.equal(pv.entries.length, 2);
@@ -204,7 +214,7 @@ describe('Import / export (X2–X4)', () => {
     const { company, data } = fixture();
     const pv = C.importTimesheet(company, data, [
       ['رقم الموظف', 'التاريخ', 'الرمز', 'الدولة', 'البدلات'],
-      ['E102', '2026-12-10', 'P', '', 'FA'],
+      ['E102', '2026-12-10', 'P', '', 'F'],
     ]);
     assert.deepEqual(pv.entries[0], { emp: 'e3', date: '2026-12-10', entry: { c: 'P', b: ['FOOD'] } });
   });
@@ -222,7 +232,7 @@ describe('Import / export (X2–X4)', () => {
     const xml = C.xls({ company, lang: 'ar', sheets: [{ name: 'الموظفين', title: 'تقرير', header: ['ID', 'الاسم'], rows: [['0012', 'عمر & "علي"']] }] });
     assert.ok(xml.startsWith('<?xml version="1.0" encoding="UTF-8"?>'));
     assert.ok(xml.includes('<Workbook'));
-    assert.ok(xml.includes('أكمي للطاقة'));
+    assert.ok(xml.includes('شركة الاختبار'));
     assert.ok(xml.includes('<Data ss:Type="String">0012</Data>'));
     assert.ok(xml.includes('عمر &amp; &quot;علي&quot;'));
     const sheets = C.parseXls(xml);
@@ -233,9 +243,9 @@ describe('Import / export (X2–X4)', () => {
     const state = C.initialState(company, data);
     const snap = C.snapshot(state, company.id, { by: 'tester', at: '2026-12-01T00:00:00Z' });
     assert.equal(snap.app, 'ops');
-    assert.equal(snap.meta.company.name.en, 'Acme Energy');
+    assert.equal(snap.meta.company.name.en, 'Test Company');
     const text = JSON.stringify(snap);
-    const fresh = C.initialState(C.defaultCompany(), C.emptyData());
+    const fresh = C.initialState(C.defaultCompany(), C.emptyData()); // empty company
     const replaced = C.importSnapshot(fresh, JSON.parse(text), 'replace');
     assert.deepEqual(replaced.data[company.id].ts, data.ts);
     assert.equal(replaced.activeId, company.id);
@@ -253,7 +263,7 @@ describe('Import / export (X2–X4)', () => {
 
 describe('WhatsApp hub (two-way)', () => {
   const { company, data, rig } = fixture();
-  const job = { id: 'j1', wbs: 'NESR-C01-RIG101-007', client: 'NESR', site: rig.id, sizes: ['9 5/8"', '7"'], status: 'In Progress', start: '2026-11-20', crew: [{ emp: 'e1', role: 'Supervisor' }, { emp: 'e2', role: 'Operator' }], notes: 'Pre-job safety meeting 06:00' };
+  const job = { id: 'j1', wbs: 'CLA-C01-RIG101-007', client: 'CLA', site: rig.id, sizes: ['9 5/8"', '7"'], status: 'In Progress', start: '2026-11-20', crew: [{ emp: 'e1', role: 'Supervisor' }, { emp: 'e2', role: 'Operator' }], notes: 'Pre-job safety meeting 06:00' };
   data.jobs = [job];
   test('phone normalization and wa.me link', () => {
     assert.equal(C.WA.phone('+966 50-123 4567'), '966501234567');
@@ -270,20 +280,20 @@ describe('WhatsApp hub (two-way)', () => {
   test('management → crew dispatch template', () => {
     const msg = C.WA.mgmt.dispatch({ company, data, job, lang: 'en', date: '2026-12-01' });
     const lines = msg.split('\n');
-    assert.ok(lines[0].includes('Acme Energy'));
-    for (const s of ['NESR-C01-RIG101-007', 'NESR', '9 5/8"', 'Omar Hassan', 'Ali Saleh', 'Pre-job safety meeting']) assert.ok(msg.includes(s), s);
+    assert.ok(lines[0].includes('Test Company'));
+    for (const s of ['CLA-C01-RIG101-007', 'CLA', '9 5/8"', 'Tech One', 'Tech Two', 'Pre-job safety meeting']) assert.ok(msg.includes(s), s);
   });
   test('management → crew timesheet reminder lists missing check-ins', () => {
     const msg = C.WA.mgmt.reminder({ company, data, job, lang: 'en', date: '2026-12-07' });
-    assert.ok(msg.includes('Omar Hassan') && msg.includes('Ali Saleh'));
+    assert.ok(msg.includes('Tech One') && msg.includes('Tech Two'));
   });
   test('management → crew safety alert in Arabic', () => {
     const msg = C.WA.mgmt.alert({ company, data, job, lang: 'ar', date: '2026-12-01', text: 'رياح قوية' });
-    assert.ok(msg.startsWith('🏢') && msg.includes('أكمي للطاقة') && msg.includes('رياح قوية'));
+    assert.ok(msg.startsWith('🏢') && msg.includes('شركة الاختبار') && msg.includes('رياح قوية'));
   });
   test('technician → management status includes name, ID, date, WBS, site, status and bonus codes', () => {
     const msg = C.WA.tech.status({ company, data, emp: data.employees[0], job, date: '2026-11-16', lang: 'en' });
-    for (const s of ['Acme Energy', 'Omar Hassan', 'E100', '2026-11-16', 'NESR-C01-RIG101-007', rig.name.en, 'JBFS']) assert.ok(msg.includes(s), s);
+    for (const s of ['Test Company', 'Tech One', 'E100', '2026-11-16', 'CLA-C01-RIG101-007', rig.name.en, 'BF']) assert.ok(msg.includes(s), s);
   });
   test('technician → management delay/NPT report and request', () => {
     const d = C.WA.tech.issue({ company, data, emp: data.employees[0], job, date: '2026-12-01', lang: 'ar', hours: 2.5, reason: 'عطل في الرافعة' });
@@ -300,9 +310,9 @@ describe('Branding helpers (B2, B4)', () => {
     assert.ok(Math.abs(C.Brand.contrast('#000000', '#FFFFFF') - 21) < 0.01);
   });
   test('monogram fallback', () => {
-    const svg = C.Brand.monogram('Acme Energy Services', '#123456');
-    assert.ok(svg.startsWith('<svg') && svg.includes('>AE<') && svg.includes('#123456'));
-    assert.ok(C.Brand.monogram('أكمي للطاقة', '#123456').includes('>أل<'));
+    const svg = C.Brand.monogram('Test Company Services', '#123456');
+    assert.ok(svg.startsWith('<svg') && svg.includes('>TC<') && svg.includes('#123456'));
+    assert.ok(C.Brand.monogram('شركة الاختبار', '#123456').includes('>شا<'));
   });
   test('SVG sanitizer strips scripts and handlers', () => {
     const s = C.Brand.sanitizeSvg('<svg onload="alert(1)"><script>alert(2)</script><a href="javascript:x"><rect onclick="y"/></a><foreignObject>z</foreignObject></svg>');
@@ -321,12 +331,12 @@ describe('Store, roles & sync (R1–R3, S1–S4)', () => {
     const s = C.seed(NOW);
     const co = s.companies[s.activeId];
     const d = s.data[s.activeId];
-    for (const c of ['NESR', 'SAPESCO', 'GID']) assert.ok(co.lists.clients.some((x) => x.code === c), c);
-    assert.ok(co.lists.sites.some((x) => x.code === 'DMM'));
+    for (const c of ['CLA', 'CLB', 'CLC']) assert.ok(co.lists.clients.some((x) => x.code === c), c);
+    assert.ok(co.lists.sites.some((x) => x.code === 'BASE'));
     assert.ok(co.lists.sizes.includes('2 3/8"') && co.lists.sizes.includes('30"'));
     assert.deepEqual(co.lists.attendanceCodes.map((x) => x.code), ['P', 'AL', 'SL', 'OFF', 'AB', 'UL']);
-    assert.deepEqual(co.lists.bonusCodes.map((x) => [x.code, x.symbol]), [['BONUS', '30'], ['FOOD', 'FA'], ['MOVE', 'MV']]);
-    assert.ok(co.lists.combos.some((x) => x.symbol === 'JBFS'));
+    assert.deepEqual(co.lists.bonusCodes.map((x) => [x.code, x.symbol]), [['BONUS', 'B'], ['FOOD', 'F'], ['MOVE', 'MV']]);
+    assert.ok(co.lists.combos.some((x) => x.symbol === 'BF'));
     assert.ok(d.employees.length >= 12);
     assert.ok(d.employees.some((e) => e.type === 'Consultant') && d.employees.some((e) => e.type === 'Direct'));
     assert.ok(d.jobs.length >= 6);
@@ -373,7 +383,7 @@ describe('Store, roles & sync (R1–R3, S1–S4)', () => {
     const admin = { role: 'mgmt', level: 'admin' };
     const a = store.get().activeId;
     const nEmp = store.get().data[a].employees.length;
-    const b = C.defaultCompany({ name: { en: 'Beta Co', ar: 'بيتا' } });
+    const b = testCompany({ name: { en: 'Beta Co', ar: 'بيتا' } });
     store.dispatch({ type: 'company/save', payload: b }, admin);
     store.dispatch({ type: 'company/activate', payload: { id: b.id } }, admin);
     assert.equal(store.get().activeId, b.id);
@@ -505,30 +515,30 @@ describe('Supabase sync client', () => {
 
 describe('Per-company code scheme (symbols for status, bonus, food and combinations)', () => {
   const custom = () => {
-    const co = C.defaultCompany({ name: { en: 'Other Co', ar: 'أخرى' } });
-    co.lists.bonusCodes.find((b) => b.code === 'BONUS').symbol = 'B';
-    co.lists.bonusCodes.find((b) => b.code === 'FOOD').symbol = 'F';
-    co.lists.combos = [{ status: 'P', allowances: ['BONUS', 'FOOD'], symbol: 'BF' }, { status: 'P', allowances: ['BONUS'], symbol: 'B' }, { status: 'P', allowances: ['FOOD'], symbol: 'F' }];
+    const co = testCompany({ name: { en: 'Other Co', ar: 'أخرى' } });
+    co.lists.bonusCodes.find((b) => b.code === 'BONUS').symbol = 'R';
+    co.lists.bonusCodes.find((b) => b.code === 'FOOD').symbol = 'M';
+    co.lists.combos = [{ status: 'P', allowances: ['BONUS', 'FOOD'], symbol: 'RM' }, { status: 'P', allowances: ['BONUS'], symbol: 'R' }, { status: 'P', allowances: ['FOOD'], symbol: 'M' }];
     co.lists.attendanceCodes.find((c) => c.code === 'AL').symbol = 'V';
-    co.lists.aliases = { JBFS: 'BF', '30': 'B', FA: 'F' };
+    co.lists.aliases = { BF: 'RM', B: 'R', F: 'M' };
     return co;
   };
   test('renaming symbols changes display/export only — stored data is untouched', () => {
     const co = custom();
     const e = { c: 'P', b: ['BONUS', 'FOOD'] };
-    assert.equal(C.companyCode(co, e), 'BF');
+    assert.equal(C.companyCode(co, e), 'RM');
     assert.equal(C.companyCode(co, { c: 'AL', cty: 'OUT' }), 'V');
     assert.equal(C.encodeCell({ c: 'AL', cty: 'OUT' }, co), 'V@OUT');
-    assert.deepEqual(C.decodeCell('BF', co), { c: 'P', b: ['BONUS', 'FOOD'] });
-    assert.deepEqual(C.decodeCell('JBFS', co), { c: 'P', b: ['BONUS', 'FOOD'] }, 'other company spelling via alias');
+    assert.deepEqual(C.decodeCell('RM', co), { c: 'P', b: ['BONUS', 'FOOD'] });
+    assert.deepEqual(C.decodeCell('BF', co), { c: 'P', b: ['BONUS', 'FOOD'] }, 'other company spelling via alias');
     assert.deepEqual(C.decodeCell('V@OUT', co), { c: 'AL', cty: 'OUT', b: [] });
     assert.deepEqual(e, { c: 'P', b: ['BONUS', 'FOOD'] });
   });
   test('scheme validation catches duplicate symbols', () => {
     const co = custom();
     assert.deepEqual(C.checkScheme(co), []);
-    co.lists.combos[1].symbol = 'F';
-    assert.ok(C.checkScheme(co).some((x) => x.includes('F')));
+    co.lists.combos[1].symbol = 'M';
+    assert.ok(C.checkScheme(co).some((x) => x.includes('M')));
   });
   test('Excel matrix round-trip under a custom scheme', () => {
     const co = custom();
@@ -536,34 +546,76 @@ describe('Per-company code scheme (symbols for status, bonus, food and combinati
     data.employees = [{ id: 'e1', empNo: '9964', name: { en: 'A', ar: '' }, role: 'Field', type: 'Direct', site: co.lists.sites[0].id, active: true }];
     data.ts.e1 = { '2026-12-01': { c: 'P', b: ['BONUS', 'FOOD'], site: co.lists.sites[0].id }, '2026-12-02': { c: 'AL', cty: 'OUT', b: [] }, '2026-12-03': { c: 'P', b: ['FOOD'] } };
     const rows = C.timesheetMatrix(co, data, ['2026-12-01', '2026-12-02', '2026-12-03'], 'en');
-    assert.deepEqual(rows[1].slice(2), ['BF', 'V@OUT', 'F']);
+    assert.deepEqual(rows[1].slice(2), ['RM', 'V@OUT', 'M']);
     const pv = C.importTimesheet(co, C.emptyDataWith(data.employees), rows);
     assert.deepEqual(pv.errors, []);
-    assert.deepEqual(pv.entries.map((x) => C.companyCode(co, x.entry)), ['BF', 'V', 'F']);
+    assert.deepEqual(pv.entries.map((x) => C.companyCode(co, x.entry)), ['RM', 'V', 'M']);
   });
-  test('schema v1 data migrates: JPFS→bonus+food, 30→bonus, FA→food; old scheme replaced', () => {
+  test('schema v1 data upgrades without rewriting anything: each company keeps the allowance codes it saved', () => {
     const v1 = C.seed(new Date('2026-12-01T09:00:00Z'));
     const id = v1.activeId;
     v1.schema = 1;
-    v1.companies[id].lists.bonusCodes = [{ code: 'JPFS', requires: ['P'] }, { code: '30', requires: ['P'], rate: 7 }, { code: 'FA', requires: ['P'] }];
+    v1.companies[id].lists.bonusCodes = [{ code: 'X1', requires: ['P'] }, { code: 'X2', requires: ['P'], rate: 7 }];
     delete v1.companies[id].lists.combos;
     const emp = v1.data[id].employees[0].id;
-    v1.data[id].ts[emp] = { '2026-11-20': { c: 'P', b: ['JPFS'] }, '2026-11-21': { c: 'P', b: ['30'] }, '2026-11-22': { c: 'P', b: ['FA', 'JPFS'] } };
+    v1.data[id].ts[emp] = { '2026-11-20': { c: 'P', b: ['X1'] }, '2026-11-21': { c: 'P', b: ['X2', 'X1'] } };
     const m = C.migrate(JSON.parse(JSON.stringify(v1)));
     assert.equal(m.schema, C.SCHEMA);
     const row = m.data[id].ts[emp];
-    assert.deepEqual(row['2026-11-20'].b, ['BONUS', 'FOOD']);
-    assert.deepEqual(row['2026-11-21'].b, ['BONUS']);
-    assert.deepEqual(row['2026-11-22'].b, ['BONUS', 'FOOD']);
-    assert.equal(m.companies[id].lists.bonusCodes.find((b) => b.code === 'BONUS').rate, 7, 'rate carried over');
-    assert.ok(m.companies[id].lists.combos.length >= 3);
+    assert.deepEqual(row['2026-11-20'].b, ['X1'], 'saved entries are not rewritten');
+    assert.deepEqual(row['2026-11-21'].b, ['X2', 'X1']);
+    const L0 = m.companies[id].lists;
+    assert.deepEqual(L0.bonusCodes.map((b) => [b.code, b.symbol]), [['X1', 'X1'], ['X2', 'X2'], ['MOVE', 'MV']]);
+    assert.equal(L0.bonusCodes[1].rate, 7, 'rate kept');
+    assert.deepEqual(L0.combos, [], 'no built-in combinations are added');
+    assert.equal(C.companyCode(m.companies[id], row['2026-11-21']), 'P+X2+X1');
   });
-  test('remote actions from older devices are normalised on arrival', () => {
+  test('remote actions keep the allowance keys they carry (deduplicated)', () => {
     const store = C.createStore({ storage: memoryStorage(), deviceId: 'd', now: () => NOW, initial: () => C.seed(NOW) });
     const id = store.get().activeId;
     const e = store.get().data[id].employees[0].id;
-    store.applyRemote([{ type: 'ts/set', at: '2030-01-01T00:00:00Z', payload: { emp: e, date: '2026-12-01', entry: { c: 'P', b: ['JPFS'] } } }]);
+    store.applyRemote([{ type: 'ts/set', at: '2030-01-01T00:00:00Z', payload: { emp: e, date: '2026-12-01', entry: { c: 'P', b: ['FOOD', 'BONUS', 'FOOD'] } } }]);
     assert.deepEqual(store.get().data[id].ts[e]['2026-12-01'].b, ['BONUS', 'FOOD']);
+  });
+  test('a new company starts empty: no clients, sites, allowances or combinations — and an existing company keeps its own', () => {
+    const co = C.defaultCompany({ name: { en: 'Fresh Co', ar: 'جديدة' } });
+    assert.deepEqual([co.lists.clients, co.lists.sites, co.lists.combos], [[], [], []]);
+    assert.deepEqual(co.lists.bonusCodes.map((b) => b.code), ['MOVE'], 'only the automatic move day');
+    assert.deepEqual(co.lists.attendanceCodes.map((x) => x.code), ['P', 'AL', 'SL', 'OFF', 'AB', 'UL']);
+    assert.deepEqual(C.checkScheme(co), []);
+    assert.equal(C.companyCode(co, { c: 'P', b: [] }), 'P');
+    // a company saved by an earlier release keeps its clients, sites and codes through migrate()
+    const old = C.seed(NOW);
+    const before = JSON.stringify(old.companies[old.activeId].lists);
+    const m = C.migrate(JSON.parse(JSON.stringify(old)));
+    assert.equal(JSON.stringify(m.companies[m.activeId].lists), before);
+    // a fresh company stays empty after a reload (migrate never adds built-in codes)
+    const st = C.migrate(JSON.parse(JSON.stringify(C.initialState(co, C.emptyData()))));
+    assert.deepEqual(st.companies[co.id].lists.bonusCodes.map((b) => b.code), ['MOVE']);
+    assert.deepEqual(st.companies[co.id].lists.combos, []);
+  });
+  test('start empty: one empty company replaces everything saved on this device, and stays after a reload', () => {
+    const storage = memoryStorage();
+    const store = C.createStore({ storage, deviceId: 'd', now: () => NOW, initial: () => C.seed(NOW) });
+    const extra = C.defaultCompany({ name: { en: 'Second', ar: 'ثانية' } });
+    store.dispatch({ type: 'company/save', payload: extra }, { role: 'mgmt', level: 'admin' });
+    assert.ok(storage.getItem('ops:v1:co:co_demo'));
+    store.reset(C.emptyState({ lang: 'en', theme: 'dark' }));
+    const st = store.get();
+    assert.equal(Object.keys(st.companies).length, 1);
+    const co = st.companies[st.activeId];
+    assert.deepEqual([co.lists.clients, co.lists.sites, co.lists.combos], [[], [], []]);
+    assert.deepEqual([st.data[st.activeId].employees, st.data[st.activeId].jobs, st.data[st.activeId].ts], [[], [], {}]);
+    assert.deepEqual(st.prefs, { lang: 'en', theme: 'dark' });
+    assert.equal(storage.getItem('ops:v1:co:co_demo'), null, 'sample company data removed from storage');
+    assert.equal(storage.getItem(`ops:v1:co:${extra.id}`), null);
+    const again = C.createStore({ storage, deviceId: 'd2', now: () => NOW, initial: () => C.seed(NOW) });
+    assert.deepEqual(Object.keys(again.get().companies), [st.activeId], 'no demo data comes back on reload');
+    assert.equal(again.data().employees.length, 0);
+  });
+  test('new allowance template', () => {
+    const a = C.newAllowance('A1');
+    assert.deepEqual([a.code, a.symbol, a.requires], ['A1', '', ['P']]);
   });
 });
 
@@ -573,33 +625,33 @@ describe('Step 2 — Field-Time-Sheet features in the core', () => {
     const cid = st.activeId;
     const by = { kind: 'mgmt', role: 'admin', name: 'Admin' };
     const r = (p) => C.reduce(st, { type: 'job/save', payload: p, by, at: '2026-12-01T00:00:00Z' });
-    assert.equal(r({ id: 'j1', wbs: '2356', schedule: '2026-12-01T06:00', crew: [] }).ok, true);
-    assert.equal(r({ id: 'j2', wbs: '2356', schedule: '2026-12-02T06:00', crew: [] }).ok, true);
+    assert.equal(r({ id: 'j1', wbs: '1002', schedule: '2026-12-01T06:00', crew: [] }).ok, true);
+    assert.equal(r({ id: 'j2', wbs: '1002', schedule: '2026-12-02T06:00', crew: [] }).ok, true);
     const w = st.data[cid].jobs[0].wbs;
     assert.equal(r({ id: 'j3', wbs: w, crew: [] }).ok, false);
   });
   const base = () => {
-    const co = C.defaultCompany();
+    const co = testCompany();
     const rig = co.lists.sites.find((s) => s.kind === 'Rig');
-    rig.wbs = '2356'; rig.client = 'NESR';
+    rig.wbs = '1002'; rig.client = 'CLA';
     const data = C.emptyData();
     data.employees = [
-      { id: 'a', empNo: '9964', name: { en: 'Abdullah Essa', ar: '' }, position: 'Tong Operator', role: 'Field', type: 'Direct', site: rig.id, rotation: '11/1', department: 'TRS - SAPESCO', active: true },
+      { id: 'a', empNo: '9964', name: { en: 'Tech Nine', ar: '' }, position: 'Tong Operator', role: 'Field', type: 'Direct', site: rig.id, rotation: '11/1', department: 'TRS - CLB', active: true },
       { id: 'b', empNo: '9932', name: { en: 'Hakeem Salim', ar: '' }, position: 'Stabber', role: 'Field', type: 'Consultant', site: rig.id, active: true },
     ];
     return { co, rig, data };
   };
   test('WBS → rig lookup (rigs registry)', () => {
     const { co, rig } = base();
-    assert.equal(C.siteByWbs(co, '2356').id, rig.id);
-    assert.equal(C.siteByWbs(co, ' 2356 ').id, rig.id);
+    assert.equal(C.siteByWbs(co, '1002').id, rig.id);
+    assert.equal(C.siteByWbs(co, ' 1002 ').id, rig.id);
     assert.equal(C.siteByWbs(co, '9999'), null);
   });
   test('date-range entry → one item per day, WBS fills the rig, company code parsed', () => {
     const { co, rig } = base();
-    const items = C.rangeItems(co, { emp: 'a', from: '2026-12-01', to: '2026-12-03', code: 'JBFS', wbs: '2356', size: '9 5/8"', revenue: 1200 });
+    const items = C.rangeItems(co, { emp: 'a', from: '2026-12-01', to: '2026-12-03', code: 'BF', wbs: '1002', size: '9 5/8"', revenue: 1200 });
     assert.equal(items.length, 3);
-    assert.deepEqual(items[0], { emp: 'a', date: '2026-12-01', entry: { c: 'P', b: ['BONUS', 'FOOD'], wbs: '2356', site: rig.id, size: '9 5/8"', revenue: 1200 } });
+    assert.deepEqual(items[0], { emp: 'a', date: '2026-12-01', entry: { c: 'P', b: ['BONUS', 'FOOD'], wbs: '1002', site: rig.id, size: '9 5/8"', revenue: 1200 } });
     assert.equal(items[2].date, '2026-12-03');
     assert.throws(() => C.rangeItems(co, { emp: 'a', from: '2026-12-03', to: '2026-12-01', code: 'P' }), /range/);
     assert.throws(() => C.rangeItems(co, { emp: 'a', from: '2026-12-01', to: '2026-12-01', code: 'ZZ' }), /code/);
@@ -620,10 +672,10 @@ describe('Step 2 — Field-Time-Sheet features in the core', () => {
   });
   test('dispatch: push-to-timesheet writes the job code for the crew on the job date', () => {
     const { co, rig } = base();
-    const job = { id: 'j1', wbs: '2356', site: rig.id, sizes: ['13 3/8"'], schedule: '2026-12-05T06:00', jobCode: '30', revenue: 5000, crew: [{ emp: 'a' }, { emp: 'b' }] };
+    const job = { id: 'j1', wbs: '1002', site: rig.id, sizes: ['13 3/8"'], schedule: '2026-12-05T06:00', jobCode: 'B', revenue: 5000, crew: [{ emp: 'a' }, { emp: 'b' }] };
     const items = C.jobPushItems(co, job);
     assert.deepEqual(items.map((x) => [x.emp, x.date]), [['a', '2026-12-05'], ['b', '2026-12-05']]);
-    assert.deepEqual(items[0].entry, { c: 'P', b: ['BONUS'], wbs: '2356', site: rig.id, size: '13 3/8"' });
+    assert.deepEqual(items[0].entry, { c: 'P', b: ['BONUS'], wbs: '1002', site: rig.id, size: '13 3/8"' });
   });
   test('dispatch thread messages are appended through the store (and synced)', () => {
     const store = C.createStore({ storage: memoryStorage(), deviceId: 'd', now: () => NOW, initial: () => C.seed(NOW) });
@@ -640,11 +692,11 @@ describe('Step 2 — Field-Time-Sheet features in the core', () => {
   });
   test('analytics: jobs by size and by client (jobs + WBS from the timesheet), crew activity by selected codes', () => {
     const { co, rig, data } = base();
-    data.jobs = [{ id: 'j1', wbs: '2356', client: 'NESR', site: rig.id, sizes: ['13 3/8"'], start: '2026-12-02', status: 'Completed', revenue: 5000, crew: [{ emp: 'a' }, { emp: 'b' }] }];
-    data.ts.a = { '2026-12-02': { c: 'P', b: ['BONUS', 'FOOD'], wbs: '2356' }, '2026-12-03': { c: 'P', b: ['BONUS'], wbs: '7777', size: '7"', revenue: 800 }, '2026-12-04': { c: 'AL' } };
+    data.jobs = [{ id: 'j1', wbs: '1002', client: 'CLA', site: rig.id, sizes: ['13 3/8"'], start: '2026-12-02', status: 'Completed', revenue: 5000, crew: [{ emp: 'a' }, { emp: 'b' }] }];
+    data.ts.a = { '2026-12-02': { c: 'P', b: ['BONUS', 'FOOD'], wbs: '1002' }, '2026-12-03': { c: 'P', b: ['BONUS'], wbs: '7777', size: '7"', revenue: 800 }, '2026-12-04': { c: 'AL' } };
     data.ts.b = { '2026-12-03': { c: 'P', b: ['FOOD'], wbs: '7777', size: '7"' } };
     const days = C.D.range('2026-12-01', '2026-12-10');
-    const a = C.analytics(co, data, days, { codes: ['JBFS', '30'] });
+    const a = C.analytics(co, data, days, { codes: ['BF', 'B'] });
     const size = Object.fromEntries(a.bySize.map((x) => [x.label, x]));
     assert.equal(size['13 3/8"'].jobs, 1);
     assert.equal(size['13 3/8"'].crew, 2);
@@ -653,10 +705,10 @@ describe('Step 2 — Field-Time-Sheet features in the core', () => {
     assert.equal(size['7"'].crew, 2);
     assert.equal(size['7"'].revenue, 800);
     const cl = Object.fromEntries(a.byClient.map((x) => [x.label, x]));
-    assert.equal(cl.NESR.jobs, 1);
+    assert.equal(cl.CLA.jobs, 1);
     const crewA = a.crew.find((x) => x.emp.id === 'a');
-    assert.equal(crewA.counts.JBFS, 1);
-    assert.equal(crewA.counts['30'], 1);
+    assert.equal(crewA.counts.BF, 1);
+    assert.equal(crewA.counts.B, 1);
     assert.equal(crewA.selected, 2);
     assert.equal(crewA.workDays, 2);
   });
@@ -667,15 +719,15 @@ describe('Step 2 — Field-Time-Sheet features in the core', () => {
     const hit = (q) => data.employees.filter((e) => C.matchesSearch(co, data, e, q, days)).map((e) => e.id);
     assert.deepEqual(hit('9964'), ['a']);
     assert.deepEqual(hit('stabber'), ['b']);
-    assert.deepEqual(hit('sapesco'), ['a']);
+    assert.deepEqual(hit('clb'), ['a']);
     assert.deepEqual(hit('7777'), ['b']);
     assert.deepEqual(hit('7"'), ['b']);
   });
   test('employee import/export carries rotation, department and area (FTS columns)', () => {
     const { co, data } = base();
-    const pv = C.importEmployees(co, data, [['ID Number', 'Name', 'Position', 'Rotation', 'Department', 'Area'], ['9999', 'New Tech', 'Helper', '2/1', 'TRS - GID', 'KSA']]);
+    const pv = C.importEmployees(co, data, [['ID Number', 'Name', 'Position', 'Rotation', 'Department', 'Area'], ['9999', 'New Tech', 'Helper', '2/1', 'TRS - CLC', 'KSA']]);
     assert.equal(pv.add[0].rotation, '2/1');
-    assert.equal(pv.add[0].department, 'TRS - GID');
+    assert.equal(pv.add[0].department, 'TRS - CLC');
     assert.equal(pv.add[0].area, 'KSA');
     assert.equal(pv.add[0].position, 'Helper');
     const rows = C.employeesTable(co, data, 'en');
@@ -695,11 +747,11 @@ describe('Step 3 — Excel workbook (.xlsx) and Field-Time-Sheet import', () => 
   });
 
   test('xlsx write → read keeps numbers, text (Arabic, symbols, XML specials), blanks and sheet names', async () => {
-    const rows = [[2026, 'Name & <ID>', '', 'خالد'], [], ['', 30, 'JBFS', true]];
+    const rows = [[2026, 'Name & <ID>', '', 'اسم'], [], ['', 30, 'BF', true]];
     const bytes = C.Xlsx.write([{ name: 'TS 2026', rows, rtl: true, freeze: { rows: 3, cols: 2 }, bold: [0] }, { name: 'TS 2026', rows: [['x']] }]);
     const sheets = await C.Xlsx.read(bytes);
     assert.deepEqual(sheets.map((s) => s.name), ['TS 2026', 'TS 2026 2']);
-    assert.deepEqual(sheets[0].rows, [[2026, 'Name & <ID>', '', 'خالد'], [], ['', 30, 'JBFS', true]]);
+    assert.deepEqual(sheets[0].rows, [[2026, 'Name & <ID>', '', 'اسم'], [], ['', 30, 'BF', true]]);
   });
 
   test('xlsx reader handles shared strings with rich-text runs, absolute targets and sparse cells (deflate is covered by the Excel-made fixture)', async () => {
@@ -707,29 +759,29 @@ describe('Step 3 — Excel workbook (.xlsx) and Field-Time-Sheet import', () => 
     const files = [
       { name: 'xl/workbook.xml', data: '<workbook xmlns:r="r"><sheets><sheet name="Data &amp; more" sheetId="1" r:id="rId1"/></sheets></workbook>' },
       { name: 'xl/_rels/workbook.xml.rels', data: '<Relationships><Relationship Id="rId1" Type="ws" Target="/xl/worksheets/s1.xml"/></Relationships>' },
-      { name: 'xl/sharedStrings.xml', data: '<sst><si><r><t>JB</t></r><r><t xml:space="preserve">FS</t></r></si></sst>' },
+      { name: 'xl/sharedStrings.xml', data: '<sst><si><r><t>B</t></r><r><t xml:space="preserve">F</t></r></si></sst>' },
       { name: 'xl/worksheets/s1.xml', data: sheet },
     ];
     const stored = C.Zip.write(files);
     const sheets = await C.Xlsx.read(stored);
-    assert.deepEqual(sheets, [{ name: 'Data & more', rows: [[], ['', 'JBFS', '', 7.5]] }]);
+    assert.deepEqual(sheets, [{ name: 'Data & more', rows: [[], ['', 'BF', '', 7.5]] }]);
     await assert.rejects(C.Xlsx.read(new Uint8Array([1, 2, 3])), /xlsx|zip/i);
   });
 
   test('company workbook export: 8 employee columns, 38-column months, code + WBS rows, totals by company symbols', () => {
     const { co, data } = seedCo();
     const e = data.employees.find((x) => x.empNo === 'E1001');
-    data.ts[e.id] = { '2026-01-01': { c: 'P', b: ['BONUS', 'FOOD'], wbs: '2346' }, '2026-01-02': { c: 'P', b: ['BONUS'] }, '2026-02-03': { c: 'SL', b: [] } };
+    data.ts[e.id] = { '2026-01-01': { c: 'P', b: ['BONUS', 'FOOD'], wbs: '1001' }, '2026-01-02': { c: 'P', b: ['BONUS'] }, '2026-02-03': { c: 'SL', b: [] } };
     const rows = C.companyWorkbook(co, data, 2026, [e]);
     assert.equal(rows[0][0], 2026);
     assert.equal(rows[1][8], 'January'); assert.equal(rows[1][8 + 38], 'February');
     assert.deepEqual(rows[2].slice(0, 8), ['ID Number', 'Name', 'Position', 'Category', 'Rotation', 'Department', 'Area', 'Status']);
     assert.equal(rows[2][8], 1); assert.equal(rows[2][8 + 30], 31);
-    assert.deepEqual(C.workbookTotals(co), ['30', 'JBFS', 'FA', 'SL', 'AL']);
-    assert.deepEqual(rows[2].slice(8 + 32, 8 + 37), [30, 'JBFS', 'FA', 'SL', 'AL']);
+    assert.deepEqual(C.workbookTotals(co), ['B', 'BF', 'F', 'SL', 'AL']);
+    assert.deepEqual(rows[2].slice(8 + 32, 8 + 37), ['B', 'BF', 'F', 'SL', 'AL']);
     const [a, w] = [rows[3], rows[4]];
     assert.equal(a[0], 'E1001'); assert.equal(a[3], 'FIELD'); assert.match(a[7], /CONSULTANT|DIRECT EMPLOYEE/);
-    assert.equal(a[8], 'JBFS'); assert.equal(w[8], 2346); assert.equal(a[9], 30);
+    assert.equal(a[8], 'BF'); assert.equal(w[8], 1001); assert.equal(a[9], 'B');
     assert.deepEqual(a.slice(8 + 32, 8 + 37), [1, 1, 0, 0, 0]);
     assert.equal(a[8 + 38 + 2], 'SL'); assert.equal(a[8 + 38 + 32 + 3], 1);
   });
@@ -752,6 +804,7 @@ describe('Step 3 — Excel workbook (.xlsx) and Field-Time-Sheet import', () => 
 
   test('company workbook import from an Excel-made file: aliases, WBS-only days, new employees, unknown codes', async () => {
     const { co, data } = seedCo();
+    co.lists.aliases.XBF = 'BF'; // the file uses this company's alternative spelling
     const sheets = await C.Xlsx.read(readFileSync(new URL('./fixtures/company-timesheet.xlsx', import.meta.url)));
     const pv = C.parseCompanyWorkbook(co, data, sheets);
     assert.deepEqual(pv.years, [2026]);
@@ -760,14 +813,14 @@ describe('Step 3 — Excel workbook (.xlsx) and Field-Time-Sheet import', () => 
     assert.equal(t200.empNo, 'T200'); assert.equal(t200.name.en, 'Demo Operator One'); assert.equal(t200.position, 'TONG Operator'); assert.equal(t200.rotation, '11/1'); assert.equal(t200.department, 'TRS - DEMO');
     assert.equal(t201.name.ar, 'مشغل تجريبي'); assert.equal(t201.role, 'Workshop'); assert.equal(t201.type, 'Consultant');
     const at = (emp, d) => pv.entries.find((x) => x.emp === emp.id && x.date === d)?.entry;
-    assert.deepEqual(at(t200, '2026-01-01'), { c: 'P', b: ['BONUS'], wbs: '2346', site: co.lists.sites.find((s) => s.code === 'RIG101').id });
-    assert.deepEqual(at(t200, '2026-01-02').b, ['BONUS', 'FOOD'], 'JPFS alias → JBFS');
+    assert.deepEqual(at(t200, '2026-01-01'), { c: 'P', b: ['BONUS'], wbs: '1001', site: co.lists.sites.find((s) => s.code === 'RIG101').id });
+    assert.deepEqual(at(t200, '2026-01-02').b, ['BONUS', 'FOOD'], 'XBF alias → BF');
     assert.deepEqual(at(t200, '2026-01-03'), { c: 'P', b: ['FOOD'] });
     assert.equal(at(t200, '2026-02-01').c, 'AL', 'V alias → AL');
     assert.equal(at(t200, '2026-02-02').c, 'SL');
     assert.equal(at(t200, '2026-01-31'), undefined);
     assert.equal(pv.entries.filter((x) => x.emp === t200.id).length, 5, 'totals columns are not read as days');
-    assert.deepEqual(at(t201, '2026-01-05'), { c: 'P', b: ['BONUS'], wbs: '2360', site: co.lists.sites.find((s) => s.code === 'RIG310').id });
+    assert.deepEqual(at(t201, '2026-01-05'), { c: 'P', b: ['BONUS'], wbs: '1003', site: co.lists.sites.find((s) => s.code === 'RIG310').id });
     assert.equal(pv.errors.length, 1); assert.match(pv.errors[0].reason, /ZZ/);
   });
 
@@ -779,13 +832,13 @@ describe('Step 3 — Excel workbook (.xlsx) and Field-Time-Sheet import', () => 
         { id: '9100', name: 'Demo Tech', phone: '', position: 'TONG Operator.', workSite: 'WORKSHOP', contractType: 'CONSULTANT', rotation: '2/1', department: 'TRS - DEMO', area: 'KSA' },
       ],
       entries: [
-        { id: 'a', empId: '9100', date: '2026-01-03', code: 'JPFS', wbs: '2356', size: '13 3/8', rig: 'HP-700 DEMO', revenue: '1200' },
-        { id: 'b', empId: '9100', date: '2026-01-04', code: '30', wbs: '7777', size: '7', rig: 'HP-999 NEWCO' },
-        { id: 'c', empId: 'NOPE', date: '2026-01-04', code: '30' },
+        { id: 'a', empId: '9100', date: '2026-01-03', code: 'BF', wbs: '1002', size: '13 3/8', rig: 'HP-700 DEMO', revenue: '1200' },
+        { id: 'b', empId: '9100', date: '2026-01-04', code: 'B', wbs: '7777', size: '7', rig: 'HP-999 NEWCO' },
+        { id: 'c', empId: 'NOPE', date: '2026-01-04', code: 'B' },
         null,
       ],
-      opsJobs: [{ id: 'JOB_1', wbs: '7777', rig: 'HP-999 NEWCO', client: 'NEWCO', size: '7', revenue: 5000, schedule: '2026-01-04 06:00', jobCode: '30', crewIds: ['9100'], status: 'OPEN', messages: [{ text: 'Go', attachments: [{ name: 'permit.pdf' }], time: '1/4/2026' }] }],
-      rigsList: [{ id: 'r1', name: 'RIG205', client: 'SAPESCO', wbs: '2356' }, { id: 'r2', name: 'HP-999', client: 'NEWCO', wbs: '7777' }],
+      opsJobs: [{ id: 'JOB_1', wbs: '7777', rig: 'HP-999 NEWCO', client: 'NEWCO', size: '7', revenue: 5000, schedule: '2026-01-04 06:00', jobCode: 'B', crewIds: ['9100'], status: 'OPEN', messages: [{ text: 'Go', attachments: [{ name: 'permit.pdf' }], time: '1/4/2026' }] }],
+      rigsList: [{ id: 'r1', name: 'RIG205', client: 'CLB', wbs: '1002' }, { id: 'r2', name: 'HP-999', client: 'NEWCO', wbs: '7777' }],
     };
     assert.equal(C.isFts(fts), true);
     assert.throws(() => C.fromFieldTime(co, data, { app: 'ops' }), /Field-Time-Sheet/);
@@ -797,23 +850,23 @@ describe('Step 3 — Excel workbook (.xlsx) and Field-Time-Sheet import', () => 
     const demo = r.employees.add[0];
     assert.equal(demo.type, 'Consultant'); assert.equal(demo.role, 'Workshop');
     const a = r.entries.find((x) => x.date === '2026-01-03').entry;
-    assert.deepEqual([a.c, a.b, a.wbs, a.size, a.revenue], ['P', ['BONUS', 'FOOD'], '2356', '13 3/8"', 1200]);
+    assert.deepEqual([a.c, a.b, a.wbs, a.size, a.revenue], ['P', ['BONUS', 'FOOD'], '1002', '13 3/8"', 1200]);
     assert.equal(a.site, co.lists.sites.find((s) => s.code === 'RIG205').id);
     assert.equal(r.entries.find((x) => x.date === '2026-01-04').entry.site, hp.id);
     assert.equal(r.errors.length, 1);
     const j = r.jobs[0];
-    assert.deepEqual([j.wbs, j.site, j.schedule, j.jobCode, j.status, j.crew[0].emp, j.thread[0].files[0].name], ['7777', hp.id, '2026-01-04T06:00', '30', 'In Progress', demo.id, 'permit.pdf']);
+    assert.deepEqual([j.wbs, j.site, j.schedule, j.jobCode, j.status, j.crew[0].emp, j.thread[0].files[0].name], ['7777', hp.id, '2026-01-04T06:00', 'B', 'In Progress', demo.id, 'permit.pdf']);
   });
 
   test('import/apply accepts jobs; FTS export shape round-trips back', () => {
     const st = C.seed(); const co = st.companies[st.activeId];
     const by = { kind: 'mgmt', role: 'admin', name: 'Admin' };
-    const r = C.reduce(st, { type: 'import/apply', payload: { employees: [], entries: [], jobs: [{ id: 'job_fts_1', wbs: '2356', schedule: '2026-01-04T06:00', crew: [] }] }, by, at: '2026-12-01T00:00:00Z' });
+    const r = C.reduce(st, { type: 'import/apply', payload: { employees: [], entries: [], jobs: [{ id: 'job_fts_1', wbs: '1002', schedule: '2026-01-04T06:00', crew: [] }] }, by, at: '2026-12-01T00:00:00Z' });
     assert.equal(r.ok, true); assert.ok(st.data[st.activeId].jobs.some((j) => j.id === 'job_fts_1'));
     const data = st.data[st.activeId];
     const fts = C.toFieldTime(co, data);
     assert.equal(fts.employees.length, data.employees.length);
-    assert.ok(fts.rigsList.some((x) => x.wbs === '2346' && x.name === 'RIG101'));
+    assert.ok(fts.rigsList.some((x) => x.wbs === '1001' && x.name === 'RIG101'));
     const back = C.fromFieldTime(co, data, fts);
     assert.equal(back.employees.add.length, 0);
     assert.equal(back.entries.length, fts.entries.length);
@@ -834,7 +887,7 @@ describe('Step 4 — fleet, crew status, move days, toolbox meetings, daily repo
     const { co, data, run, rig } = setup();
     for (const e of data.employees) delete data.ts[e.id]?.[T0];
     const e1 = data.employees[0];
-    data.ts[e1.id][T0] = { c: 'P', b: [], wbs: '2360' };
+    data.ts[e1.id][T0] = { c: 'P', b: [], wbs: '1003' };
     assert.equal(run('fleet/set', { site: rig('RIG101').id, rec: { area: 'North', size: '9 5/8"', nextSize: '7"', started: '2026-12-01', target: '2026-12-08' } }).ok, true);
     run('fleet/set', { site: rig('RIG205').id, rec: { size: '13 3/8"', started: T0, target: '2026-12-12' } });
     run('fleet/set', { site: rig('RIG310').id, rec: {} });
@@ -843,7 +896,7 @@ describe('Step 4 — fleet, crew status, move days, toolbox meetings, daily repo
     assert.deepEqual([by('RIG101').flag, by('RIG101').timing, by('RIG101').days], ['OVERDUE', 'REQUESTED', -2]);
     assert.deepEqual([by('RIG205').flag, by('RIG205').timing], ['DUE_SOON', 'STARTING_TODAY']);
     assert.deepEqual([by('RIG310').flag, by('RIG310').timing, by('RIG310').crew.map((e) => e.id)], ['WORKING', 'WORKING_TODAY', [e1.id]]);
-    assert.ok(!rows.some((r) => r.site.code === 'DMM'), 'only rigs (or sites with a record)');
+    assert.ok(!rows.some((r) => r.site.code === 'BASE'), 'only rigs (or sites with a record)');
     run('fleet/set', { site: rig('RIG101').id, rec: { target: '2026-12-30' } });
     assert.equal(C.fleetRows(co, data, T0).find((r) => r.site.code === 'RIG101').flag, 'ON_TRACK');
     run('fleet/set', { site: rig('RIG310').id, rec: null });
@@ -857,7 +910,7 @@ describe('Step 4 — fleet, crew status, move days, toolbox meetings, daily repo
     const { co, data, run, rig } = setup();
     const [a, b, c, d, e] = data.employees.filter((x) => x.role !== 'Office');
     data.ts[a.id] = { [T0]: { c: 'P', b: [], site: rig('RIG101').id } };
-    data.ts[b.id] = { [T0]: { c: 'P', b: [], site: 'st_dmm' } };
+    data.ts[b.id] = { [T0]: { c: 'P', b: [], site: 'st_base' } };
     data.ts[c.id] = { [T0]: { c: 'AL', b: [] } };
     data.ts[d.id] = { [T0]: { c: 'SL', b: [] } };
     data.ts[e.id] = { [T0]: { c: 'OFF', b: [] } };
@@ -874,16 +927,16 @@ describe('Step 4 — fleet, crew status, move days, toolbox meetings, daily repo
   test('move day: 2+ WBS on a worked day counts the MOVE allowance automatically (company symbol and rate)', () => {
     const { co, data } = setup();
     const e = data.employees[0];
-    data.ts[e.id] = { '2026-12-01': { c: 'P', b: ['BONUS'], wbs: '2346, 2356' }, '2026-12-02': { c: 'P', b: [], wbs: '2346' }, '2026-12-03': { c: 'AL', b: [], wbs: '2346, 2356' } };
-    assert.deepEqual(C.wbsList(' 2346, 2356 / 2346 '), ['2346', '2356']);
-    assert.equal(C.siteByWbs(co, '2356, 2346').code, 'RIG205');
+    data.ts[e.id] = { '2026-12-01': { c: 'P', b: ['BONUS'], wbs: '1001, 1002' }, '2026-12-02': { c: 'P', b: [], wbs: '1001' }, '2026-12-03': { c: 'AL', b: [], wbs: '1001, 1002' } };
+    assert.deepEqual(C.wbsList(' 1001, 1002 / 1001 '), ['1001', '1002']);
+    assert.equal(C.siteByWbs(co, '1002, 1001').code, 'RIG205');
     const mv = co.lists.bonusCodes.find((b) => b.code === 'MOVE');
     mv.rate = 150; mv.symbol = 'MD';
     const t = C.totals(co, data, e.id, ['2026-12-01', '2026-12-02', '2026-12-03']);
     assert.equal(t.bonus.MOVE, 1);
     assert.equal(t.bonusAmount.MOVE, 150);
     assert.deepEqual(C.moveDays(co, data, e.id, ['2026-12-01', '2026-12-02', '2026-12-03']), ['2026-12-01']);
-    assert.equal(C.companyCode(co, data.ts[e.id]['2026-12-01']), '30', 'day code unchanged');
+    assert.equal(C.companyCode(co, data.ts[e.id]['2026-12-01']), 'B', 'day code unchanged');
     const head = C.summaryTable(co, data, ['2026-12-01'], 'en', [e])[0];
     assert.ok(head.some((h) => String(h).startsWith('MD ')));
   });
@@ -916,7 +969,7 @@ describe('Step 4 — fleet, crew status, move days, toolbox meetings, daily repo
   test('daily report text: header, POB, crew statuses, fleet with attention list, move days, TBM, leave', () => {
     const { co, data, run, rig } = setup();
     const e = data.employees[0];
-    data.ts[e.id][T0] = { c: 'P', b: [], wbs: '2346, 2356' };
+    data.ts[e.id][T0] = { c: 'P', b: [], wbs: '1001, 1002' };
     run('fleet/set', { site: rig('RIG101').id, rec: { area: 'North', size: '9 5/8"', target: '2026-12-09' } });
     run('job/tbm', { jobId: data.jobs[0].id, tbm: { id: 't1', date: T0, topic: 'Lifting', attendees: [e.id] } });
     const txt = C.dailyReport(co, data, T0, 'en');
@@ -931,7 +984,7 @@ describe('Step 4 — fleet, crew status, move days, toolbox meetings, daily repo
     assert.equal(C.toIsoDate(46356), '2026-11-30');
     assert.equal(C.toIsoDate('05/01/2026'), '2026-01-05');
     assert.equal(C.toIsoDate('2026-02-03T00:00'), '2026-02-03');
-    const rows = [['Employee ID', 'From', 'To', 'Type', 'Country'], ['E1001', 46356, 46358, '', 'OUT'], ['E1002', '05/01/2026', '06/01/2026', 'V', ''], ['E1003', '2026-01-05', '', 'SL', ''], ['X9', '2026-01-01', '2026-01-02', '', ''], ['E1004', '2026-01-05', '2026-01-04', '', ''], ['E1005', '2026-01-05', '2026-01-05', 'JBFS', '']];
+    const rows = [['Employee ID', 'From', 'To', 'Type', 'Country'], ['E1001', 46356, 46358, '', 'OUT'], ['E1002', '05/01/2026', '06/01/2026', 'V', ''], ['E1003', '2026-01-05', '', 'SL', ''], ['X9', '2026-01-01', '2026-01-02', '', ''], ['E1004', '2026-01-05', '2026-01-04', '', ''], ['E1005', '2026-01-05', '2026-01-05', 'BF', '']];
     const pv = C.importVacation(co, data, rows);
     assert.equal(pv.entries.filter((x) => x.emp === 'emp_E1001').length, 3);
     assert.deepEqual(pv.entries[0], { emp: 'emp_E1001', date: '2026-11-30', entry: { c: 'AL', b: [], cty: 'OUT' } });
@@ -943,21 +996,21 @@ describe('Step 4 — fleet, crew status, move days, toolbox meetings, daily repo
   test('dispatching a second WBS on the same day keeps both (move day)', () => {
     const { co, data } = setup();
     const e = data.employees[0];
-    data.ts[e.id][T0] = { c: 'P', b: ['BONUS'], wbs: '2346', site: 'st_rig101' };
-    const [it] = C.jobPushItems(co, { wbs: '2356', schedule: `${T0}T14:00`, jobCode: '30', site: 'st_rig205', crew: [{ emp: e.id }] }, data);
-    assert.deepEqual([it.entry.wbs, it.entry.site], ['2346, 2356', 'st_rig101']);
+    data.ts[e.id][T0] = { c: 'P', b: ['BONUS'], wbs: '1001', site: 'st_rig101' };
+    const [it] = C.jobPushItems(co, { wbs: '1002', schedule: `${T0}T14:00`, jobCode: 'B', site: 'st_rig205', crew: [{ emp: e.id }] }, data);
+    assert.deepEqual([it.entry.wbs, it.entry.site], ['1001, 1002', 'st_rig101']);
     assert.equal(C.isMoveDay(co, it.entry), true);
   });
 });
 
 describe('Step 5 — service tickets', () => {
   const setup = () => { const st = C.seed(); return { st, co: st.companies[st.activeId], data: st.data[st.activeId] }; };
-  const TICKET = `ACME TUBULAR SERVICES
+  const TICKET = `TUBULAR SERVICES
 SERVICE TICKET No: ST-2026-0457
 Date: 08/12/2026
-Client: SAPESCO   Rig: RIG 205   WBS: 2356
+Client: CLB   Rig: RIG 205   WBS: 1002
 Casing run 13-3/8" and 9 5/8" casing
-Crew: E1007 Hassan, E1009
+Crew: E1007 Tech, E1009
 Joints run: 118
 Total hours: 14.5
 Grand Total (SAR): 48,250.00`;
@@ -976,9 +1029,9 @@ Grand Total (SAR): 48,250.00`;
     const t = C.parseTicket(co, data, TICKET);
     assert.equal(t.ticketNo, 'ST-2026-0457');
     assert.equal(t.date, '2026-12-08');
-    assert.equal(t.wbs, '2356');
+    assert.equal(t.wbs, '1002');
     assert.equal(t.site, 'st_rig205');
-    assert.equal(t.client, 'SAPESCO');
+    assert.equal(t.client, 'CLB');
     assert.deepEqual(t.sizes, ['13 3/8"', '9 5/8"']);
     assert.deepEqual(t.crew, ['emp_E1007', 'emp_E1009']);
     assert.deepEqual([t.joints, t.hours, t.amount], [118, 14.5, 48250]);
@@ -987,8 +1040,8 @@ Grand Total (SAR): 48,250.00`;
 
   test('unlabelled text: a known WBS and a rig code still match; Arabic labels; missing values stay empty', () => {
     const { co, data } = setup();
-    const t = C.parseTicket(co, data, 'تذكرة\nرقم التذكرة: A-77\nالتاريخ: ١٠/١٢/٢٠٢٦\nwork on rig101 for 2346 crew E1001\nالإجمالي: 1,200');
-    assert.deepEqual([t.ticketNo, t.date, t.wbs, t.site, t.client, t.amount], ['A-77', '2026-12-10', '2346', 'st_rig101', 'NESR', 1200]);
+    const t = C.parseTicket(co, data, 'تذكرة\nرقم التذكرة: A-77\nالتاريخ: ١٠/١٢/٢٠٢٦\nwork on rig101 for 1001 crew E1001\nالإجمالي: 1,200');
+    assert.deepEqual([t.ticketNo, t.date, t.wbs, t.site, t.client, t.amount], ['A-77', '2026-12-10', '1001', 'st_rig101', 'CLA', 1200]);
     assert.deepEqual([t.joints, t.hours, t.sizes], ['', '', []]);
     const empty = C.parseTicket(co, data, '');
     assert.deepEqual(empty.found, []);
@@ -998,11 +1051,11 @@ Grand Total (SAR): 48,250.00`;
     const { co, data } = setup();
     for (const e of data.employees) delete data.ts[e.id]?.['2026-12-08'];
     const t = C.parseTicket(co, data, TICKET);
-    const r = C.ticketToJob(co, data, t, { code: 'JBFS', fileMeta: { id: 'f1', name: 'ticket.pdf' } });
+    const r = C.ticketToJob(co, data, t, { code: 'BF', fileMeta: { id: 'f1', name: 'ticket.pdf' } });
     assert.equal(r.isNew, true);
-    assert.deepEqual([r.job.wbs, r.job.site, r.job.status, r.job.start, r.job.joints, r.job.revenue], ['2356', 'st_rig205', 'Completed', '2026-12-08', 118, 48250]);
+    assert.deepEqual([r.job.wbs, r.job.site, r.job.status, r.job.start, r.job.joints, r.job.revenue], ['1002', 'st_rig205', 'Completed', '2026-12-08', 118, 48250]);
     assert.deepEqual(r.job.tickets[0], { no: 'ST-2026-0457', date: '2026-12-08', file: 'ticket.pdf', fileId: 'f1', joints: 118, hours: 14.5, amount: 48250 });
-    assert.deepEqual(r.items.map((x) => [x.emp, x.date, x.entry.c, x.entry.b, x.entry.wbs]), [['emp_E1007', '2026-12-08', 'P', ['BONUS', 'FOOD'], '2356'], ['emp_E1009', '2026-12-08', 'P', ['BONUS', 'FOOD'], '2356']]);
+    assert.deepEqual(r.items.map((x) => [x.emp, x.date, x.entry.c, x.entry.b, x.entry.wbs]), [['emp_E1007', '2026-12-08', 'P', ['BONUS', 'FOOD'], '1002'], ['emp_E1009', '2026-12-08', 'P', ['BONUS', 'FOOD'], '1002']]);
     const planned = data.jobs[0];
     const t2 = { ...t, wbs: planned.wbs, crew: ['emp_E1012'], joints: 10, amount: 100 };
     const r2 = C.ticketToJob(co, data, t2, {});
@@ -1018,7 +1071,7 @@ describe('Step 6 — smart ops', () => {
   // a small, fully controlled company: 4 field crew, 1 mechanic, one rig with WBS 7001, today = 2026-12-20
   const TODAY = '2026-12-20';
   function smart() {
-    const co = C.defaultCompany({ name: { en: 'Acme Energy', ar: 'أكمي للطاقة' } });
+    const co = testCompany({ name: { en: 'Test Company', ar: 'شركة الاختبار' } });
     const rig = co.lists.sites.find((s) => s.kind === 'Rig');
     rig.wbs = '7001';
     const base = co.lists.sites.find((s) => s.kind !== 'Rig');

@@ -93,7 +93,7 @@ The codes are the most-read element in the system, so each one has a fixed look.
 | `AB` | Unpaid | **solid** + ✕ corner notch | `#C9302C`, white | `#E66767`, ink | 5.3 / ≥5 |
 | `UL` | Unpaid | **dashed outline** | `#6250D6` text + dashed border | `#9085E9` | 5.8 / 5.5 |
 | In / Out country | Modifier | small superscript tag `IN` / `OUT` + 🏠 / ✈ glyph on AL/UL chips | text tokens | | |
-| `JPFS`, `30`, `FA` | Bonus | **pill dots** under the code chip (`•J •30 •F`); in lists, a small rounded tag with brand-accent border | `--brand-accent` border, text tokens | | |
+| Allowances (e.g. `B`, `F`) | Bonus | **pill dots** under the code chip (`•B •F`); in lists, a small rounded tag with brand-accent border | `--brand-accent` border, text tokens | | |
 
 **Palette validator results** (stated honestly):
 - Six codes in arbitrary neighbour order cannot all clear the colour-vision-deficiency (CVD) separation floor.
