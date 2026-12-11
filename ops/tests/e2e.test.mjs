@@ -483,6 +483,112 @@ describe('Step 3 — Excel workbook and Field-Time-Sheet import (UI)', () => {
   });
 });
 
+describe('Step 4 — fleet, crew status, move days, TBM, daily report, vacation import (UI)', () => {
+  test('fleet tracker: update a rig → overdue flag, dashboard attention list; sizes table', async () => {
+    const { ctx, page, errors } = await open();
+    await loginMgmt(page);
+    await go(page, '#/m/wbs');
+    await page.click('[data-action=wbs-view][data-v=fleet]');
+    const d = await today(page);
+    const past = await page.evaluate(([d]) => OpsCore.D.add(d, -2), [d]);
+    await page.click('tr[data-fleet-site="st_rig101"] [data-action=fleet-edit]');
+    await page.fill('#fl-area', 'North');
+    await page.selectOption('#fl-size', '9 5/8"');
+    await page.selectOption('#fl-nextSize', '7"');
+    await page.fill('#fl-target', past);
+    await page.click('[data-action=fleet-save]');
+    assert.equal(await page.getAttribute('tr[data-fleet-site="st_rig101"] [data-flag]', 'data-flag'), 'OVERDUE');
+    assert.match(await page.textContent('tr[data-fleet-site="st_rig101"]'), /North/);
+    assert.ok((await page.$$('[data-testid=fleet-sizes] tbody tr')).length >= 2);
+    await go(page, '#/m/dashboard');
+    assert.match(await page.textContent('[data-testid=fleet-attention]'), /101/);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('crew status: automatic from today, manual override on People shows on the dashboard counts', async () => {
+    const { ctx, page, errors } = await open();
+    await loginMgmt(page);
+    await go(page, '#/m/dashboard');
+    const before = Number(await page.textContent('[data-testid=crew-counts] [data-cs=SICK] b'));
+    await go(page, '#/m/people');
+    await page.selectOption('select[data-crew-status="emp_E1003"]', 'SICK');
+    await page.waitForTimeout(100);
+    assert.match(await page.textContent('[data-cs-of="emp_E1003"]'), /✎/);
+    assert.equal(await page.$('.modal'), null, 'changing status does not open the employee form');
+    await go(page, '#/m/dashboard');
+    assert.equal(Number(await page.textContent('[data-testid=crew-counts] [data-cs=SICK] b')), before + 1);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('move day: two WBS in one day mark the WBS cell and count the MOVE allowance', async () => {
+    const { ctx, page } = await open();
+    await loginMgmt(page);
+    await go(page, '#/m/timesheet');
+    const d = await today(page);
+    await page.click(`td[data-wbs-emp="emp_E1007"][data-wbs-date="${d}"]`);
+    await page.click('.cell-editor [data-set-code=P]');
+    await page.fill('#ed-wbs', '2346, 2356');
+    await page.click('.cell-editor [data-action=cell-save]');
+    assert.ok(await page.$(`td.move[data-wbs-emp="emp_E1007"][data-wbs-date="${d}"]`));
+    const n = await page.evaluate(([d]) => OpsCore.totals(window.__ops.store.co(), window.__ops.store.data(), 'emp_E1007', [d]).bonus.MOVE, [d]);
+    assert.equal(n, 1);
+    await ctx.close();
+  });
+
+  test('toolbox meeting: template fills the form, attendees default to the crew, saved on the job, printable', async () => {
+    const { ctx, page, errors } = await open();
+    await loginMgmt(page);
+    await go(page, '#/m/wbs');
+    await page.click('[data-action=wbs-view][data-v=board]');
+    await page.click('.job-card[data-id="job_NESR-C01-RIG101-001"]');
+    await page.click('.modal [data-action=tbm-new]');
+    await page.selectOption('#tbm-template', 'tbm_lift');
+    assert.ok((await page.inputValue('#tbm-topic')).length > 3);
+    const crew = await page.$$eval('input[data-tbm-att]:checked', (x) => x.length);
+    assert.ok(crew >= 1);
+    await page.click('[data-action=tbm-save]');
+    const tbm = await page.evaluate(() => window.__ops.store.data().jobs.find((j) => j.id === 'job_NESR-C01-RIG101-001').tbm);
+    assert.equal(tbm.length, 1);
+    assert.equal(tbm[0].attendees.length, crew);
+    await page.click('.job-card[data-id="job_NESR-C01-RIG101-001"]');
+    await page.click('.modal [data-action=tbm-new]');
+    await page.click(`[data-action=tbm-print][data-tbm="${tbm[0].id}"]`);
+    assert.ok(await page.evaluate(() => window.__opened.some((u) => u.startsWith('blob:'))));
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('daily report: text with fleet and crew, sent to the management WhatsApp', async () => {
+    const { ctx, page } = await open();
+    await loginMgmt(page);
+    await go(page, '#/m/dashboard');
+    await page.click('[data-action=report-open]');
+    const txt = await page.inputValue('#report-text');
+    assert.ok(txt.split('\n')[0].includes('أبويونس'));
+    assert.match(txt, /التقرير اليومي/);
+    await page.click('[data-action=report-wa]');
+    const wa = await page.evaluate(() => window.__opened.find((u) => u.includes('wa.me')));
+    assert.match(wa, /^https:\/\/wa\.me\/966500000000\?text=/);
+    await ctx.close();
+  });
+
+  test('vacation schedule import (CSV) fills leave days', async () => {
+    const { ctx, page } = await open();
+    await loginMgmt(page);
+    await go(page, '#/m/io');
+    await page.selectOption('#import-kind', 'vacation');
+    await page.setInputFiles('#import-file', { name: 'vacation.csv', mimeType: 'text/csv', buffer: Buffer.from('Employee ID,From,To,Type\r\nE1010,2027-01-03,2027-01-05,V\r\n', 'utf8') });
+    await page.click('[data-action=import-preview]');
+    await page.waitForSelector('[data-action=import-apply]:not([disabled])');
+    await page.click('[data-action=import-apply]');
+    const r = await page.evaluate(() => Object.entries(window.__ops.store.data().ts.emp_E1010).filter(([d]) => d >= '2027-01-03' && d <= '2027-01-05').map(([, e]) => e.c));
+    assert.deepEqual(r, ['AL', 'AL', 'AL']);
+    await ctx.close();
+  });
+});
+
 describe('Two-way WhatsApp hub', () => {
   test('management → crew dispatch opens wa.me with the job brief', async () => {
     const { ctx, page } = await open();

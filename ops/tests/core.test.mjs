@@ -77,7 +77,7 @@ describe('Timesheet totals (M1–M3)', () => {
     assert.deepEqual(t.country, { AL: { IN: 2, OUT: 3 }, UL: { IN: 1, OUT: 1 } });
   });
   test('bonus counts with eligibility (bonus on a leave day is rejected)', () => {
-    assert.deepEqual(t.bonus, { BONUS: 5, FOOD: 5 });
+    assert.deepEqual(t.bonus, { BONUS: 5, FOOD: 5, MOVE: 0 });
     assert.equal(t.bonusInvalid.length, 1);
     assert.equal(t.bonusInvalid[0].date, '2026-12-06');
   });
@@ -325,7 +325,7 @@ describe('Store, roles & sync (R1–R3, S1–S4)', () => {
     assert.ok(co.lists.sites.some((x) => x.code === 'DMM'));
     assert.ok(co.lists.sizes.includes('2 3/8"') && co.lists.sizes.includes('30"'));
     assert.deepEqual(co.lists.attendanceCodes.map((x) => x.code), ['P', 'AL', 'SL', 'OFF', 'AB', 'UL']);
-    assert.deepEqual(co.lists.bonusCodes.map((x) => [x.code, x.symbol]), [['BONUS', '30'], ['FOOD', 'FA']]);
+    assert.deepEqual(co.lists.bonusCodes.map((x) => [x.code, x.symbol]), [['BONUS', '30'], ['FOOD', 'FA'], ['MOVE', 'MV']]);
     assert.ok(co.lists.combos.some((x) => x.symbol === 'JBFS'));
     assert.ok(d.employees.length >= 12);
     assert.ok(d.employees.some((e) => e.type === 'Consultant') && d.employees.some((e) => e.type === 'Direct'));
@@ -817,5 +817,134 @@ describe('Step 3 — Excel workbook (.xlsx) and Field-Time-Sheet import', () => 
     assert.equal(back.employees.add.length, 0);
     assert.equal(back.entries.length, fts.entries.length);
     assert.deepEqual(back.errors, []);
+  });
+});
+
+describe('Step 4 — fleet, crew status, move days, toolbox meetings, daily report, vacation import', () => {
+  const T0 = '2026-12-10';
+  const setup = () => {
+    const st = C.seed(); const co = st.companies[st.activeId]; const data = st.data[st.activeId];
+    const by = { kind: 'mgmt', role: 'admin', name: 'Admin' };
+    const run = (type, payload) => C.reduce(st, { type, payload, by, at: `${T0}T08:00:00Z` });
+    return { st, co, data, run, rig: (code) => co.lists.sites.find((s) => s.code === code) };
+  };
+
+  test('fleet flags and timing: overdue, due soon, on track, working, n/a; starting / working today / requested / not reported', () => {
+    const { co, data, run, rig } = setup();
+    for (const e of data.employees) delete data.ts[e.id]?.[T0];
+    const e1 = data.employees[0];
+    data.ts[e1.id][T0] = { c: 'P', b: [], wbs: '2360' };
+    assert.equal(run('fleet/set', { site: rig('RIG101').id, rec: { area: 'North', size: '9 5/8"', nextSize: '7"', started: '2026-12-01', target: '2026-12-08' } }).ok, true);
+    run('fleet/set', { site: rig('RIG205').id, rec: { size: '13 3/8"', started: T0, target: '2026-12-12' } });
+    run('fleet/set', { site: rig('RIG310').id, rec: {} });
+    const rows = C.fleetRows(co, data, T0);
+    const by = (code) => rows.find((r) => r.site.code === code);
+    assert.deepEqual([by('RIG101').flag, by('RIG101').timing, by('RIG101').days], ['OVERDUE', 'REQUESTED', -2]);
+    assert.deepEqual([by('RIG205').flag, by('RIG205').timing], ['DUE_SOON', 'STARTING_TODAY']);
+    assert.deepEqual([by('RIG310').flag, by('RIG310').timing, by('RIG310').crew.map((e) => e.id)], ['WORKING', 'WORKING_TODAY', [e1.id]]);
+    assert.ok(!rows.some((r) => r.site.code === 'DMM'), 'only rigs (or sites with a record)');
+    run('fleet/set', { site: rig('RIG101').id, rec: { target: '2026-12-30' } });
+    assert.equal(C.fleetRows(co, data, T0).find((r) => r.site.code === 'RIG101').flag, 'ON_TRACK');
+    run('fleet/set', { site: rig('RIG310').id, rec: null });
+    for (const e of data.employees) delete data.ts[e.id]?.[T0];
+    assert.deepEqual([C.fleetRows(co, data, T0).find((r) => r.site.code === 'RIG310').flag, C.fleetRows(co, data, T0).find((r) => r.site.code === 'RIG310').timing], ['NA', 'NOT_REPORTED']);
+    const sizes = C.fleetSizes(C.fleetRows(co, data, T0));
+    assert.deepEqual(sizes.find((x) => x.size === '13 3/8"'), { size: '13 3/8"', current: 1, next: 0 });
+  });
+
+  test('crew status: derived from today (on rig / workshop / vacation / sick / ready) with a manual override until a date', () => {
+    const { co, data, run, rig } = setup();
+    const [a, b, c, d, e] = data.employees.filter((x) => x.role !== 'Office');
+    data.ts[a.id] = { [T0]: { c: 'P', b: [], site: rig('RIG101').id } };
+    data.ts[b.id] = { [T0]: { c: 'P', b: [], site: 'st_dmm' } };
+    data.ts[c.id] = { [T0]: { c: 'AL', b: [] } };
+    data.ts[d.id] = { [T0]: { c: 'SL', b: [] } };
+    data.ts[e.id] = { [T0]: { c: 'OFF', b: [] } };
+    assert.deepEqual([a, b, c, d, e].map((x) => C.crewStatusOf(co, data, x, T0).status), ['ONRIG', 'WORKSHOP', 'VACATION', 'SICK', 'READY']);
+    run('crew/status', { emp: e.id, status: 'WORKSHOP', until: '2026-12-11', note: 'Prep job' });
+    assert.deepEqual(C.crewStatusOf(co, data, e, T0), { status: 'WORKSHOP', manual: true, note: 'Prep job', until: '2026-12-11' });
+    assert.equal(C.crewStatusOf(co, data, e, '2026-12-12').manual, false, 'override expires');
+    run('crew/status', { emp: e.id, status: '' });
+    assert.equal(C.crewStatusOf(co, data, e, T0).status, 'READY');
+    const counts = C.crewCounts(co, data, T0, [a, b, c, d, e]);
+    assert.deepEqual(counts, { READY: 1, ONRIG: 1, WORKSHOP: 1, VACATION: 1, SICK: 1 });
+  });
+
+  test('move day: 2+ WBS on a worked day counts the MOVE allowance automatically (company symbol and rate)', () => {
+    const { co, data } = setup();
+    const e = data.employees[0];
+    data.ts[e.id] = { '2026-12-01': { c: 'P', b: ['BONUS'], wbs: '2346, 2356' }, '2026-12-02': { c: 'P', b: [], wbs: '2346' }, '2026-12-03': { c: 'AL', b: [], wbs: '2346, 2356' } };
+    assert.deepEqual(C.wbsList(' 2346, 2356 / 2346 '), ['2346', '2356']);
+    assert.equal(C.siteByWbs(co, '2356, 2346').code, 'RIG205');
+    const mv = co.lists.bonusCodes.find((b) => b.code === 'MOVE');
+    mv.rate = 150; mv.symbol = 'MD';
+    const t = C.totals(co, data, e.id, ['2026-12-01', '2026-12-02', '2026-12-03']);
+    assert.equal(t.bonus.MOVE, 1);
+    assert.equal(t.bonusAmount.MOVE, 150);
+    assert.deepEqual(C.moveDays(co, data, e.id, ['2026-12-01', '2026-12-02', '2026-12-03']), ['2026-12-01']);
+    assert.equal(C.companyCode(co, data.ts[e.id]['2026-12-01']), '30', 'day code unchanged');
+    const head = C.summaryTable(co, data, ['2026-12-01'], 'en', [e])[0];
+    assert.ok(head.some((h) => String(h).startsWith('MD ')));
+  });
+
+  test('older companies gain MOVE and toolbox-meeting templates on load', () => {
+    const st = C.seed(); const co = st.companies[st.activeId];
+    co.lists.bonusCodes = co.lists.bonusCodes.filter((b) => b.code !== 'MOVE'); delete co.lists.tbmTemplates;
+    C.migrate(st);
+    assert.ok(co.lists.bonusCodes.some((b) => b.code === 'MOVE'));
+    assert.equal(co.lists.tbmTemplates.length, C.DEFAULT_TBM.length);
+  });
+
+  test('toolbox meetings per job: save, edit, remove; supervisor allowed, viewer not; synced', () => {
+    const { st, data, run } = setup();
+    const j = data.jobs[0];
+    assert.equal(run('job/tbm', { jobId: j.id, tbm: { id: 't1', date: T0, topic: 'Pinch points', hazards: 'Tongs', controls: 'Hands off', attendees: ['emp_E1001'], conductedBy: 'Sup' } }).ok, true);
+    run('job/tbm', { jobId: j.id, tbm: { id: 't1', date: T0, topic: 'Pinch points & hands', attendees: ['emp_E1001', 'emp_E1002'] } });
+    assert.equal(j.tbm.length, 1); assert.equal(j.tbm[0].attendees.length, 2);
+    run('job/tbm', { jobId: j.id, remove: 't1' });
+    assert.equal(j.tbm.length, 0);
+    assert.equal(run('job/tbm', { jobId: 'nope', tbm: { id: 'x' } }).ok, false);
+    const store = C.createStore({ storage: memoryStorage(), now: () => new Date(`${T0}T09:00:00Z`) });
+    const jid = store.get().data[store.get().activeId].jobs[0].id;
+    assert.equal(store.dispatch({ type: 'job/tbm', payload: { jobId: jid, tbm: { id: 't2', date: T0, topic: 'x', attendees: [] } } }, { role: 'mgmt', level: 'supervisor', name: 'Sup' }).ok, true);
+    assert.equal(store.dispatch({ type: 'crew/status', payload: { emp: 'emp_E1001', status: 'READY' } }, { role: 'mgmt', level: 'viewer' }).error, 'forbidden');
+    assert.ok(store.get().data[store.get().activeId].outbox.some((a) => a.type === 'job/tbm'));
+    void st;
+  });
+
+  test('daily report text: header, POB, crew statuses, fleet with attention list, move days, TBM, leave', () => {
+    const { co, data, run, rig } = setup();
+    const e = data.employees[0];
+    data.ts[e.id][T0] = { c: 'P', b: [], wbs: '2346, 2356' };
+    run('fleet/set', { site: rig('RIG101').id, rec: { area: 'North', size: '9 5/8"', target: '2026-12-09' } });
+    run('job/tbm', { jobId: data.jobs[0].id, tbm: { id: 't1', date: T0, topic: 'Lifting', attendees: [e.id] } });
+    const txt = C.dailyReport(co, data, T0, 'en');
+    assert.ok(txt.startsWith(`🏢 ${co.name.en}`));
+    for (const s of ['Daily report', 'POB', 'Overdue', 'North', '1 days overdue', 'Move days', e.empNo, 'Lifting']) assert.ok(txt.includes(s), s);
+    const ar = C.dailyReport(co, data, T0, 'ar');
+    assert.ok(ar.includes('التقرير اليومي'));
+  });
+
+  test('vacation import: Excel serial and dd/mm/yyyy dates, leave type by company symbol, errors', () => {
+    const { co, data } = setup();
+    assert.equal(C.toIsoDate(46356), '2026-11-30');
+    assert.equal(C.toIsoDate('05/01/2026'), '2026-01-05');
+    assert.equal(C.toIsoDate('2026-02-03T00:00'), '2026-02-03');
+    const rows = [['Employee ID', 'From', 'To', 'Type', 'Country'], ['E1001', 46356, 46358, '', 'OUT'], ['E1002', '05/01/2026', '06/01/2026', 'V', ''], ['E1003', '2026-01-05', '', 'SL', ''], ['X9', '2026-01-01', '2026-01-02', '', ''], ['E1004', '2026-01-05', '2026-01-04', '', ''], ['E1005', '2026-01-05', '2026-01-05', 'JBFS', '']];
+    const pv = C.importVacation(co, data, rows);
+    assert.equal(pv.entries.filter((x) => x.emp === 'emp_E1001').length, 3);
+    assert.deepEqual(pv.entries[0], { emp: 'emp_E1001', date: '2026-11-30', entry: { c: 'AL', b: [], cty: 'OUT' } });
+    assert.deepEqual(pv.entries.filter((x) => x.emp === 'emp_E1002').map((x) => [x.date, x.entry.c]), [['2026-01-05', 'AL'], ['2026-01-06', 'AL']]);
+    assert.equal(pv.entries.find((x) => x.emp === 'emp_E1003').entry.c, 'SL');
+    assert.equal(pv.errors.length, 3);
+    assert.equal(pv.people, 3);
+  });
+  test('dispatching a second WBS on the same day keeps both (move day)', () => {
+    const { co, data } = setup();
+    const e = data.employees[0];
+    data.ts[e.id][T0] = { c: 'P', b: ['BONUS'], wbs: '2346', site: 'st_rig101' };
+    const [it] = C.jobPushItems(co, { wbs: '2356', schedule: `${T0}T14:00`, jobCode: '30', site: 'st_rig205', crew: [{ emp: e.id }] }, data);
+    assert.deepEqual([it.entry.wbs, it.entry.site], ['2346, 2356', 'st_rig101']);
+    assert.equal(C.isMoveDay(co, it.entry), true);
   });
 });

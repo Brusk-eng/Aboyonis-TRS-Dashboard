@@ -363,3 +363,16 @@ table.matrix td.wcell:empty::after { content: "·"; color: var(--border-strong);
 .dispatch-card .crew-list li { border-bottom: 1px dashed var(--border); padding: 4px 0; }
 details.card > summary { cursor: pointer; }
 @media print { table.matrix tr.wbs-row td { color: #555; } }
+
+/* ============ Step 4: crew status, fleet, move days ============ */
+.crew-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 8px; }
+.crew-tile { border: 1px solid var(--border); border-radius: var(--radius-md); padding: 10px; display: flex; flex-direction: column; gap: 2px; background: var(--surface-raised); }
+.crew-tile b { font-size: 1.6rem; line-height: 1; }
+.crew-tile span { font-size: .78rem; color: var(--text-secondary); }
+.cs-onrig { border-inline-start: 4px solid var(--good, #1a7f37); }
+.cs-workshop { border-inline-start: 4px solid var(--info, #0969da); }
+.cs-vacation { border-inline-start: 4px solid var(--warn, #9a6700); }
+.cs-sick { border-inline-start: 4px solid var(--bad, #cf222e); }
+.cs-ready { border-inline-start: 4px solid var(--border-strong); }
+table.matrix tr.wbs-row td.move { color: var(--brand-accent, #b35900); font-weight: 800; }
+select.sm { min-height: 30px; padding: 2px 6px; font-size: .8rem; width: auto; }

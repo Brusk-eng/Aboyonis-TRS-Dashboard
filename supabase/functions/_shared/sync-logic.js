@@ -1,8 +1,8 @@
 // Server-side rules for ops.html cloud sync. Pure JS (runs in Supabase Edge Functions/Deno and in Node tests).
 // Mirrors OpsCore.authorize in ops/src/core.js — the server is the real enforcement point.
 
-export const SYNCABLE = new Set(['emp/save', 'emp/delete', 'job/save', 'job/delete', 'job/thread', 'ts/set', 'ts/bulk', 'lock/add', 'lock/remove', 'import/apply', 'company/save']);
-const SUPERVISOR = new Set(['emp/save', 'emp/delete', 'job/save', 'job/delete', 'job/thread', 'ts/set', 'ts/bulk', 'lock/add', 'lock/remove', 'import/apply']);
+export const SYNCABLE = new Set(['emp/save', 'emp/delete', 'job/save', 'job/delete', 'job/thread', 'fleet/set', 'crew/status', 'job/tbm', 'ts/set', 'ts/bulk', 'lock/add', 'lock/remove', 'import/apply', 'company/save']);
+const SUPERVISOR = new Set(['emp/save', 'emp/delete', 'job/save', 'job/delete', 'job/thread', 'fleet/set', 'crew/status', 'job/tbm', 'ts/set', 'ts/bulk', 'lock/add', 'lock/remove', 'import/apply']);
 export const ROLES = ['admin', 'supervisor', 'viewer', 'tech'];
 export const MAX_BATCH = 500;
 

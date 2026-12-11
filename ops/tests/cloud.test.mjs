@@ -22,6 +22,11 @@ describe('Server authorization rules', () => {
   test('job dispatch thread messages sync for admins and supervisors only', () => {
     assert.equal(authorizeAction({ role: 'supervisor' }, act('job/thread', { jobId: 'j', msg: { id: 'm' } }), { today: TODAY }).ok, true);
     assert.equal(authorizeAction({ role: 'tech', emp_id: 'e' }, act('job/thread', { jobId: 'j', msg: { id: 'm' } }), { today: TODAY }).reason, 'forbidden');
+    for (const [type, payload] of [['fleet/set', { site: 's', rec: {} }], ['crew/status', { emp: 'e', status: 'READY' }], ['job/tbm', { jobId: 'j', tbm: { id: 't' } }]]) {
+      assert.equal(authorizeAction({ role: 'supervisor' }, act(type, payload), { today: TODAY }).ok, true, type);
+      assert.equal(authorizeAction({ role: 'viewer' }, act(type, payload), { today: TODAY }).reason, 'forbidden', type);
+      assert.equal(authorizeAction({ role: 'tech', emp_id: 'e' }, act(type, payload), { today: TODAY }).reason, 'forbidden', type);
+    }
   });
   test('viewer is read-only', () => assert.equal(authorizeAction({ role: 'viewer' }, ts('emp_X', TODAY), { today: TODAY }).reason, 'forbidden'));
   test('technician: only own timesheet, only inside the edit window', () => {

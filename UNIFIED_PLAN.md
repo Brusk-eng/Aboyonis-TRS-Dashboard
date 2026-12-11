@@ -367,13 +367,13 @@ Companies use different symbols for the same things (the FTS `30` / `FA` / `JBFS
    - "Import from Field-Time-Sheet on this browser" (reads its IndexedDB, never creates or changes it);
    - FTS whole-state JSON, import and export.
    - **Change from the plan:** instead of loading SheetJS, a small built-in `.xlsx` reader/writer is used. The free SheetJS build on npm/CDNs (0.18.5) has unfixed security advisories for reading crafted files (prototype pollution, ReDoS); fixed builds are only on SheetJS's own CDN. Built in = no outside code, works offline, same "nothing loaded unless you use Excel" behaviour. Old binary `.xls` (Excel 97-2003) is not read: save as `.xlsx`.
-4. **CD fleet & crew:**
-   - Fleet tracker (flags / timing / targets), Sizes, Job History;
-   - crew statuses;
-   - Move Days allowance;
-   - TBM;
-   - daily / executive report;
-   - vacation import.
+4. ✅ **CD fleet & crew** (step-4 PR, 142 tests passing):
+   - Fleet tracker (WBS → Fleet): field area, activity, current/next size, started, target date, flag (overdue / due soon / on track / working / n/a), timing (starting today / working today / requested / not reported), crew today; Rigs by size; Job history with KPIs. Dashboard: fleet attention list and size mix;
+   - crew statuses (Ready / On rig / Workshop / Vacation / Sick) from today's timesheet, with a manual override (People) and Dashboard counts;
+   - Move Days: a worked day with 2+ WBS (e.g. `2346, 2356`, or a second dispatch the same day) counts the `MOVE` allowance automatically (own symbol `MV` and rate in Settings);
+   - TBM / toolbox meetings per job with 5 editable templates, attendees and a printable sign-off sheet;
+   - daily / executive report (copy, print, WhatsApp to management);
+   - vacation schedule import (Employee ID, From, To, Type, Country; Excel dates understood).
 5. **Service tickets** (PDF / OCR, on demand) and final polish, including screenshots in both languages.
 
 The remaining §10 questions (2–5) still apply; the defaults in this plan are used unless you say otherwise.
