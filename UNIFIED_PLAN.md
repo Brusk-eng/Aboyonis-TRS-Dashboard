@@ -361,11 +361,12 @@ Companies use different symbols for the same things (the FTS `30` / `FA` / `JBFS
    - rigs registry with WBS → rig;
    - Dispatch with message threads (IndexedDB attachments) and push-to-timesheet;
    - Analytics (by size / client / crew activity).
-3. **Import / export:**
-   - company Excel workbook (dual rows, 38-column months, totals);
-   - SheetJS loaded on demand;
-   - "Import from FieldTime on this browser";
-   - FTS whole-state JSON.
+3. ✅ **Import / export** (step-3 PR, 128 tests passing):
+   - company Excel workbook (dual rows, 38-column months, totals by the company's symbols), export and import;
+   - real `.xlsx` for every export; reading `.xlsx` files from Excel;
+   - "Import from Field-Time-Sheet on this browser" (reads its IndexedDB, never creates or changes it);
+   - FTS whole-state JSON, import and export.
+   - **Change from the plan:** instead of loading SheetJS, a small built-in `.xlsx` reader/writer is used. The free SheetJS build on npm/CDNs (0.18.5) has unfixed security advisories for reading crafted files (prototype pollution, ReDoS); fixed builds are only on SheetJS's own CDN. Built in = no outside code, works offline, same "nothing loaded unless you use Excel" behaviour. Old binary `.xls` (Excel 97-2003) is not read: save as `.xlsx`.
 4. **CD fleet & crew:**
    - Fleet tracker (flags / timing / targets), Sizes, Job History;
    - crew statuses;

@@ -409,6 +409,80 @@ describe('Step 2 — Field-Time-Sheet features (UI)', () => {
   });
 });
 
+describe('Step 3 — Excel workbook and Field-Time-Sheet import (UI)', () => {
+  const C = (() => { const m = {}; new Function('window', 'module', readFileSync(OPS_HTML, 'utf8').match(/<script id="ops-core">([\s\S]*?)<\/script>/)[1] + '\nmodule.exports = OpsCore;')({}, m); return m.exports; })();
+  test('exports the company timesheet workbook and summary as real .xlsx files', async () => {
+    const { ctx, page, errors } = await open();
+    await loginMgmt(page);
+    await go(page, '#/m/io');
+    const y = Number((await today(page)).slice(0, 4));
+    await page.fill('#wb-year', String(y));
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('[data-export="workbook:xlsx"]')]);
+    assert.match(dl.suggestedFilename(), new RegExp(`_${y}_TimeSheet\\.xlsx$`));
+    const [sheet] = await C.Xlsx.read(readFileSync(await dl.path()));
+    assert.match(sheet.name, /TimeSheet/);
+    assert.equal(sheet.rows[0][0], y);
+    assert.equal(sheet.rows[2][0], 'ID Number');
+    assert.equal(sheet.rows[3][0], 'E1001');
+    assert.equal(sheet.rows[4][0], 'E1001', 'second row per employee carries the WBS');
+    assert.ok(sheet.rows[3].slice(8).some((v) => v === 'JBFS' || v === 30), 'company codes in the day cells');
+    const [dl2] = await Promise.all([page.waitForEvent('download'), page.click('[data-export="summary:xlsx"]')]);
+    const sum = await C.Xlsx.read(readFileSync(await dl2.path()));
+    assert.ok(sum.length >= 2 && sum[0].rows[2].includes('JBFS'));
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('imports a company workbook made in Excel (new employees, aliases, WBS → rig)', async () => {
+    const { ctx, page } = await open();
+    await loginMgmt(page);
+    await go(page, '#/m/io');
+    await page.selectOption('#import-kind', 'workbook');
+    await page.setInputFiles('#import-file', path.join(path.dirname(new URL(import.meta.url).pathname), 'fixtures', 'company-timesheet.xlsx'));
+    await page.click('[data-action=import-preview]');
+    const pv = await page.waitForSelector('[data-testid=import-preview]');
+    assert.match(await pv.textContent(), /TimeSheet/);
+    await page.click('[data-action=import-apply]');
+    const r = await page.evaluate(() => { const d = window.__ops.store.data(); const e = d.employees.find((x) => x.empNo === 'T200'); return { pos: e?.position, jan2: d.ts[e?.id]?.['2026-01-02'], jan1: d.ts[e?.id]?.['2026-01-01'] }; });
+    assert.equal(r.pos, 'TONG Operator');
+    assert.deepEqual(r.jan2.b, ['BONUS', 'FOOD']);
+    assert.equal(r.jan1.wbs, '2346');
+    await ctx.close();
+  });
+
+  test('imports the old Field-Time-Sheet data from this browser without creating its database when absent', async () => {
+    const { ctx, page, errors } = await open();
+    await loginMgmt(page);
+    await go(page, '#/m/io');
+    await page.click('[data-action=fts-local]');
+    await page.waitForSelector('[data-testid=import-preview]');
+    assert.equal(await page.evaluate(async () => (await indexedDB.databases()).some((d) => d.name === 'FieldTimeTRS_Enterprise_DB')), false);
+    await page.evaluate(() => new Promise((res, rej) => {
+      const r = indexedDB.open('FieldTimeTRS_Enterprise_DB', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('app_state');
+      r.onsuccess = () => {
+        const tx = r.result.transaction('app_state', 'readwrite'), os = tx.objectStore('app_state');
+        os.put([{ id: '9100', name: 'Demo Tech', phone: '966512345678', position: 'Stabber', workSite: 'FIELD', contractType: 'CONSULTANT', rotation: '2/1' }], 'employees');
+        os.put([{ id: 'x', empId: '9100', date: '2026-01-04', code: 'JPFS', wbs: '7777', size: '7', rig: 'HP-999 NEWCO' }], 'entries');
+        os.put([{ id: 'JOB_1', wbs: '7777', client: 'NEWCO', size: '7', schedule: '2026-01-04 06:00', jobCode: '30', crewIds: ['9100'], status: 'OPEN', messages: [{ text: 'Go', attachments: [] }] }], 'opsJobs');
+        os.put([{ id: 'r9', name: 'HP-999', client: 'NEWCO', wbs: '7777' }], 'rigsList');
+        tx.oncomplete = () => { r.result.close(); res(); }; tx.onerror = () => rej(tx.error);
+      };
+    }));
+    await page.click('[data-action=fts-local]');
+    await page.waitForSelector('[data-action=import-apply]:not([disabled])');
+    await page.click('[data-action=import-apply]');
+    await page.waitForTimeout(150);
+    const r = await page.evaluate(() => {
+      const d = window.__ops.store.data(), c = window.__ops.store.co(), e = d.employees.find((x) => x.empNo === '9100');
+      return { type: e?.type, mobile: e?.mobile, entry: d.ts[e?.id]?.['2026-01-04'], site: OpsCore.siteByWbs(c, '7777')?.code, job: d.jobs.find((j) => j.wbs === '7777')?.thread?.[0]?.text };
+    });
+    assert.deepEqual([r.type, r.mobile, r.entry.b, r.site, r.job], ['Consultant', '966512345678', ['BONUS', 'FOOD'], 'HP-999', 'Go']);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+});
+
 describe('Two-way WhatsApp hub', () => {
   test('management → crew dispatch opens wa.me with the job brief', async () => {
     const { ctx, page } = await open();
