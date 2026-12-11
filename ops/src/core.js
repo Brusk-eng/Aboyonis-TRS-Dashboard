@@ -148,6 +148,14 @@ const OpsCore = (() => {
       'cloud.mode': 'Cloud mode', 'cloud.loading': 'Connecting…',
       'set.codesTitle': 'Codes & symbols', 'set.codesHelp': 'Each company chooses its own symbols. Data is stored by fixed keys, so renaming a symbol never changes past records — only how they are shown and exported.', 'set.key': 'Key', 'set.symbol': 'Symbol', 'set.combos': 'Combinations (status + allowances → one day code)', 'reset.title': 'Sample data', 'reset.body': 'Start empty: removes every company profile, employee, job and timesheet saved in this browser and opens one empty company. Your language, theme and AI key stay. Nothing in the cloud is touched. This cannot be undone — export a snapshot first if you need anything.', 'reset.btn': 'Start empty / clear sample data', 'reset.confirm': 'Delete ALL data saved in this browser (every company profile, employee, job and timesheet) and start with one empty company? This cannot be undone.', 'reset.done': 'Cleared. Sign in as Admin with PIN 1234, then change the PINs in Settings.', 'set.addAllow': 'Add allowance', 'setup.title': 'Set up your company', 'setup.body': 'This company has no data yet. Add your own lists and codes in Settings — nothing is built in.', 'setup.clients': 'Clients & contracts', 'setup.sites': 'Sites / rigs (with WBS numbers)', 'setup.codes': 'Allowance codes & combinations', 'setup.open': 'Open settings', 'setup.askAdmin': 'Ask your admin to finish the setup in Settings.', 'setup.needLists': 'Add at least one client and one site in Settings first.', 'set.addCombo': 'Add combination', 'set.aliases': 'Import aliases (other spellings → your symbol), one per line: ALIAS = SYMBOL', 'ci.code': 'Day code',
       'nav.analytics': 'Analytics', 'p.all': 'All time', 'wbs.dispatch': 'Dispatch', 'wbs.rigs': 'Rigs & WBS',
+      'ts.jump': 'Jump to day', 'ts.first': 'First day', 'ts.last': 'Last day',
+      'pdf.btn': 'PDF', 'pdf.title': 'Download this page as a PDF file', 'pdf.making': 'Making the PDF…', 'pdf.done': 'PDF saved: {name}', 'pdf.fail': 'Could not make the PDF here ({err}). Opening Print instead.',
+      'jm.title': 'Match the columns', 'jm.help': 'Each field is matched to a column of your sheet by its header. Change any that is wrong; the preview updates.', 'jm.none': '— not in the file —', 'jm.col': 'Column',
+      'jm.wbs': 'WBS', 'jm.site': 'Site / rig', 'jm.client': 'Client', 'jm.contract': 'Contract', 'jm.sizes': 'Sizes', 'jm.status': 'Status', 'jm.start': 'Start date', 'jm.end': 'End date', 'jm.crew': 'Crew (IDs or names)',
+      'jm.jobCode': 'Day code', 'jm.revenue': 'Revenue', 'jm.hours': 'Hours', 'jm.npt': 'NPT', 'jm.joints': 'Joints', 'jm.notes': 'Notes',
+      'jm.ts': 'Also add crew days to the timesheet with code', 'jm.tsNote': 'Only blank days from start to end are filled (up to 62 days per job). Days already filled and locked periods are kept.',
+      'jm.days': 'Timesheet days', 'jm.kept': 'Days already filled (kept)', 'jm.warn': 'Warnings', 'jm.rows': 'Rows', 'jm.headerRow': 'Header row', 'jm.template': 'Jobs template (.xlsx)',
+      'jm.adminOnly': 'Unknown sites and clients are added only when an admin imports; they are listed as warnings.', 'jm.merge': 'Rows with the same WBS become one job; a WBS that already exists updates that job (crew and sizes are added).',
       'ts.brush': 'Brush', 'ts.brushEdit': 'Edit (popup)', 'ts.brushCycle': 'Cycle codes', 'ts.brushClear': 'Clear', 'ts.brushWbs': 'Brush WBS', 'ts.wbsRow': 'WBS',
       'rng.title': 'Add days (date range)', 'rng.save': 'Save days', 'rng.saved': 'Saved {n} day(s) [{code}]',
       'dp.title': 'Open a job (dispatch)', 'dp.schedule': 'Schedule', 'dp.code': 'Job code pushed to the timesheet', 'dp.push': 'Push to the crew timesheet', 'dp.open': 'Open job',
@@ -261,6 +269,14 @@ const OpsCore = (() => {
       'cloud.mode': 'وضع السحابة', 'cloud.loading': 'جارٍ الاتصال…',
       'set.codesTitle': 'الرموز والاختصارات', 'set.codesHelp': 'كل شركة تختار رموزها. البيانات تُحفظ بمفاتيح ثابتة، لذلك تغيير الرمز لا يغيّر السجلات السابقة — فقط طريقة عرضها وتصديرها.', 'set.key': 'المفتاح', 'set.symbol': 'الرمز', 'set.combos': 'التركيبات (الحالة + البدلات ← رمز يوم واحد)', 'reset.title': 'البيانات التجريبية', 'reset.body': 'البدء فارغاً: يحذف كل ملفات الشركات والموظفين والمهام وسجلات الدوام المحفوظة في هذا المتصفح ويفتح شركة واحدة فارغة. تبقى اللغة والمظهر ومفتاح الذكاء الاصطناعي. لا يتأثر أي شيء في السحابة. لا يمكن التراجع — صدّر نسخة أولاً إذا احتجت شيئاً.', 'reset.btn': 'ابدأ فارغاً / امسح البيانات التجريبية', 'reset.confirm': 'حذف كل البيانات المحفوظة في هذا المتصفح (كل الشركات والموظفين والمهام وسجلات الدوام) والبدء بشركة واحدة فارغة؟ لا يمكن التراجع.', 'reset.done': 'تم المسح. سجّل الدخول كمدير برمز 1234 ثم غيّر الرموز من الإعدادات.', 'set.addAllow': 'إضافة بدل', 'setup.title': 'جهّز شركتك', 'setup.body': 'لا توجد بيانات لهذه الشركة بعد. أضف قوائمك ورموزك الخاصة من الإعدادات — لا شيء مُدمج مسبقاً.', 'setup.clients': 'العملاء والعقود', 'setup.sites': 'المواقع / الحفارات (مع أرقام WBS)', 'setup.codes': 'رموز البدلات والتركيبات', 'setup.open': 'فتح الإعدادات', 'setup.askAdmin': 'اطلب من المدير إكمال الإعداد من الإعدادات.', 'setup.needLists': 'أضف عميلاً واحداً وموقعاً واحداً على الأقل من الإعدادات أولاً.', 'set.addCombo': 'إضافة تركيبة', 'set.aliases': 'أسماء بديلة للاستيراد (تهجئة أخرى ← رمزك)، سطر لكل واحدة: البديل = الرمز', 'ci.code': 'رمز اليوم',
       'nav.analytics': 'التحليلات', 'p.all': 'كل الفترات', 'wbs.dispatch': 'إرسال المهام', 'wbs.rigs': 'الحفارات و WBS',
+      'ts.jump': 'الانتقال إلى يوم', 'ts.first': 'أول يوم', 'ts.last': 'آخر يوم',
+      'pdf.btn': 'PDF', 'pdf.title': 'تنزيل هذه الصفحة كملف PDF', 'pdf.making': 'جارٍ إنشاء ملف PDF…', 'pdf.done': 'تم حفظ ملف PDF: {name}', 'pdf.fail': 'تعذّر إنشاء ملف PDF هنا ({err}). سيتم فتح الطباعة بدلاً من ذلك.',
+      'jm.title': 'مطابقة الأعمدة', 'jm.help': 'كل حقل مطابق لعمود في ملفك حسب العنوان. غيّر أي مطابقة غير صحيحة وستتحدث المعاينة.', 'jm.none': '— غير موجود في الملف —', 'jm.col': 'العمود',
+      'jm.wbs': 'WBS', 'jm.site': 'الموقع / الحفار', 'jm.client': 'العميل', 'jm.contract': 'العقد', 'jm.sizes': 'المقاسات', 'jm.status': 'الحالة', 'jm.start': 'تاريخ البداية', 'jm.end': 'تاريخ النهاية', 'jm.crew': 'الطاقم (أرقام أو أسماء)',
+      'jm.jobCode': 'رمز اليوم', 'jm.revenue': 'الإيراد', 'jm.hours': 'الساعات', 'jm.npt': 'NPT', 'jm.joints': 'الوصلات', 'jm.notes': 'ملاحظات',
+      'jm.ts': 'أضف أيضاً أيام الطاقم إلى سجل الدوام بالرمز', 'jm.tsNote': 'تُملأ الأيام الفارغة فقط من البداية إلى النهاية (حتى 62 يوماً لكل عمل). الأيام المعبأة والفترات المقفلة لا تتغير.',
+      'jm.days': 'أيام الدوام', 'jm.kept': 'أيام معبأة مسبقاً (بقيت كما هي)', 'jm.warn': 'تنبيهات', 'jm.rows': 'الصفوف', 'jm.headerRow': 'صف العناوين', 'jm.template': 'قالب الأعمال (.xlsx)',
+      'jm.adminOnly': 'المواقع والعملاء غير المعروفين يضيفهم المدير فقط عند الاستيراد؛ تظهر هنا كتنبيهات.', 'jm.merge': 'الصفوف بنفس رقم WBS تصبح عملاً واحداً؛ ورقم WBS الموجود يحدّث ذلك العمل (يُضاف الطاقم والمقاسات).',
       'ts.brush': 'الفرشاة', 'ts.brushEdit': 'تعديل (نافذة)', 'ts.brushCycle': 'تدوير الرموز', 'ts.brushClear': 'مسح', 'ts.brushWbs': 'WBS للفرشاة', 'ts.wbsRow': 'WBS',
       'rng.title': 'إضافة أيام (نطاق تواريخ)', 'rng.save': 'حفظ الأيام', 'rng.saved': 'تم حفظ {n} يوم [{code}]',
       'dp.title': 'فتح مهمة (إرسال)', 'dp.schedule': 'الموعد', 'dp.code': 'رمز المهمة في سجل الدوام', 'dp.push': 'إضافة إلى دوام الطاقم', 'dp.open': 'فتح المهمة',
@@ -1718,6 +1734,197 @@ const OpsCore = (() => {
       (j.crew || []).map((c) => empName(empById(data, c.emp) || { name: { en: c.emp } }, lang)).join('; '), j.revenue ?? '', j.hours ?? '', j.npt ?? '', j.joints ?? ''])];
   }
 
+  // ---------------------------------------------------------------- IO: jobs from an Excel / CSV sheet (column mapping)
+  // Each field lists the header names it recognises (English, Arabic, the old Field-Time-Sheet's and this app's own export).
+  const JOB_COLUMNS = [
+    { key: 'wbs', req: true, names: ['wbs', 'wbs no', 'wbs number', 'wbs / ticket', 'wbs/ticket', 'job', 'job no', 'job number', 'job wbs', 'ticket', 'رقم wbs', 'wbs رقم', 'رقم العمل'] },
+    { key: 'site', names: ['site', 'rig', 'rig name', 'rig / site', 'location', 'well site', 'الموقع', 'الحفار', 'الحفارة'] },
+    { key: 'client', names: ['client', 'customer', 'operator', 'العميل'] },
+    { key: 'contract', names: ['contract', 'contract no', 'العقد'] },
+    { key: 'sizes', names: ['sizes', 'size', 'pipe size', 'casing size', 'tubing size', 'المقاس', 'المقاسات'] },
+    { key: 'status', names: ['status', 'state', 'job status', 'الحالة'] },
+    { key: 'start', names: ['start', 'start date', 'date', 'schedule', 'scheduled', 'job date', 'from', 'البداية', 'التاريخ', 'من'] },
+    { key: 'end', names: ['end', 'end date', 'finish', 'to', 'النهاية', 'إلى', 'الى'] },
+    { key: 'crew', names: ['crew', 'crew ids', 'crew id', 'crew names', 'technicians', 'employees', 'team', 'الطاقم', 'الفريق'] },
+    { key: 'jobCode', names: ['code', 'job code', 'day code', 'timesheet code', 'الرمز'] },
+    { key: 'revenue', names: ['revenue', 'amount', 'value', 'total', 'الإيراد', 'المبلغ'] },
+    { key: 'hours', names: ['hours', 'total hours', 'الساعات'] },
+    { key: 'npt', names: ['npt', 'npt hours'] },
+    { key: 'joints', names: ['joints', 'joints run', 'الوصلات'] },
+    { key: 'notes', names: ['notes', 'note', 'remarks', 'comment', 'comments', 'ملاحظات'] },
+  ];
+  const hdrKey = (s) => String(s ?? '').trim().toLowerCase().replace(/[._:#]+/g, ' ').replace(/\s+/g, ' ').trim();
+  /** First row (of the first 10) that has a recognisable WBS header, else the first non-empty row. */
+  function jobHeaderRow(rows) {
+    const wbs = JOB_COLUMNS[0].names;
+    const i = rows.slice(0, 10).findIndex((r) => (r || []).some((c) => wbs.includes(hdrKey(c))));
+    return i >= 0 ? i : Math.max(0, rows.findIndex((r) => (r || []).filter((c) => String(c ?? '').trim() !== '').length >= 2));
+  }
+  /** header cells → { field: column index } for every field whose name is recognised. */
+  function guessJobColumns(header) {
+    const map = {}, used = new Set();
+    for (const f of JOB_COLUMNS) {
+      const i = (header || []).findIndex((h, k) => !used.has(k) && f.names.includes(hdrKey(h)));
+      if (i >= 0) { map[f.key] = i; used.add(i); }
+    }
+    return map;
+  }
+  const numOf = (v) => { const s = String(v ?? '').replace(/[^\d.,-]/g, '').replace(/,(?=\d{3}\b)/g, '').replace(',', '.'); return s === '' || Number.isNaN(Number(s)) ? undefined : Number(s); };
+  const dateOf = (v) => { const s = String(v ?? '').trim(); return /^\d{5}(\.\d+)?$/.test(s) ? toIsoDate(Number(s)) : toIsoDate(s); };
+  function jobStatusOf(v) {
+    const s = String(v ?? '').trim().toLowerCase();
+    if (!s) return '';
+    const exact = JOB_STATUSES.find((x) => x.toLowerCase() === s);
+    if (exact) return exact;
+    if (/^(open|active|running|ongoing|in progress|جاري|مفتوح)/.test(s)) return 'In Progress';
+    if (/^(closed|done|complete|finished|مكتمل|منتهي|مغلق)/.test(s)) return 'Completed';
+    if (/^(plan|scheduled|upcoming|new|مخطط)/.test(s)) return 'Planned';
+    if (/^(cancel|ملغ)/.test(s)) return 'Cancelled';
+    if (/^(mobili|تحريك)/.test(s)) return 'Mobilizing';
+    if (/^(standby|on hold|hold|انتظار)/.test(s)) return 'Standby';
+    return null;
+  }
+  /**
+   * Jobs sheet → preview. `map` is { field: column index } (default: guessJobColumns).
+   * opts.canCreate: add unknown sites / clients to the company (admin); otherwise they are reported.
+   * opts.tsCode: also add crew days to the timesheet with this company code, only on days still blank.
+   * Rows with the same WBS are merged; a WBS that already exists updates that job (crew and sizes are added, not replaced).
+   */
+  function importJobs(co, data, rows, map, opts = {}) {
+    const clean = (rows || []).map((r) => (r || []).map((c) => (c == null ? '' : String(c).trim())));
+    const h = jobHeaderRow(clean);
+    const header = clean[h] || [];
+    const m = map || guessJobColumns(header);
+    const body = clean.slice(h + 1).map((r, i) => ({ r, row: h + i + 2 })).filter(({ r }) => r.some((c) => c !== ''));
+    const company = clone(co);
+    const sites = company.lists.sites, clients = company.lists.clients;
+    const pv = { header, map: m, headerRow: h + 1, rows: body.length, add: [], update: [], entries: [], errors: [], warnings: [], newSites: [], newClients: [], company: null, skippedDays: 0 };
+    if (m.wbs === undefined || m.wbs < 0) { pv.errors.push({ row: h + 1, reason: 'choose the WBS column' }); return pv; }
+    const get = (r, k) => (m[k] !== undefined && m[k] >= 0 ? String(r[m[k]] ?? '').trim() : '');
+    const key = (s) => String(s || '').replace(/\s+/g, '').toUpperCase();
+    const empIdx = new Map();
+    for (const e of data.employees) {
+      empIdx.set(`no:${String(e.empNo).toUpperCase()}`, e);
+      for (const n of [e.name?.en, e.name?.ar]) if (n) empIdx.set(`nm:${n.trim().toLowerCase()}`, e);
+    }
+    const findEmp = (tok) => {
+      const t = tok.trim(), id = /\(([^)]+)\)\s*$/.exec(t)?.[1];
+      return empIdx.get(`no:${(id || t).toUpperCase()}`) || empIdx.get(`nm:${t.replace(/\s*\([^)]*\)\s*$/, '').toLowerCase()}`) || null;
+    };
+    const findSite = (txt, wbs) => {
+      if (txt) { const k = key(txt); const s = sites.find((x) => [x.code, x.name.en, x.name.ar].some((n) => key(n) === k)); if (s) return s; }
+      return wbs ? siteByWbs(company, wbs) : null;
+    };
+    const byWbs = new Map();
+    for (const { r, row } of body) {
+      const wbs = get(r, 'wbs');
+      if (!wbs) { pv.errors.push({ row, reason: 'missing WBS' }); continue; }
+      const prev = byWbs.get(wbs) || { wbs, rows: [], crew: new Set(), sizes: [] };
+      prev.rows.push(row);
+      // client first, so a new site can carry it
+      const clientTxt = get(r, 'client');
+      let client = '';
+      if (clientTxt) {
+        const k = key(clientTxt);
+        const cl = clients.find((x) => key(x.code) === k || key(x.name.en) === k || key(x.name.ar) === k);
+        if (cl) client = cl.code;
+        else if (opts.canCreate) { clients.push({ id: `cl_${clientTxt.toLowerCase().replace(/\W+/g, '') || uid('x')}`, code: clientTxt, name: { en: clientTxt, ar: clientTxt }, contracts: [] }); pv.newClients.push(clientTxt); client = clientTxt; }
+        else { pv.warnings.push({ row, reason: `unknown client ${clientTxt}` }); }
+      }
+      const siteTxt = get(r, 'site');
+      let site = findSite(siteTxt, wbs);
+      if (!site && siteTxt) {
+        if (opts.canCreate) {
+          site = { id: uid('st'), code: siteTxt, name: { en: siteTxt, ar: siteTxt }, kind: 'Rig', group: 'Rig', country: company.homeCountry || 'SA', client, wbs };
+          sites.push(site); pv.newSites.push(siteTxt);
+        } else pv.warnings.push({ row, reason: `unknown site ${siteTxt}` });
+      }
+      if (site) prev.site = site.id;
+      if (client) prev.client = client; else if (!prev.client && site?.client) prev.client = site.client;
+      for (const s of get(r, 'sizes').split(/\s*[,;|]\s*|\s+\/\s+|\s+and\s+/).map((x) => x.trim()).filter(Boolean)) { const z = ftsSize(company, s); if (!prev.sizes.includes(z)) prev.sizes.push(z); }
+      const st = get(r, 'status');
+      if (st) { const v = jobStatusOf(st); if (v) prev.status = v; else pv.warnings.push({ row, reason: `unknown status ${st} (kept as Planned)` }); }
+      for (const k of ['start', 'end']) {
+        const raw = get(r, k);
+        if (!raw) continue;
+        const d = dateOf(raw);
+        if (d) prev[k] = k === 'start' ? (prev.start && prev.start < d ? prev.start : d) : (prev.end && prev.end > d ? prev.end : d);
+        else pv.warnings.push({ row, reason: `bad date ${raw}` });
+      }
+      for (const tok of get(r, 'crew').split(/[;,\n|/]+/).map((x) => x.trim()).filter(Boolean)) {
+        const e = findEmp(tok);
+        if (e) prev.crew.add(e.id); else pv.warnings.push({ row, reason: `unknown crew member ${tok}` });
+      }
+      const code = get(r, 'jobCode');
+      if (code) { const p = parseCompanyCode(company, code); if (p) prev.jobCode = companyCode(company, { c: p.c, b: p.b }); else pv.warnings.push({ row, reason: `unknown code ${code}` }); }
+      for (const k of ['revenue', 'hours', 'npt', 'joints']) { const raw = get(r, k); if (raw) { const n = numOf(raw); if (n === undefined) pv.warnings.push({ row, reason: `${k} is not a number: ${raw}` }); else prev[k] = n; } }
+      const contract = get(r, 'contract'); if (contract) prev.contract = contract;
+      const notes = get(r, 'notes'); if (notes && !(prev.notes || '').includes(notes)) prev.notes = [prev.notes, notes].filter(Boolean).join('\n');
+      byWbs.set(wbs, prev);
+    }
+    const tsParsed = opts.tsCode ? parseCompanyCode(company, opts.tsCode) : null;
+    if (opts.tsCode && !tsParsed) pv.errors.push({ row: 0, reason: `unknown code ${opts.tsCode}` });
+    const filled = new Set();
+    for (const g of byWbs.values()) {
+      const ex = data.jobs.find((j) => String(j.wbs) === String(g.wbs));
+      const fields = Object.fromEntries(['client', 'contract', 'site', 'status', 'start', 'end', 'jobCode', 'revenue', 'hours', 'npt', 'joints', 'notes'].filter((k) => g[k] !== undefined && g[k] !== '').map((k) => [k, g[k]]));
+      const crew = [...(ex?.crew || [])];
+      for (const id of g.crew) if (!crew.some((c) => c.emp === id)) crew.push({ emp: id, role: '' });
+      const sizes = [...new Set([...(ex?.sizes || []), ...g.sizes])];
+      const job = ex
+        ? { ...ex, ...fields, crew, sizes }
+        : { id: uid('job'), wbs: g.wbs, client: '', contract: '', site: '', status: 'Planned', start: '', end: '', schedule: '', jobCode: '', notes: '', safety: '', equipment: [], ...fields, crew, sizes };
+      (ex ? pv.update : pv.add).push(job);
+      if (tsParsed && g.start && job.start && job.crew.length) { // only jobs whose sheet rows gave a date
+        const to = job.end && job.end >= job.start ? job.end : job.start;
+        const days = D.range(job.start, to).slice(0, 62);
+        for (const c of job.crew) for (const date of days) {
+          const k = `${c.emp}|${date}`;
+          if (filled.has(k)) continue;
+          if (data.ts?.[c.emp]?.[date] || isLocked(data, date)) { pv.skippedDays++; continue; }
+          filled.add(k);
+          pv.entries.push({ emp: c.emp, date, entry: compact({ c: tsParsed.c, b: [...tsParsed.b], wbs: job.wbs, site: job.site, size: (job.sizes || [])[0] }) });
+        }
+      }
+    }
+    if (pv.newSites.length || pv.newClients.length) pv.company = company;
+    return pv;
+  }
+
+  // ---------------------------------------------------------------- IO: POB workbook (day list · by site · by day)
+  function pobDayTable(co, data, date, lang = 'en') {
+    const H = ['Employee ID', 'Name', 'Role', 'Position', 'Code', 'POB', 'WBS', 'Site', 'Group', 'Country', 'In/Out', 'Size'];
+    const rows = [];
+    for (const e of data.employees) {
+      if (e.active === false) continue;
+      const en = data.ts[e.id]?.[date];
+      const def = en && codeDef(co, en.c);
+      const s = def?.pob ? siteOf(co, en.site || e.site) : null;
+      rows.push({ on: def?.pob ? 0 : 1, site: s ? L(s.name, lang) : '', r: [e.empNo, empName(e, lang), e.role || '', e.position || '', en ? companyCode(co, en) : '', def?.pob ? 'Yes' : 'No', en?.wbs || '', s ? L(s.name, lang) : '', s ? s.group || s.kind : '', s?.country || '', en && def?.trackCountry ? entryCountry(co, en) : '', en?.size || ''] });
+    }
+    rows.sort((a, b) => a.on - b.on || a.site.localeCompare(b.site) || String(a.r[0]).localeCompare(String(b.r[0])));
+    return [H, ...rows.map((x) => x.r)];
+  }
+  function pobSiteTable(co, data, date, lang = 'en') {
+    const p = pob(co, data, date);
+    const crewAtSite = (s) => data.employees.filter((e) => { const en = data.ts[e.id]?.[date]; return e.active !== false && en && codeDef(co, en.c)?.pob && (en.site || e.site) === s.id; }).map((e) => empName(e, lang));
+    return [['Site', 'Group', 'Country', 'POB', 'Crew'], ...co.lists.sites.filter((s) => p.bySite[s.id]).map((s) => [L(s.name, lang), s.group || s.kind, s.country, p.bySite[s.id], crewAtSite(s).join('; ')]), ['Total', '', '', p.total, '']];
+  }
+  function pobSeriesTable(co, data, days) {
+    const pr = pobRange(co, data, days);
+    const groups = [...new Set(co.lists.sites.map((s) => s.group || s.kind))];
+    return [['Date', ...groups, 'Total', 'In-Country', 'Outside', 'AL IN', 'AL OUT', 'UL IN', 'UL OUT'],
+      ...pr.series.map((s) => [s.date, ...groups.map((g) => s.groups[g] || 0), s.total, s.inCountry, s.outCountry, s.leave.AL?.IN || 0, s.leave.AL?.OUT || 0, s.leave.UL?.IN || 0, s.leave.UL?.OUT || 0])];
+  }
+  /** Three sheets for the POB Excel export: people on `date`, POB by site on `date`, POB per day over `days`. */
+  function pobWorkbook(co, data, date, days, lang = 'en') {
+    return [
+      { name: `POB ${date}`, title: `POB · ${date}`, table: pobDayTable(co, data, date, lang) },
+      { name: 'By site', title: `POB by site · ${date}`, table: pobSiteTable(co, data, date, lang) },
+      { name: 'By day', title: `POB by day · ${days[0] || ''} → ${days[days.length - 1] || ''}`, table: pobSeriesTable(co, data, days) },
+    ];
+  }
+
   // ---------------------------------------------------------------- IO: .xlsx (built in — no third-party library)
   // Minimal ZIP + SpreadsheetML reader/writer. Reading needs DecompressionStream (all current browsers and Node 18+).
   const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
@@ -2352,6 +2559,7 @@ const OpsCore = (() => {
     SMART_DEFAULTS, smartCfg, rotationOnDays, workStreak, lastWorked, bookedOn, alerts, alertText, suggestCrew, crewPlan, fillSuggest, fillCode, aiContext, aiRequest, AI_MODEL,
     wbsList, isMoveDay, crewAt, fleetRows, fleetSizes, jobHistory, CREW_STATUSES, FLEET_FLAGS, FLEET_TIMING, crewStatusOf, crewCounts, moveDays, DEFAULT_TBM, dailyReport, toIsoDate, importVacation,
     crc32, Zip, Xlsx, workbookTotals, companyWorkbook, parseCompanyWorkbook, FTS_DB, isFts, fromFieldTime, toFieldTime,
+    JOB_COLUMNS, guessJobColumns, importJobs, pobDayTable, pobSiteTable, pobSeriesTable, pobWorkbook,
   };
 })();
 if (typeof window !== 'undefined') window.OpsCore = OpsCore;

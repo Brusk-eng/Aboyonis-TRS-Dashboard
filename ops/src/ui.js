@@ -305,6 +305,7 @@
         ${mg ? (() => { const n = C.alerts(co(), data(), today()).length; return `<a class="btn ghost icon bell" href="#/m/smart" data-testid="alert-bell" title="${esc(T('al.count', { n }))}" aria-label="${esc(T('al.count', { n }))}">🔔${n ? `<span class="bell-n">${n}</span>` : ''}</a>`; })() : ''}
         <button class="btn ghost icon hide-sm" data-action="share-summary" title="${T('ui.share')}" aria-label="${T('ui.share')}">⤴</button>
         <button class="btn ghost icon hide-sm" data-action="print" title="${T('ui.print')}" aria-label="${T('ui.print')}">🖨</button>
+        <button class="btn ghost icon" data-action="pdf" data-testid="pdf-top" title="${T('pdf.title')}" aria-label="${T('pdf.title')}">📄</button>
         <button class="btn ghost" data-action="toggle-lang" aria-label="language"><span class="hide-sm">${T('ui.lang')}</span><span class="show-sm">${lang() === 'ar' ? 'EN' : 'ع'}</span></button>
         <button class="btn ghost icon" data-action="toggle-theme" aria-label="${T('ui.theme')}">${st().prefs.theme === 'dark' ? '☀' : '🌙'}</button>
         <button class="btn ghost icon" data-action="logout" title="${T('role.switch')}" aria-label="${T('role.switch')}">⎋</button>
@@ -377,7 +378,7 @@
     for (const e of d.employees) { const tt = C.totals(c, d, e.id, days); alIn += tt.country.AL?.IN || 0; alOut += tt.country.AL?.OUT || 0; ulIn += tt.country.UL?.IN || 0; ulOut += tt.country.UL?.OUT || 0; }
     const g = p.groups;
     const scope = `<select id="dash-scope" aria-label="${T('ui.period')}">${opt('today', T('ui.today'), ui.dash.scope)}${opt('period', `${T('ui.period')} · ${T(`p.${c.lists.periods.default}`)}`, ui.dash.scope)}${opt('prev', `← ${T(`p.${c.lists.periods.default}`)}`, ui.dash.scope)}${opt('month', T('p.monthly'), ui.dash.scope)}</select>`;
-    return `${setupCard()}${pageHead(T('nav.dashboard'), `${esc(fmtDate(days[0]))} → ${esc(fmtDate(days[days.length - 1]))}`, `${scope}<button class="btn primary" data-action="report-open">📝 ${T('rep.open')}</button><button class="btn" data-action="share-summary">⤴ ${T('ui.share')}</button><button class="btn" data-action="print">🖨 ${T('ui.print')}</button>`)}
+    return `${setupCard()}${pageHead(T('nav.dashboard'), `${esc(fmtDate(days[0]))} → ${esc(fmtDate(days[days.length - 1]))}`, `${scope}<button class="btn primary" data-action="report-open">📝 ${T('rep.open')}</button><button class="btn" data-action="share-summary">⤴ ${T('ui.share')}</button><button class="btn" data-action="pdf" title="${T('pdf.title')}">📄 ${T('pdf.btn')}</button><button class="btn" data-action="print">🖨 ${T('ui.print')}</button>`)}
       <section class="kpis">
         ${kpi('activeJobs', T('k.activeJobs'), k.activeJobs, `${k.jobs} · ${T('ui.period')}`)}
         ${kpi('pob', T('k.pobToday'), p.total, `${T('k.inCountry')} ${p.inCountry} · ${T('k.outCountry')} ${p.outCountry}`)}
@@ -627,7 +628,7 @@
     const p = C.pob(c, d, ui.pobDate);
     const per = C.period(c.lists.periods.default, ui.pobDate);
     const pr = C.pobRange(c, d, per.days.filter((x) => x <= today()));
-    return `${pageHead(T('nav.pob'), esc(fmtDate(ui.pobDate)), `<input type="date" id="pob-date" value="${esc(ui.pobDate)}"><button class="btn" data-action="print">🖨 ${T('ui.print')}</button>`)}
+    return `${pageHead(T('nav.pob'), esc(fmtDate(ui.pobDate)), `<input type="date" id="pob-date" value="${esc(ui.pobDate)}"><button class="btn" data-action="pob-xlsx" data-testid="pob-xlsx">⬇ ${T('io.xlsx')}</button><button class="btn" data-action="pdf">📄 ${T('pdf.btn')}</button><button class="btn" data-action="print">🖨 ${T('ui.print')}</button>`)}
       <section class="kpis">
         ${kpi('pob', T('k.pobToday'), p.total)}
         ${Object.entries(p.groups).map(([g, v]) => kpi(`g-${g}`, esc(grpT(g)), v)).join('')}
@@ -667,7 +668,7 @@
       <select id="ts-client" aria-label="${T('f.client')}">${opt('', `${T('f.client')}: ${T('ui.all')}`, s.client)}${c.lists.clients.map((x) => opt(x.code, x.code, s.client)).join('')}</select>
       <input id="ts-search" type="search" placeholder="${T('ui.search')}" value="${esc(s.q)}" aria-label="${T('ui.search')}">
       ${withLock && canEdit() ? (locked ? `<button class="btn" data-action="ts-unlock">🔓 ${T('ts.unlock')}</button>` : `<button class="btn" data-action="ts-lock">🔒 ${T('ts.lock')}</button>`) : ''}
-      <button class="btn" data-action="print">🖨</button>`;
+      <button class="btn" data-action="pdf" title="${T('pdf.title')}">📄</button><button class="btn" data-action="print">🖨</button>`;
   }
   function legend() {
     const c = co();
@@ -686,9 +687,10 @@
       ${lock ? `<div class="lock-banner">🔒 ${T('ts.locked', { by: esc(lock.by), at: esc(String(lock.at).slice(0, 10)) })} (${esc(lock.from)} → ${esc(lock.to)})</div>` : ''}
       ${legend()}
       ${canEdit() ? brushBar() + rangeForm() : ''}
+      ${jumpBar(p)}
       <section class="card flush"><div class="matrix-wrap" tabindex="0"><table class="matrix ${allLocked ? 'locked' : ''}" role="grid" aria-rowcount="${emps.length + 1}">
         <thead><tr><th class="sticky-1">${T('f.empNo')}</th><th class="sticky-2">${T('f.name')} <span class="muted micro">/ ${T('ts.wbsRow')}</span></th>
-          ${p.days.map((x) => { const w = C.D.dow(x); return `<th class="${w === 5 || w === 6 ? 'we' : ''} ${x === t ? 'today' : ''}">${x.slice(8)}<span class="dow">${esc(dowShort(x))}</span></th>`; }).join('')}
+          ${p.days.map((x) => { const w = C.D.dow(x); return `<th data-day="${x}" class="${w === 5 || w === 6 ? 'we' : ''} ${x === t ? 'today' : ''}">${x.slice(8)}<span class="dow">${esc(dowShort(x))}</span></th>`; }).join('')}
           <th>P</th></tr></thead>
         <tbody>${emps.map((e) => {
           const row = d.ts[e.id] || {};
@@ -709,6 +711,35 @@
         }).join('')}</tbody></table>
         ${ui.sel && ui.sel.cells.length > 1 && canEdit() ? `<div class="fillbar no-print"><b>${T('ts.fill')} (${ui.sel.cells.length})</b>${c.lists.attendanceCodes.map((x) => `<button class="btn sm" data-action="fill" data-code="${x.code}">${chip({ c: x.code })}</button>`).join('')}<button class="btn sm danger" data-action="fill" data-code="">${T('ts.clear')}</button></div>` : ''}
       </div></section>`;
+  }
+  // ---------------- jump to day: scroll the grid so that day's column sits right after the sticky ID / name columns
+  function jumpBar(p) {
+    const t = today();
+    const pick = p.days.length <= 62
+      ? `<select id="ts-jump" aria-label="${T('ts.jump')}"><option value="">—</option>${p.days.map((x) => opt(x, `${x.slice(8)} · ${dowShort(x)}${x === t ? ` · ${T('ui.today')}` : ''}`, '')).join('')}</select>`
+      : `<input type="date" id="ts-jump" min="${esc(p.from)}" max="${esc(p.to)}" aria-label="${T('ts.jump')}">`;
+    return `<div class="toolbar no-print jumpbar" data-testid="jumpbar"><label class="row"><span class="small">📍 ${T('ts.jump')}</span>${pick}</label>
+      <button class="btn sm" data-action="ts-jump-edge" data-edge="first" title="${T('ts.first')}" aria-label="${T('ts.first')}"><span class="flip">⏮</span></button>
+      <button class="btn sm" data-action="ts-jump-today">📅 ${T('ui.today')}</button>
+      <button class="btn sm" data-action="ts-jump-edge" data-edge="last" title="${T('ts.last')}" aria-label="${T('ts.last')}"><span class="flip">⏭</span></button></div>`;
+  }
+  function jumpToDay(date) {
+    const mw = $('.matrix-wrap'), th = mw?.querySelector(`thead th[data-day="${date}"]`);
+    if (!th) return false;
+    const rtl = getComputedStyle(mw).direction === 'rtl';
+    // LTR: the column's left edge goes right after the sticky ID / name columns; RTL: its right edge goes right before them.
+    // Measured twice: the sticky columns only settle at their stuck place once the grid has scrolled.
+    for (let i = 0; i < 2; i++) {
+      const sticky = [...mw.querySelectorAll('thead th.sticky-1, thead th.sticky-2')].map((x) => x.getBoundingClientRect());
+      const r = th.getBoundingClientRect();
+      mw.scrollLeft += rtl ? r.right - Math.min(...sticky.map((x) => x.left)) : r.left - Math.max(...sticky.map((x) => x.right));
+    }
+    mw.querySelectorAll('.jumped').forEach((el) => el.classList.remove('jumped'));
+    const cells = [th, ...mw.querySelectorAll(`td[data-date="${date}"], td[data-wbs-date="${date}"]`)];
+    cells.forEach((el) => { void el.offsetWidth; el.classList.add('jumped'); });
+    setTimeout(() => cells.forEach((el) => el.classList.remove('jumped')), 2000);
+    const sel = $('#ts-jump'); if (sel) sel.value = date;
+    return true;
   }
   function brushBar() {
     const c = co(), s = ui.ts;
@@ -922,7 +953,8 @@
         </tbody></table></div></section>
       ${canEdit() ? `<section class="card stack"><h2>⬆ ${T('io.import')}</h2>
         <div class="grid3">
-          <label class="field"><span>${T('io.import')}</span><select id="import-kind">${['timesheet', 'employees', 'combined', 'workbook', 'vacation', ...(isAdmin() ? ['fieldtime', 'snapshot'] : [])].map((x) => opt(x, T(`io.${x}`), ui.io.kind)).join('')}</select></label>
+          <label class="field"><span>${T('io.import')}</span><select id="import-kind">${['timesheet', 'employees', 'combined', 'jobs', 'workbook', 'vacation', ...(isAdmin() ? ['fieldtime', 'snapshot'] : [])].map((x) => opt(x, T(`io.${x}`), ui.io.kind)).join('')}</select></label>
+          ${ui.io.kind === 'jobs' ? `<label class="field"><span>&nbsp;</span><button class="btn" data-action="jobs-template" data-testid="jobs-template">⬇ ${T('jm.template')}</button></label>` : ''}
           <label class="field"><span>Excel (.xlsx / .xls) / CSV / JSON</span><input type="file" id="import-file" accept=".xlsx,.csv,.txt,.xls,.xml,.json,text/csv,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label>
           ${ui.io.kind === 'snapshot' ? `<label class="field"><span>&nbsp;</span><select id="import-mode">${opt('merge', T('io.merge'), ui.io.mode)}${opt('replace', T('io.replace'), ui.io.mode)}</select></label>` : ''}
         </div>
@@ -1044,6 +1076,8 @@
     tess: { url: `${CDN}/tesseract.js@7.0.0/dist/tesseract.min.js`, sri: 'sha384-2BQ3U3OdKOb0Uczxqr41I9UvZkzr4V9Hv8uSzMMZAlmhsFClvdZX5wi5fDCzG+tM' },
     tessWorker: { url: `${CDN}/tesseract.js@7.0.0/dist/worker.min.js`, sri: 'sha384-iUyp1FxLBc4DYaSwxT1/G6elMdSh3vvQffNSmMiySoXDpk2XfS9ZcM4RjPSiqiw3' },
     tessCore: { url: `${CDN}/tesseract.js-core@7.0.0/tesseract-core-simd-lstm.wasm.js`, sri: 'sha384-1PHRxr8cs/w6IDh6HZYHEHS+Li9cfjahWYKnioD1xvjs7wZD20qpwhD2+ZvhDmHU' },
+    // one-click PDF (html2canvas + jsPDF in one file), loaded the first time someone presses 📄 PDF
+    h2p: { url: `${CDN}/html2pdf.js@0.14.0/dist/html2pdf.bundle.min.js`, sri: 'sha384-EaWTV/aVUkLz3tfwg3+5ycX7Q/d9ET9ruOKUgUuFIRUCfzHO1eo2J62a844iWPmY' },
   };
   const libCache = {};
   async function verifiedUrl(key) {
@@ -1055,6 +1089,63 @@
     const dig = `sha384-${btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-384', buf))))}`;
     if (dig !== lib.sri) throw new Error(T('tk.libBad'));
     return (libCache[key] = URL.createObjectURL(new Blob([buf], { type: 'text/javascript' })));
+  }
+  async function html2pdfLib() {
+    if (window.html2pdf) return window.html2pdf;
+    const src = await verifiedUrl('h2p');
+    await new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error(T('tk.libNet'))); document.head.append(s); });
+    if (typeof window.html2pdf !== 'function') throw new Error(T('tk.libBad'));
+    return window.html2pdf;
+  }
+  /** Download the current page as an A4-landscape PDF: an off-screen copy styled like print (branded header and footer,
+   *  the whole width of wide grids, light colours in dark mode), with "page n / N" on every page. Falls back to Print. */
+  let pdfBusy = false;
+  async function savePdf() {
+    const main = $('#main');
+    if (!main || pdfBusy) return;
+    pdfBusy = true;
+    const page = (location.hash.split('/')[2] || 'page').replace(/\W+/g, '');
+    const name = `${slug()}_${page}_${today()}.pdf`;
+    let sheet = null, holder = null;
+    toast(T('pdf.making'));
+    try {
+      const h2p = await html2pdfLib();
+      sheet = document.createElement('div');
+      sheet.className = 'pdf-sheet';
+      sheet.dir = document.documentElement.dir || 'ltr';
+      sheet.lang = document.documentElement.lang || lang();
+      const clone = main.cloneNode(true);
+      clone.removeAttribute('id');
+      clone.querySelectorAll('[id]').forEach((el) => el.removeAttribute('id'));
+      sheet.append(clone);
+      // the holder keeps the copy off screen; html2pdf copies only the sheet itself into its own render area
+      holder = document.createElement('div');
+      holder.className = 'pdf-holder';
+      holder.append(sheet);
+      document.body.append(holder);
+      const wide = [...clone.querySelectorAll('table')].reduce((a, t) => Math.max(a, t.scrollWidth), 0);
+      const A4_INNER = 1062; // 297 mm − 16 mm margins, in CSS px
+      const width = Math.min(Math.max(A4_INNER, wide + 32), 6000);
+      sheet.style.width = `${width}px`;
+      await h2p().set({
+        margin: [8, 8, 12, 8], filename: name, image: { type: 'jpeg', quality: 0.95 },
+        html2canvas: { scale: width > 2400 ? 1.25 : 2, backgroundColor: '#ffffff', useCORS: true, logging: false, windowWidth: width, scrollX: 0, scrollY: 0 },
+        // html2pdf lays the copy out at the page's inner width, so a wide grid gets a wider page (A4-landscape proportions):
+        // it prints scaled down onto A4 instead of being cut off
+        jsPDF: { unit: 'mm', format: width > A4_INNER ? [Math.round((width * 25.4) / 96 + 16), Math.round(((width * 25.4) / 96 + 16) * (210 / 297))] : 'a4', orientation: 'landscape', compress: true },
+        pagebreak: { mode: ['css', 'legacy'], avoid: ['tr', '.kpi', '.card-head', '.print-header'] },
+      }).from(sheet).toPdf().get('pdf').then((pdf) => {
+        const n = pdf.internal.getNumberOfPages(), W = pdf.internal.pageSize.getWidth(), H = pdf.internal.pageSize.getHeight();
+        for (let i = 1; i <= n; i++) { pdf.setPage(i); pdf.setFontSize(8); pdf.setTextColor(110); pdf.text(`${i} / ${n}`, W - 8, H - 5, { align: 'right' }); pdf.text(today(), 8, H - 5); }
+      }).save();
+      toast(T('pdf.done', { name }));
+    } catch (e) {
+      toast(T('pdf.fail', { err: e.message }), 'bad');
+      setTimeout(() => window.print(), 300);
+    } finally {
+      holder?.remove();
+      pdfBusy = false;
+    }
   }
   async function pdfLib() {
     if (libCache.pdfMod) return libCache.pdfMod;
@@ -1208,6 +1299,39 @@
     const text = new TextDecoder().decode(buf);
     return /<Workbook/i.test(text) ? C.parseXls(text) : [{ name: f.name, rows: C.parseCsv(text) }];
   }
+  // jobs sheet → preview with a column-mapping grid (re-run on every mapping / option change)
+  function jobsPreview() {
+    const c = co(), d = data(), io = ui.io;
+    const codes = C.symbolColumns(c);
+    const tsCode = io.jobTs ? (io.jobTsCode && codes.includes(io.jobTsCode) ? io.jobTsCode : codes[0]) : '';
+    const pv = C.importJobs(c, d, io.jobRows || [], io.jobMap || undefined, { canCreate: isAdmin(), tsCode });
+    io.jobMap = { ...pv.map };
+    const letter = (i) => { let s = ''; for (let n = i + 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s; return s; };
+    const colOpts = (k) => `${opt('', T('jm.none'), pv.map[k] >= 0 ? String(pv.map[k]) : '')}${pv.header.map((h, i) => opt(String(i), `${letter(i)} · ${h || '—'}`, pv.map[k] >= 0 ? String(pv.map[k]) : '')).join('')}`;
+    const jobs = [...pv.add.map((j) => ({ j, isNew: true })), ...pv.update.map((j) => ({ j, isNew: false }))];
+    const crewNames = (j) => (j.crew || []).map((x) => empName(C.empById(d, x.emp) || { name: { en: x.emp } })).join(', ');
+    const siteNm = (j) => { const s = C.siteOf(c, j.site) || pv.company?.lists.sites.find((x) => x.id === j.site); return s ? L(s.name) : '—'; };
+    const list = (arr, cls) => arr.slice(0, 12).map((x) => `<div class="small ${cls}">#${x.row} ${esc(x.reason)}</div>`).join('') + (arr.length > 12 ? `<div class="small muted">… +${arr.length - 12}</div>` : '');
+    io.preview = {
+      ok: jobs.length > 0, company: pv.company, out: { employees: [], jobs: jobs.map((x) => x.j), entries: pv.entries },
+      html: `<div class="stack" data-testid="jobs-preview">
+        <h3>🧭 ${T('jm.title')}</h3><p class="small muted">${T('jm.help')} ${T('jm.headerRow')}: <b>${pv.headerRow}</b> · ${T('jm.rows')}: <b>${pv.rows}</b></p>
+        <div class="jobmap">${C.JOB_COLUMNS.map((f) => `<label class="field"><span class="${f.req ? 'req' : ''}">${T(`jm.${f.key}`)}</span><select data-jobmap="${f.key}" data-testid="jm-${f.key}">${colOpts(f.key)}</select></label>`).join('')}</div>
+        <div class="row"><label class="check"><input type="checkbox" id="jobs-ts" ${io.jobTs ? 'checked' : ''}> ${T('jm.ts')}</label>
+          <select id="jobs-ts-code" aria-label="${T('jm.jobCode')}" ${io.jobTs ? '' : 'disabled'}>${codes.map((x) => opt(x, x, tsCode || codes[0])).join('')}</select></div>
+        <p class="small muted">${T('jm.tsNote')} ${T('jm.merge')}${isAdmin() ? '' : ` ${T('jm.adminOnly')}`}</p>
+        <p>🛠 <span class="badge good">${T('io.add')}: ${pv.add.length}</span> <span class="badge info">${T('io.update')}: ${pv.update.length}</span>
+          ${pv.newSites.length ? ` · 🛢 ${T('io.newSites')}: <b>${pv.newSites.length}</b>` : ''}${pv.newClients.length ? ` · 🏢 ${T('io.newClients')}: <b>${pv.newClients.length}</b>` : ''}
+          ${tsCode ? ` · 🗓 ${T('jm.days')}: <b>${pv.entries.length}</b>${pv.skippedDays ? ` <span class="small muted">(${T('jm.kept')}: ${pv.skippedDays})</span>` : ''}` : ''}
+          ${pv.errors.length ? ` <span class="badge bad">${T('io.reject')}: ${pv.errors.length}</span>` : ''}${pv.warnings.length ? ` <span class="badge warn">${T('jm.warn')}: ${pv.warnings.length}</span>` : ''}</p>
+        ${list(pv.errors, '')}${list(pv.warnings, 'muted')}
+        ${jobs.length ? `<div class="table-wrap"><table data-testid="jobs-preview-table"><thead><tr><th></th><th>WBS</th><th>${T('f.site')}</th><th>${T('f.client')}</th><th>${T('jm.sizes')}</th><th>${T('jm.status')}</th><th>${T('jm.start')}</th><th>${T('jm.end')}</th><th>${T('f.crew')}</th><th class="num">${T('f.revenue')}</th></tr></thead><tbody>
+          ${jobs.slice(0, 15).map(({ j, isNew }) => `<tr><td><span class="badge ${isNew ? 'good' : 'info'}">${isNew ? T('io.add') : T('io.update')}</span></td><td class="mono"><b>${esc(j.wbs)}</b></td><td>${esc(siteNm(j))}</td><td>${esc(j.client || '—')}</td>
+            <td><bdi dir="ltr">${esc((j.sizes || []).join(', ') || '—')}</bdi></td><td>${esc(T(`status.${j.status}`))}</td><td class="mono">${esc(j.start || '—')}</td><td class="mono">${esc(j.end || '—')}</td><td class="small">${esc(crewNames(j) || '—')}</td><td class="num">${j.revenue != null && j.revenue !== '' ? money(j.revenue) : '—'}</td></tr>`).join('')}
+          </tbody></table></div>${jobs.length > 15 ? `<p class="small muted">… +${jobs.length - 15}</p>` : ''}` : ''}
+      </div>`,
+    };
+  }
   async function importPreview() {
     const f = ui.io.file;
     if (!f) return toast('⚠ file', 'bad');
@@ -1236,6 +1360,7 @@
         return render();
       }
       rows = (sheets[0]?.rows || []).map((r) => r.map((x) => (x === '' || x == null ? '' : String(x))));
+      if (ui.io.kind === 'jobs') { ui.io.jobRows = rows; ui.io.jobMap = null; jobsPreview(); return render(); }
     } catch (e) { ui.io.preview = { ok: false, html: `<p class="badge bad">⛔ ${esc(e.message)}</p>` }; return render(); }
     const out = { employees: [], entries: [] };
     let html = '';
@@ -1439,7 +1564,7 @@
     const c = co(), d = data(), e = me(), p = histPeriod(), tt = C.totals(c, d, e.id, p.days);
     const lead = (C.D.dow(p.from) - (c.lists.periods.weekStart ?? 0) + 7) % 7;
     const box = (k, label, v) => `<div class="t"><span class="small muted">${label}</span><b data-total="${k}">${v}</b></div>`;
-    return `${pageHead(`🗓 ${T('nav.history')}`, `${T(`p.${p.type}`)} · ${esc(p.from)} → ${esc(p.to)}`, `<button class="btn icon" data-action="hist-shift" data-dir="-1"><span class="flip">◀</span></button><button class="btn icon" data-action="hist-shift" data-dir="1"><span class="flip">▶</span></button><button class="btn" data-action="print">🖨</button>`)}
+    return `${pageHead(`🗓 ${T('nav.history')}`, `${T(`p.${p.type}`)} · ${esc(p.from)} → ${esc(p.to)}`, `<button class="btn icon" data-action="hist-shift" data-dir="-1"><span class="flip">◀</span></button><button class="btn icon" data-action="hist-shift" data-dir="1"><span class="flip">▶</span></button><button class="btn" data-action="pdf" title="${T('pdf.title')}">📄</button><button class="btn" data-action="print">🖨</button>`)}
       <section class="card"><div class="cal">${Array.from({ length: 7 }, (_, i) => `<div class="h">${esc(dowShort(C.D.add(p.from, i - lead)))}</div>`).join('')}${'<div></div>'.repeat(lead)}
         ${p.days.map((x) => { const en = d.ts[e.id]?.[x]; return `<div class="d ${x === today() ? 'today' : ''}"><span class="muted">${x.slice(8)}</span>${chip(en)}${dots(en)}</div>`; }).join('')}</div></section>
       <section class="card"><h2>${T('ui.total')}</h2><div class="totals" style="margin-top:12px">
@@ -1509,6 +1634,25 @@
     'toggle-theme': () => act('prefs/set', { theme: st().prefs.theme === 'dark' ? 'light' : 'dark' }),
     drawer: () => { ui.drawer = !ui.drawer; render(); },
     print: () => window.print(),
+    pdf: () => savePdf(),
+    'pob-xlsx': () => {
+      const c = co(), d = data(), l = lang();
+      const days = C.period(c.lists.periods.default, ui.pobDate).days.filter((x) => x <= today());
+      const sheets = C.pobWorkbook(c, d, ui.pobDate, days.length ? days : [ui.pobDate], l);
+      download(`${slug()}_POB_${ui.pobDate}.xlsx`, C.Xlsx.write(sheets.map((sh) => ({ name: sh.name, rows: [[`${C.L(c.name, l)} · ${sh.title}`], [], ...sh.table], rtl: l === 'ar', freeze: { rows: 3, cols: 2 }, bold: [0, 2] }))), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    },
+    'ts-jump-edge': (el) => { const p = tsPeriod(); jumpToDay(el.dataset.edge === 'last' ? p.days[p.days.length - 1] : p.days[0]); },
+    'ts-jump-today': () => {
+      const t = today();
+      if (!tsPeriod().days.includes(t)) { ui.ts.anchor = t; if ((ui.ts.type || co().lists.periods.default) === 'custom') ui.ts.type = co().lists.periods.default; render(); }
+      jumpToDay(t);
+    },
+    'jobs-template': () => {
+      const H = ['WBS', 'Site', 'Client', 'Contract', 'Sizes', 'Status', 'Start', 'End', 'Crew', 'Code', 'Revenue', 'Hours', 'NPT', 'Joints', 'Notes'];
+      const c = co(), d = data(), s = c.lists.sites[0], e = d.employees.slice(0, 2).map((x) => x.empNo).join('; ');
+      const ex = ['', s?.code || '', s?.client || c.lists.clients[0]?.code || '', '', (c.lists.sizes || []).slice(0, 2).join(' / '), 'Planned', today(), '', e, C.symbolColumns(c)[0] || 'P', '', '', '', '', ''];
+      download(`${slug()}_jobs_template.xlsx`, C.Xlsx.write([{ name: 'Jobs', rows: [H, ex], freeze: { rows: 1, cols: 1 }, bold: [0] }]), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    },
     'print-summary': () => { location.hash = '#/m/summary'; setTimeout(() => window.print(), 250); },
     'share-summary': () => {
       const c = co(), d = data(), t = today(), p = C.pob(c, d, t), k = C.kpis(c, d, C.period(c.lists.periods.default, t).days);
@@ -1882,6 +2026,7 @@
     if (el.dataset.aliases !== undefined && !live) { draft().lists.aliases = Object.fromEntries(v.split('\n').map((l) => l.split('=').map((t) => t.trim().toUpperCase())).filter((p) => p[0] && p[1])); return; }
     if (el.dataset.codeflag) { const [i, k] = el.dataset.codeflag.split(':'); draft().lists.attendanceCodes[Number(i)][k] = el.checked; return; }
     if (el.dataset.bonusf) { const [i, k] = el.dataset.bonusf.split(':'); const b = draft().lists.bonusCodes[Number(i)]; if (['requires', 'roles', 'siteKinds'].includes(k)) b[k] = v.split(',').map((s) => s.trim()).filter(Boolean); else if (k === 'symbol') b.symbol = v.trim().toUpperCase(); else if (k === 'rate') b.rate = Number(v) || 0; else if (k === 'maxPerPeriod') b.maxPerPeriod = v === '' ? null : Number(v); else setPath(b, k, v); return; }
+    if (el.dataset.jobmap) { if (!live && ui.io.jobRows) { ui.io.jobMap = { ...(ui.io.jobMap || {}), [el.dataset.jobmap]: v === '' ? -1 : Number(v) }; jobsPreview(); render(); } return; }
     if (el.dataset.userf) { const [i, k] = el.dataset.userf.split(':'); draft().users[Number(i)][k] = v; return; }
     if (el.dataset.check && !live) { const [jid, i] = el.dataset.check.split(':'); const checks = C.clone(st().prefs.checks || {}); (checks[jid] ??= {})[i] = el.checked; act('prefs/set', { checks }); return; }
     if (/^(cloud-(email|password|url|key)|sync-(url|anon)|inv-(email|password|role|emp))$/.test(id)) { ui.form[id] = v; return; }
@@ -1897,8 +2042,8 @@
       case 'wbs-client': case 'wbs-site': if (live) return; ui.wbsF[id.slice(4)] = v; return render();
       case 'pob-date': if (!live && v) { ui.pobDate = v; render(); } return;
       case 'people-q': ui.peopleQ = v; return render();
-      case 'import-file': if (!live) { ui.io.file = el.files[0] || null; ui.io.preview = null; } return;
-      case 'import-kind': if (!live) { ui.io.kind = v; ui.io.preview = null; render(); } return;
+      case 'import-file': if (!live) { ui.io.file = el.files[0] || null; ui.io.preview = null; ui.io.jobRows = null; ui.io.jobMap = null; } return;
+      case 'import-kind': if (!live) { ui.io.kind = v; ui.io.preview = null; ui.io.jobRows = null; ui.io.jobMap = null; render(); } return;
       case 'import-mode': ui.io.mode = v; return;
       case 'ticket-file': if (!live) { ui.ticket.file = el.files[0] || null; ui.ticket.draft = null; ui.ticket.status = ''; } return;
       case 'tk-no': if (ui.ticket.draft) ui.ticket.draft.ticketNo = v; return;
@@ -1919,6 +2064,9 @@
       case 'ed-size': if (ui.editor) ui.editor.draft.size = v; return;
       case 'ed-rev': if (ui.editor) ui.editor.draft.revenue = v; return;
       case 'ts-brush': if (!live) { ui.ts.brush = v; ui.editor = null; render(); } return;
+      case 'ts-jump': if (!live && v) jumpToDay(v); return;
+      case 'jobs-ts': if (!live) { ui.io.jobTs = el.checked; jobsPreview(); render(); } return;
+      case 'jobs-ts-code': if (!live) { ui.io.jobTsCode = v; jobsPreview(); render(); } return;
       case 'ts-brush-wbs': ui.ts.brushWbs = v; return;
       case 'rng-emp': case 'rng-from': case 'rng-to': case 'rng-code': case 'rng-wbs': case 'rng-size': case 'rng-rev': case 'rng-note': ui.rng[id.slice(4)] = v; if (!live && ['rng-emp', 'rng-from'].includes(id)) render(); return;
       case 'dp-wbs': ui.dp.wbs = v; { const st = C.siteByWbs(co(), v); if (st && !live) { ui.dp.site = st.id; render(); } } return;

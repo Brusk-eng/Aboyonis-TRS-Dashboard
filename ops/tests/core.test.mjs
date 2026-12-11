@@ -1193,3 +1193,120 @@ describe('Step 6 — smart ops', () => {
     assert.ok(!('temperature' in req) && !('thinking' in req));
   });
 });
+
+describe('Step 7 — closing the old timesheet site gaps (core)', () => {
+  const sheet = () => [
+    ['Jobs list exported from a spreadsheet'], [],
+    ['WBS', 'Rig', 'Client', 'Pipe Size', 'Status', 'Date', 'End', 'Crew', 'Revenue', 'Remarks'],
+    ['5001', 'RIG101', 'CLA', '9 5/8" / 7"', 'open', '46000', '46002', 'E100; Tech Two; Nobody', '12,500', 'first'],
+    ['5001', '', '', '13 3/8', '', '', '', 'Tech Four (E103)', '', 'second'],
+    ['', 'X', '', '', '', '', '', '', '', ''],
+    ['5002', 'New Rig 9', 'New Client', '', 'weird', 'bad', '', '', 'abc', ''],
+  ];
+  test('jobs: headers are recognised, and the header row is found below a title', () => {
+    const { company, data } = fixture();
+    const pv = C.importJobs(company, data, sheet());
+    assert.equal(pv.headerRow, 3);
+    assert.deepEqual(pv.map, { wbs: 0, site: 1, client: 2, sizes: 3, status: 4, start: 5, end: 6, crew: 7, revenue: 8, notes: 9 });
+    assert.deepEqual(C.guessJobColumns(['رقم WBS', 'الحفار', 'العميل']), { wbs: 0, site: 1, client: 2 });
+  });
+  test('jobs: rows with the same WBS merge into one job; values are parsed and checked', () => {
+    const { company, data, rig } = fixture();
+    const pv = C.importJobs(company, data, sheet(), undefined, { canCreate: true });
+    const j = pv.add.find((x) => x.wbs === '5001');
+    assert.equal(j.site, rig.id);
+    assert.equal(j.client, 'CLA');
+    assert.deepEqual(j.sizes, ['9 5/8"', '7"', '13 3/8"']);
+    assert.equal(j.status, 'In Progress');
+    assert.equal(j.start, '2025-12-09'); // Excel date serial
+    assert.equal(j.end, '2025-12-11');
+    assert.deepEqual(j.crew.map((c) => c.emp), ['e1', 'e2', 'e4']); // by ID, by name, and "Name (ID)"
+    assert.equal(j.revenue, 12500);
+    assert.equal(j.notes, 'first\nsecond');
+    assert.deepEqual(pv.errors, [{ row: 6, reason: 'missing WBS' }]);
+    assert.deepEqual(pv.warnings.map((w) => w.reason), ['unknown crew member Nobody', 'unknown status weird (kept as Planned)', 'bad date bad', 'revenue is not a number: abc']);
+    const j2 = pv.add.find((x) => x.wbs === '5002');
+    assert.equal(j2.status, 'Planned');
+    assert.deepEqual(pv.newSites, ['New Rig 9']);
+    assert.deepEqual(pv.newClients, ['New Client']);
+    assert.ok(pv.company.lists.sites.some((s) => s.id === j2.site && s.code === 'New Rig 9' && s.client === 'New Client'));
+  });
+  test('jobs: without admin rights unknown sites and clients are reported, not created', () => {
+    const { company, data } = fixture();
+    const pv = C.importJobs(company, data, sheet(), undefined, { canCreate: false });
+    assert.equal(pv.company, null);
+    assert.deepEqual(pv.newSites, []);
+    assert.ok(pv.warnings.some((w) => w.reason === 'unknown site New Rig 9'));
+    assert.ok(pv.warnings.some((w) => w.reason === 'unknown client New Client'));
+    assert.equal(pv.add.find((x) => x.wbs === '5002').site, '');
+  });
+  test('jobs: an existing WBS updates that job and adds crew and sizes', () => {
+    const { company, data, rig } = fixture();
+    data.jobs.push({ id: 'job_x', wbs: '5001', client: 'CLA', site: rig.id, status: 'Planned', sizes: ['7"'], crew: [{ emp: 'e3', role: 'Supervisor' }], notes: 'old' });
+    const pv = C.importJobs(company, data, sheet());
+    assert.equal(pv.add.some((x) => x.wbs === '5001'), false);
+    const u = pv.update.find((x) => x.wbs === '5001');
+    assert.equal(u.id, 'job_x');
+    assert.equal(u.status, 'In Progress');
+    assert.deepEqual(u.crew.map((c) => c.emp), ['e3', 'e1', 'e2', 'e4']);
+    assert.equal(u.crew[0].role, 'Supervisor');
+    assert.deepEqual(u.sizes, ['7"', '9 5/8"', '13 3/8"']);
+  });
+  test('jobs: the column mapping can be changed, and a missing WBS column is an error', () => {
+    const { company, data } = fixture();
+    const rows = [['Ref', 'Where'], ['7001', 'RIG205']];
+    const none = C.importJobs(company, data, rows);
+    assert.equal(none.add.length, 0);
+    assert.deepEqual(none.errors.map((e) => e.reason), ['choose the WBS column']);
+    const pv = C.importJobs(company, data, rows, { wbs: 0, site: 1 });
+    assert.equal(pv.add[0].wbs, '7001');
+    assert.equal(pv.add[0].site, company.lists.sites.find((s) => s.code === 'RIG205').id);
+    const off = C.importJobs(company, data, rows, { wbs: 0, site: -1 });
+    assert.equal(off.add[0].site, '');
+  });
+  test('jobs: crew days go to the timesheet only on blank, unlocked days', () => {
+    const { company, data } = fixture();
+    data.ts.e1 = { '2026-12-10': { c: 'AL', at: 'x' } };
+    data.locks.push({ from: '2026-12-12', to: '2026-12-12', by: 'admin', at: 'x' });
+    const rows = [['WBS', 'Rig', 'Start', 'End', 'Crew'], ['8001', 'RIG101', '2026-12-10', '12/12/2026', 'E100, E101']];
+    const pv = C.importJobs(company, data, rows, undefined, { tsCode: 'BF' });
+    const days = pv.entries.map((e) => `${e.emp} ${e.date}`).sort();
+    assert.deepEqual(days, ['e1 2026-12-11', 'e2 2026-12-10', 'e2 2026-12-11']);
+    assert.equal(pv.skippedDays, 3); // e1's leave day + both people on the locked day
+    assert.equal(pv.entries[0].entry.c, 'P');
+    assert.deepEqual(pv.entries[0].entry.b, ['BONUS', 'FOOD']);
+    assert.equal(pv.entries[0].entry.wbs, '8001');
+  });
+  test('jobs: an import applies through import/apply (jobs and timesheet days, existing days kept)', () => {
+    const st = C.seed(NOW); const co = st.companies[st.activeId]; const data = st.data[st.activeId];
+    const by = { kind: 'mgmt', role: 'admin', name: 'Admin' };
+    const e = data.employees[0];
+    data.ts[e.id] = { ...(data.ts[e.id] || {}), '2026-12-21': { c: 'SL', at: 'x' } };
+    const rows = [['WBS', 'Rig', 'Start', 'End', 'Crew', 'Status'], ['9001', 'RIG101', '2026-12-20', '2026-12-21', e.empNo, 'Completed']];
+    const pv = C.importJobs(co, data, rows, undefined, { tsCode: 'P' });
+    const r = C.reduce(st, { type: 'import/apply', payload: { employees: [], jobs: [...pv.add, ...pv.update], entries: pv.entries }, by, at: '2026-12-01T00:00:00Z' });
+    assert.equal(r.ok, true);
+    const job = data.jobs.find((j) => j.wbs === '9001');
+    assert.equal(job.status, 'Completed');
+    assert.deepEqual(job.crew, [{ emp: e.id, role: '' }]);
+    assert.equal(data.ts[e.id]['2026-12-20'].c, 'P');
+    assert.equal(data.ts[e.id]['2026-12-21'].c, 'SL');
+  });
+  test('POB workbook: people on the day, by site and by day — totals match the POB page', () => {
+    const { company, data, rig, base } = fixture();
+    const date = '2026-11-20';
+    const sheets = C.pobWorkbook(company, data, date, ['2026-11-19', '2026-11-20'], 'en');
+    assert.deepEqual(sheets.map((s) => s.name), ['POB 2026-11-20', 'By site', 'By day']);
+    const [people, bySite, byDay] = sheets.map((s) => s.table);
+    assert.deepEqual(people[0], ['Employee ID', 'Name', 'Role', 'Position', 'Code', 'POB', 'WBS', 'Site', 'Group', 'Country', 'In/Out', 'Size']);
+    const onSite = people.slice(1).filter((r) => r[5] === 'Yes');
+    assert.equal(onSite.length, C.pob(company, data, date).total);
+    assert.deepEqual(people.slice(1).map((r) => r[5]), ['Yes', 'Yes', 'Yes', 'No', 'No']); // people on site first
+    assert.equal(people.find((r) => r[0] === 'E103')[10], 'OUT');
+    assert.deepEqual(bySite.find((r) => r[0] === C.L(rig.name, 'en')).slice(3), [2, 'Tech One; Tech Two']);
+    assert.deepEqual(bySite.find((r) => r[0] === C.L(base.name, 'en'))[3], 1);
+    assert.deepEqual(bySite[bySite.length - 1], ['Total', '', '', 3, '']);
+    const total = byDay[0].indexOf('Total');
+    assert.deepEqual(byDay.slice(1).map((r) => [r[0], r[total]]), [['2026-11-19', 1], ['2026-11-20', 3]]);
+  });
+});

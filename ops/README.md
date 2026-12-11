@@ -55,16 +55,16 @@ Notes:
 |---|---|
 | **Dashboard:** active jobs, POB today (Rig · Base, In / Outside-Country), AL / UL In/Out, attendance, utilization, completion, NPT %, joints/hr, revenue; breakdowns by client, site, size, crew; POB trend | **My Job:** active WBS brief, sizes, dates, crew with tap-to-call, equipment checklist, safety callout |
 | **WBS & Jobs:** status board, schedule strip by site with crew-conflict check, job editor with auto WBS code (`{CLIENT}-{CONTRACT}-{SITE}-{SEQ:000}`); Dispatch with message threads; **Fleet** tracker (target dates, overdue flags, rigs by size, job history); toolbox meetings (TBM) with printable sign-off | **Check-in:** one tap for `P` `AL` `SL` `OFF` `AB` `UL`, In/Out-Country + site, the company's own allowances (eligibility enforced), today and the last N days |
-| **POB:** per day, per site, per group, leave split | **History:** own calendar plus totals, the same maths as the management Summary |
-| **Timesheet:** day-by-day grid with sticky ID and Name columns, filters, ID/name search, popover editor, Shift-click range fill, keyboard codes (P · L · S · O · B · U), period lock | **Report:** WhatsApp to management (daily status · delay/NPT · support/equipment/leave request) |
+| **POB:** per day, per site, per group, leave split; **Excel export** (people on the day · by site · by day) | **History:** own calendar plus totals, the same maths as the management Summary |
+| **Timesheet:** day-by-day grid with sticky ID and Name columns, filters, ID/name search, popover editor, Shift-click range fill, keyboard codes (P · L · S · O · B · U), **jump to day** (first · today · last), period lock | **Report:** WhatsApp to management (daily status · delay/NPT · support/equipment/leave request) |
 | **Summary:** per-employee totals (codes, AL/UL In/Out, worked/paid/unpaid/blank, allowances, attendance %) plus POB by day | |
 | **WhatsApp hub:** per-job crew number or group link; dispatch / reminder / safety-alert templates; editable preview; `wa.me` or copy | |
-| **Import / Export:** employees · timesheet (matrix or long) · combined · summary · jobs as CSV (UTF-8 BOM) or Excel (`.xlsx` / `.xls`); the company timesheet workbook (one sheet per year, code + WBS rows); Field-Time-Sheet data (from this browser or its JSON); vacation schedule; service tickets (PDF / scan); JSON snapshot; import with preview; sync settings | |
+| **Import / Export:** employees · timesheet (matrix or long) · combined · summary · jobs as CSV (UTF-8 BOM) or Excel (`.xlsx` / `.xls`); the company timesheet workbook (one sheet per year, code + WBS rows); **jobs from an Excel / CSV sheet** (column mapping, preview, optional crew days); Field-Time-Sheet data (from this browser or its JSON); vacation schedule; service tickets (PDF / scan); JSON snapshot; import with preview; sync settings | |
 | **Settings:** company profiles, branding, lists, codes, allowance rules, periods per employment type (Consultant = 16th–15th, Direct = monthly), users, management WhatsApp number | |
 
 **Shared to both views:**
 - AR/EN and dark/light toggles,
-- print/PDF with branded header and footer,
+- print, and a **one-click PDF download** (📄), both with branded header and footer,
 - a share button that copies a summary and opens WhatsApp,
 - live updates between open windows (BroadcastChannel and `storage` events).
 
@@ -112,6 +112,28 @@ The data in the screenshots is the fictional demo seed.
    - **Hide names and IDs** replaces people with `Crew-01`, `Crew-02`, and so on.
 
 The thresholds can be changed in Settings → Smart rules: due-soon days, look-back days, the default rotation, the rotation warning, minimum rest and the fairness window.
+
+## Jobs import, POB Excel, jump to day, one-click PDF
+
+- **Jobs from a sheet** (Import / Export → Import → *Jobs / WBS*, Admin and Supervisor). Pick an Excel (`.xlsx`) or CSV file and press *Preview*.
+  - **Columns are matched by their headers**: English, Arabic, the old Field-Time-Sheet's names and this app's own jobs export. Each field has a drop-down to change or switch off its column, and the preview updates at once. The header row may sit below a title.
+  - **Rows with the same WBS become one job.** A WBS that already exists **updates** that job: crew and sizes are added, not replaced.
+  - **Crew** can be employee IDs, names, or `Name (ID)`.
+  - **Dates** can be Excel dates, `dd/mm/yyyy` or `yyyy-mm-dd`. Statuses like *open*, *closed* or *done* are understood.
+  - **Unknown sites and clients** are added when an Admin imports. For a Supervisor they are listed as warnings.
+  - **Problems** (unknown crew, bad dates, non-numbers) are listed by row before anything is saved.
+  - *Also add crew days to the timesheet* fills **only blank days** from start to end with the chosen code. Days already filled and locked periods are kept.
+  - *Jobs template (.xlsx)* gives a ready sheet with the headers.
+- **POB Excel** (POB → ⬇ Excel): three sheets.
+  1. Everyone on the chosen day, with code, POB yes/no, WBS, site, group, country, In/Out and size.
+  2. POB by site, with crew names.
+  3. POB per day over the current period.
+- **Jump to day** (Timesheet): pick a day, or press ⏮ / Today / ⏭. The grid scrolls so that day's column sits right after the sticky ID and name columns, in English and Arabic, and the column flashes. *Today* moves to the period that holds today.
+- **One-click PDF** (📄 in the top bar and next to Print):
+  - downloads the page as a PDF file, with the branded header, page numbers and light colours even in dark mode;
+  - wide grids get a wider page, so nothing is cut off, and print scaled down onto A4;
+  - the PDF maker (html2pdf.js 0.14.0) downloads from cdn.jsdelivr.net only the first time 📄 is pressed. It runs only if it matches its SHA-384 fingerprint;
+  - without internet, the app says so and opens Print instead.
 
 ## Service tickets (PDF / scan)
 
