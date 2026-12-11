@@ -1279,6 +1279,8 @@
       ${isAdmin() ? `<section class="card"><div class="card-head"><h2>🏢 ${T('set.profiles')}</h2><button class="btn" data-action="co-new">＋ ${T('set.newProfile')}</button></div>
         <div class="table-wrap"><table><tbody>${profiles.map((p) => `<tr><td><span class="logo-plate" style="width:28px;height:28px"><img src="${esc(C.Brand.logoSrc(p, lang()))}" alt=""></span></td><td><b>${esc(C.L(p.name, lang()))}</b> <span class="small muted">${esc(C.L(p.name, lang() === 'ar' ? 'en' : 'ar'))}</span></td>
           <td>${p.id === c.id ? `<span class="badge good">✓</span>` : `<button class="btn sm" data-action="co-activate" data-id="${esc(p.id)}">${T('set.activate')}</button> <button class="btn sm danger" data-action="co-delete" data-id="${esc(p.id)}">${T('ui.delete')}</button>`}</td></tr>`).join('')}</tbody></table></div></section>` : ''}
+      ${isAdmin() ? `<section class="card stack" data-testid="reset-card"><h2>🧹 ${T('reset.title')}</h2><p class="small muted">${T('reset.body')}</p>
+        <div><button class="btn danger" data-action="start-empty" data-testid="start-empty">${T('reset.btn')}</button></div></section>` : ''}
       <section class="card stack"><h2>🎨 ${T('set.company')}</h2>
         <div class="grid2">
           <label class="field"><span class="req">${T('set.nameEn')}</span><input id="co-name-en" data-d="name.en" value="${esc(dr.name.en)}" ${dis}></label>
@@ -1756,6 +1758,12 @@
     'sync-save': () => { act('settings/save', { sync: { enabled: $('#sync-enabled').value === 'true', target: $('#sync-target').value, url: $('#sync-url').value.trim(), token: $('#sync-token').value } }); toast(T('ui.saved')); },
     'sync-now': () => runSync(true),
     // settings
+    'start-empty': () => {
+      if (!isAdmin() || !confirm(T('reset.confirm'))) return;
+      store.reset(C.emptyState(st().prefs));
+      H.logout();
+      toast(T('reset.done'));
+    },
     'co-new': () => {
       const c = C.defaultCompany({ name: { en: 'New Company', ar: 'شركة جديدة' } });
       act('company/save', c); act('company/activate', { id: c.id }); ui.coDraft = null; location.hash = '#/m/settings';

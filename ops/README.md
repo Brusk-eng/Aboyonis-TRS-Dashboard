@@ -27,6 +27,8 @@ A white-label, bilingual (Arabic RTL / English LTR) operations system in **one H
 - a locked previous period,
 - WhatsApp numbers.
 
+**Start empty / clear sample data.** The first time it opens, the app saves the demo workspace in the browser. **Settings → Sample data → Start empty** (admin only, asks first) deletes everything saved in this browser — every company profile, employee, job and timesheet — and opens one empty company. Language, theme and the AI key stay; nothing in the cloud is touched. Sign in again as Admin with PIN `1234` and change the PINs.
+
 **A new company starts empty.** Nothing company-specific is built in: a new profile (**Settings → Company profiles → New**) has no clients, contracts, sites, allowance codes or combinations. The dashboard and Jobs pages show a *Set up your company* guide until you add them. The generic attendance statuses (`P`, `AL`, `SL`, `OFF`, `AB`, `UL`) and the automatic move day (`MV`) are always there; their symbols can be renamed.
 
 **Make it yours.** Go to **Settings → Company & brand**. Set the names in Arabic and English, the tagline, the logo (upload, URL or pasted SVG, with a monogram fallback) and the colours. Edit the lists, codes, periods and users there too, then press **Save**. **Settings → Company profiles** keeps several companies, each with its own data.

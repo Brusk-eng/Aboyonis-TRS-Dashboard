@@ -146,7 +146,7 @@ const OpsCore = (() => {
       'cloud.rejected': '{n} change(s) refused by the server', 'cloud.reauth': 'Cloud session expired — sign in again', 'cloud.empMissing': 'Employee {id} not found in the company data',
       'cloud.notice': 'Roles are enforced by the server: each user signs in with their own account.', 'cloud.as': 'Signed in as {email}', 'cloud.remove': 'Remove access', 'cloud.refused': 'Refused by server',
       'cloud.mode': 'Cloud mode', 'cloud.loading': 'Connecting…',
-      'set.codesTitle': 'Codes & symbols', 'set.codesHelp': 'Each company chooses its own symbols. Data is stored by fixed keys, so renaming a symbol never changes past records — only how they are shown and exported.', 'set.key': 'Key', 'set.symbol': 'Symbol', 'set.combos': 'Combinations (status + allowances → one day code)', 'set.addAllow': 'Add allowance', 'setup.title': 'Set up your company', 'setup.body': 'This company has no data yet. Add your own lists and codes in Settings — nothing is built in.', 'setup.clients': 'Clients & contracts', 'setup.sites': 'Sites / rigs (with WBS numbers)', 'setup.codes': 'Allowance codes & combinations', 'setup.open': 'Open settings', 'setup.askAdmin': 'Ask your admin to finish the setup in Settings.', 'setup.needLists': 'Add at least one client and one site in Settings first.', 'set.addCombo': 'Add combination', 'set.aliases': 'Import aliases (other spellings → your symbol), one per line: ALIAS = SYMBOL', 'ci.code': 'Day code',
+      'set.codesTitle': 'Codes & symbols', 'set.codesHelp': 'Each company chooses its own symbols. Data is stored by fixed keys, so renaming a symbol never changes past records — only how they are shown and exported.', 'set.key': 'Key', 'set.symbol': 'Symbol', 'set.combos': 'Combinations (status + allowances → one day code)', 'reset.title': 'Sample data', 'reset.body': 'Start empty: removes every company profile, employee, job and timesheet saved in this browser and opens one empty company. Your language, theme and AI key stay. Nothing in the cloud is touched. This cannot be undone — export a snapshot first if you need anything.', 'reset.btn': 'Start empty / clear sample data', 'reset.confirm': 'Delete ALL data saved in this browser (every company profile, employee, job and timesheet) and start with one empty company? This cannot be undone.', 'reset.done': 'Cleared. Sign in as Admin with PIN 1234, then change the PINs in Settings.', 'set.addAllow': 'Add allowance', 'setup.title': 'Set up your company', 'setup.body': 'This company has no data yet. Add your own lists and codes in Settings — nothing is built in.', 'setup.clients': 'Clients & contracts', 'setup.sites': 'Sites / rigs (with WBS numbers)', 'setup.codes': 'Allowance codes & combinations', 'setup.open': 'Open settings', 'setup.askAdmin': 'Ask your admin to finish the setup in Settings.', 'setup.needLists': 'Add at least one client and one site in Settings first.', 'set.addCombo': 'Add combination', 'set.aliases': 'Import aliases (other spellings → your symbol), one per line: ALIAS = SYMBOL', 'ci.code': 'Day code',
       'nav.analytics': 'Analytics', 'p.all': 'All time', 'wbs.dispatch': 'Dispatch', 'wbs.rigs': 'Rigs & WBS',
       'ts.brush': 'Brush', 'ts.brushEdit': 'Edit (popup)', 'ts.brushCycle': 'Cycle codes', 'ts.brushClear': 'Clear', 'ts.brushWbs': 'Brush WBS', 'ts.wbsRow': 'WBS',
       'rng.title': 'Add days (date range)', 'rng.save': 'Save days', 'rng.saved': 'Saved {n} day(s) [{code}]',
@@ -259,7 +259,7 @@ const OpsCore = (() => {
       'cloud.rejected': 'رفض الخادم {n} تغيير/تغييرات', 'cloud.reauth': 'انتهت جلسة السحابة — سجّل الدخول مرة أخرى', 'cloud.empMissing': 'الموظف {id} غير موجود في بيانات الشركة',
       'cloud.notice': 'الصلاحيات يفرضها الخادم: كل مستخدم يدخل بحسابه الخاص.', 'cloud.as': 'مسجّل الدخول باسم {email}', 'cloud.remove': 'إزالة الصلاحية', 'cloud.refused': 'رفضه الخادم',
       'cloud.mode': 'وضع السحابة', 'cloud.loading': 'جارٍ الاتصال…',
-      'set.codesTitle': 'الرموز والاختصارات', 'set.codesHelp': 'كل شركة تختار رموزها. البيانات تُحفظ بمفاتيح ثابتة، لذلك تغيير الرمز لا يغيّر السجلات السابقة — فقط طريقة عرضها وتصديرها.', 'set.key': 'المفتاح', 'set.symbol': 'الرمز', 'set.combos': 'التركيبات (الحالة + البدلات ← رمز يوم واحد)', 'set.addAllow': 'إضافة بدل', 'setup.title': 'جهّز شركتك', 'setup.body': 'لا توجد بيانات لهذه الشركة بعد. أضف قوائمك ورموزك الخاصة من الإعدادات — لا شيء مُدمج مسبقاً.', 'setup.clients': 'العملاء والعقود', 'setup.sites': 'المواقع / الحفارات (مع أرقام WBS)', 'setup.codes': 'رموز البدلات والتركيبات', 'setup.open': 'فتح الإعدادات', 'setup.askAdmin': 'اطلب من المدير إكمال الإعداد من الإعدادات.', 'setup.needLists': 'أضف عميلاً واحداً وموقعاً واحداً على الأقل من الإعدادات أولاً.', 'set.addCombo': 'إضافة تركيبة', 'set.aliases': 'أسماء بديلة للاستيراد (تهجئة أخرى ← رمزك)، سطر لكل واحدة: البديل = الرمز', 'ci.code': 'رمز اليوم',
+      'set.codesTitle': 'الرموز والاختصارات', 'set.codesHelp': 'كل شركة تختار رموزها. البيانات تُحفظ بمفاتيح ثابتة، لذلك تغيير الرمز لا يغيّر السجلات السابقة — فقط طريقة عرضها وتصديرها.', 'set.key': 'المفتاح', 'set.symbol': 'الرمز', 'set.combos': 'التركيبات (الحالة + البدلات ← رمز يوم واحد)', 'reset.title': 'البيانات التجريبية', 'reset.body': 'البدء فارغاً: يحذف كل ملفات الشركات والموظفين والمهام وسجلات الدوام المحفوظة في هذا المتصفح ويفتح شركة واحدة فارغة. تبقى اللغة والمظهر ومفتاح الذكاء الاصطناعي. لا يتأثر أي شيء في السحابة. لا يمكن التراجع — صدّر نسخة أولاً إذا احتجت شيئاً.', 'reset.btn': 'ابدأ فارغاً / امسح البيانات التجريبية', 'reset.confirm': 'حذف كل البيانات المحفوظة في هذا المتصفح (كل الشركات والموظفين والمهام وسجلات الدوام) والبدء بشركة واحدة فارغة؟ لا يمكن التراجع.', 'reset.done': 'تم المسح. سجّل الدخول كمدير برمز 1234 ثم غيّر الرموز من الإعدادات.', 'set.addAllow': 'إضافة بدل', 'setup.title': 'جهّز شركتك', 'setup.body': 'لا توجد بيانات لهذه الشركة بعد. أضف قوائمك ورموزك الخاصة من الإعدادات — لا شيء مُدمج مسبقاً.', 'setup.clients': 'العملاء والعقود', 'setup.sites': 'المواقع / الحفارات (مع أرقام WBS)', 'setup.codes': 'رموز البدلات والتركيبات', 'setup.open': 'فتح الإعدادات', 'setup.askAdmin': 'اطلب من المدير إكمال الإعداد من الإعدادات.', 'setup.needLists': 'أضف عميلاً واحداً وموقعاً واحداً على الأقل من الإعدادات أولاً.', 'set.addCombo': 'إضافة تركيبة', 'set.aliases': 'أسماء بديلة للاستيراد (تهجئة أخرى ← رمزك)، سطر لكل واحدة: البديل = الرمز', 'ci.code': 'رمز اليوم',
       'nav.analytics': 'التحليلات', 'p.all': 'كل الفترات', 'wbs.dispatch': 'إرسال المهام', 'wbs.rigs': 'الحفارات و WBS',
       'ts.brush': 'الفرشاة', 'ts.brushEdit': 'تعديل (نافذة)', 'ts.brushCycle': 'تدوير الرموز', 'ts.brushClear': 'مسح', 'ts.brushWbs': 'WBS للفرشاة', 'ts.wbsRow': 'WBS',
       'rng.title': 'إضافة أيام (نطاق تواريخ)', 'rng.save': 'حفظ الأيام', 'rng.saved': 'تم حفظ {n} يوم [{code}]',
@@ -1364,10 +1364,16 @@ const OpsCore = (() => {
       return { applied, conflicts: conflictsOut };
     }
     function replace(next) { state = migrate(clone(next)); persist(); notify({ replaced: true }); }
+    /** Replace everything saved on this device (e.g. "Start empty"): also removes the stored data of companies that are gone. */
+    function reset(next) {
+      const gone = Object.keys(state.companies || {}).filter((id) => !next.companies[id]);
+      if (storage) for (const id of gone) storage.removeItem(keyCo(id));
+      replace(next);
+    }
     function reload() { if (storage) { const s = readState(storage); if (s) { state = s; notify({ reloaded: true }); } } }
     if (channel) channel.onmessage = (ev) => { if (ev?.data?.type === 'changed' && ev.data.deviceId !== deviceId) reload(); };
     return {
-      get: () => state, dispatch, applyRemote, replace, reload, deviceId,
+      get: () => state, dispatch, applyRemote, replace, reset, reload, deviceId,
       subscribe: (f) => { subs.add(f); return () => subs.delete(f); },
       co: () => state.companies[state.activeId], data: () => state.data[state.activeId],
     };
@@ -2212,6 +2218,13 @@ const OpsCore = (() => {
     },
   };
 
+  /** A clean start: one empty company (no clients, sites, codes, employees or jobs), no sample data. */
+  function emptyState(prefs = { lang: 'ar', theme: 'light' }) {
+    const st = initialState(defaultCompany(), emptyData());
+    st.prefs = { lang: prefs.lang || 'ar', theme: prefs.theme || 'light' };
+    return st;
+  }
+
   // ---------------------------------------------------------------- seed (realistic, deterministic, relative to "now")
   function seed(now = new Date()) {
     const today = D.today(now);
@@ -2328,7 +2341,7 @@ const OpsCore = (() => {
 
   return {
     SCHEMA, D, I18N, t, L, clone, uid, JOB_STATUSES, SIZES, DEFAULT_COLORS,
-    defaultCompany, emptyData, emptyDataWith, initialState, siteOf, empById, codeDef,
+    defaultCompany, emptyData, emptyDataWith, initialState, emptyState, siteOf, empById, codeDef,
     period, shiftPeriod, periodForEmployee, totals, bonusEligible, entryCountry, pob, pobRange,
     defaultScheme, newAllowance, companyCode, parseCompanyCode, parseAllowance, checkScheme, symbolColumns, statusSym, allowSym, migrate, normAllow,
     wbsCode, nextWbs, kpis, conflicts, activeJobFor, authorize, isLocked, reduce, createStore, readState, createSync,

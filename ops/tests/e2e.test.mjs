@@ -887,6 +887,29 @@ describe('Empty company setup (UI)', () => {
   });
 });
 
+describe('Start empty (UI)', () => {
+  test('Settings → Start empty asks first, then clears all sample data in this browser, also after a reload', async () => {
+    const { ctx, page, errors } = await open();
+    await loginMgmt(page);
+    await go(page, '#/m/settings');
+    page.once('dialog', (d) => d.dismiss());
+    await page.click('[data-testid=start-empty]');
+    await page.waitForTimeout(150);
+    assert.equal(await page.evaluate(() => window.__ops.store.data().employees.length), 14, 'cancel keeps the data');
+    page.once('dialog', (d) => d.accept());
+    await page.click('[data-testid=start-empty]');
+    await page.waitForSelector('[data-testid=role-mgmt]');
+    const check = () => page.evaluate(() => { const st = window.__ops.store.get(); const d = st.data[st.activeId]; const co = st.companies[st.activeId]; return [Object.keys(st.companies).length, co.id === 'co_demo', co.lists.clients.length, co.lists.sites.length, d.employees.length, d.jobs.length, Object.keys(d.ts).length, Object.keys(localStorage).filter((k) => k.includes('co_demo')).length]; });
+    assert.deepEqual(await check(), [1, false, 0, 0, 0, 0, 0, 0]);
+    await page.reload();
+    assert.deepEqual(await check(), [1, false, 0, 0, 0, 0, 0, 0], 'still empty after a reload');
+    await loginMgmt(page);
+    await page.waitForSelector('[data-testid=setup-card]');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+});
+
 describe('Two-way WhatsApp hub', () => {
   test('management → crew dispatch opens wa.me with the job brief', async () => {
     const { ctx, page } = await open();

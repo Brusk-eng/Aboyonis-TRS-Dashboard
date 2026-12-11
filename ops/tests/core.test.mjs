@@ -594,6 +594,25 @@ describe('Per-company code scheme (symbols for status, bonus, food and combinati
     assert.deepEqual(st.companies[co.id].lists.bonusCodes.map((b) => b.code), ['MOVE']);
     assert.deepEqual(st.companies[co.id].lists.combos, []);
   });
+  test('start empty: one empty company replaces everything saved on this device, and stays after a reload', () => {
+    const storage = memoryStorage();
+    const store = C.createStore({ storage, deviceId: 'd', now: () => NOW, initial: () => C.seed(NOW) });
+    const extra = C.defaultCompany({ name: { en: 'Second', ar: 'ثانية' } });
+    store.dispatch({ type: 'company/save', payload: extra }, { role: 'mgmt', level: 'admin' });
+    assert.ok(storage.getItem('ops:v1:co:co_demo'));
+    store.reset(C.emptyState({ lang: 'en', theme: 'dark' }));
+    const st = store.get();
+    assert.equal(Object.keys(st.companies).length, 1);
+    const co = st.companies[st.activeId];
+    assert.deepEqual([co.lists.clients, co.lists.sites, co.lists.combos], [[], [], []]);
+    assert.deepEqual([st.data[st.activeId].employees, st.data[st.activeId].jobs, st.data[st.activeId].ts], [[], [], {}]);
+    assert.deepEqual(st.prefs, { lang: 'en', theme: 'dark' });
+    assert.equal(storage.getItem('ops:v1:co:co_demo'), null, 'sample company data removed from storage');
+    assert.equal(storage.getItem(`ops:v1:co:${extra.id}`), null);
+    const again = C.createStore({ storage, deviceId: 'd2', now: () => NOW, initial: () => C.seed(NOW) });
+    assert.deepEqual(Object.keys(again.get().companies), [st.activeId], 'no demo data comes back on reload');
+    assert.equal(again.data().employees.length, 0);
+  });
   test('new allowance template', () => {
     const a = C.newAllowance('A1');
     assert.deepEqual([a.code, a.symbol, a.requires], ['A1', '', ['P']]);
