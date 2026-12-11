@@ -49,12 +49,12 @@ Notes:
 | Management (`#/m/…`) | Technicians (`#/t/…`) |
 |---|---|
 | **Dashboard:** active jobs, POB today (Rig · Dammam, In / Outside-Country), AL / UL In/Out, attendance, utilization, completion, NPT %, joints/hr, revenue; breakdowns by client, site, size, crew; POB trend | **My Job:** active WBS brief, sizes, dates, crew with tap-to-call, equipment checklist, safety callout |
-| **WBS & Jobs:** status board, schedule strip by site with crew-conflict check, job editor with auto WBS code (`{CLIENT}-{CONTRACT}-{SITE}-{SEQ:000}`) | **Check-in:** one tap for `P` `AL` `SL` `OFF` `AB` `UL`, In/Out-Country + site, allowances `JPFS` `30` `FA` (eligibility enforced), today and the last N days |
+| **WBS & Jobs:** status board, schedule strip by site with crew-conflict check, job editor with auto WBS code (`{CLIENT}-{CONTRACT}-{SITE}-{SEQ:000}`); Dispatch with message threads; **Fleet** tracker (target dates, overdue flags, rigs by size, job history); toolbox meetings (TBM) with printable sign-off | **Check-in:** one tap for `P` `AL` `SL` `OFF` `AB` `UL`, In/Out-Country + site, allowances `JPFS` `30` `FA` (eligibility enforced), today and the last N days |
 | **POB:** per day, per site, per group, leave split | **History:** own calendar plus totals, the same maths as the management Summary |
 | **Timesheet:** day-by-day grid with sticky ID and Name columns, filters, ID/name search, popover editor, Shift-click range fill, keyboard codes (P · L · S · O · B · U), period lock | **Report:** WhatsApp to management (daily status · delay/NPT · support/equipment/leave request) |
 | **Summary:** per-employee totals (codes, AL/UL In/Out, worked/paid/unpaid/blank, allowances, attendance %) plus POB by day | |
 | **WhatsApp hub:** per-job crew number or group link; dispatch / reminder / safety-alert templates; editable preview; `wa.me` or copy | |
-| **Import / Export:** employees · timesheet (matrix or long) · combined · summary · jobs as CSV (UTF-8 BOM) or Excel `.xls`; JSON snapshot; import with preview; sync settings | |
+| **Import / Export:** employees · timesheet (matrix or long) · combined · summary · jobs as CSV (UTF-8 BOM) or Excel (`.xlsx` / `.xls`); the company timesheet workbook (one sheet per year, code + WBS rows); Field-Time-Sheet data (from this browser or its JSON); vacation schedule; service tickets (PDF / scan); JSON snapshot; import with preview; sync settings | |
 | **Settings:** company profiles, branding, lists, codes, allowance rules, periods per employment type (Consultant = 16th–15th, Direct = monthly), users, management WhatsApp number | |
 
 **Shared to both views:**
@@ -62,6 +62,35 @@ Notes:
 - print/PDF with branded header and footer,
 - a share button that copies a summary and opens WhatsApp,
 - live updates between open windows (BroadcastChannel and `storage` events).
+
+## Screenshots
+
+| | English | العربية |
+|---|---|---|
+| Dashboard (crew status, fleet attention, daily report) | ![](docs/screenshots/dashboard-en.png) | ![](docs/screenshots/dashboard-ar.png) |
+| Timesheet (code + WBS rows) | ![](docs/screenshots/timesheet-en.png) | ![](docs/screenshots/timesheet-ar.png) |
+| WBS & Jobs | ![](docs/screenshots/wbs-en.png) | ![](docs/screenshots/wbs-ar.png) |
+| Fleet tracker | ![](docs/screenshots/fleet-en.png) | ![](docs/screenshots/fleet-ar.png) |
+| Import / Export | ![](docs/screenshots/io-en.png) | ![](docs/screenshots/io-ar.png) |
+| Service ticket read from a PDF | ![](docs/screenshots/ticket-en.png) | ![](docs/screenshots/ticket-ar.png) |
+| Phone | ![](docs/screenshots/phone-dashboard-en.png) | ![](docs/screenshots/phone-dashboard-ar.png) |
+
+The data in the screenshots is the fictional demo seed.
+
+## Service tickets (PDF / scan)
+
+**Import / Export → Service ticket** (Admin and Supervisor):
+
+1. Choose the ticket file: a PDF, or a photo or scan of it.
+2. Press **Read PDF text** for a PDF made by a computer. Press **Read a scan (OCR)** for a scan or photo; it also accepts a scanned PDF and reads up to 4 pages.
+3. The app fills ticket no., date, WBS, rig, client, sizes, crew (by employee ID), joints, hours and amount. Fields it found are marked ✓. Check and correct them.
+4. Press **Save ticket to job**:
+   - If the ticket's WBS matches a planned job, the ticket is added to that job.
+   - If not, a new *Completed* job is created.
+   - The file is attached to the job's message thread.
+   - If you leave **Add crew days to the timesheet with code** ticked, each crew member gets the chosen code on that date.
+
+Text and OCR readers (pdf.js 6.5.438, tesseract.js 7.0.0) are not in the file. They download from cdn.jsdelivr.net only the first time you read a ticket. Each file is checked against its SHA-384 fingerprint before it runs; if it does not match, it is refused. OCR also downloads the language data (English, plus Arabic when the app is in Arabic). Nothing else in the app needs the internet, and the ticket itself never leaves the device.
 
 ## Key rules (the maths)
 

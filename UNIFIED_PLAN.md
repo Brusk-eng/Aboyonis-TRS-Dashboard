@@ -374,6 +374,11 @@ Companies use different symbols for the same things (the FTS `30` / `FA` / `JBFS
    - TBM / toolbox meetings per job with 5 editable templates, attendees and a printable sign-off sheet;
    - daily / executive report (copy, print, WhatsApp to management);
    - vacation schedule import (Employee ID, From, To, Type, Country; Excel dates understood).
-5. **Service tickets** (PDF / OCR, on demand) and final polish, including screenshots in both languages.
+5. ✅ **Service tickets and polish** (step-5 PR, 149 tests passing):
+   - Import / Export → Service ticket: read a PDF's text (pdf.js) or a scan / photo (OCR, tesseract.js, English + Arabic);
+   - fields filled: ticket no., date (several formats, Arabic digits), WBS → rig and client, sizes, crew by employee ID, joints, hours, amount. Found fields are marked, and all can be edited;
+   - save: adds to the planned job with the same WBS, or creates a Completed job. The ticket file goes to the job thread, and the crew's days go to the timesheet with a chosen code (move days merge the WBS);
+   - libraries load on demand from a pinned CDN version and run only if their SHA-384 matches, so nothing is added to the file and nothing loads unless a ticket is read;
+   - polish: styled crew pick lists (Dispatch, TBM, tickets), a timing-safe sync test, screenshots in both languages (`ops/docs/screenshots/`), a README guide, and a no-horizontal-scroll check on phone and desktop.
 
 The remaining §10 questions (2–5) still apply; the defaults in this plan are used unless you say otherwise.

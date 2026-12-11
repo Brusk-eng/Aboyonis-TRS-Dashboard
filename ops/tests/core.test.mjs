@@ -392,7 +392,8 @@ describe('Store, roles & sync (R1–R3, S1–S4)', () => {
     const sync = C.createSync({ store, deviceId: 'dev-1', now: () => NOW, fetch: async (url, init) => { calls.push({ url, init }); return { ok: status < 300, status, json: async () => ({ actions: [], serverTime: NOW.toISOString() }) }; } });
     const r1 = await sync.flush();
     assert.equal(r1.ok, false);
-    assert.ok(sync.status().nextRetryMs >= 5000);
+    assert.equal(r1.retryInMs, 5000);
+    assert.ok(sync.status().nextRetryMs > 4000 && sync.status().nextRetryMs <= 5000, 'first retry in about 5 s');
     assert.ok(store.get().data[id].outbox.length > 0);
     status = 200;
     const r2 = await sync.flush({ force: true });
@@ -946,5 +947,69 @@ describe('Step 4 — fleet, crew status, move days, toolbox meetings, daily repo
     const [it] = C.jobPushItems(co, { wbs: '2356', schedule: `${T0}T14:00`, jobCode: '30', site: 'st_rig205', crew: [{ emp: e.id }] }, data);
     assert.deepEqual([it.entry.wbs, it.entry.site], ['2346, 2356', 'st_rig101']);
     assert.equal(C.isMoveDay(co, it.entry), true);
+  });
+});
+
+describe('Step 5 — service tickets', () => {
+  const setup = () => { const st = C.seed(); return { st, co: st.companies[st.activeId], data: st.data[st.activeId] }; };
+  const TICKET = `ACME TUBULAR SERVICES
+SERVICE TICKET No: ST-2026-0457
+Date: 08/12/2026
+Client: SAPESCO   Rig: RIG 205   WBS: 2356
+Casing run 13-3/8" and 9 5/8" casing
+Crew: E1007 Hassan, E1009
+Joints run: 118
+Total hours: 14.5
+Grand Total (SAR): 48,250.00`;
+
+  test('dates in several formats (incl. Arabic digits)', () => {
+    assert.equal(C.ticketDate('08/12/2026'), '2026-12-08');
+    assert.equal(C.ticketDate('2026-1-5'), '2026-01-05');
+    assert.equal(C.ticketDate('Job done 3 Dec 2026'), '2026-12-03');
+    assert.equal(C.ticketDate('December 4, 2026'), '2026-12-04');
+    assert.equal(C.ticketDate('٠٩/١٢/٢٠٢٦'), '2026-12-09');
+    assert.equal(C.ticketDate('no date'), '');
+  });
+
+  test('reads ticket no, date, WBS → rig, client, sizes, crew, joints, hours and amount', () => {
+    const { co, data } = setup();
+    const t = C.parseTicket(co, data, TICKET);
+    assert.equal(t.ticketNo, 'ST-2026-0457');
+    assert.equal(t.date, '2026-12-08');
+    assert.equal(t.wbs, '2356');
+    assert.equal(t.site, 'st_rig205');
+    assert.equal(t.client, 'SAPESCO');
+    assert.deepEqual(t.sizes, ['13 3/8"', '9 5/8"']);
+    assert.deepEqual(t.crew, ['emp_E1007', 'emp_E1009']);
+    assert.deepEqual([t.joints, t.hours, t.amount], [118, 14.5, 48250]);
+    assert.ok(['ticketNo', 'date', 'wbs', 'site', 'client', 'sizes', 'crew', 'joints', 'hours', 'amount'].every((k) => t.found.includes(k)));
+  });
+
+  test('unlabelled text: a known WBS and a rig code still match; Arabic labels; missing values stay empty', () => {
+    const { co, data } = setup();
+    const t = C.parseTicket(co, data, 'تذكرة\nرقم التذكرة: A-77\nالتاريخ: ١٠/١٢/٢٠٢٦\nwork on rig101 for 2346 crew E1001\nالإجمالي: 1,200');
+    assert.deepEqual([t.ticketNo, t.date, t.wbs, t.site, t.client, t.amount], ['A-77', '2026-12-10', '2346', 'st_rig101', 'NESR', 1200]);
+    assert.deepEqual([t.joints, t.hours, t.sizes], ['', '', []]);
+    const empty = C.parseTicket(co, data, '');
+    assert.deepEqual(empty.found, []);
+  });
+
+  test('ticket → new completed job with crew days in the timesheet, or adds to the planned job with the same WBS', () => {
+    const { co, data } = setup();
+    for (const e of data.employees) delete data.ts[e.id]?.['2026-12-08'];
+    const t = C.parseTicket(co, data, TICKET);
+    const r = C.ticketToJob(co, data, t, { code: 'JBFS', fileMeta: { id: 'f1', name: 'ticket.pdf' } });
+    assert.equal(r.isNew, true);
+    assert.deepEqual([r.job.wbs, r.job.site, r.job.status, r.job.start, r.job.joints, r.job.revenue], ['2356', 'st_rig205', 'Completed', '2026-12-08', 118, 48250]);
+    assert.deepEqual(r.job.tickets[0], { no: 'ST-2026-0457', date: '2026-12-08', file: 'ticket.pdf', fileId: 'f1', joints: 118, hours: 14.5, amount: 48250 });
+    assert.deepEqual(r.items.map((x) => [x.emp, x.date, x.entry.c, x.entry.b, x.entry.wbs]), [['emp_E1007', '2026-12-08', 'P', ['BONUS', 'FOOD'], '2356'], ['emp_E1009', '2026-12-08', 'P', ['BONUS', 'FOOD'], '2356']]);
+    const planned = data.jobs[0];
+    const t2 = { ...t, wbs: planned.wbs, crew: ['emp_E1012'], joints: 10, amount: 100 };
+    const r2 = C.ticketToJob(co, data, t2, {});
+    assert.equal(r2.isNew, false);
+    assert.equal(r2.job.id, planned.id);
+    assert.ok(r2.job.crew.some((c) => c.emp === 'emp_E1012'));
+    assert.equal(r2.job.revenue, (Number(planned.revenue) || 0) + 100);
+    assert.equal(r2.items.length, 0, 'no code → nothing pushed to the timesheet');
   });
 });

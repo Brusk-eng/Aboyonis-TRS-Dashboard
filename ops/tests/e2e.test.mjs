@@ -589,6 +589,126 @@ describe('Step 4 — fleet, crew status, move days, TBM, daily report, vacation 
   });
 });
 
+// ---------------- Step 5: service tickets. The CDN is never reached in tests: requests are answered from node_modules
+// (the same pinned versions), so the SHA-384 check runs against the real published files.
+const NM = path.resolve(OPS_DIR, '..', 'node_modules');
+async function routeCdn(ctx, { tamper = false } = {}) {
+  const hits = [];
+  await ctx.route('https://cdn.jsdelivr.net/npm/**', async (route) => {
+    const u = new URL(route.request().url());
+    const parts = u.pathname.replace(/^\/npm\//, '').split('/');
+    const n = parts[0].startsWith('@') ? 2 : 1;
+    parts[n - 1] = parts[n - 1].replace(/@[^@/]+$/, ''); // strip "@version" from the package segment
+    const file = path.join(NM, ...parts);
+    hits.push(u.pathname);
+    if (!file.startsWith(NM) || !existsSync(file)) return route.fulfill({ status: 404, body: '' });
+    let body = readFileSync(file);
+    if (tamper && /pdf\.min\.mjs$/.test(file)) body = Buffer.concat([body, Buffer.from('\n;globalThis.__tampered=1;')]);
+    const type = /\.m?js$/.test(file) ? 'text/javascript' : 'application/octet-stream';
+    return route.fulfill({ status: 200, body, headers: { 'Content-Type': type, 'Access-Control-Allow-Origin': '*' } });
+  });
+  return hits;
+}
+// a minimal, valid one-page PDF with real text (Helvetica), one Tj per line
+function makePdf(lines) {
+  const esc = (s) => s.replace(/[\\()]/g, (m) => `\\${m}`);
+  const stream = `BT /F1 12 Tf 14 TL 50 780 Td ${lines.map((l) => `(${esc(l)}) Tj T*`).join(' ')} ET`;
+  const objs = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>',
+    `<< /Length ${Buffer.byteLength(stream)} >>\nstream\n${stream}\nendstream`,
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
+  ];
+  let out = '%PDF-1.4\n';
+  const offs = objs.map((o, i) => { const at = Buffer.byteLength(out); out += `${i + 1} 0 obj\n${o}\nendobj\n`; return at; });
+  const xref = Buffer.byteLength(out);
+  out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${offs.map((o) => `${String(o).padStart(10, '0')} 00000 n \n`).join('')}`;
+  out += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(out, 'latin1');
+}
+const TICKET_LINES = ['TUBULAR SERVICES - SERVICE TICKET', 'Ticket No: ST-2026-0901', 'Date: 08/12/2026', 'Client: SAPESCO   Rig: RIG 205   WBS: 2399',
+  'Casing run 9 5/8" casing', 'Crew: E1007, E1009', 'Joints run: 96', 'Total hours: 12', 'Grand Total (SAR): 31,500.00'];
+
+describe('Step 5 — service tickets (UI)', () => {
+  test('PDF ticket: libraries load only on use and pass the SHA-384 check; fields filled; save → job, thread file and timesheet', async () => {
+    const { ctx, page, errors } = await open();
+    const hits = await routeCdn(ctx);
+    await loginMgmt(page);
+    await go(page, '#/m/io');
+    assert.equal(hits.length, 0, 'nothing downloaded before a ticket is read');
+    await page.setInputFiles('#ticket-file', { name: 'ticket-0901.pdf', mimeType: 'application/pdf', buffer: makePdf(TICKET_LINES) });
+    await page.click('[data-action=ticket-read]');
+    await page.waitForSelector('#tk-no', { timeout: 30000 });
+    assert.ok(hits.some((h) => /pdf\.min\.mjs$/.test(h)) && hits.some((h) => /pdf\.worker\.min\.mjs$/.test(h)));
+    assert.ok(!hits.some((h) => /tesseract/.test(h)), 'OCR not loaded for a text PDF');
+    assert.equal(await page.inputValue('#tk-no'), 'ST-2026-0901');
+    assert.equal(await page.inputValue('#tk-date'), '2026-12-08');
+    assert.equal(await page.inputValue('#tk-wbs'), '2399');
+    assert.equal(await page.inputValue('#tk-site'), 'st_rig205');
+    assert.equal(await page.inputValue('#tk-client'), 'SAPESCO');
+    assert.equal(await page.inputValue('#tk-joints'), '96');
+    assert.equal(await page.inputValue('#tk-amount'), '31500');
+    assert.equal(await page.getAttribute('[data-action=tk-size][data-size=\'9 5/8"\']', 'aria-pressed'), 'true');
+    assert.ok(await page.isChecked('[data-tk-crew=emp_E1007]'));
+    assert.ok(await page.isChecked('[data-tk-crew=emp_E1009]'));
+    assert.match(await page.textContent('#ticket-status'), /✓/);
+    // the user can correct a value before saving
+    await page.fill('#tk-joints', '97');
+    await page.click('[data-action=ticket-save]');
+    await page.waitForFunction(() => !document.querySelector('#tk-no'));
+    const r = await page.evaluate(() => {
+      const d = window.__ops.store.data();
+      const j = d.jobs.find((x) => x.wbs === '2399');
+      return j && { status: j.status, site: j.site, joints: j.joints, revenue: j.revenue, ticket: j.tickets?.[0], files: (j.thread || []).flatMap((m) => m.files || []).map((f) => f.name),
+        ts: ['emp_E1007', 'emp_E1009'].map((e) => d.ts[e]?.['2026-12-08']) };
+    });
+    assert.ok(r, 'job created');
+    assert.deepEqual([r.status, r.site, r.joints, r.revenue], ['Completed', 'st_rig205', 97, 31500]);
+    assert.equal(r.ticket.no, 'ST-2026-0901');
+    assert.deepEqual(r.files, ['ticket-0901.pdf']);
+    for (const e of r.ts) assert.match(String(e?.wbs), /2399/);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('a library that does not match its fingerprint is refused and never runs', async () => {
+    const { ctx, page } = await open();
+    await routeCdn(ctx, { tamper: true });
+    await loginMgmt(page);
+    await go(page, '#/m/io');
+    await page.setInputFiles('#ticket-file', { name: 't.pdf', mimeType: 'application/pdf', buffer: makePdf(TICKET_LINES) });
+    await page.click('[data-action=ticket-read]');
+    await page.waitForFunction(() => /⛔/.test(document.querySelector('#ticket-status')?.textContent || ''));
+    const expected = await page.evaluate(() => [OpsCore.I18N.en['tk.libBad'], OpsCore.I18N.ar['tk.libBad']]);
+    const status = await page.textContent('#ticket-status');
+    assert.ok(expected.some((x) => status.includes(x)), status);
+    assert.equal(await page.evaluate(() => globalThis.__tampered), undefined, 'tampered code did not execute');
+    assert.equal(await page.$('#tk-no'), null);
+    await ctx.close();
+  });
+
+  test('scanned ticket (image) is read with OCR', { timeout: 180000 }, async () => {
+    const shot = await (async () => {
+      const p = await browser.newPage({ viewport: { width: 900, height: 420 } });
+      await p.setContent(`<body style="margin:30px;background:#fff;color:#000;font:28px/1.45 Arial,sans-serif">${TICKET_LINES.slice(1, 7).map((l) => `<div>${l.replace(/"/g, '&quot;')}</div>`).join('')}</body>`);
+      const b = await p.screenshot({ type: 'png' }); await p.close(); return b;
+    })();
+    const { ctx, page } = await open();
+    const hits = await routeCdn(ctx);
+    await loginMgmt(page);
+    await go(page, '#/m/io');
+    await page.setInputFiles('#ticket-file', { name: 'scan.png', mimeType: 'image/png', buffer: shot });
+    await page.click('[data-action=ticket-ocr]');
+    await page.waitForSelector('#tk-no', { timeout: 170000 });
+    assert.ok(hits.some((h) => /tesseract-core-simd-lstm\.wasm\.js$/.test(h)) && hits.some((h) => /eng\.traineddata/.test(h)));
+    assert.equal(await page.inputValue('#tk-wbs'), '2399');
+    assert.equal(await page.inputValue('#tk-date'), '2026-12-08');
+    assert.match(await page.inputValue('#tk-no'), /ST-2026-0901/);
+    await ctx.close();
+  });
+});
+
 describe('Two-way WhatsApp hub', () => {
   test('management → crew dispatch opens wa.me with the job brief', async () => {
     const { ctx, page } = await open();
