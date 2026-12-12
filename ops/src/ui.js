@@ -78,7 +78,7 @@
     ts: { type: null, anchor: today(), from: '', to: '', role: '', etype: '', site: '', client: '', q: '', brush: 'edit', brushWbs: '' },
     wbsView: sess.getItem('ops:wbsView') || 'board', wbsF: { client: '', site: '', status: '' },
     rng: { emp: '', from: '', to: '', code: 'P', wbs: '', size: '', rev: '', note: '' },
-    dp: { wbs: '', site: '', size: '', schedule: '', code: '', crew: [], push: true, note: '', files: null },
+    dp: { wbs: '', site: '', size: '', schedule: '', code: '', crew: [], push: true, note: '', files: null, skills: [] }, peopleSkill: '',
     an: { codes: null }, rigDraft: null,
     pobDate: today(), peopleQ: '',
     wa: { job: '', template: 'dispatch', date: today(), alert: '', text: '', dirty: false },
@@ -501,6 +501,7 @@
       <div class="grid3">${f('area', T('fleet.area'), 'text', 'list="fleet-areas"')}<datalist id="fleet-areas">${areas.map((a) => `<option value="${esc(a)}">`).join('')}</datalist>${f('activity', T('fleet.activity'))}
         ${sel('size', T('fleet.size'))}${sel('nextSize', T('fleet.next'))}${f('started', T('fleet.started'), 'date')}${f('target', T('fleet.target'), 'date')}</div>
       <label class="field"><span>${T('ui.notes')}</span><input id="fl-note" data-m="note" value="${esc(r.note || '')}"></label>
+      <div class="field" data-testid="fleet-skills"><span>🎯 ${T('sk.needed')}</span>${skillCheckGrid('data-fl-skill', r.skills)}</div>
       <div class="row" style="justify-content:space-between"><button class="btn danger" data-action="fleet-clear">${T('fleet.clear')}</button><div class="row"><button class="btn" data-action="modal-close">${T('ui.cancel')}</button><button class="btn primary" data-action="fleet-save">${T('ui.save')}</button></div></div></div>`;
   }
   // ---------------- Toolbox meeting (CD TBM) per job, printable
@@ -550,7 +551,9 @@
   const isOpenJob = (j) => !['Completed', 'Cancelled'].includes(j.status);
   function viewDispatch() {
     const c = co(), d = data(), f = ui.dp;
-    const crew = d.employees.filter((e) => e.active !== false && e.role !== 'Office');
+    const need = f.skills || [];
+    const best = (e) => C.skillsMatch(e, need).reduce((t, x) => t + (LEVEL_RANK[x.level] || 1), 0);
+    const crew = d.employees.filter((e) => e.active !== false && e.role !== 'Office').map((e, i) => ({ e, i, b: need.length ? best(e) : 0 })).sort((a, b) => b.b - a.b || a.i - b.i).map((x) => x.e);
     const jobs = d.jobs.filter((j) => j.schedule || j.thread?.length).sort((a, b) => String(b.schedule || b.start).localeCompare(String(a.schedule || a.start)));
     const form = canEdit() ? `<section class="card stack"><h2>🛠 ${T('dp.title')}</h2><div class="grid4">
       <label class="field"><span>WBS</span><input id="dp-wbs" class="mono" list="wbs-list" value="${esc(f.wbs)}"></label>
@@ -560,7 +563,8 @@
       <label class="field"><span>${T('dp.code')}</span><select id="dp-code">${C.symbolColumns(c).map((x) => opt(x, x, f.code || (c.lists.combos?.find((k) => k.allowances.length === 1 && k.allowances[0] === 'BONUS')?.symbol) || 'P')).join('')}</select></label>
       <label class="field span2"><span>${T('ui.notes')}</span><textarea id="dp-note" style="min-height:44px">${esc(f.note)}</textarea></label>
       <label class="field"><span>${T('dp.attach')}</span><input type="file" id="dp-files" multiple></label></div>
-      <div class="field"><span>${T('dp.crew')} (${f.crew.length})</span><div class="check-grid">${crew.map((e) => `<label class="check"><input type="checkbox" data-dp-crew="${esc(e.id)}" ${f.crew.includes(e.id) ? 'checked' : ''}> <span class="mono">${esc(e.empNo)}</span> ${esc(empName(e))} <span class="muted micro">${esc(e.position || e.role)}</span></label>`).join('')}</div></div>
+      ${C.skillList(c, d).length ? `<div class="field" data-testid="dp-skills"><span>🎯 ${T('sk.needed')}</span>${skillCheckGrid('data-dp-skill', need)}</div>` : ''}
+      <div class="field"><span>${T('dp.crew')} (${f.crew.length})</span><div class="check-grid">${crew.map((e) => `<label class="check"><input type="checkbox" data-dp-crew="${esc(e.id)}" ${f.crew.includes(e.id) ? 'checked' : ''}> <span class="mono">${esc(e.empNo)}</span> ${esc(empName(e))} <span class="muted micro">${esc(e.position || e.role)}</span>${need.length ? ` ${skillChips(C.skillsMatch(e, need), need)}` : ''}</label>`).join('')}</div></div>
       <div class="row"><label class="check"><input type="checkbox" id="dp-push" ${f.push ? 'checked' : ''}> ${T('dp.push')}</label><span class="grow"></span><button class="btn" data-action="dp-suggest" title="${esc(T('cp.hint'))}">✨ ${T('cp.suggest')}</button><button class="btn primary" data-action="dispatch-open">🚀 ${T('dp.open')}</button></div>${ui.dpWhy ? `<p class="small muted" data-testid="dp-why">${ui.dpWhy}</p>` : ''}${wbsDatalist()}
     </section>` : '';
     const cards = jobs.map((j) => {
@@ -878,12 +882,54 @@
   }
 
   // ---------------- people
+  // ---------------- job skills (assessment): chips, editor rows, import modal
+  const LEVEL_RANK = { Trainee: 1, Competent: 2, Expert: 3 };
+  const SK_TONE = { Trainee: 'warn', Competent: 'info', Expert: 'good', '': '' };
+  const lvText = (lv) => T(`sk.lv.${lv || ''}`);
+  const skillChips = (list, hi = []) => (list || []).map((x) => `<span class="badge sk ${SK_TONE[x.level || ''] || ''}${hi.some((h) => h.toLowerCase() === String(x.skill).toLowerCase()) ? ' sk-hit' : ''}" title="${esc([lvText(x.level), x.note].filter(Boolean).join(' · '))}">${esc(x.skill)} · ${esc(lvText(x.level))}</span>`).join(' ');
+  const skillCheckGrid = (attr, chosen) => { const all = C.skillList(co(), data()); return all.length ? `<div class="check-grid sk-grid">${all.map((x) => `<label class="check"><input type="checkbox" ${attr}="${esc(x)}" ${(chosen || []).some((c) => c.toLowerCase() === x.toLowerCase()) ? 'checked' : ''}> ${esc(x)}</label>`).join('')}</div>` : `<p class="small muted">${T('sk.listHelp')}</p>`; };
+  function importModal(m) {
+    const c = co(), d = data(), people = m.what === 'people';
+    const cols = people ? C.PEOPLE_COLUMNS : C.EQUIP_COLUMNS;
+    const pv = m.rows ? (people ? C.importPeople(c, d, m.rows, m.map || undefined) : C.importEquipment(c, d, m.rows, m.map || undefined)) : null;
+    m.pv = pv;
+    if (pv) m.map = { ...pv.map };
+    const letter = (i) => { let x = ''; for (let n = i + 1; n > 0; n = Math.floor((n - 1) / 26)) x = String.fromCharCode(65 + ((n - 1) % 26)) + x; return x; };
+    const label = (k) => (people ? { empNo: T('f.empNo'), name: T('f.name'), nameEn: T('f.nameEn'), nameAr: T('f.nameAr'), role: T('f.role'), position: T('f.position'), type: T('f.type'), rotation: T('f.rotation'), department: T('f.department'), area: T('f.area'), site: T('f.site'), mobile: T('f.mobile'), nationality: T('f.nationality'), skills: T('sk.title'), skill: T('sk.skill'), level: T('sk.level'), note: T('sk.note') }
+      : { assetNo: T('ws.assetNo'), name: T('ws.name'), type: T('ws.type'), serial: T('ws.serial'), size: T('ws.size'), maker: T('ws.maker'), model: T('ws.model'), location: T('ws.location'), status: T('ws.status'), certKind: `${T('ei.certs')} · ${T('ws.kind')}`, certNo: T('ws.number'), certIssued: T('ws.issued'), certExpires: T('ws.expires'), certIssuer: T('ws.issuer'), maintIntervalDays: T('ws.every'), notes: T('ui.notes') })[k] || k;
+    const grid = pv && pv.header.length ? `<details class="imp-map" ${m.mapOpen ? 'open' : ''}><summary>${T('jm.title')}</summary><div class="grid4">${cols.map((f) => `<label class="field"><span>${esc(label(f.key))}${f.req ? ' *' : ''}</span><select data-impmap="${f.key}">${opt('', T('pi.none'), pv.map[f.key] >= 0 ? String(pv.map[f.key]) : '')}${pv.header.map((h, i) => opt(String(i), `${letter(i)} · ${h || '—'}`, pv.map[f.key] >= 0 ? String(pv.map[f.key]) : '')).join('')}</select></label>`).join('')}</div></details>` : '';
+    const list = (arr, cls, f) => arr.slice(0, 12).map((x) => `<div class="small ${cls}">${x.row ? `#${x.row} ` : ''}${esc(f(x))}</div>`).join('') + (arr.length > 12 ? `<div class="small muted">… +${arr.length - 12}</div>` : '');
+    let body = '';
+    if (pv && people) {
+      const rows = pv.rows.slice(0, 60).map((r) => `<tr data-imp-row="${r.row}"><td class="mono">${esc(r.emp.empNo)}${r.generated ? ` <span class="badge info" data-gen>${T('pi.newId')}</span>` : ''}</td><td>${esc(r.emp.name.en || r.emp.name.ar)}${r.emp.name.en && r.emp.name.ar ? `<div class="small muted">${esc(r.emp.name.ar)}</div>` : ''}</td><td>${esc(r.emp.role)}${r.emp.position ? `<div class="small muted">${esc(r.emp.position)}</div>` : ''}</td><td>${skillChips(r.emp.skills) || '<span class="muted small">—</span>'}</td><td><span class="badge ${r.isNew ? 'good' : 'info'}">${r.isNew ? T('io.add') : T('io.update')}</span></td></tr>`).join('');
+      body = `<p data-testid="imp-counts">👷 <span class="badge good">${T('io.add')}: ${pv.add.length}</span> <span class="badge info">${T('io.update')}: ${pv.update.length}</span> <span class="badge bad">${T('io.reject')}: ${pv.reject.length}</span>${pv.generated ? ` · 🆔 ${T('pi.newId')}: <b>${pv.generated}</b>` : ''}</p>
+        ${pv.newSkills.length ? `<p class="small">🎯 ${esc(T('pi.newSkills', { list: pv.newSkills.join(', ') }))} — ${isAdmin() ? T('pi.addSkills') : T('pi.keepSkills')}</p>` : ''}
+        ${list(pv.reject, 'bad-text', (x) => x.reason)}${pv.warnings.length ? `<details><summary class="small">${T('imp.warn')} (${pv.warnings.length})</summary>${list(pv.warnings, 'muted', (x) => x.msg)}</details>` : ''}
+        ${rows ? `<div class="table-wrap"><table data-testid="imp-table"><thead><tr><th>${T('f.empNo')}</th><th>${T('f.name')}</th><th>${T('f.role')}</th><th>${T('sk.title')}</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>${pv.rows.length > 60 ? `<div class="small muted">… +${pv.rows.length - 60}</div>` : ''}` : ''}`;
+    } else if (pv) {
+      const all = [...pv.add.map((a) => ({ a, isNew: true })), ...pv.update.map((a) => ({ a, isNew: false }))];
+      const certsOf = (a) => [...pv.certs.add, ...pv.certs.update].filter((x) => x.assetId === a.id);
+      const rows = all.slice(0, 60).map(({ a, isNew }) => `<tr data-imp-asset="${esc(a.assetNo)}"><td class="mono"><b>${esc(a.assetNo)}</b></td><td>${esc(a.name || '')}</td><td>${esc(a.type || '')}</td><td class="mono">${esc(a.serial || '')}</td><td>${esc(T(`ws.st.${a.status || 'Available'}`))}</td><td class="small">${certsOf(a).map((x) => `${esc(T(`ws.ck.${x.kind}`))}${x.expires ? ` <bdi class="mono" dir="ltr">${esc(x.expires)}</bdi>` : ''}`).join('<br>') || '—'}</td><td><span class="badge ${isNew ? 'good' : 'info'}">${isNew ? T('io.add') : T('io.update')}</span></td></tr>`).join('');
+      body = `<p data-testid="imp-counts">🧰 <span class="badge good">${T('io.add')}: ${pv.add.length}</span> <span class="badge info">${T('io.update')}: ${pv.update.length}</span> <span class="badge bad">${T('io.reject')}: ${pv.reject.length}</span> · 📜 ${T('ei.certs')}: <span class="badge good">${T('io.add')}: ${pv.certs.add.length}</span> <span class="badge info">${T('io.update')}: ${pv.certs.update.length}</span></p>
+        ${list(pv.reject, 'bad-text', (x) => x.reason)}${pv.warnings.length ? `<details><summary class="small">${T('imp.warn')} (${pv.warnings.length})</summary>${list(pv.warnings, 'muted', (x) => x.msg)}</details>` : ''}
+        ${rows ? `<div class="table-wrap"><table data-testid="imp-table"><thead><tr><th>${T('ws.assetNo')}</th><th>${T('ws.name')}</th><th>${T('ws.type')}</th><th>${T('ws.serial')}</th><th>${T('ws.status')}</th><th>${T('ei.certs')}</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>${all.length > 60 ? `<div class="small muted">… +${all.length - 60}</div>` : ''}` : ''}`;
+    }
+    const ok = pv && (people ? pv.add.length + pv.update.length : pv.add.length + pv.update.length + pv.certs.add.length + pv.certs.update.length) > 0;
+    return `<div class="modal wide" role="dialog" data-testid="import-modal"><div class="card-head"><h2>📥 ${T(people ? 'pi.title' : 'ei.title')}</h2><button class="btn ghost icon" data-action="modal-close">✕</button></div>
+      <p class="small muted">${T(people ? 'pi.help' : 'ei.help')}</p>
+      <div class="row"><label class="field grow"><span>Excel (.xlsx / .xls) / CSV</span><input type="file" id="imp-file" accept=".xlsx,.xls,.csv,.txt,.xml,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label><button class="btn" data-action="imp-template">⬇ ${T('pi.template')}</button></div>
+      ${m.error ? `<p class="badge bad">⛔ ${esc(m.error)}</p>` : ''}${m.name ? `<p class="small muted">📄 ${esc(m.name)}</p>` : ''}${grid}${body}
+      <div class="row" style="justify-content:flex-end"><button class="btn" data-action="modal-close">${T('ui.cancel')}</button><button class="btn primary" data-action="imp-apply" ${ok ? '' : 'disabled'}>${T('io.apply')}</button></div></div>`;
+  }
   function viewPeople() {
     const c = co(), d = data(), q = ui.peopleQ.toLowerCase();
-    const list = d.employees.filter((e) => !q || [e.empNo, e.name.en, e.name.ar, e.role, e.type].some((x) => String(x || '').toLowerCase().includes(q)));
-    return `${pageHead(T('nav.people'), `${list.length}`, `<input id="people-q" type="search" placeholder="${T('ui.search')}" value="${esc(ui.peopleQ)}">${canEdit() ? `<button class="btn primary" data-action="emp-new">＋ ${T('ui.add')}</button>` : ''}`)}
-      <section class="card flush"><div class="table-wrap"><table><thead><tr><th>${T('f.empNo')}</th><th>${T('f.name')}</th><th>${T('f.role')}</th><th>${T('f.type')}</th><th>${T('f.site')}</th><th>${T('f.client')}</th><th>${T('f.mobile')}</th><th>${T('cs.title')}</th><th>${T('ui.period')}</th></tr></thead>
-      <tbody>${list.map((e) => `<tr class="${canEdit() ? 'click' : ''}" ${canEdit() ? `data-action="emp-open" data-id="${esc(e.id)}"` : ''}><td class="mono">${esc(e.empNo)}</td><td><b>${esc(e.name.en)}</b><div class="small muted">${esc(e.name.ar)}</div></td><td>${esc(e.role)}</td><td><span class="badge">${esc(e.type)}</span></td><td>${esc(siteName(e.site))}</td><td>${esc(e.client || '—')}</td><td class="mono small">${esc(e.mobile || '')}</td><td data-action="noop">${crewCell(e)}</td><td class="small">${T(`p.${c.lists.periods.byType[e.type] || c.lists.periods.default}`)}</td></tr>`).join('')}</tbody></table></div></section>`;
+    const skills = C.skillList(c, d), sk = ui.peopleSkill || '';
+    const list = d.employees.filter((e) => (!q || [e.empNo, e.name.en, e.name.ar, e.role, e.type, e.position, ...(e.skills || []).map((x) => x.skill)].some((x) => String(x || '').toLowerCase().includes(q))) && (!sk || C.skillsMatch(e, [sk]).length))
+      .sort((a, b) => (sk ? (LEVEL_RANK[C.skillsMatch(b, [sk])[0]?.level] || 0) - (LEVEL_RANK[C.skillsMatch(a, [sk])[0]?.level] || 0) : 0));
+    const imp = canEdit() && can('import/apply') ? `<button class="btn" data-action="imp-open" data-what="people">📥 ${T('pi.title')}</button>` : '';
+    return `${pageHead(T('nav.people'), `${list.length}`, `<input id="people-q" type="search" placeholder="${T('ui.search')}" value="${esc(ui.peopleQ)}">${skills.length ? `<select id="people-skill" aria-label="${T('sk.skill')}">${opt('', T('sk.any'), sk)}${skills.map((x) => opt(x, x, sk)).join('')}</select>` : ''}${imp}${canEdit() ? `<button class="btn primary" data-action="emp-new">＋ ${T('ui.add')}</button>` : ''}`)}
+      <section class="card flush"><div class="table-wrap"><table><thead><tr><th>${T('f.empNo')}</th><th>${T('f.name')}</th><th>${T('f.role')}</th><th>${T('f.type')}</th><th>${T('f.site')}</th><th>${T('f.client')}</th><th>${T('f.mobile')}</th><th>${T('sk.title')}</th><th>${T('cs.title')}</th><th>${T('ui.period')}</th></tr></thead>
+      <tbody>${list.map((e) => `<tr class="${canEdit() ? 'click' : ''}" ${canEdit() ? `data-action="emp-open" data-id="${esc(e.id)}"` : ''}><td class="mono">${esc(e.empNo)}</td><td><b>${esc(e.name.en)}</b><div class="small muted">${esc(e.name.ar)}</div></td><td>${esc(e.role)}</td><td><span class="badge">${esc(e.type)}</span></td><td>${esc(siteName(e.site))}</td><td>${esc(e.client || '—')}</td><td class="mono small">${esc(e.mobile || '')}</td><td class="sk-cell">${skillChips(e.skills, sk ? [sk] : []) || '<span class="muted small">—</span>'}</td><td data-action="noop">${crewCell(e)}</td><td class="small">${T(`p.${c.lists.periods.byType[e.type] || c.lists.periods.default}`)}</td></tr>`).join('')}</tbody></table></div></section>`;
   }
   function crewCell(e) {
     const s = C.crewStatusOf(co(), data(), e, today());
@@ -903,6 +949,9 @@
         ${f('position', T('f.position'))}${f('rotation', T('f.rotation'), 'text', 'placeholder="11/1"')}${f('department', T('f.department'))}${f('area', T('f.area'))}
         ${f('mobile', T('f.mobile'), 'tel')}${f('nationality', T('f.nationality'))}${f('pin', T('f.pin'), 'text', 'inputmode="numeric"')}
         <label class="field"><span>${T('f.active')}</span><select data-m="active" data-bool>${opt('true', T('ui.yes'), String(e.active !== false))}${opt('false', T('ui.no'), String(e.active !== false))}</select></label></div>
+      <fieldset class="stack sk-edit" data-testid="emp-skills"><legend>🎯 ${T('sk.title')}</legend><datalist id="sk-list">${C.skillList(c, data()).map((x) => `<option value="${esc(x)}">`).join('')}</datalist>
+        ${(e.skills || []).map((x, i) => `<div class="row sk-row"><input data-m="skills.${i}.skill" list="sk-list" placeholder="${T('sk.skill')}" value="${esc(x.skill || '')}" aria-label="${T('sk.skill')}"><select data-m="skills.${i}.level" aria-label="${T('sk.level')}">${opt('', lvText(''), x.level || '')}${C.SKILL_LEVELS.map((lv) => opt(lv, lvText(lv), x.level || '')).join('')}</select><input class="grow" data-m="skills.${i}.note" placeholder="${T('sk.note')}" value="${esc(x.note || '')}" aria-label="${T('sk.note')}"><button type="button" class="btn ghost icon" data-action="sk-del" data-i="${i}" aria-label="${T('ui.delete')}">✕</button></div>`).join('') || `<p class="small muted">${T('sk.none')}</p>`}
+        <div><button type="button" class="btn sm" data-action="sk-add">${T('sk.add')}</button></div></fieldset>
       <div class="row" style="justify-content:space-between">${m.isNew ? '<span></span>' : `<button class="btn danger" data-action="emp-delete">${T('ui.delete')}</button>`}<div class="row"><button class="btn" data-action="modal-close">${T('ui.cancel')}</button><button class="btn primary" data-action="emp-save">${T('ui.save')}</button></div></div></div>`;
   }
 
@@ -1009,7 +1058,7 @@
     return `<div class="card" data-testid="alerts"><div class="card-head"><h2>🔔 ${T('al.title')} <span class="badge ${list.some((a) => a.level === 'bad') ? 'bad' : list.length ? 'warn' : 'good'}">${list.length}</span></h2>${max ? `<a class="small" href="#/m/smart">${T('nav.smart')} →</a>` : ''}</div>
       ${list.length ? `<ul class="alert-list">${shown.map(alertRow).join('')}</ul>${max && list.length > max ? `<p class="small muted">+${list.length - max}</p>` : ''}` : `<p class="muted small">${T('al.none')}</p>`}</div>`;
   }
-  const reasonsText = (r) => r.reasons.map((x) => T(x.key, x.vars)).join(' · ');
+  const reasonsText = (r) => r.reasons.map((x) => T(x.key, x.key === 'cp.skill' ? { ...x.vars, level: lvText(x.vars.level) } : x.vars)).join(' · ');
   function crewPlanCard() {
     const c = co(), d = data(), plan = C.crewPlan(c, d, today());
     const emp = (id) => d.employees.find((e) => e.id === id);
@@ -1454,6 +1503,7 @@
           <label class="field"><span>${T('set.roles')} (${T('set.onePerLine')})</span><textarea data-list="roles" ${dis}>${esc(dr.lists.roles.join('\n'))}</textarea></label>
           <label class="field"><span>${T('set.types')} (${T('set.onePerLine')})</span><textarea data-list="employmentTypes" ${dis}>${esc(dr.lists.employmentTypes.join('\n'))}</textarea></label>
           <label class="field span-all"><span>${T('set.sizes')} (${T('set.onePerLine')})</span><textarea data-list="sizes" class="mono" ${dis}>${esc(dr.lists.sizes.join('\n'))}</textarea></label>
+          <label class="field span-all"><span>🎯 ${T('sk.list')} (${T('set.onePerLine')})</span><textarea data-list="skills" id="set-skills" ${dis}>${esc((dr.lists.skills || []).join('\n'))}</textarea><span class="small muted">${T('sk.listHelp')}</span></label>
         </div>
         <h3>${T('set.periods')}</h3>
         <div class="grid4">${dr.lists.employmentTypes.map((tp) => `<label class="field"><span>${T('set.periodFor', { type: esc(tp) })}</span><select data-period="${esc(tp)}" ${dis}>${['semi-monthly-16-15', 'semi-monthly-1-15', 'monthly', 'weekly', 'daily'].map((x) => opt(x, T(`p.${x}`), dr.lists.periods.byType[tp] || dr.lists.periods.default)).join('')}</select></label>`).join('')}
@@ -1634,7 +1684,7 @@
   }
   function viewEquipment() {
     const d = data(), t = today(), s = ui.eq, q = s.q.toLowerCase();
-    const list = (d.assets || []).filter((a) => (!s.status || a.status === s.status) && (!q || [a.assetNo, a.type, a.serial, a.maker, a.model, a.location, a.size].some((x) => String(x || '').toLowerCase().includes(q))))
+    const list = (d.assets || []).filter((a) => (!s.status || a.status === s.status) && (!q || [a.assetNo, a.name, a.type, a.serial, a.maker, a.model, a.location, a.size].some((x) => String(x || '').toLowerCase().includes(q))))
       .sort((a, b) => String(a.assetNo).localeCompare(String(b.assetNo), undefined, { numeric: true }));
     const count = (st) => (d.assets || []).filter((a) => a.status === st).length;
     const tabs = ['assets', 'certs', 'schedule'].map((k) => `<button type="button" data-action="eq-tab" data-v="${k}" aria-pressed="${s.tab === k}">${T(k === 'assets' ? 'ws.assets' : k === 'certs' ? 'ws.certs' : 'ws.schedule')}</button>`).join('');
@@ -1650,11 +1700,11 @@
           <td>${canEdit() ? `<button class="btn sm" data-action="maint-new" data-asset="${esc(r.asset.id)}">🔧 ${T('ws.addMaint')}</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : `<div class="empty">${T('empty.none')}</div>`;
     } else {
       body = list.length ? `<div class="table-wrap"><table data-testid="asset-table"><thead><tr><th>${T('ws.assetNo')}</th><th>${T('ws.type')}</th><th>${T('ws.serial')}</th><th>${T('ws.size')}</th><th>${T('ws.maker')}</th><th>${T('ws.location')}</th><th>${T('ws.status')}</th><th>${T('ws.certs')}</th><th>${T('ws.nextDue')}</th></tr></thead><tbody>
-        ${list.map((a) => { const m = sched.find((r) => r.asset.id === a.id); const job = a.jobId ? d.jobs.find((j) => j.id === a.jobId) : null; return `<tr class="click" data-action="eq-open" data-id="${esc(a.id)}" data-asset="${esc(a.assetNo)}"><td class="mono"><b>${esc(a.assetNo)}</b></td><td>${esc(a.type || '')}${a.model ? `<div class="small muted">${esc(a.model)}</div>` : ''}</td><td class="mono small">${esc(a.serial || '')}</td><td>${sz(a.size)}</td><td>${esc(a.maker || '')}</td><td>${esc(a.location || '')}</td><td>${stBadge(a.status)}${job ? `<div class="small mono">${esc(job.wbs)}</div>` : ''}</td><td>${certSummary(a, t)}</td><td class="mono small">${m?.due ? `<span class="badge ${FL_TONE_WS[m.flag]}">${esc(m.due)}</span>` : '—'}</td></tr>`; }).join('')}</tbody></table></div>`
+        ${list.map((a) => { const m = sched.find((r) => r.asset.id === a.id); const job = a.jobId ? d.jobs.find((j) => j.id === a.jobId) : null; return `<tr class="click" data-action="eq-open" data-id="${esc(a.id)}" data-asset="${esc(a.assetNo)}"><td class="mono"><b>${esc(a.assetNo)}</b>${a.name ? `<div class="small muted">${esc(a.name)}</div>` : ''}</td><td>${esc(a.type || '')}${a.model ? `<div class="small muted">${esc(a.model)}</div>` : ''}</td><td class="mono small">${esc(a.serial || '')}</td><td>${sz(a.size)}</td><td>${esc(a.maker || '')}</td><td>${esc(a.location || '')}</td><td>${stBadge(a.status)}${job ? `<div class="small mono">${esc(job.wbs)}</div>` : ''}</td><td>${certSummary(a, t)}</td><td class="mono small">${m?.due ? `<span class="badge ${FL_TONE_WS[m.flag]}">${esc(m.due)}</span>` : '—'}</td></tr>`; }).join('')}</tbody></table></div>`
         : `<div class="empty">${(d.assets || []).length ? T('empty.none') : T('ws.none')}</div>`;
     }
     return `${pageHead(`🧰 ${T('nav.equipment')}`, `${(d.assets || []).length} · ${C.ASSET_STATUSES.map((x) => `${T(`ws.st.${x}`)} ${count(x)}`).join(' · ')}`,
-      `<input id="eq-q" type="search" placeholder="${T('ui.search')}" value="${esc(s.q)}"><select id="eq-status" aria-label="${T('ws.status')}">${opt('', T('ws.allStatus'), s.status)}${C.ASSET_STATUSES.map((x) => opt(x, T(`ws.st.${x}`), s.status)).join('')}</select>${canEdit() ? `<button class="btn primary" data-action="eq-new" data-testid="eq-new">＋ ${T('ws.newAsset')}</button>` : ''}<button class="btn" data-action="pdf" title="${T('pdf.title')}">📄</button>`)}
+      `<input id="eq-q" type="search" placeholder="${T('ui.search')}" value="${esc(s.q)}"><select id="eq-status" aria-label="${T('ws.status')}">${opt('', T('ws.allStatus'), s.status)}${C.ASSET_STATUSES.map((x) => opt(x, T(`ws.st.${x}`), s.status)).join('')}</select>${canEdit() ? `<button class="btn primary" data-action="eq-new" data-testid="eq-new">＋ ${T('ws.newAsset')}</button>${can('eq/import') ? `<button class="btn" data-action="imp-open" data-what="equip" data-testid="eq-import">📥 ${T('ei.title')}</button>` : ''}` : ''}<button class="btn" data-action="pdf" title="${T('pdf.title')}">📄</button>`)}
       <div class="seg no-print" role="group">${tabs}</div>
       <section class="card flush">${body}</section>`;
   }
@@ -1666,8 +1716,8 @@
     const cur = new Set(m.isNew ? [] : C.currentCerts(d, a.id).map((x) => x.id));
     const editCert = can('cert/save'), editMaint = can('maint/save');
     return `<div class="modal wide" role="dialog" data-testid="asset-modal"><div class="card-head"><h2>🧰 ${esc(a.assetNo || T('ws.newAsset'))}</h2><button class="btn ghost icon" data-action="modal-close">✕</button></div>
-      <div class="grid3">${f('assetNo', T('ws.assetNo'), 'text', 'class="mono" required')}${f('type', T('ws.type'), 'text', 'list="eq-types"')}${f('serial', T('ws.serial'), 'text', 'class="mono"')}
-        <label class="field"><span>${T('ws.size')}</span><select id="as-size" data-m="size" ${dis}>${opt('', '—', a.size)}${c.lists.sizes.map((x) => opt(x, x, a.size)).join('')}</select></label>
+      <div class="grid3">${f('assetNo', T('ws.assetNo'), 'text', 'class="mono" required')}${f('name', T('ws.name'))}${f('type', T('ws.type'), 'text', 'list="eq-types"')}${f('serial', T('ws.serial'), 'text', 'class="mono"')}
+        <label class="field"><span>${T('ws.size')}</span><select id="as-size" data-m="size" ${dis}>${opt('', '—', a.size)}${[...c.lists.sizes, ...(a.size && !c.lists.sizes.includes(a.size) ? [a.size] : [])].map((x) => opt(x, x, a.size)).join('')}</select></label>
         ${f('maker', T('ws.maker'))}${f('model', T('ws.model'))}${f('location', T('ws.location'))}
         <label class="field"><span>${T('ws.status')}</span><select id="as-status" data-m="status" ${dis}>${C.ASSET_STATUSES.map((x) => opt(x, T(`ws.st.${x}`), a.status)).join('')}</select></label>
         ${f('maintIntervalDays', T('ws.every'), 'number', 'min="0" data-num')}${f('inService', T('ws.inService'), 'date')}</div>
@@ -1779,7 +1829,7 @@
     const m = ui.modal;
     if (!m || !session) { root.innerHTML = ''; return; }
     const c = capture();
-    const body = { job: jobModal, emp: empModal, fleet: fleetModal, tbm: tbmModal, report: reportModal, asset: assetModal, cert: certModal, maint: maintModal, prep: prepModal }[m.kind] || empModal;
+    const body = { job: jobModal, emp: empModal, fleet: fleetModal, tbm: tbmModal, report: reportModal, asset: assetModal, cert: certModal, maint: maintModal, prep: prepModal, imp: importModal }[m.kind] || empModal;
     root.innerHTML = `<div class="modal-bg" data-action="modal-bg">${body(m)}</div>`;
     restore(c);
   }
@@ -1944,7 +1994,28 @@
       const e = ui.modal.draft;
       if (!e.empNo || !(e.name.en || e.name.ar)) return toast(`⚠ ${T('f.empNo')} / ${T('f.name')}`, 'bad');
       if (data().employees.some((x) => x.empNo === e.empNo && x.id !== e.id)) return toast(`⚠ ${T('f.empNo')} duplicate`, 'bad');
+      e.skills = C.normSkills(co(), e.skills);
       if (act('emp/save', e).ok) { ui.modal = null; render(); }
+    },
+    'sk-add': () => { const e = ui.modal.draft; e.skills = [...(e.skills || []), { skill: '', level: '', note: '' }]; renderModal(); $('#modal-root .sk-row:last-of-type input')?.focus(); },
+    'sk-del': (el) => { const e = ui.modal.draft; e.skills = (e.skills || []).filter((_, i) => i !== Number(el.dataset.i)); renderModal(); },
+    'imp-open': (el) => { ui.modal = { kind: 'imp', what: el.dataset.what, rows: null, map: null, name: '' }; renderModal(); },
+    'imp-template': () => {
+      const people = ui.modal.what === 'people', rows = people ? C.peopleTemplate(lang()) : C.equipmentTemplate(lang());
+      const sheets = [{ name: people ? 'People' : 'Equipment', rows, freeze: { rows: 1, cols: 1 }, bold: [0] }];
+      if (people) sheets.push({ name: 'Lists', rows: [[T('sk.skill'), T('sk.level')], ...Array.from({ length: Math.max(C.skillList(co(), data()).length, 3) }, (_, i) => [C.skillList(co(), data())[i] || '', C.SKILL_LEVELS[i] ? lvText(C.SKILL_LEVELS[i]) : ''])], bold: [0] });
+      else sheets.push({ name: 'Lists', rows: [[T('ws.status'), `${T('ei.certs')} · ${T('ws.kind')}`], ...Array.from({ length: Math.max(C.ASSET_STATUSES.length, C.CERT_KINDS.length) }, (_, i) => [C.ASSET_STATUSES[i] || '', C.CERT_KINDS[i] || ''])], bold: [0] });
+      download(`${slug()}_${people ? 'people' : 'equipment'}_template.xlsx`, C.Xlsx.write(sheets), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    },
+    'imp-apply': () => {
+      const m = ui.modal, pv = m?.pv;
+      if (!pv) return;
+      let r;
+      if (m.what === 'people') {
+        if (pv.newSkills.length && isAdmin()) { const c = co(); act('company/save', { ...c, lists: { ...c.lists, skills: [...(c.lists.skills || []), ...pv.newSkills] } }); }
+        r = act('import/apply', { employees: [...pv.add, ...pv.update] });
+      } else r = act('eq/import', { assets: [...pv.add, ...pv.update], certs: [...pv.certs.add, ...pv.certs.update] });
+      if (r.ok) { ui.modal = null; toast(T('io.done', { n: r.n ?? 0 })); render(); }
     },
     'emp-delete': () => { if (confirm(`${T('ui.delete')} ${ui.modal.draft.empNo}?`) && act('emp/delete', { id: ui.modal.draft.id }).ok) { ui.modal = null; render(); } },
     // timesheet
@@ -1976,7 +2047,7 @@
       const files = await saveFiles(f.files);
       if (f.note || files.length) act('job/thread', { jobId: job.id, msg: { id: C.uid('msg'), text: f.note || T('dp.attach'), files } });
       if (f.push) act('ts/bulk', { items: C.jobPushItems(c, job, data()) });
-      ui.dp = { wbs: '', site: '', size: '', schedule: '', code: f.code, crew: [], push: true, note: '', files: null };
+      ui.dp = { wbs: '', site: '', size: '', schedule: '', code: f.code, crew: [], push: true, note: '', files: null, skills: [] };
       toast(`✓ ${T('dp.opened', { wbs: job.wbs })}`); render();
     },
     'thread-send': async (el) => {
@@ -2052,12 +2123,12 @@
     'alert-fill': (el) => { ui.rng = { ...ui.rng, emp: el.dataset.emp, from: el.dataset.from, to: el.dataset.to, wbs: '' }; ui.rngOpen = true; location.hash = '#/m/timesheet'; },
     'plan-dispatch': (el) => {
       const st = C.siteOf(co(), el.dataset.site);
-      ui.dp = { ...ui.dp, site: el.dataset.site, wbs: C.wbsList(st?.wbs)[0] || '', size: el.dataset.size || '', schedule: `${el.dataset.date}T06:00`, crew: el.dataset.crew.split(',').filter(Boolean) };
+      ui.dp = { ...ui.dp, site: el.dataset.site, skills: [...(data().fleet?.[el.dataset.site]?.skills || [])], wbs: C.wbsList(st?.wbs)[0] || '', size: el.dataset.size || '', schedule: `${el.dataset.date}T06:00`, crew: el.dataset.crew.split(',').filter(Boolean) };
       ui.dpWhy = ''; ui.wbsView = 'dispatch'; sess.setItem('ops:wbsView', 'dispatch'); location.hash = '#/m/wbs'; render(); toast(T('cp.applied'));
     },
     'dp-suggest': () => {
       const f = ui.dp, date = String(f.schedule || today()).slice(0, 10) || today();
-      const r = C.suggestCrew(co(), data(), { site: f.site, date, size: f.size, n: Math.max(3, f.crew.length) });
+      const r = C.suggestCrew(co(), data(), { site: f.site, date, size: f.size, n: Math.max(3, f.crew.length, (f.skills || []).length), skills: f.skills || [] });
       if (!r.picks.length) { ui.dpWhy = esc(T('cp.noReady')); return render(); }
       f.crew = r.picks;
       ui.dpWhy = `✨ ${r.rows.filter((x) => r.picks.includes(x.emp.id)).map((x) => `<b class="mono">${esc(x.emp.empNo)}</b> ${esc(reasonsText(x))}`).join(' — ')}`;
@@ -2100,7 +2171,7 @@
     },
     noop: () => {},
     'fleet-edit': (el) => { const id = el.dataset.site; ui.modal = { kind: 'fleet', site: id, draft: C.clone(data().fleet?.[id] || {}) }; renderModal(); },
-    'fleet-save': () => { const r = ui.modal.draft; const rec = Object.fromEntries(['area', 'activity', 'size', 'nextSize', 'started', 'target', 'note'].map((k) => [k, String(r[k] || '').trim()]).filter(([, v]) => v)); if (act('fleet/set', { site: ui.modal.site, rec }).ok) { ui.modal = null; toast(T('ui.saved')); render(); } },
+    'fleet-save': () => { const r = ui.modal.draft; const rec = Object.fromEntries(['area', 'activity', 'size', 'nextSize', 'started', 'target', 'note'].map((k) => [k, String(r[k] || '').trim()]).filter(([, v]) => v)); if ((r.skills || []).length) rec.skills = [...r.skills]; if (act('fleet/set', { site: ui.modal.site, rec }).ok) { ui.modal = null; toast(T('ui.saved')); render(); } },
     'fleet-clear': () => { if (act('fleet/set', { site: ui.modal.site, rec: null }).ok) { ui.modal = null; render(); } },
     'tbm-new': (el) => { const j = data().jobs.find((x) => x.id === el.dataset.id); if (!j) return; ui.modal = { kind: 'tbm', draft: { id: C.uid('tbm'), jobId: j.id, date: today(), template: '', topic: '', hazards: '', controls: '', notes: '', conductedBy: session?.name || '', attendees: (j.crew || []).map((x) => x.emp) } }; renderModal(); },
     'tbm-edit': (el) => { const j = data().jobs.find((x) => x.id === ui.modal.draft.jobId); const x = j?.tbm?.find((t) => t.id === el.dataset.tbm); if (x) { ui.modal.draft = { ...C.clone(x), jobId: j.id }; renderModal(); } },
@@ -2245,6 +2316,9 @@
     if (el.dataset.tbmAtt && ui.modal?.kind === 'tbm') { const a = ui.modal.draft.attendees, id2 = el.dataset.tbmAtt; ui.modal.draft.attendees = el.checked ? [...new Set([...a, id2])] : a.filter((x) => x !== id2); return; }
     if (el.dataset.crewStatus && !live) { act('crew/status', { emp: el.dataset.crewStatus, status: v }); render(); return; }
     if (el.dataset.tkCrew && ui.ticket.draft) { const a = ui.ticket.draft.crew, id2 = el.dataset.tkCrew; ui.ticket.draft.crew = el.checked ? [...new Set([...a, id2])] : a.filter((x) => x !== id2); return; }
+    if (el.dataset.dpSkill) { const k = el.dataset.dpSkill; ui.dp.skills = el.checked ? [...new Set([...(ui.dp.skills || []), k])] : (ui.dp.skills || []).filter((x) => x !== k); return render(); }
+    if (el.dataset.flSkill && ui.modal?.kind === 'fleet') { const k = el.dataset.flSkill, r = ui.modal.draft; r.skills = el.checked ? [...new Set([...(r.skills || []), k])] : (r.skills || []).filter((x) => x !== k); return; }
+    if (el.dataset.impmap && ui.modal?.kind === 'imp' && !live) { const m = ui.modal; m.map = { ...(m.map || {}) }; if (v === '') delete m.map[el.dataset.impmap]; else m.map[el.dataset.impmap] = Number(v); m.mapOpen = true; renderModal(); return; }
     if (el.dataset.dpCrew) { const id2 = el.dataset.dpCrew; ui.dp.crew = el.checked ? [...new Set([...ui.dp.crew, id2])] : ui.dp.crew.filter((x) => x !== id2); return; }
     if (el.dataset.rigf) { const [i, k] = el.dataset.rigf.split(':'); const r = rigDraft()[Number(i)]; if (k === 'name.en' || k === 'name.ar') r.name[k.slice(5)] = v; else r[k] = k === 'country' ? v.toUpperCase() : v; return; }
     if (el.dataset.codesym !== undefined) { draft().lists.attendanceCodes[Number(el.dataset.codesym)].symbol = v.trim().toUpperCase(); return; }
@@ -2303,7 +2377,18 @@
       case 'ts-brush-wbs': ui.ts.brushWbs = v; return;
       case 'rng-emp': case 'rng-from': case 'rng-to': case 'rng-code': case 'rng-wbs': case 'rng-size': case 'rng-rev': case 'rng-note': ui.rng[id.slice(4)] = v; if (!live && ['rng-emp', 'rng-from'].includes(id)) render(); return;
       case 'dp-wbs': ui.dp.wbs = v; { const st = C.siteByWbs(co(), v); if (st && !live) { ui.dp.site = st.id; render(); } } return;
-      case 'dp-site': case 'dp-size': case 'dp-schedule': case 'dp-code': case 'dp-note': ui.dp[id.slice(3)] = v; return;
+      case 'dp-site': ui.dp.site = v; if (!live && !(ui.dp.skills || []).length && (data().fleet?.[v]?.skills || []).length) { ui.dp.skills = [...data().fleet[v].skills]; render(); } return;
+      case 'dp-size': case 'dp-schedule': case 'dp-code': case 'dp-note': ui.dp[id.slice(3)] = v; return;
+      case 'people-skill': ui.peopleSkill = v; return render();
+      case 'imp-file': if (!live && ui.modal?.kind === 'imp') {
+        const m = ui.modal, file = el.files[0];
+        if (!file) return;
+        fileSheets(file).then((sheets) => {
+          const sh = sheets.find((x) => (x.rows || []).some((r) => r.some((c) => String(c ?? '').trim()))) || sheets[0];
+          Object.assign(m, { name: file.name, error: '', map: null, rows: (sh?.rows || []).map((r) => r.map((x) => (x == null ? '' : String(x)))) });
+          renderModal();
+        }).catch((err) => { Object.assign(m, { error: err.message, rows: null }); renderModal(); });
+      } return;
       case 'dp-push': ui.dp.push = el.checked; return;
       case 'dp-files': if (!live) ui.dp.files = el.files; return;
       case 'wa-text': if (isMgmt()) { ui.wa.text = v; ui.wa.dirty = true; } else { ui.waT.text = v; ui.waT.dirty = true; } return;

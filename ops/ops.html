@@ -457,6 +457,17 @@ table.matrix .jumped { animation: jumpflash 1.8s ease-out; }
 .tm-where bdi { font-size: 10px; color: var(--text-muted); }
 @media (max-width: 599px) { .prep-board { grid-template-columns: 1fr; } .tm-cal .d { min-height: 60px; } .tm-where bdi { display: none; } }
 .prep-card .nowrap, .nowrap { white-space: nowrap; }
+/* job skills (assessment) */
+.badge.sk { height: auto; min-height: 22px; white-space: normal; }
+.badge.sk.sk-hit { outline: 2px solid var(--brand-accent); outline-offset: -1px; }
+.sk-cell { max-width: 260px; }
+.sk-cell .badge { margin: 1px 0; }
+.sk-edit { border: 1px solid var(--border); border-radius: var(--radius-md, 10px); padding: 10px 12px; }
+.sk-edit legend { font-weight: 700; padding: 0 6px; }
+.sk-edit .sk-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1.2fr) minmax(0, 2fr) auto; gap: 6px; align-items: center; }
+.sk-edit .sk-row > input, .sk-edit .sk-row > select { width: 100%; min-width: 0; margin: 0; }
+@media (max-width: 560px) { .sk-edit .sk-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; } .sk-edit .sk-row > input.grow { grid-column: 1 / -2; grid-row: 2; } }
+.imp-map summary { cursor: pointer; font-weight: 600; margin: 6px 0; }
 </style>
 </head>
 <body>
@@ -579,6 +590,9 @@ const OpsCore = (() => {
       'al.k.fleet': 'Rigs', 'al.k.missing': 'Timesheets', 'al.k.rotation': 'Rotation', 'al.fill': 'Fill in', 'al.open': 'Open', 'al.count': '{n} alerts',
       'cp.title': 'Crew planning', 'cp.hint': 'Ready crew ranked for each rig that needs one: longest rest first, a fair share of field days, then experience on that rig and size.', 'cp.none': 'No rig is waiting for a crew. Set a target date or next size in WBS → Fleet.',
       'cp.rest': 'rested {n} days', 'cp.restNone': 'no recent field days', 'cp.field': '{n} field days in {days}', 'cp.site': '{n} days on this rig before', 'cp.size': '{n} days on {size}', 'cp.short': 'only {n} days rest (min {min})',
+      'cp.skill': '{skill}: {level}', 'sk.title': 'Job skills', 'sk.skill': 'Skill', 'sk.level': 'Level', 'sk.note': 'Note', 'sk.lv.Trainee': 'Trainee', 'sk.lv.Competent': 'Competent', 'sk.lv.Expert': 'Expert', 'sk.lv.': 'Not assessed', 'sk.add': '+ Skill', 'sk.none': 'No skills recorded', 'sk.needed': 'Skills needed', 'sk.any': 'Any skill', 'sk.has': 'Has the skill', 'sk.list': 'Job skills (company list)', 'sk.listHelp': 'Your own list, one per line — for example tong operator, CRT operator, torque-turn operator, stabber, supervisor, helper. Used in People, crew planning and Dispatch.',
+      'pi.title': 'Import people', 'pi.help': 'Excel (.xlsx / .xls) or CSV. Only a name is needed: people without an employee ID get a new ID. Skill / Level / Note columns (also "Skill 2", "Level 2"), or one "Skills" column like "Tong operator: Expert; Helper: Trainee", fill the assessment. Levels: Trainee / Competent / Expert (or 1 / 2 / 3).', 'pi.template': 'Empty template', 'pi.newId': 'new ID', 'pi.newSkills': 'New skills: {list}', 'pi.addSkills': 'They will be added to the company list.', 'pi.keepSkills': 'Only an admin adds them to the company list; they are kept on each person.', 'pi.col': 'Column for', 'pi.none': '— not in the sheet —',
+      'ei.title': 'Import equipment', 'ei.help': 'Excel (.xlsx / .xls) or CSV with your equipment list. Columns are matched by header (Arabic or English). Rows update the asset with the same asset no., else the same serial. Certificate type / number / dates add or update certificates.', 'ei.certs': 'Certificates', 'imp.warn': 'Warnings', 'imp.file': 'Choose file', 'ws.name': 'Name',
       'cp.suggest': 'Suggest crew', 'cp.use': 'Dispatch this crew', 'cp.applied': 'Suggested crew selected', 'cp.noReady': 'No ready crew for this date', 'cp.score': 'Score', 'cp.why': 'Why',
       'sf.suggest': 'Suggested', 'sf.apply': 'Use', 'sf.from': 'from your past jobs, tickets and timesheets',
       'ai.title': 'AI assistant', 'ai.off': 'The assistant is off. It turns on only when you add your own Anthropic API key in Settings → AI assistant. Until then nothing is sent anywhere.', 'ai.goSettings': 'Open settings',
@@ -717,6 +731,9 @@ const OpsCore = (() => {
       'al.k.fleet': 'الحفارات', 'al.k.missing': 'سجل الدوام', 'al.k.rotation': 'الروتيشن', 'al.fill': 'تسجيل', 'al.open': 'فتح', 'al.count': '{n} تنبيهات',
       'cp.title': 'تخطيط الطاقم', 'cp.hint': 'الطاقم الجاهز مرتب لكل حفار يحتاج طاقمًا: الأطول راحة أولًا، ثم توزيع عادل لأيام الحقل، ثم الخبرة على نفس الحفار والمقاس.', 'cp.none': 'لا يوجد حفار ينتظر طاقمًا. حدد موعدًا مستهدفًا أو المقاس التالي في هيكل العمل ← الأسطول.',
       'cp.rest': 'راحة {n} يوم', 'cp.restNone': 'لا أيام حقل مؤخرًا', 'cp.field': '{n} يوم حقل خلال {days}', 'cp.site': '{n} يوم سابق على هذا الحفار', 'cp.size': '{n} يوم على {size}', 'cp.short': 'راحة {n} يوم فقط (الحد الأدنى {min})',
+      'cp.skill': '{skill}: {level}', 'sk.title': 'المهارات الوظيفية', 'sk.skill': 'المهارة', 'sk.level': 'المستوى', 'sk.note': 'ملاحظة', 'sk.lv.Trainee': 'متدرب', 'sk.lv.Competent': 'كفء', 'sk.lv.Expert': 'خبير', 'sk.lv.': 'غير مقيّم', 'sk.add': '+ مهارة', 'sk.none': 'لا توجد مهارات مسجلة', 'sk.needed': 'المهارات المطلوبة', 'sk.any': 'أي مهارة', 'sk.has': 'لديه المهارة', 'sk.list': 'المهارات الوظيفية (قائمة الشركة)', 'sk.listHelp': 'قائمتكم الخاصة، مهارة في كل سطر — مثل مشغل التونغ، مشغل CRT، مشغل عزم الدوران، الستابر، المشرف، المساعد. تُستخدم في الأفراد وتخطيط الطاقم والتوزيع.',
+      'pi.title': 'استيراد الأفراد', 'pi.help': 'ملف Excel (.xlsx / .xls) أو CSV. يكفي الاسم: من ليس له رقم موظف يُنشأ له رقم جديد. أعمدة المهارة / المستوى / الملاحظة (وأيضًا "المهارة 2" و"المستوى 2")، أو عمود "المهارات" مثل "مشغل تونغ: خبير؛ مساعد: متدرب" تملأ التقييم. المستويات: متدرب / كفء / خبير (أو 1 / 2 / 3).', 'pi.template': 'قالب فارغ', 'pi.newId': 'رقم جديد', 'pi.newSkills': 'مهارات جديدة: {list}', 'pi.addSkills': 'ستُضاف إلى قائمة الشركة.', 'pi.keepSkills': 'يضيفها المدير فقط إلى قائمة الشركة؛ وتبقى محفوظة لكل شخص.', 'pi.col': 'العمود الخاص بـ', 'pi.none': '— غير موجود في الملف —',
+      'ei.title': 'استيراد المعدات', 'ei.help': 'ملف Excel (.xlsx / .xls) أو CSV بقائمة معداتكم. تُطابق الأعمدة حسب العنوان (عربي أو إنجليزي). يُحدَّث الأصل ذو رقم الأصل نفسه، وإلا ذو الرقم التسلسلي نفسه. نوع الشهادة ورقمها وتواريخها تضيف الشهادات أو تحدّثها.', 'ei.certs': 'الشهادات', 'imp.warn': 'تنبيهات', 'imp.file': 'اختر ملفًا', 'ws.name': 'الاسم',
       'cp.suggest': 'اقتراح الطاقم', 'cp.use': 'إرسال هذا الطاقم', 'cp.applied': 'تم اختيار الطاقم المقترح', 'cp.noReady': 'لا يوجد طاقم جاهز لهذا التاريخ', 'cp.score': 'النقاط', 'cp.why': 'السبب',
       'sf.suggest': 'مقترح', 'sf.apply': 'استخدام', 'sf.from': 'من مهامك وتذاكرك وسجل الدوام السابق',
       'ai.title': 'المساعد الذكي', 'ai.off': 'المساعد متوقف. يعمل فقط بعد إضافة مفتاح Anthropic API الخاص بك في الإعدادات ← المساعد الذكي. حتى ذلك الحين لا يُرسل أي شيء إلى أي جهة.', 'ai.goSettings': 'فتح الإعدادات',
@@ -835,6 +852,7 @@ const OpsCore = (() => {
         attendanceCodes: clone(ATTENDANCE),
         ...defaultScheme(),
         sizes: [...SIZES],
+        skills: [],
         tbmTemplates: clone(DEFAULT_TBM),
         periods: { byType: { Direct: 'monthly', Consultant: 'semi-monthly-16-15' }, default: 'semi-monthly-16-15', weekStart: 0 },
       },
@@ -1361,7 +1379,7 @@ const OpsCore = (() => {
    * Crew planning: rank ready field staff for a rig on a date — rested first, fair share of field days, then site / size experience.
    * Returns [{ emp, score, rest, field, siteDays, sizeDays, reasons: [{ key, vars }] }] (best first); `picks` = suggested crew of size n.
    */
-  function suggestCrew(co, data, { site = '', date, size = '', n = 3, exclude = [] } = {}) {
+  function suggestCrew(co, data, { site = '', date, size = '', n = 3, exclude = [], skills = [] } = {}) {
     const cfg = smartCfg(co);
     const win = [];
     for (let i = 1; i <= cfg.fairWindowDays; i++) win.push(D.add(date, -i));
@@ -1397,16 +1415,24 @@ const OpsCore = (() => {
         if (size && (j.sizes || []).includes(size)) sizeDays++;
       }
       const shortRest = lw && rest < cfg.minRestDays;
-      const score = Math.min(rest, 30) + (avg - field) * 0.5 + Math.min(siteDays, 10) * 0.6 + Math.min(sizeDays, 10) * 0.6 - (shortRest ? 15 : 0);
+      const has = skillsMatch(e, skills); // the rig's needed skills this person has, best level first
+      const skillPts = has.reduce((t, s) => t + 3 * (LEVEL_POINTS[s.level] || 1), 0);
+      const score = Math.min(rest, 30) + (avg - field) * 0.5 + Math.min(siteDays, 10) * 0.6 + Math.min(sizeDays, 10) * 0.6 - (shortRest ? 15 : 0) + skillPts;
       const reasons = [{ key: lw ? 'cp.rest' : 'cp.restNone', vars: { n: rest } }, { key: 'cp.field', vars: { n: field, days: cfg.fairWindowDays } }];
       if (siteDays) reasons.push({ key: 'cp.site', vars: { n: siteDays } });
       if (sizeDays) reasons.push({ key: 'cp.size', vars: { n: sizeDays, size } });
+      for (const s of has) reasons.push({ key: 'cp.skill', vars: { skill: s.skill, level: s.level } });
       if (shortRest) reasons.push({ key: 'cp.short', vars: { n: rest, min: cfg.minRestDays } });
-      rows.push({ emp: e, score: Math.round(score * 10) / 10, rest, field, siteDays, sizeDays, shortRest: !!shortRest, reasons });
+      rows.push({ emp: e, score: Math.round(score * 10) / 10, rest, field, siteDays, sizeDays, shortRest: !!shortRest, skills: has, reasons });
     }
     rows.sort((a, b) => b.score - a.score || String(a.emp.empNo).localeCompare(String(b.emp.empNo)));
     // pick n, spreading positions (a tong operator, a CRT operator, a stabber… before doubling one up)
     const picks = [], pool = [...rows];
+    for (const need of skills) { // first cover each needed skill with the best person who has it
+      if (picks.length >= n || picks.some((p) => p.skills.some((s) => skillKey(s.skill) === skillKey(need)))) continue;
+      const best = pool.filter((r) => r.skills.some((s) => skillKey(s.skill) === skillKey(need))).sort((a, b) => b.score - a.score)[0];
+      if (best) { picks.push(best); pool.splice(pool.indexOf(best), 1); }
+    }
     while (picks.length < n && pool.length) {
       const used = new Set(picks.map((p) => p.emp.position || p.emp.role));
       const best = pool.reduce((b, r) => { const s = r.score - (used.has(r.emp.position || r.emp.role) ? 4 : 0); return !b || s > b.s ? { r, s } : b; }, null).r;
@@ -1426,7 +1452,7 @@ const OpsCore = (() => {
         return s0 && date >= s0 && date <= e0;
       })());
       if (job) return { ...r, date, size: r.rec.nextSize || r.rec.size || '', job, assigned: job.crew.map((c) => c.emp || c), suggest: { rows: [], picks: [] } };
-      const s = suggestCrew(co, data, { site: r.site.id, date, size: r.rec.nextSize || r.rec.size || '', n, exclude: taken });
+      const s = suggestCrew(co, data, { site: r.site.id, date, size: r.rec.nextSize || r.rec.size || '', n, exclude: taken, skills: r.rec.skills || [] });
       taken.push(...s.picks);
       return { ...r, date, size: r.rec.nextSize || r.rec.size || '', job: null, assigned: [], suggest: s };
     });
@@ -1661,12 +1687,12 @@ const OpsCore = (() => {
   // before departments existed carry no `dept` and keep full access ('mgmt') — read that way, never rewritten.
   // The server (supabase/functions/_shared/sync-logic.js) holds the same table and is the real enforcement point.
   const DEPTS = ['ops', 'workshop', 'hse', 'hr', 'finance', 'mgmt'];
-  const WS_ACTIONS = ['eq/save', 'eq/delete', 'cert/save', 'cert/delete', 'maint/save', 'maint/delete', 'prep/save', 'prep/delete'];
+  const WS_ACTIONS = ['eq/save', 'eq/import', 'eq/delete', 'cert/save', 'cert/delete', 'maint/save', 'maint/delete', 'prep/save', 'prep/delete'];
   const DEPT_DEF = {
     ops: { pages: ['dashboard', 'smart', 'wbs', 'pob', 'timesheet', 'summary', 'analytics', 'whatsapp', 'io', 'settings'], readOnly: [], write: ['job/save', 'job/delete', 'job/thread', 'job/tbm', 'fleet/set', 'crew/status', 'ts/set', 'ts/bulk', 'lock/add', 'lock/remove', 'import/apply', 'wa/save'], read: ['employees', 'jobs', 'ts', 'fleet', 'crewStatus', 'locks', 'preps'], alerts: ['fleet', 'rotation', 'missing'] },
     workshop: { pages: ['equipment', 'workshop', 'smart', 'settings'], readOnly: [], write: WS_ACTIONS, read: ['employees', 'jobs', 'locks', 'assets', 'certs', 'maint', 'preps'], alerts: ['cert', 'maint'] },
     hse: { pages: ['hse', 'equipment', 'smart', 'settings'], readOnly: ['equipment'], write: ['cert/save', 'cert/delete', 'job/tbm'], read: ['employees', 'jobs', 'locks', 'assets', 'certs', 'maint', 'preps'], alerts: ['cert'] },
-    hr: { pages: ['people', 'timesheet', 'summary', 'settings'], readOnly: ['timesheet', 'summary'], write: ['emp/save', 'emp/delete', 'crew/status'], read: ['employees', 'jobs', 'ts', 'crewStatus', 'locks'], alerts: [] },
+    hr: { pages: ['people', 'timesheet', 'summary', 'settings'], readOnly: ['timesheet', 'summary'], write: ['emp/save', 'emp/delete', 'crew/status', 'import/apply'], read: ['employees', 'jobs', 'ts', 'crewStatus', 'locks'], alerts: [] },
     finance: { pages: ['summary', 'analytics', 'timesheet', 'settings'], readOnly: ['summary', 'analytics'], write: ['lock/add', 'lock/remove'], read: ['employees', 'jobs', 'ts', 'locks'], alerts: [] },
     mgmt: { pages: '*', readOnly: [], write: '*', read: '*', alerts: '*' },
   };
@@ -1926,6 +1952,23 @@ const OpsCore = (() => {
         if (p.status && !ASSET_STATUSES.includes(p.status)) return { ok: false, error: 'invalid' };
         upsert(list, { status: 'Available', ...p, assetNo: no, updatedAt: at }); return { ok: true };
       }
+      case 'eq/import': { // a whole equipment sheet at once: assets (by id) and their certificates
+        const list = (data.assets ??= []), cl = (data.certs ??= []);
+        const as = p.assets || [], cs = p.certs || [];
+        const low = (x) => String(x ?? '').trim().toLowerCase();
+        const nos = new Map(list.map((a) => [low(a.assetNo), a.id]));
+        for (const a of as) {
+          if (!a || !a.id || !low(a.assetNo) || (a.status && !ASSET_STATUSES.includes(a.status))) return { ok: false, error: 'invalid' };
+          const other = nos.get(low(a.assetNo));
+          if (other && other !== a.id) return { ok: false, error: 'duplicate' };
+          nos.set(low(a.assetNo), a.id);
+        }
+        const ids = new Set([...list.map((a) => a.id), ...as.map((a) => a.id)]);
+        for (const c of cs) if (!c || !c.id || !ids.has(c.assetId) || !CERT_KINDS.includes(c.kind)) return { ok: false, error: 'invalid' };
+        for (const a of as) upsert(list, { status: 'Available', ...a, assetNo: String(a.assetNo).trim(), updatedAt: at });
+        for (const c of cs) upsert(cl, { ...c, updatedAt: at });
+        return { ok: true, n: as.length + cs.length };
+      }
       case 'eq/delete':
         data.assets = (data.assets || []).filter((a) => a.id !== p.id);
         data.certs = (data.certs || []).filter((c) => c.assetId !== p.id);
@@ -1996,6 +2039,7 @@ const OpsCore = (() => {
     if (!L0.aliases || typeof L0.aliases !== 'object') L0.aliases = defaultScheme().aliases;
     if (!Array.isArray(L0.clients)) L0.clients = [];
     if (!Array.isArray(L0.sites)) L0.sites = [];
+    if (!Array.isArray(L0.skills)) L0.skills = [];
     L0.attendanceCodes.forEach((c) => { c.symbol ??= c.code; });
     return co;
   }
@@ -2574,6 +2618,355 @@ const OpsCore = (() => {
     return pv;
   }
 
+  // ---------------------------------------------------------------- people: job skills & assessment, people import
+  // Each person can carry job skills (the company's own list, co.lists.skills, starts empty) with a level and a note:
+  // emp.skills = [{ skill, level: 'Trainee' | 'Competent' | 'Expert' | '' (not assessed), note }].
+  const SKILL_LEVELS = ['Trainee', 'Competent', 'Expert'];
+  const LEVEL_POINTS = { Trainee: 1, Competent: 2, Expert: 3 };
+  const LEVEL_WORDS = {
+    Trainee: ['1', 't', 'trainee', 'training', 'in training', 'beginner', 'junior', 'learner', 'apprentice', 'متدرب', 'تحت التدريب', 'مبتدئ'],
+    Competent: ['2', 'c', 'competent', 'qualified', 'intermediate', 'skilled', 'certified', 'كفء', 'كفؤ', 'مؤهل', 'متوسط', 'ماهر'],
+    Expert: ['3', 'e', 'expert', 'senior', 'advanced', 'master', 'lead', 'خبير', 'متقدم', 'محترف'],
+  };
+  /** Level text (English, Arabic or 1/2/3) → a SKILL_LEVELS value, '' when empty, null when not recognised. */
+  function skillLevelOf(v) {
+    const s = String(v ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
+    if (!s) return '';
+    for (const [lv, words] of Object.entries(LEVEL_WORDS)) if (words.includes(s)) return lv;
+    for (const [lv, words] of Object.entries(LEVEL_WORDS)) if (words.some((w) => w.length > 2 && s.startsWith(w))) return lv;
+    return null;
+  }
+  const skillKey = (s) => String(s ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
+  /** The company's skill list plus any skill already recorded on a person (so nothing recorded is ever hidden). */
+  function skillList(co, data) {
+    const out = [...(co.lists.skills || [])];
+    for (const e of data?.employees || []) for (const s of e.skills || []) if (s?.skill && !out.some((x) => skillKey(x) === skillKey(s.skill))) out.push(s.skill);
+    return out;
+  }
+  /** Same skill name as written in the company list, when it is there. */
+  const canonSkill = (co, name) => (co.lists.skills || []).find((x) => skillKey(x) === skillKey(name)) || String(name ?? '').trim().replace(/\s+/g, ' ');
+  /** Clean a skills list: drop empty names, one entry per skill (the last one wins), valid level. */
+  function normSkills(co, list) {
+    const out = [];
+    for (const s of list || []) {
+      if (!s || !String(s.skill ?? '').trim()) continue;
+      const lv = SKILL_LEVELS.includes(s.level) ? s.level : (skillLevelOf(s.level) || '');
+      const item = { skill: canonSkill(co, s.skill), level: lv, note: String(s.note ?? '').trim() };
+      const i = out.findIndex((x) => skillKey(x.skill) === skillKey(item.skill));
+      if (i >= 0) out[i] = item; else out.push(item);
+    }
+    return out;
+  }
+  /** Imported skills over existing ones: same skill → new level / note (an empty note keeps the old note). */
+  function mergeSkills(co, old, add) {
+    const out = normSkills(co, old);
+    for (const s of normSkills(co, add)) {
+      const i = out.findIndex((x) => skillKey(x.skill) === skillKey(s.skill));
+      if (i < 0) out.push(s);
+      else out[i] = { skill: out[i].skill, level: s.level || out[i].level, note: s.note || out[i].note };
+    }
+    return out;
+  }
+  /**
+   * "Tong operator: Expert (night shifts); Stabber - Trainee; CRT operator" → [{ skill, level, note }].
+   * Parts are split by ; | newline (or commas outside brackets); level after ':' '=' ' - ' or as the last word(s).
+   */
+  function parseSkills(text) {
+    const out = [], bad = [];
+    for (let part of String(text ?? '').split(/[;|\n؛]+|[,،](?![^()]*\))/)) {
+      part = part.trim();
+      if (!part) continue;
+      let note = '';
+      const m = part.match(/^(.*?)\s*[([]([^)\]]*)[)\]]\s*$/);
+      if (m) { part = m[1].trim(); note = m[2].trim(); }
+      let skill = part, level = '';
+      const sep = part.match(/^(.*?)\s*(?::|=|\s[-–]\s|\/)\s*(.+)$/);
+      if (sep && skillLevelOf(sep[2]) !== null) { skill = sep[1]; level = skillLevelOf(sep[2]); }
+      else {
+        const w = part.split(/\s+/);
+        for (const k of [2, 1]) {
+          const tail = w.slice(-k).join(' ').toLowerCase();
+          const lv = tail.length > 1 && w.length > k && Object.keys(LEVEL_WORDS).find((x) => LEVEL_WORDS[x].includes(tail));
+          if (lv) { skill = w.slice(0, -k).join(' '); level = lv; break; }
+        }
+        if (sep && !level && /[:=]/.test(part)) { skill = sep[1]; bad.push(sep[2]); }
+      }
+      if (skill.trim()) out.push({ skill: skill.trim(), level, note });
+    }
+    return { skills: out, bad };
+  }
+  /** Skills of a person that are in `wanted` (names), best level first. */
+  const skillsMatch = (emp, wanted) => (emp?.skills || []).filter((s) => (wanted || []).some((w) => skillKey(w) === skillKey(s.skill))).sort((a, b) => (LEVEL_POINTS[b.level] || 0) - (LEVEL_POINTS[a.level] || 0));
+
+  const PEOPLE_COLUMNS = [
+    { key: 'empNo', names: ['employee id', 'emp id', 'id', 'id number', 'id no', 'empid', 'emp no', 'employee no', 'employee number', 'staff id', 'staff no', 'badge', 'badge no', 'رقم الموظف', 'الرقم الوظيفي', 'الرقم', 'رقم الهوية الوظيفية'] },
+    { key: 'name', req: true, names: ['name', 'employee', 'employee name', 'full name', 'staff name', 'technician', 'الاسم', 'اسم الموظف', 'الاسم الكامل', 'الموظف'] },
+    { key: 'nameEn', names: ['name (english)', 'name en', 'english name', 'name english', 'الاسم (إنجليزي)', 'الاسم بالإنجليزي'] },
+    { key: 'nameAr', names: ['name (arabic)', 'name ar', 'arabic name', 'name arabic', 'الاسم (عربي)', 'الاسم بالعربي'] },
+    { key: 'role', names: ['role', 'category', 'work site', 'worksite', 'الدور', 'الفئة'] },
+    { key: 'position', names: ['position', 'job title', 'title', 'designation', 'المسمى الوظيفي', 'الوظيفة', 'المسمى'] },
+    { key: 'type', names: ['employment type', 'type', 'contract type', 'نوع التوظيف', 'النوع'] },
+    { key: 'rotation', names: ['rotation', 'الروتيشن', 'المناوبة'] },
+    { key: 'department', names: ['department', 'company', 'dept', 'القسم', 'الإدارة'] },
+    { key: 'area', names: ['area', 'region', 'المنطقة'] },
+    { key: 'site', names: ['site', 'site / rig', 'rig', 'location', 'الموقع', 'الموقع / الحفار', 'الحفار'] },
+    { key: 'mobile', names: ['mobile', 'phone', 'whatsapp', 'mobile no', 'الجوال', 'الهاتف', 'رقم الجوال'] },
+    { key: 'nationality', names: ['nationality', 'الجنسية'] },
+    { key: 'skills', names: ['skills', 'skill set', 'skillset', 'job skills', 'competencies', 'competency', 'assessment', 'skills & levels', 'skills and levels', 'المهارات', 'التقييم', 'الكفاءات', 'المهارات والمستوى'] },
+    { key: 'skill', names: ['skill', 'job skill', 'works as', 'trade', 'craft', 'job', 'المهارة', 'يعمل ك', 'يعمل كـ', 'المهنة', 'العمل'] },
+    { key: 'level', names: ['level', 'skill level', 'grade', 'rating', 'المستوى', 'مستوى المهارة', 'الدرجة', 'التقدير'] },
+    { key: 'note', names: ['note', 'notes', 'assessment note', 'skill note', 'remarks', 'comment', 'comments', 'ملاحظة', 'ملاحظات', 'ملاحظة التقييم'] },
+  ];
+  const EQUIP_COLUMNS = [
+    { key: 'assetNo', req: true, names: ['asset no', 'asset number', 'asset', 'asset id', 'asset tag', 'tag', 'tag no', 'tag number', 'equipment no', 'equipment number', 'equipment id', 'item no', 'رقم الأصل', 'رقم المعدة', 'رقم الاصل', 'الرقم', 'رقم التعريف'] },
+    { key: 'name', names: ['name', 'description', 'equipment', 'equipment name', 'item', 'asset name', 'asset description', 'الاسم', 'الوصف', 'اسم المعدة', 'المعدة', 'البيان'] },
+    { key: 'type', names: ['type', 'category', 'equipment type', 'asset type', 'class', 'group', 'النوع', 'الفئة', 'نوع المعدة'] },
+    { key: 'serial', names: ['serial', 'serial no', 'serial number', 's/n', 'sn', 'الرقم التسلسلي', 'الرقم المتسلسل', 'رقم تسلسلي', 'الرقم التسلسلى'] },
+    { key: 'size', names: ['size', 'sizes', 'range', 'size range', 'المقاس', 'المقاسات'] },
+    { key: 'maker', names: ['maker', 'manufacturer', 'make', 'brand', 'oem', 'vendor', 'الصانع', 'الشركة المصنعة', 'المصنع', 'الماركة'] },
+    { key: 'model', names: ['model', 'model no', 'الموديل', 'الطراز'] },
+    { key: 'location', names: ['location', 'base', 'yard', 'site', 'store', 'الموقع', 'المكان', 'المستودع'] },
+    { key: 'status', names: ['status', 'condition', 'state', 'الحالة', 'الوضع'] },
+    { key: 'certKind', names: ['certificate type', 'cert type', 'certificate kind', 'certificate', 'cert', 'نوع الشهادة', 'الشهادة'] },
+    { key: 'certNo', names: ['certificate no', 'certificate number', 'cert no', 'cert number', 'certificate id', 'رقم الشهادة'] },
+    { key: 'certIssued', names: ['issue date', 'issued', 'issued on', 'certificate date', 'cert date', 'inspection date', 'test date', 'تاريخ الإصدار', 'تاريخ الاصدار', 'تاريخ الفحص'] },
+    { key: 'certExpires', names: ['expiry', 'expiry date', 'expires', 'expiration', 'expiration date', 'valid until', 'valid to', 'due date', 'cert expiry', 'certificate expiry', 'next inspection', 'تاريخ الانتهاء', 'الانتهاء', 'صالحة حتى', 'تاريخ انتهاء الشهادة'] },
+    { key: 'certIssuer', names: ['issued by', 'issuer', 'inspector', 'inspection company', 'الجهة المصدرة', 'جهة الفحص'] },
+    { key: 'maintIntervalDays', names: ['pm every', 'pm interval', 'pm days', 'maintenance interval', 'interval days', 'صيانة كل', 'دورة الصيانة'] },
+    { key: 'notes', names: ['notes', 'note', 'remarks', 'comment', 'comments', 'ملاحظات', 'ملاحظة'] },
+  ];
+  /** header cells → { field: column index } by the column lists above (first match wins, each column used once). */
+  function guessColumns(cols, header) {
+    const map = {}, used = new Set();
+    for (const f of cols) {
+      const i = (header || []).findIndex((h, k) => !used.has(k) && f.names.includes(hdrKey(h)));
+      if (i >= 0) { map[f.key] = i; used.add(i); }
+    }
+    return map;
+  }
+  /** First row (of the first 10) with at least `min` recognised headers; -1 when none. */
+  function headerRowBy(cols, rows, min = 1) {
+    let best = -1, n = 0;
+    rows.slice(0, 10).forEach((r, i) => { const k = Object.keys(guessColumns(cols, r)).length; if (k >= min && k > n) { best = i; n = k; } });
+    return best;
+  }
+  const cleanRows = (rows) => (rows || []).map((r) => (r || []).map((c) => (c == null ? '' : String(c).trim())));
+  /** Next free employee IDs in the company's own style (prefix + number, e.g. E1014); E0001 for a first list. */
+  function idMaker(data, taken = []) {
+    const used = new Set([...data.employees.map((e) => String(e.empNo || '').toUpperCase()), ...taken.map((x) => String(x).toUpperCase())]);
+    const pref = new Map();
+    for (const e of data.employees) { const m = String(e.empNo || '').match(/^(.*?)(\d+)$/); if (m) { const p = pref.get(m[1]) || { n: 0, max: 0, w: 0 }; p.n++; p.max = Math.max(p.max, Number(m[2])); p.w = Math.max(p.w, m[2].length); pref.set(m[1], p); } }
+    const top = [...pref.entries()].sort((a, b) => b[1].n - a[1].n)[0];
+    const prefix = top ? top[0] : 'E', width = top ? top[1].w : 4;
+    let next = top ? top[1].max + 1 : 1;
+    return () => { let id; do { id = `${prefix}${String(next++).padStart(width, '0')}`; } while (used.has(id.toUpperCase())); used.add(id.toUpperCase()); return id; };
+  }
+  const sameName = (a, b) => skillKey(a) && skillKey(a) === skillKey(b);
+  /**
+   * People list (Excel / CSV rows) → preview, with job skills. Only a name is required: rows without an employee ID
+   * match an existing person by name, else get a new ID in the company's style (flagged `generated`).
+   * Skills come from a "skills" column ("Skill: Level (note); …") and/or skill / level / note columns
+   * (also numbered: "Skill 2", "Level 2"). Unknown roles / types / levels are warnings, not rejections.
+   * A sheet with a single unlabelled column is read as a list of names.
+   * Returns { header, headerRow, map, rows: [{ row, emp, isNew, generated, warn }], add, update, reject, warnings, newSkills }.
+   */
+  function importPeople(co, data, rows, map) {
+    const clean = cleanRows(rows);
+    let h = headerRowBy(PEOPLE_COLUMNS, clean);
+    let header = h >= 0 ? clean[h] : [];
+    let m = map || guessColumns(PEOPLE_COLUMNS, header);
+    if (!map && m.name === undefined && m.nameEn === undefined && m.nameAr === undefined) {
+      // only names, without a header: the first non-empty column holds the names
+      const firstRow = clean.findIndex((r) => r.some((c) => c !== ''));
+      const col = firstRow >= 0 ? clean[firstRow].findIndex((c) => c !== '') : 0;
+      h = -1; header = []; m = { ...m, name: col };
+    }
+    const extra = []; // numbered skill / level / note columns
+    header.forEach((c, i) => {
+      const k = hdrKey(c), sm = k.match(/^(?:skill|المهارة)\s*(\d+)$/), lm = k.match(/^(?:level|المستوى)\s*(\d+)$/), nm = k.match(/^(?:note|ملاحظة)\s*(\d+)$/);
+      const n = sm?.[1] || lm?.[1] || nm?.[1];
+      if (!n) return;
+      const x = extra.find((e) => e.n === n) || (extra.push({ n }), extra[extra.length - 1]);
+      if (sm) x.skill = i; else if (lm) x.level = i; else x.note = i;
+    });
+    const pv = { header, headerRow: h, map: m, rows: [], add: [], update: [], reject: [], warnings: [], newSkills: [] };
+    const known = new Set((co.lists.skills || []).map(skillKey));
+    const sheetIds = clean.slice(h + 1).map((r) => (m.empNo !== undefined ? r[m.empNo] : '')).filter(Boolean);
+    const nextId = idMaker(data, sheetIds);
+    const out = new Map(); // key → preview row (rows of the same person are merged)
+    clean.slice(h + 1).forEach((r, i) => {
+      if (!r.some((c) => c !== '')) return;
+      const row = h + i + 2;
+      const get = (k) => (m[k] !== undefined ? String(r[m[k]] ?? '').trim() : '');
+      const warn = [];
+      const nm = get('name');
+      const name = { en: get('nameEn') || (nm && !hasArabic(nm) ? nm : ''), ar: get('nameAr') || (hasArabic(nm) ? nm : '') };
+      let empNo = get('empNo');
+      const byNo = empNo ? data.employees.find((e) => String(e.empNo).toUpperCase() === empNo.toUpperCase()) : null;
+      if (!name.en && !name.ar && !byNo) return pv.reject.push({ row, reason: empNo ? `missing name (${empNo} is not on the list)` : 'missing name' });
+      const rawRole = get('role'), rawType = get('type');
+      const role = rawRole ? co.lists.roles.find((x) => x.toLowerCase() === rawRole.toLowerCase()) : '';
+      const type = rawType ? co.lists.employmentTypes.find((t) => rawType.toLowerCase().includes(t.toLowerCase())) : '';
+      if (rawRole && !role) warn.push(`unknown role ${rawRole}`);
+      if (rawType && !type) warn.push(`unknown employment type ${rawType}`);
+      const siteTxt = get('site');
+      const site = siteTxt ? co.lists.sites.find((s) => [s.id, s.code, s.name.en, s.name.ar].some((x) => x && skillKey(x) === skillKey(siteTxt))) : null;
+      if (siteTxt && !site) warn.push(`unknown site ${siteTxt}`);
+      // skills
+      const skills = [];
+      if (get('skills')) { const p = parseSkills(get('skills')); skills.push(...p.skills); p.bad.forEach((b) => warn.push(`unknown level ${b}`)); }
+      const one = (s, l, n) => {
+        if (!s) return;
+        const parsed = s.includes(';') || s.includes(':') ? parseSkills(s).skills : [{ skill: s, level: '', note: '' }];
+        const lv = skillLevelOf(l);
+        if (l && lv === null) warn.push(`unknown level ${l}`);
+        parsed.forEach((x, k) => skills.push({ skill: x.skill, level: (k === 0 && lv) || x.level, note: (k === 0 && n) || x.note }));
+      };
+      one(get('skill'), get('level'), get('note'));
+      for (const x of extra) one(x.skill !== undefined ? r[x.skill] : '', x.level !== undefined ? r[x.level] : '', x.note !== undefined ? r[x.note] : '');
+      if (!get('skill') && !get('skills') && get('level')) warn.push('level without a skill');
+      for (const s of skills) { const k = skillKey(s.skill); if (!known.has(k) && !pv.newSkills.some((x) => skillKey(x) === k)) pv.newSkills.push(s.skill.trim()); }
+      // who is it?
+      let existing = byNo;
+      if (!empNo) {
+        const byName = data.employees.filter((e) => (name.en && sameName(e.name?.en, name.en)) || (name.ar && sameName(e.name?.ar, name.ar)));
+        if (byName.length === 1) existing = byName[0];
+        else if (byName.length > 1) warn.push(`${byName.length} people with this name — a new ID was made`);
+      }
+      const key = existing ? `id:${existing.id}` : empNo ? `no:${empNo.toUpperCase()}` : `nm:${skillKey(name.en || name.ar)}`;
+      const prev = out.get(key);
+      if (prev) { // same person again: add skills, keep the first row's details
+        prev.emp.skills = mergeSkills(co, prev.emp.skills, skills);
+        prev.warn.push(...warn);
+        return;
+      }
+      let generated = false;
+      if (!empNo) { if (existing) empNo = existing.empNo; else { empNo = nextId(); generated = true; } }
+      const base = existing || { id: uid('emp'), active: true };
+      const emp = {
+        ...base, empNo,
+        name: { en: name.en || base.name?.en || '', ar: name.ar || base.name?.ar || '' },
+        role: role || base.role || 'Field', type: type || base.type || co.lists.employmentTypes[0] || 'Direct',
+        site: site?.id || base.site || '', mobile: get('mobile') || base.mobile || '', nationality: get('nationality') || base.nationality || '',
+        position: get('position') || base.position || '', rotation: get('rotation') || base.rotation || '',
+        department: get('department') || base.department || '', area: get('area') || base.area || '',
+        skills: mergeSkills(co, base.skills, skills),
+      };
+      const pr = { row, emp, isNew: !existing, generated, warn };
+      out.set(key, pr);
+      pv.rows.push(pr);
+    });
+    for (const pr of pv.rows) { (pr.isNew ? pv.add : pv.update).push(pr.emp); pr.warn.forEach((w) => pv.warnings.push({ row: pr.row, msg: w })); }
+    pv.generated = pv.rows.filter((x) => x.generated).length;
+    return pv;
+  }
+
+  // ---------------------------------------------------------------- equipment import (asset register + certificates)
+  const STATUS_WORDS = {
+    Available: ['available', 'ready', 'in service', 'serviceable', 'ok', 'good', 'active', 'in stock', 'متاح', 'متاحة', 'جاهز', 'جاهزة', 'صالح', 'في المستودع'],
+    'On job': ['on job', 'on-job', 'in use', 'deployed', 'rented', 'on rig', 'field', 'at rig', 'في العمل', 'بالموقع', 'على الحفار', 'مستخدم'],
+    'In maintenance': ['in maintenance', 'maintenance', 'under maintenance', 'repair', 'under repair', 'workshop', 'servicing', 'صيانة', 'تحت الصيانة', 'إصلاح', 'اصلاح', 'في الورشة'],
+    Quarantine: ['quarantine', 'hold', 'on hold', 'red tag', 'red tagged', 'failed', 'defective', 'damaged', 'not ok', 'حجر', 'معطل', 'معطلة', 'تالف', 'موقوف'],
+    Retired: ['retired', 'scrap', 'scrapped', 'disposed', 'out of service', 'decommissioned', 'مستبعد', 'خردة', 'متقاعد', 'خارج الخدمة'],
+  };
+  function assetStatusOf(v) {
+    const s = String(v ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
+    if (!s) return '';
+    const exact = ASSET_STATUSES.find((x) => x.toLowerCase() === s);
+    if (exact) return exact;
+    for (const [st, words] of Object.entries(STATUS_WORDS)) if (words.includes(s)) return st;
+    for (const [st, words] of Object.entries(STATUS_WORDS)) if (words.some((w) => w.length > 3 && s.startsWith(w))) return st;
+    return null;
+  }
+  function certKindOf(v) {
+    const s = String(v ?? '').trim().toLowerCase();
+    if (!s) return '';
+    const exact = CERT_KINDS.find((x) => x.toLowerCase() === s);
+    if (exact) return exact;
+    if (/^(coc|c\.o\.c|certificate of conformity|conformity|شهادة مطابقة|مطابقة)/.test(s)) return 'COC';
+    if (/(load|proof|اختبار حمل|حمل)/.test(s)) return 'Load test';
+    if (/^(ndt|mpi|mt|ut|dpi|pt|ultrasonic|magnetic|dye|فحص غير إتلافي|غير اتلافي)/.test(s)) return 'NDT';
+    if (/(calib|معايرة)/.test(s)) return 'Calibration';
+    if (/(insp|فحص|تفتيش)/.test(s)) return 'Inspection';
+    return null;
+  }
+  /**
+   * Equipment sheet → preview of the asset register. Columns are matched by header (Arabic or English); `map` overrides.
+   * Rows update an asset with the same asset no., else the same serial; new assets need an asset no.
+   * Rows of the same asset are merged (e.g. one row per certificate). Certificate type / no. / dates make a certificate:
+   * the same asset + type + number (or + expiry when there is no number) updates it.
+   * Returns { header, headerRow, map, add, update, certs: { add, update }, reject, warnings }.
+   */
+  function importEquipment(co, data, rows, map) {
+    const clean = cleanRows(rows);
+    const h = Math.max(0, headerRowBy(EQUIP_COLUMNS, clean));
+    const header = clean[h] || [];
+    const m = map || guessColumns(EQUIP_COLUMNS, header);
+    const pv = { header, headerRow: h, map: m, add: [], update: [], certs: { add: [], update: [] }, reject: [], warnings: [] };
+    if (m.assetNo === undefined && m.serial === undefined) { pv.reject.push({ row: h + 1, reason: 'no asset no. or serial column' }); return pv; }
+    const assets = data.assets || [], certs = data.certs || [];
+    const byKey = new Map(); // asset id → { asset, isNew }
+    const lower = (x) => String(x ?? '').trim().toLowerCase();
+    const FIELDS = ['name', 'type', 'serial', 'size', 'maker', 'model', 'location', 'notes'];
+    clean.slice(h + 1).forEach((r, i) => {
+      if (!r.some((c) => c !== '')) return;
+      const row = h + i + 2;
+      const get = (k) => (m[k] !== undefined ? String(r[m[k]] ?? '').trim() : '');
+      const no = get('assetNo'), serial = get('serial');
+      const pending = [...byKey.values()];
+      let hit = (no && (pending.find((x) => lower(x.asset.assetNo) === lower(no)) || assets.find((a) => lower(a.assetNo) === lower(no))))
+        || (serial && (pending.find((x) => lower(x.asset.serial) === lower(serial)) || assets.find((a) => lower(a.serial) === lower(serial))));
+      if (hit && hit.asset) hit = hit.asset;
+      if (!hit && !no) return pv.reject.push({ row, reason: serial ? `serial ${serial} not found and no asset no.` : 'missing asset no.' });
+      const cur = hit ? (byKey.get(hit.id) || { asset: clone(hit), isNew: !assets.includes(hit) && !assets.some((a) => a.id === hit.id) }) : { asset: { id: uid('ast'), assetNo: no, status: 'Available' }, isNew: true };
+      const a = cur.asset;
+      if (hit && no && lower(a.assetNo) !== lower(no)) pv.warnings.push({ row, msg: `matched by serial ${serial}; asset no. kept as ${a.assetNo} (sheet: ${no})` });
+      for (const f of FIELDS) if (get(f)) a[f] = get(f);
+      const st = assetStatusOf(get('status'));
+      if (st === null) pv.warnings.push({ row, msg: `unknown status ${get('status')} — kept ${a.status || 'Available'}` });
+      else if (st) a.status = st;
+      const every = numOf(get('maintIntervalDays'));
+      if (get('maintIntervalDays') && !(every > 0)) pv.warnings.push({ row, msg: `PM interval ${get('maintIntervalDays')} is not a number` });
+      else if (every > 0) a.maintIntervalDays = Math.round(every);
+      // certificate
+      const ck = get('certKind'), cn = get('certNo'), ci = get('certIssued'), ce = get('certExpires'), cb = get('certIssuer');
+      if (ck || cn || ce || ci) {
+        let kind = certKindOf(ck);
+        if (kind === null || !kind) { pv.warnings.push({ row, msg: ck ? `unknown certificate type ${ck} — saved as Inspection` : 'certificate without a type — saved as Inspection' }); kind = 'Inspection'; }
+        const issued = ci ? dateOf(ci) : '', expires = ce ? dateOf(ce) : '';
+        if (ci && !issued) pv.warnings.push({ row, msg: `issue date ${ci} not understood` });
+        if (ce && !expires) pv.warnings.push({ row, msg: `expiry date ${ce} not understood` });
+        const same = (c) => c.assetId === a.id && c.kind === kind && (cn ? lower(c.number) === lower(cn) : !c.number && (c.expires || '') === (expires || ''));
+        const inSheet = [...pv.certs.add, ...pv.certs.update].find(same);
+        const old = inSheet || certs.find(same);
+        const cert = { ...(old || { id: uid('crt'), assetId: a.id, files: [] }), kind, ...(cn ? { number: cn } : {}), ...(issued ? { issued } : {}), ...(expires ? { expires } : {}), ...(cb ? { issuer: cb } : {}) };
+        if (inSheet) Object.assign(inSheet, cert);
+        else (old ? pv.certs.update : pv.certs.add).push(cert);
+      }
+      byKey.set(a.id, cur);
+    });
+    for (const { asset, isNew } of byKey.values()) {
+      const clash = assets.find((x) => x.id !== asset.id && lower(x.assetNo) === lower(asset.assetNo));
+      if (clash) { pv.reject.push({ row: 0, reason: `asset no. ${asset.assetNo} already used` }); continue; }
+      (isNew ? pv.add : pv.update).push(asset);
+    }
+    const ok = new Set([...pv.add, ...pv.update].map((a) => a.id));
+    pv.certs.add = pv.certs.add.filter((c) => ok.has(c.assetId));
+    pv.certs.update = pv.certs.update.filter((c) => ok.has(c.assetId));
+    return pv;
+  }
+  /** Empty templates for the two imports (header + one example row; fictional values). */
+  function peopleTemplate(lang = 'en') {
+    return lang === 'ar'
+      ? [['رقم الموظف', 'الاسم', 'الدور', 'المسمى الوظيفي', 'نوع التوظيف', 'الجوال', 'المهارة', 'المستوى', 'ملاحظة', 'المهارة 2', 'المستوى 2'], ['', 'مثال: أحمد', 'Field', '', 'Direct', '', 'مشغل تونغ', 'كفء', '', 'مساعد', 'خبير']]
+      : [['Employee ID', 'Name', 'Role', 'Position', 'Employment type', 'Mobile', 'Skill', 'Level', 'Note', 'Skill 2', 'Level 2'], ['', 'Example Person', 'Field', '', 'Direct', '', 'Tong operator', 'Competent', '', 'Helper', 'Expert']];
+  }
+  function equipmentTemplate(lang = 'en') {
+    return lang === 'ar'
+      ? [['رقم الأصل', 'الاسم', 'النوع', 'الرقم التسلسلي', 'المقاس', 'الصانع', 'الموديل', 'الموقع', 'الحالة', 'نوع الشهادة', 'رقم الشهادة', 'تاريخ الإصدار', 'تاريخ الانتهاء'], ['EX-001', 'مثال', 'Power tong', 'SN-0000', '9 5/8"', '', '', 'الورشة', 'متاح', 'COC', 'C-0000', '2026-01-01', '2027-01-01']]
+      : [['Asset no.', 'Name', 'Type', 'Serial no.', 'Size', 'Maker', 'Model', 'Location', 'Status', 'Certificate type', 'Certificate no.', 'Issue date', 'Expiry date'], ['EX-001', 'Example asset', 'Power tong', 'SN-0000', '9 5/8"', '', '', 'Workshop', 'Available', 'COC', 'C-0000', '2026-01-01', '2027-01-01']];
+  }
+
   // ---------------------------------------------------------------- IO: POB workbook (day list · by site · by day)
   function pobDayTable(co, data, date, lang = 'en') {
     const H = ['Employee ID', 'Name', 'Role', 'Position', 'Code', 'POB', 'WBS', 'Site', 'Group', 'Country', 'In/Out', 'Size'];
@@ -3138,6 +3531,7 @@ const OpsCore = (() => {
         { ...newAllowance('FOOD'), symbol: 'F', name: { en: 'Food allowance', ar: 'بدل الطعام' } },
         MOVE_DEF(),
       ],
+      skills: ['Tong operator', 'CRT operator', 'Torque-turn operator', 'Stabber', 'Supervisor', 'Helper'],
       combos: [
         { status: 'P', allowances: ['BONUS', 'FOOD'], symbol: 'BF' },
         { status: 'P', allowances: ['BONUS'], symbol: 'B' },
@@ -3166,6 +3560,7 @@ const OpsCore = (() => {
     data.employees = people.map(([empNo, en, ar, role, type, site, client, nat], i) => ({
       id: `emp_${empNo}`, empNo, name: { en, ar }, role, type, site, client, nationality: nat, mobile: `+9665${String(50000000 + i * 1234567).slice(0, 8)}`, pin: '0000', active: true,
       position: role === 'Field' ? ['Tong Operator', 'CRT Operator', 'Stabber'][i % 3] : role === 'Workshop' ? 'Mechanic' : 'Coordinator', rotation: type === 'Consultant' ? '2/1' : '11/1', department: `TRS - ${client || 'BASE'}`, area: 'KSA',
+      skills: role === 'Field' ? [{ skill: ['Tong operator', 'CRT operator', 'Stabber'][i % 3], level: SKILL_LEVELS[(i * 2 + 1) % 3], note: '' }, ...(i % 2 ? [{ skill: 'Torque-turn operator', level: 'Competent', note: '' }] : []), ...(i === 0 ? [{ skill: 'Supervisor', level: 'Expert', note: '' }] : [])] : [],
     }));
     const E = (no) => `emp_${no}`;
     const cur = period('semi-monthly-16-15', today);
@@ -3257,7 +3652,7 @@ const OpsCore = (() => {
     period, shiftPeriod, periodForEmployee, totals, bonusEligible, entryCountry, pob, pobRange,
     defaultScheme, newAllowance, companyCode, parseCompanyCode, parseAllowance, checkScheme, symbolColumns, statusSym, allowSym, migrate, normAllow,
     wbsCode, nextWbs, kpis, conflicts, activeJobFor, authorize, isLocked, reduce, createStore, readState, createSync,
-    csv, parseCsv, xls, parseXls, tableFromSheet, encodeCell, decodeCell, importEmployees, importTimesheet,
+    csv, parseCsv, xls, parseXls, tableFromSheet, encodeCell, decodeCell, importEmployees, importTimesheet, SKILL_LEVELS, skillLevelOf, skillList, normSkills, mergeSkills, parseSkills, skillsMatch, PEOPLE_COLUMNS, EQUIP_COLUMNS, guessColumns, importPeople, assetStatusOf, certKindOf, importEquipment, peopleTemplate, equipmentTemplate,
     employeesTable, timesheetMatrix, timesheetLong, summaryTable, jobsTable, snapshot, importSnapshot,
     WA, Brand, seed, KEY_GLOBAL, siteByWbs, rangeItems, allTimeDays, cycleCode, jobPushItems, analytics, matchesSearch,
     parseTicket, ticketToJob, ticketDate,
@@ -3352,7 +3747,7 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
     ts: { type: null, anchor: today(), from: '', to: '', role: '', etype: '', site: '', client: '', q: '', brush: 'edit', brushWbs: '' },
     wbsView: sess.getItem('ops:wbsView') || 'board', wbsF: { client: '', site: '', status: '' },
     rng: { emp: '', from: '', to: '', code: 'P', wbs: '', size: '', rev: '', note: '' },
-    dp: { wbs: '', site: '', size: '', schedule: '', code: '', crew: [], push: true, note: '', files: null },
+    dp: { wbs: '', site: '', size: '', schedule: '', code: '', crew: [], push: true, note: '', files: null, skills: [] }, peopleSkill: '',
     an: { codes: null }, rigDraft: null,
     pobDate: today(), peopleQ: '',
     wa: { job: '', template: 'dispatch', date: today(), alert: '', text: '', dirty: false },
@@ -3775,6 +4170,7 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
       <div class="grid3">${f('area', T('fleet.area'), 'text', 'list="fleet-areas"')}<datalist id="fleet-areas">${areas.map((a) => `<option value="${esc(a)}">`).join('')}</datalist>${f('activity', T('fleet.activity'))}
         ${sel('size', T('fleet.size'))}${sel('nextSize', T('fleet.next'))}${f('started', T('fleet.started'), 'date')}${f('target', T('fleet.target'), 'date')}</div>
       <label class="field"><span>${T('ui.notes')}</span><input id="fl-note" data-m="note" value="${esc(r.note || '')}"></label>
+      <div class="field" data-testid="fleet-skills"><span>🎯 ${T('sk.needed')}</span>${skillCheckGrid('data-fl-skill', r.skills)}</div>
       <div class="row" style="justify-content:space-between"><button class="btn danger" data-action="fleet-clear">${T('fleet.clear')}</button><div class="row"><button class="btn" data-action="modal-close">${T('ui.cancel')}</button><button class="btn primary" data-action="fleet-save">${T('ui.save')}</button></div></div></div>`;
   }
   // ---------------- Toolbox meeting (CD TBM) per job, printable
@@ -3824,7 +4220,9 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
   const isOpenJob = (j) => !['Completed', 'Cancelled'].includes(j.status);
   function viewDispatch() {
     const c = co(), d = data(), f = ui.dp;
-    const crew = d.employees.filter((e) => e.active !== false && e.role !== 'Office');
+    const need = f.skills || [];
+    const best = (e) => C.skillsMatch(e, need).reduce((t, x) => t + (LEVEL_RANK[x.level] || 1), 0);
+    const crew = d.employees.filter((e) => e.active !== false && e.role !== 'Office').map((e, i) => ({ e, i, b: need.length ? best(e) : 0 })).sort((a, b) => b.b - a.b || a.i - b.i).map((x) => x.e);
     const jobs = d.jobs.filter((j) => j.schedule || j.thread?.length).sort((a, b) => String(b.schedule || b.start).localeCompare(String(a.schedule || a.start)));
     const form = canEdit() ? `<section class="card stack"><h2>🛠 ${T('dp.title')}</h2><div class="grid4">
       <label class="field"><span>WBS</span><input id="dp-wbs" class="mono" list="wbs-list" value="${esc(f.wbs)}"></label>
@@ -3834,7 +4232,8 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
       <label class="field"><span>${T('dp.code')}</span><select id="dp-code">${C.symbolColumns(c).map((x) => opt(x, x, f.code || (c.lists.combos?.find((k) => k.allowances.length === 1 && k.allowances[0] === 'BONUS')?.symbol) || 'P')).join('')}</select></label>
       <label class="field span2"><span>${T('ui.notes')}</span><textarea id="dp-note" style="min-height:44px">${esc(f.note)}</textarea></label>
       <label class="field"><span>${T('dp.attach')}</span><input type="file" id="dp-files" multiple></label></div>
-      <div class="field"><span>${T('dp.crew')} (${f.crew.length})</span><div class="check-grid">${crew.map((e) => `<label class="check"><input type="checkbox" data-dp-crew="${esc(e.id)}" ${f.crew.includes(e.id) ? 'checked' : ''}> <span class="mono">${esc(e.empNo)}</span> ${esc(empName(e))} <span class="muted micro">${esc(e.position || e.role)}</span></label>`).join('')}</div></div>
+      ${C.skillList(c, d).length ? `<div class="field" data-testid="dp-skills"><span>🎯 ${T('sk.needed')}</span>${skillCheckGrid('data-dp-skill', need)}</div>` : ''}
+      <div class="field"><span>${T('dp.crew')} (${f.crew.length})</span><div class="check-grid">${crew.map((e) => `<label class="check"><input type="checkbox" data-dp-crew="${esc(e.id)}" ${f.crew.includes(e.id) ? 'checked' : ''}> <span class="mono">${esc(e.empNo)}</span> ${esc(empName(e))} <span class="muted micro">${esc(e.position || e.role)}</span>${need.length ? ` ${skillChips(C.skillsMatch(e, need), need)}` : ''}</label>`).join('')}</div></div>
       <div class="row"><label class="check"><input type="checkbox" id="dp-push" ${f.push ? 'checked' : ''}> ${T('dp.push')}</label><span class="grow"></span><button class="btn" data-action="dp-suggest" title="${esc(T('cp.hint'))}">✨ ${T('cp.suggest')}</button><button class="btn primary" data-action="dispatch-open">🚀 ${T('dp.open')}</button></div>${ui.dpWhy ? `<p class="small muted" data-testid="dp-why">${ui.dpWhy}</p>` : ''}${wbsDatalist()}
     </section>` : '';
     const cards = jobs.map((j) => {
@@ -4152,12 +4551,54 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
   }
 
   // ---------------- people
+  // ---------------- job skills (assessment): chips, editor rows, import modal
+  const LEVEL_RANK = { Trainee: 1, Competent: 2, Expert: 3 };
+  const SK_TONE = { Trainee: 'warn', Competent: 'info', Expert: 'good', '': '' };
+  const lvText = (lv) => T(`sk.lv.${lv || ''}`);
+  const skillChips = (list, hi = []) => (list || []).map((x) => `<span class="badge sk ${SK_TONE[x.level || ''] || ''}${hi.some((h) => h.toLowerCase() === String(x.skill).toLowerCase()) ? ' sk-hit' : ''}" title="${esc([lvText(x.level), x.note].filter(Boolean).join(' · '))}">${esc(x.skill)} · ${esc(lvText(x.level))}</span>`).join(' ');
+  const skillCheckGrid = (attr, chosen) => { const all = C.skillList(co(), data()); return all.length ? `<div class="check-grid sk-grid">${all.map((x) => `<label class="check"><input type="checkbox" ${attr}="${esc(x)}" ${(chosen || []).some((c) => c.toLowerCase() === x.toLowerCase()) ? 'checked' : ''}> ${esc(x)}</label>`).join('')}</div>` : `<p class="small muted">${T('sk.listHelp')}</p>`; };
+  function importModal(m) {
+    const c = co(), d = data(), people = m.what === 'people';
+    const cols = people ? C.PEOPLE_COLUMNS : C.EQUIP_COLUMNS;
+    const pv = m.rows ? (people ? C.importPeople(c, d, m.rows, m.map || undefined) : C.importEquipment(c, d, m.rows, m.map || undefined)) : null;
+    m.pv = pv;
+    if (pv) m.map = { ...pv.map };
+    const letter = (i) => { let x = ''; for (let n = i + 1; n > 0; n = Math.floor((n - 1) / 26)) x = String.fromCharCode(65 + ((n - 1) % 26)) + x; return x; };
+    const label = (k) => (people ? { empNo: T('f.empNo'), name: T('f.name'), nameEn: T('f.nameEn'), nameAr: T('f.nameAr'), role: T('f.role'), position: T('f.position'), type: T('f.type'), rotation: T('f.rotation'), department: T('f.department'), area: T('f.area'), site: T('f.site'), mobile: T('f.mobile'), nationality: T('f.nationality'), skills: T('sk.title'), skill: T('sk.skill'), level: T('sk.level'), note: T('sk.note') }
+      : { assetNo: T('ws.assetNo'), name: T('ws.name'), type: T('ws.type'), serial: T('ws.serial'), size: T('ws.size'), maker: T('ws.maker'), model: T('ws.model'), location: T('ws.location'), status: T('ws.status'), certKind: `${T('ei.certs')} · ${T('ws.kind')}`, certNo: T('ws.number'), certIssued: T('ws.issued'), certExpires: T('ws.expires'), certIssuer: T('ws.issuer'), maintIntervalDays: T('ws.every'), notes: T('ui.notes') })[k] || k;
+    const grid = pv && pv.header.length ? `<details class="imp-map" ${m.mapOpen ? 'open' : ''}><summary>${T('jm.title')}</summary><div class="grid4">${cols.map((f) => `<label class="field"><span>${esc(label(f.key))}${f.req ? ' *' : ''}</span><select data-impmap="${f.key}">${opt('', T('pi.none'), pv.map[f.key] >= 0 ? String(pv.map[f.key]) : '')}${pv.header.map((h, i) => opt(String(i), `${letter(i)} · ${h || '—'}`, pv.map[f.key] >= 0 ? String(pv.map[f.key]) : '')).join('')}</select></label>`).join('')}</div></details>` : '';
+    const list = (arr, cls, f) => arr.slice(0, 12).map((x) => `<div class="small ${cls}">${x.row ? `#${x.row} ` : ''}${esc(f(x))}</div>`).join('') + (arr.length > 12 ? `<div class="small muted">… +${arr.length - 12}</div>` : '');
+    let body = '';
+    if (pv && people) {
+      const rows = pv.rows.slice(0, 60).map((r) => `<tr data-imp-row="${r.row}"><td class="mono">${esc(r.emp.empNo)}${r.generated ? ` <span class="badge info" data-gen>${T('pi.newId')}</span>` : ''}</td><td>${esc(r.emp.name.en || r.emp.name.ar)}${r.emp.name.en && r.emp.name.ar ? `<div class="small muted">${esc(r.emp.name.ar)}</div>` : ''}</td><td>${esc(r.emp.role)}${r.emp.position ? `<div class="small muted">${esc(r.emp.position)}</div>` : ''}</td><td>${skillChips(r.emp.skills) || '<span class="muted small">—</span>'}</td><td><span class="badge ${r.isNew ? 'good' : 'info'}">${r.isNew ? T('io.add') : T('io.update')}</span></td></tr>`).join('');
+      body = `<p data-testid="imp-counts">👷 <span class="badge good">${T('io.add')}: ${pv.add.length}</span> <span class="badge info">${T('io.update')}: ${pv.update.length}</span> <span class="badge bad">${T('io.reject')}: ${pv.reject.length}</span>${pv.generated ? ` · 🆔 ${T('pi.newId')}: <b>${pv.generated}</b>` : ''}</p>
+        ${pv.newSkills.length ? `<p class="small">🎯 ${esc(T('pi.newSkills', { list: pv.newSkills.join(', ') }))} — ${isAdmin() ? T('pi.addSkills') : T('pi.keepSkills')}</p>` : ''}
+        ${list(pv.reject, 'bad-text', (x) => x.reason)}${pv.warnings.length ? `<details><summary class="small">${T('imp.warn')} (${pv.warnings.length})</summary>${list(pv.warnings, 'muted', (x) => x.msg)}</details>` : ''}
+        ${rows ? `<div class="table-wrap"><table data-testid="imp-table"><thead><tr><th>${T('f.empNo')}</th><th>${T('f.name')}</th><th>${T('f.role')}</th><th>${T('sk.title')}</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>${pv.rows.length > 60 ? `<div class="small muted">… +${pv.rows.length - 60}</div>` : ''}` : ''}`;
+    } else if (pv) {
+      const all = [...pv.add.map((a) => ({ a, isNew: true })), ...pv.update.map((a) => ({ a, isNew: false }))];
+      const certsOf = (a) => [...pv.certs.add, ...pv.certs.update].filter((x) => x.assetId === a.id);
+      const rows = all.slice(0, 60).map(({ a, isNew }) => `<tr data-imp-asset="${esc(a.assetNo)}"><td class="mono"><b>${esc(a.assetNo)}</b></td><td>${esc(a.name || '')}</td><td>${esc(a.type || '')}</td><td class="mono">${esc(a.serial || '')}</td><td>${esc(T(`ws.st.${a.status || 'Available'}`))}</td><td class="small">${certsOf(a).map((x) => `${esc(T(`ws.ck.${x.kind}`))}${x.expires ? ` <bdi class="mono" dir="ltr">${esc(x.expires)}</bdi>` : ''}`).join('<br>') || '—'}</td><td><span class="badge ${isNew ? 'good' : 'info'}">${isNew ? T('io.add') : T('io.update')}</span></td></tr>`).join('');
+      body = `<p data-testid="imp-counts">🧰 <span class="badge good">${T('io.add')}: ${pv.add.length}</span> <span class="badge info">${T('io.update')}: ${pv.update.length}</span> <span class="badge bad">${T('io.reject')}: ${pv.reject.length}</span> · 📜 ${T('ei.certs')}: <span class="badge good">${T('io.add')}: ${pv.certs.add.length}</span> <span class="badge info">${T('io.update')}: ${pv.certs.update.length}</span></p>
+        ${list(pv.reject, 'bad-text', (x) => x.reason)}${pv.warnings.length ? `<details><summary class="small">${T('imp.warn')} (${pv.warnings.length})</summary>${list(pv.warnings, 'muted', (x) => x.msg)}</details>` : ''}
+        ${rows ? `<div class="table-wrap"><table data-testid="imp-table"><thead><tr><th>${T('ws.assetNo')}</th><th>${T('ws.name')}</th><th>${T('ws.type')}</th><th>${T('ws.serial')}</th><th>${T('ws.status')}</th><th>${T('ei.certs')}</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>${all.length > 60 ? `<div class="small muted">… +${all.length - 60}</div>` : ''}` : ''}`;
+    }
+    const ok = pv && (people ? pv.add.length + pv.update.length : pv.add.length + pv.update.length + pv.certs.add.length + pv.certs.update.length) > 0;
+    return `<div class="modal wide" role="dialog" data-testid="import-modal"><div class="card-head"><h2>📥 ${T(people ? 'pi.title' : 'ei.title')}</h2><button class="btn ghost icon" data-action="modal-close">✕</button></div>
+      <p class="small muted">${T(people ? 'pi.help' : 'ei.help')}</p>
+      <div class="row"><label class="field grow"><span>Excel (.xlsx / .xls) / CSV</span><input type="file" id="imp-file" accept=".xlsx,.xls,.csv,.txt,.xml,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label><button class="btn" data-action="imp-template">⬇ ${T('pi.template')}</button></div>
+      ${m.error ? `<p class="badge bad">⛔ ${esc(m.error)}</p>` : ''}${m.name ? `<p class="small muted">📄 ${esc(m.name)}</p>` : ''}${grid}${body}
+      <div class="row" style="justify-content:flex-end"><button class="btn" data-action="modal-close">${T('ui.cancel')}</button><button class="btn primary" data-action="imp-apply" ${ok ? '' : 'disabled'}>${T('io.apply')}</button></div></div>`;
+  }
   function viewPeople() {
     const c = co(), d = data(), q = ui.peopleQ.toLowerCase();
-    const list = d.employees.filter((e) => !q || [e.empNo, e.name.en, e.name.ar, e.role, e.type].some((x) => String(x || '').toLowerCase().includes(q)));
-    return `${pageHead(T('nav.people'), `${list.length}`, `<input id="people-q" type="search" placeholder="${T('ui.search')}" value="${esc(ui.peopleQ)}">${canEdit() ? `<button class="btn primary" data-action="emp-new">＋ ${T('ui.add')}</button>` : ''}`)}
-      <section class="card flush"><div class="table-wrap"><table><thead><tr><th>${T('f.empNo')}</th><th>${T('f.name')}</th><th>${T('f.role')}</th><th>${T('f.type')}</th><th>${T('f.site')}</th><th>${T('f.client')}</th><th>${T('f.mobile')}</th><th>${T('cs.title')}</th><th>${T('ui.period')}</th></tr></thead>
-      <tbody>${list.map((e) => `<tr class="${canEdit() ? 'click' : ''}" ${canEdit() ? `data-action="emp-open" data-id="${esc(e.id)}"` : ''}><td class="mono">${esc(e.empNo)}</td><td><b>${esc(e.name.en)}</b><div class="small muted">${esc(e.name.ar)}</div></td><td>${esc(e.role)}</td><td><span class="badge">${esc(e.type)}</span></td><td>${esc(siteName(e.site))}</td><td>${esc(e.client || '—')}</td><td class="mono small">${esc(e.mobile || '')}</td><td data-action="noop">${crewCell(e)}</td><td class="small">${T(`p.${c.lists.periods.byType[e.type] || c.lists.periods.default}`)}</td></tr>`).join('')}</tbody></table></div></section>`;
+    const skills = C.skillList(c, d), sk = ui.peopleSkill || '';
+    const list = d.employees.filter((e) => (!q || [e.empNo, e.name.en, e.name.ar, e.role, e.type, e.position, ...(e.skills || []).map((x) => x.skill)].some((x) => String(x || '').toLowerCase().includes(q))) && (!sk || C.skillsMatch(e, [sk]).length))
+      .sort((a, b) => (sk ? (LEVEL_RANK[C.skillsMatch(b, [sk])[0]?.level] || 0) - (LEVEL_RANK[C.skillsMatch(a, [sk])[0]?.level] || 0) : 0));
+    const imp = canEdit() && can('import/apply') ? `<button class="btn" data-action="imp-open" data-what="people">📥 ${T('pi.title')}</button>` : '';
+    return `${pageHead(T('nav.people'), `${list.length}`, `<input id="people-q" type="search" placeholder="${T('ui.search')}" value="${esc(ui.peopleQ)}">${skills.length ? `<select id="people-skill" aria-label="${T('sk.skill')}">${opt('', T('sk.any'), sk)}${skills.map((x) => opt(x, x, sk)).join('')}</select>` : ''}${imp}${canEdit() ? `<button class="btn primary" data-action="emp-new">＋ ${T('ui.add')}</button>` : ''}`)}
+      <section class="card flush"><div class="table-wrap"><table><thead><tr><th>${T('f.empNo')}</th><th>${T('f.name')}</th><th>${T('f.role')}</th><th>${T('f.type')}</th><th>${T('f.site')}</th><th>${T('f.client')}</th><th>${T('f.mobile')}</th><th>${T('sk.title')}</th><th>${T('cs.title')}</th><th>${T('ui.period')}</th></tr></thead>
+      <tbody>${list.map((e) => `<tr class="${canEdit() ? 'click' : ''}" ${canEdit() ? `data-action="emp-open" data-id="${esc(e.id)}"` : ''}><td class="mono">${esc(e.empNo)}</td><td><b>${esc(e.name.en)}</b><div class="small muted">${esc(e.name.ar)}</div></td><td>${esc(e.role)}</td><td><span class="badge">${esc(e.type)}</span></td><td>${esc(siteName(e.site))}</td><td>${esc(e.client || '—')}</td><td class="mono small">${esc(e.mobile || '')}</td><td class="sk-cell">${skillChips(e.skills, sk ? [sk] : []) || '<span class="muted small">—</span>'}</td><td data-action="noop">${crewCell(e)}</td><td class="small">${T(`p.${c.lists.periods.byType[e.type] || c.lists.periods.default}`)}</td></tr>`).join('')}</tbody></table></div></section>`;
   }
   function crewCell(e) {
     const s = C.crewStatusOf(co(), data(), e, today());
@@ -4177,6 +4618,9 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
         ${f('position', T('f.position'))}${f('rotation', T('f.rotation'), 'text', 'placeholder="11/1"')}${f('department', T('f.department'))}${f('area', T('f.area'))}
         ${f('mobile', T('f.mobile'), 'tel')}${f('nationality', T('f.nationality'))}${f('pin', T('f.pin'), 'text', 'inputmode="numeric"')}
         <label class="field"><span>${T('f.active')}</span><select data-m="active" data-bool>${opt('true', T('ui.yes'), String(e.active !== false))}${opt('false', T('ui.no'), String(e.active !== false))}</select></label></div>
+      <fieldset class="stack sk-edit" data-testid="emp-skills"><legend>🎯 ${T('sk.title')}</legend><datalist id="sk-list">${C.skillList(c, data()).map((x) => `<option value="${esc(x)}">`).join('')}</datalist>
+        ${(e.skills || []).map((x, i) => `<div class="row sk-row"><input data-m="skills.${i}.skill" list="sk-list" placeholder="${T('sk.skill')}" value="${esc(x.skill || '')}" aria-label="${T('sk.skill')}"><select data-m="skills.${i}.level" aria-label="${T('sk.level')}">${opt('', lvText(''), x.level || '')}${C.SKILL_LEVELS.map((lv) => opt(lv, lvText(lv), x.level || '')).join('')}</select><input class="grow" data-m="skills.${i}.note" placeholder="${T('sk.note')}" value="${esc(x.note || '')}" aria-label="${T('sk.note')}"><button type="button" class="btn ghost icon" data-action="sk-del" data-i="${i}" aria-label="${T('ui.delete')}">✕</button></div>`).join('') || `<p class="small muted">${T('sk.none')}</p>`}
+        <div><button type="button" class="btn sm" data-action="sk-add">${T('sk.add')}</button></div></fieldset>
       <div class="row" style="justify-content:space-between">${m.isNew ? '<span></span>' : `<button class="btn danger" data-action="emp-delete">${T('ui.delete')}</button>`}<div class="row"><button class="btn" data-action="modal-close">${T('ui.cancel')}</button><button class="btn primary" data-action="emp-save">${T('ui.save')}</button></div></div></div>`;
   }
 
@@ -4283,7 +4727,7 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
     return `<div class="card" data-testid="alerts"><div class="card-head"><h2>🔔 ${T('al.title')} <span class="badge ${list.some((a) => a.level === 'bad') ? 'bad' : list.length ? 'warn' : 'good'}">${list.length}</span></h2>${max ? `<a class="small" href="#/m/smart">${T('nav.smart')} →</a>` : ''}</div>
       ${list.length ? `<ul class="alert-list">${shown.map(alertRow).join('')}</ul>${max && list.length > max ? `<p class="small muted">+${list.length - max}</p>` : ''}` : `<p class="muted small">${T('al.none')}</p>`}</div>`;
   }
-  const reasonsText = (r) => r.reasons.map((x) => T(x.key, x.vars)).join(' · ');
+  const reasonsText = (r) => r.reasons.map((x) => T(x.key, x.key === 'cp.skill' ? { ...x.vars, level: lvText(x.vars.level) } : x.vars)).join(' · ');
   function crewPlanCard() {
     const c = co(), d = data(), plan = C.crewPlan(c, d, today());
     const emp = (id) => d.employees.find((e) => e.id === id);
@@ -4728,6 +5172,7 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
           <label class="field"><span>${T('set.roles')} (${T('set.onePerLine')})</span><textarea data-list="roles" ${dis}>${esc(dr.lists.roles.join('\n'))}</textarea></label>
           <label class="field"><span>${T('set.types')} (${T('set.onePerLine')})</span><textarea data-list="employmentTypes" ${dis}>${esc(dr.lists.employmentTypes.join('\n'))}</textarea></label>
           <label class="field span-all"><span>${T('set.sizes')} (${T('set.onePerLine')})</span><textarea data-list="sizes" class="mono" ${dis}>${esc(dr.lists.sizes.join('\n'))}</textarea></label>
+          <label class="field span-all"><span>🎯 ${T('sk.list')} (${T('set.onePerLine')})</span><textarea data-list="skills" id="set-skills" ${dis}>${esc((dr.lists.skills || []).join('\n'))}</textarea><span class="small muted">${T('sk.listHelp')}</span></label>
         </div>
         <h3>${T('set.periods')}</h3>
         <div class="grid4">${dr.lists.employmentTypes.map((tp) => `<label class="field"><span>${T('set.periodFor', { type: esc(tp) })}</span><select data-period="${esc(tp)}" ${dis}>${['semi-monthly-16-15', 'semi-monthly-1-15', 'monthly', 'weekly', 'daily'].map((x) => opt(x, T(`p.${x}`), dr.lists.periods.byType[tp] || dr.lists.periods.default)).join('')}</select></label>`).join('')}
@@ -4908,7 +5353,7 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
   }
   function viewEquipment() {
     const d = data(), t = today(), s = ui.eq, q = s.q.toLowerCase();
-    const list = (d.assets || []).filter((a) => (!s.status || a.status === s.status) && (!q || [a.assetNo, a.type, a.serial, a.maker, a.model, a.location, a.size].some((x) => String(x || '').toLowerCase().includes(q))))
+    const list = (d.assets || []).filter((a) => (!s.status || a.status === s.status) && (!q || [a.assetNo, a.name, a.type, a.serial, a.maker, a.model, a.location, a.size].some((x) => String(x || '').toLowerCase().includes(q))))
       .sort((a, b) => String(a.assetNo).localeCompare(String(b.assetNo), undefined, { numeric: true }));
     const count = (st) => (d.assets || []).filter((a) => a.status === st).length;
     const tabs = ['assets', 'certs', 'schedule'].map((k) => `<button type="button" data-action="eq-tab" data-v="${k}" aria-pressed="${s.tab === k}">${T(k === 'assets' ? 'ws.assets' : k === 'certs' ? 'ws.certs' : 'ws.schedule')}</button>`).join('');
@@ -4924,11 +5369,11 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
           <td>${canEdit() ? `<button class="btn sm" data-action="maint-new" data-asset="${esc(r.asset.id)}">🔧 ${T('ws.addMaint')}</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : `<div class="empty">${T('empty.none')}</div>`;
     } else {
       body = list.length ? `<div class="table-wrap"><table data-testid="asset-table"><thead><tr><th>${T('ws.assetNo')}</th><th>${T('ws.type')}</th><th>${T('ws.serial')}</th><th>${T('ws.size')}</th><th>${T('ws.maker')}</th><th>${T('ws.location')}</th><th>${T('ws.status')}</th><th>${T('ws.certs')}</th><th>${T('ws.nextDue')}</th></tr></thead><tbody>
-        ${list.map((a) => { const m = sched.find((r) => r.asset.id === a.id); const job = a.jobId ? d.jobs.find((j) => j.id === a.jobId) : null; return `<tr class="click" data-action="eq-open" data-id="${esc(a.id)}" data-asset="${esc(a.assetNo)}"><td class="mono"><b>${esc(a.assetNo)}</b></td><td>${esc(a.type || '')}${a.model ? `<div class="small muted">${esc(a.model)}</div>` : ''}</td><td class="mono small">${esc(a.serial || '')}</td><td>${sz(a.size)}</td><td>${esc(a.maker || '')}</td><td>${esc(a.location || '')}</td><td>${stBadge(a.status)}${job ? `<div class="small mono">${esc(job.wbs)}</div>` : ''}</td><td>${certSummary(a, t)}</td><td class="mono small">${m?.due ? `<span class="badge ${FL_TONE_WS[m.flag]}">${esc(m.due)}</span>` : '—'}</td></tr>`; }).join('')}</tbody></table></div>`
+        ${list.map((a) => { const m = sched.find((r) => r.asset.id === a.id); const job = a.jobId ? d.jobs.find((j) => j.id === a.jobId) : null; return `<tr class="click" data-action="eq-open" data-id="${esc(a.id)}" data-asset="${esc(a.assetNo)}"><td class="mono"><b>${esc(a.assetNo)}</b>${a.name ? `<div class="small muted">${esc(a.name)}</div>` : ''}</td><td>${esc(a.type || '')}${a.model ? `<div class="small muted">${esc(a.model)}</div>` : ''}</td><td class="mono small">${esc(a.serial || '')}</td><td>${sz(a.size)}</td><td>${esc(a.maker || '')}</td><td>${esc(a.location || '')}</td><td>${stBadge(a.status)}${job ? `<div class="small mono">${esc(job.wbs)}</div>` : ''}</td><td>${certSummary(a, t)}</td><td class="mono small">${m?.due ? `<span class="badge ${FL_TONE_WS[m.flag]}">${esc(m.due)}</span>` : '—'}</td></tr>`; }).join('')}</tbody></table></div>`
         : `<div class="empty">${(d.assets || []).length ? T('empty.none') : T('ws.none')}</div>`;
     }
     return `${pageHead(`🧰 ${T('nav.equipment')}`, `${(d.assets || []).length} · ${C.ASSET_STATUSES.map((x) => `${T(`ws.st.${x}`)} ${count(x)}`).join(' · ')}`,
-      `<input id="eq-q" type="search" placeholder="${T('ui.search')}" value="${esc(s.q)}"><select id="eq-status" aria-label="${T('ws.status')}">${opt('', T('ws.allStatus'), s.status)}${C.ASSET_STATUSES.map((x) => opt(x, T(`ws.st.${x}`), s.status)).join('')}</select>${canEdit() ? `<button class="btn primary" data-action="eq-new" data-testid="eq-new">＋ ${T('ws.newAsset')}</button>` : ''}<button class="btn" data-action="pdf" title="${T('pdf.title')}">📄</button>`)}
+      `<input id="eq-q" type="search" placeholder="${T('ui.search')}" value="${esc(s.q)}"><select id="eq-status" aria-label="${T('ws.status')}">${opt('', T('ws.allStatus'), s.status)}${C.ASSET_STATUSES.map((x) => opt(x, T(`ws.st.${x}`), s.status)).join('')}</select>${canEdit() ? `<button class="btn primary" data-action="eq-new" data-testid="eq-new">＋ ${T('ws.newAsset')}</button>${can('eq/import') ? `<button class="btn" data-action="imp-open" data-what="equip" data-testid="eq-import">📥 ${T('ei.title')}</button>` : ''}` : ''}<button class="btn" data-action="pdf" title="${T('pdf.title')}">📄</button>`)}
       <div class="seg no-print" role="group">${tabs}</div>
       <section class="card flush">${body}</section>`;
   }
@@ -4940,8 +5385,8 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
     const cur = new Set(m.isNew ? [] : C.currentCerts(d, a.id).map((x) => x.id));
     const editCert = can('cert/save'), editMaint = can('maint/save');
     return `<div class="modal wide" role="dialog" data-testid="asset-modal"><div class="card-head"><h2>🧰 ${esc(a.assetNo || T('ws.newAsset'))}</h2><button class="btn ghost icon" data-action="modal-close">✕</button></div>
-      <div class="grid3">${f('assetNo', T('ws.assetNo'), 'text', 'class="mono" required')}${f('type', T('ws.type'), 'text', 'list="eq-types"')}${f('serial', T('ws.serial'), 'text', 'class="mono"')}
-        <label class="field"><span>${T('ws.size')}</span><select id="as-size" data-m="size" ${dis}>${opt('', '—', a.size)}${c.lists.sizes.map((x) => opt(x, x, a.size)).join('')}</select></label>
+      <div class="grid3">${f('assetNo', T('ws.assetNo'), 'text', 'class="mono" required')}${f('name', T('ws.name'))}${f('type', T('ws.type'), 'text', 'list="eq-types"')}${f('serial', T('ws.serial'), 'text', 'class="mono"')}
+        <label class="field"><span>${T('ws.size')}</span><select id="as-size" data-m="size" ${dis}>${opt('', '—', a.size)}${[...c.lists.sizes, ...(a.size && !c.lists.sizes.includes(a.size) ? [a.size] : [])].map((x) => opt(x, x, a.size)).join('')}</select></label>
         ${f('maker', T('ws.maker'))}${f('model', T('ws.model'))}${f('location', T('ws.location'))}
         <label class="field"><span>${T('ws.status')}</span><select id="as-status" data-m="status" ${dis}>${C.ASSET_STATUSES.map((x) => opt(x, T(`ws.st.${x}`), a.status)).join('')}</select></label>
         ${f('maintIntervalDays', T('ws.every'), 'number', 'min="0" data-num')}${f('inService', T('ws.inService'), 'date')}</div>
@@ -5053,7 +5498,7 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
     const m = ui.modal;
     if (!m || !session) { root.innerHTML = ''; return; }
     const c = capture();
-    const body = { job: jobModal, emp: empModal, fleet: fleetModal, tbm: tbmModal, report: reportModal, asset: assetModal, cert: certModal, maint: maintModal, prep: prepModal }[m.kind] || empModal;
+    const body = { job: jobModal, emp: empModal, fleet: fleetModal, tbm: tbmModal, report: reportModal, asset: assetModal, cert: certModal, maint: maintModal, prep: prepModal, imp: importModal }[m.kind] || empModal;
     root.innerHTML = `<div class="modal-bg" data-action="modal-bg">${body(m)}</div>`;
     restore(c);
   }
@@ -5218,7 +5663,28 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
       const e = ui.modal.draft;
       if (!e.empNo || !(e.name.en || e.name.ar)) return toast(`⚠ ${T('f.empNo')} / ${T('f.name')}`, 'bad');
       if (data().employees.some((x) => x.empNo === e.empNo && x.id !== e.id)) return toast(`⚠ ${T('f.empNo')} duplicate`, 'bad');
+      e.skills = C.normSkills(co(), e.skills);
       if (act('emp/save', e).ok) { ui.modal = null; render(); }
+    },
+    'sk-add': () => { const e = ui.modal.draft; e.skills = [...(e.skills || []), { skill: '', level: '', note: '' }]; renderModal(); $('#modal-root .sk-row:last-of-type input')?.focus(); },
+    'sk-del': (el) => { const e = ui.modal.draft; e.skills = (e.skills || []).filter((_, i) => i !== Number(el.dataset.i)); renderModal(); },
+    'imp-open': (el) => { ui.modal = { kind: 'imp', what: el.dataset.what, rows: null, map: null, name: '' }; renderModal(); },
+    'imp-template': () => {
+      const people = ui.modal.what === 'people', rows = people ? C.peopleTemplate(lang()) : C.equipmentTemplate(lang());
+      const sheets = [{ name: people ? 'People' : 'Equipment', rows, freeze: { rows: 1, cols: 1 }, bold: [0] }];
+      if (people) sheets.push({ name: 'Lists', rows: [[T('sk.skill'), T('sk.level')], ...Array.from({ length: Math.max(C.skillList(co(), data()).length, 3) }, (_, i) => [C.skillList(co(), data())[i] || '', C.SKILL_LEVELS[i] ? lvText(C.SKILL_LEVELS[i]) : ''])], bold: [0] });
+      else sheets.push({ name: 'Lists', rows: [[T('ws.status'), `${T('ei.certs')} · ${T('ws.kind')}`], ...Array.from({ length: Math.max(C.ASSET_STATUSES.length, C.CERT_KINDS.length) }, (_, i) => [C.ASSET_STATUSES[i] || '', C.CERT_KINDS[i] || ''])], bold: [0] });
+      download(`${slug()}_${people ? 'people' : 'equipment'}_template.xlsx`, C.Xlsx.write(sheets), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    },
+    'imp-apply': () => {
+      const m = ui.modal, pv = m?.pv;
+      if (!pv) return;
+      let r;
+      if (m.what === 'people') {
+        if (pv.newSkills.length && isAdmin()) { const c = co(); act('company/save', { ...c, lists: { ...c.lists, skills: [...(c.lists.skills || []), ...pv.newSkills] } }); }
+        r = act('import/apply', { employees: [...pv.add, ...pv.update] });
+      } else r = act('eq/import', { assets: [...pv.add, ...pv.update], certs: [...pv.certs.add, ...pv.certs.update] });
+      if (r.ok) { ui.modal = null; toast(T('io.done', { n: r.n ?? 0 })); render(); }
     },
     'emp-delete': () => { if (confirm(`${T('ui.delete')} ${ui.modal.draft.empNo}?`) && act('emp/delete', { id: ui.modal.draft.id }).ok) { ui.modal = null; render(); } },
     // timesheet
@@ -5250,7 +5716,7 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
       const files = await saveFiles(f.files);
       if (f.note || files.length) act('job/thread', { jobId: job.id, msg: { id: C.uid('msg'), text: f.note || T('dp.attach'), files } });
       if (f.push) act('ts/bulk', { items: C.jobPushItems(c, job, data()) });
-      ui.dp = { wbs: '', site: '', size: '', schedule: '', code: f.code, crew: [], push: true, note: '', files: null };
+      ui.dp = { wbs: '', site: '', size: '', schedule: '', code: f.code, crew: [], push: true, note: '', files: null, skills: [] };
       toast(`✓ ${T('dp.opened', { wbs: job.wbs })}`); render();
     },
     'thread-send': async (el) => {
@@ -5326,12 +5792,12 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
     'alert-fill': (el) => { ui.rng = { ...ui.rng, emp: el.dataset.emp, from: el.dataset.from, to: el.dataset.to, wbs: '' }; ui.rngOpen = true; location.hash = '#/m/timesheet'; },
     'plan-dispatch': (el) => {
       const st = C.siteOf(co(), el.dataset.site);
-      ui.dp = { ...ui.dp, site: el.dataset.site, wbs: C.wbsList(st?.wbs)[0] || '', size: el.dataset.size || '', schedule: `${el.dataset.date}T06:00`, crew: el.dataset.crew.split(',').filter(Boolean) };
+      ui.dp = { ...ui.dp, site: el.dataset.site, skills: [...(data().fleet?.[el.dataset.site]?.skills || [])], wbs: C.wbsList(st?.wbs)[0] || '', size: el.dataset.size || '', schedule: `${el.dataset.date}T06:00`, crew: el.dataset.crew.split(',').filter(Boolean) };
       ui.dpWhy = ''; ui.wbsView = 'dispatch'; sess.setItem('ops:wbsView', 'dispatch'); location.hash = '#/m/wbs'; render(); toast(T('cp.applied'));
     },
     'dp-suggest': () => {
       const f = ui.dp, date = String(f.schedule || today()).slice(0, 10) || today();
-      const r = C.suggestCrew(co(), data(), { site: f.site, date, size: f.size, n: Math.max(3, f.crew.length) });
+      const r = C.suggestCrew(co(), data(), { site: f.site, date, size: f.size, n: Math.max(3, f.crew.length, (f.skills || []).length), skills: f.skills || [] });
       if (!r.picks.length) { ui.dpWhy = esc(T('cp.noReady')); return render(); }
       f.crew = r.picks;
       ui.dpWhy = `✨ ${r.rows.filter((x) => r.picks.includes(x.emp.id)).map((x) => `<b class="mono">${esc(x.emp.empNo)}</b> ${esc(reasonsText(x))}`).join(' — ')}`;
@@ -5374,7 +5840,7 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
     },
     noop: () => {},
     'fleet-edit': (el) => { const id = el.dataset.site; ui.modal = { kind: 'fleet', site: id, draft: C.clone(data().fleet?.[id] || {}) }; renderModal(); },
-    'fleet-save': () => { const r = ui.modal.draft; const rec = Object.fromEntries(['area', 'activity', 'size', 'nextSize', 'started', 'target', 'note'].map((k) => [k, String(r[k] || '').trim()]).filter(([, v]) => v)); if (act('fleet/set', { site: ui.modal.site, rec }).ok) { ui.modal = null; toast(T('ui.saved')); render(); } },
+    'fleet-save': () => { const r = ui.modal.draft; const rec = Object.fromEntries(['area', 'activity', 'size', 'nextSize', 'started', 'target', 'note'].map((k) => [k, String(r[k] || '').trim()]).filter(([, v]) => v)); if ((r.skills || []).length) rec.skills = [...r.skills]; if (act('fleet/set', { site: ui.modal.site, rec }).ok) { ui.modal = null; toast(T('ui.saved')); render(); } },
     'fleet-clear': () => { if (act('fleet/set', { site: ui.modal.site, rec: null }).ok) { ui.modal = null; render(); } },
     'tbm-new': (el) => { const j = data().jobs.find((x) => x.id === el.dataset.id); if (!j) return; ui.modal = { kind: 'tbm', draft: { id: C.uid('tbm'), jobId: j.id, date: today(), template: '', topic: '', hazards: '', controls: '', notes: '', conductedBy: session?.name || '', attendees: (j.crew || []).map((x) => x.emp) } }; renderModal(); },
     'tbm-edit': (el) => { const j = data().jobs.find((x) => x.id === ui.modal.draft.jobId); const x = j?.tbm?.find((t) => t.id === el.dataset.tbm); if (x) { ui.modal.draft = { ...C.clone(x), jobId: j.id }; renderModal(); } },
@@ -5519,6 +5985,9 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
     if (el.dataset.tbmAtt && ui.modal?.kind === 'tbm') { const a = ui.modal.draft.attendees, id2 = el.dataset.tbmAtt; ui.modal.draft.attendees = el.checked ? [...new Set([...a, id2])] : a.filter((x) => x !== id2); return; }
     if (el.dataset.crewStatus && !live) { act('crew/status', { emp: el.dataset.crewStatus, status: v }); render(); return; }
     if (el.dataset.tkCrew && ui.ticket.draft) { const a = ui.ticket.draft.crew, id2 = el.dataset.tkCrew; ui.ticket.draft.crew = el.checked ? [...new Set([...a, id2])] : a.filter((x) => x !== id2); return; }
+    if (el.dataset.dpSkill) { const k = el.dataset.dpSkill; ui.dp.skills = el.checked ? [...new Set([...(ui.dp.skills || []), k])] : (ui.dp.skills || []).filter((x) => x !== k); return render(); }
+    if (el.dataset.flSkill && ui.modal?.kind === 'fleet') { const k = el.dataset.flSkill, r = ui.modal.draft; r.skills = el.checked ? [...new Set([...(r.skills || []), k])] : (r.skills || []).filter((x) => x !== k); return; }
+    if (el.dataset.impmap && ui.modal?.kind === 'imp' && !live) { const m = ui.modal; m.map = { ...(m.map || {}) }; if (v === '') delete m.map[el.dataset.impmap]; else m.map[el.dataset.impmap] = Number(v); m.mapOpen = true; renderModal(); return; }
     if (el.dataset.dpCrew) { const id2 = el.dataset.dpCrew; ui.dp.crew = el.checked ? [...new Set([...ui.dp.crew, id2])] : ui.dp.crew.filter((x) => x !== id2); return; }
     if (el.dataset.rigf) { const [i, k] = el.dataset.rigf.split(':'); const r = rigDraft()[Number(i)]; if (k === 'name.en' || k === 'name.ar') r.name[k.slice(5)] = v; else r[k] = k === 'country' ? v.toUpperCase() : v; return; }
     if (el.dataset.codesym !== undefined) { draft().lists.attendanceCodes[Number(el.dataset.codesym)].symbol = v.trim().toUpperCase(); return; }
@@ -5577,7 +6046,18 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
       case 'ts-brush-wbs': ui.ts.brushWbs = v; return;
       case 'rng-emp': case 'rng-from': case 'rng-to': case 'rng-code': case 'rng-wbs': case 'rng-size': case 'rng-rev': case 'rng-note': ui.rng[id.slice(4)] = v; if (!live && ['rng-emp', 'rng-from'].includes(id)) render(); return;
       case 'dp-wbs': ui.dp.wbs = v; { const st = C.siteByWbs(co(), v); if (st && !live) { ui.dp.site = st.id; render(); } } return;
-      case 'dp-site': case 'dp-size': case 'dp-schedule': case 'dp-code': case 'dp-note': ui.dp[id.slice(3)] = v; return;
+      case 'dp-site': ui.dp.site = v; if (!live && !(ui.dp.skills || []).length && (data().fleet?.[v]?.skills || []).length) { ui.dp.skills = [...data().fleet[v].skills]; render(); } return;
+      case 'dp-size': case 'dp-schedule': case 'dp-code': case 'dp-note': ui.dp[id.slice(3)] = v; return;
+      case 'people-skill': ui.peopleSkill = v; return render();
+      case 'imp-file': if (!live && ui.modal?.kind === 'imp') {
+        const m = ui.modal, file = el.files[0];
+        if (!file) return;
+        fileSheets(file).then((sheets) => {
+          const sh = sheets.find((x) => (x.rows || []).some((r) => r.some((c) => String(c ?? '').trim()))) || sheets[0];
+          Object.assign(m, { name: file.name, error: '', map: null, rows: (sh?.rows || []).map((r) => r.map((x) => (x == null ? '' : String(x)))) });
+          renderModal();
+        }).catch((err) => { Object.assign(m, { error: err.message, rows: null }); renderModal(); });
+      } return;
       case 'dp-push': ui.dp.push = el.checked; return;
       case 'dp-files': if (!live) ui.dp.files = el.files; return;
       case 'wa-text': if (isMgmt()) { ui.wa.text = v; ui.wa.dirty = true; } else { ui.waT.text = v; ui.waT.dirty = true; } return;

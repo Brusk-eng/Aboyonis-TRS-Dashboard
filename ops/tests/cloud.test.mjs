@@ -287,3 +287,38 @@ describe('Departments — what each member receives', () => {
   });
 });
 
+
+// ---------- People import (HR) and equipment import (workshop) ----------
+describe('Imports — server rules (people with skills, equipment)', () => {
+  const sup = (dept) => ({ role: 'supervisor', dept });
+  const ok = (m, a) => authorizeAction(m, a, { today: TODAY }).ok;
+  const people = act('import/apply', { employees: [{ id: 'e9', empNo: 'E0009', name: { en: 'P' }, skills: [{ skill: 'Stabber', level: 'Expert', note: '' }] }] });
+  const eqImp = act('eq/import', { assets: [{ id: 'a9', assetNo: 'X-9' }], certs: [{ id: 'c9', assetId: 'a9', kind: 'COC', expires: TODAY }] });
+  test('HR may import people only; workshop may import equipment; others may not', () => {
+    assert.equal(ok(sup('hr'), people), true);
+    assert.equal(ok(sup('hr'), act('import/apply', { jobs: [{ id: 'j' }] })), false);
+    assert.equal(ok(sup('hr'), act('import/apply', { employees: [{ id: 'e' }], entries: [{ emp: 'e', date: TODAY, entry: { c: 'P' } }] })), false);
+    assert.equal(ok(sup('hr'), eqImp), false);
+    assert.equal(ok(sup('workshop'), eqImp), true);
+    assert.equal(ok(sup('workshop'), people), false);
+    assert.equal(ok(sup('hse'), eqImp), false);
+    assert.equal(ok(sup('ops'), eqImp), false);
+    assert.equal(ok(sup('ops'), people), false, 'ops imports jobs and days, not people');
+    assert.equal(ok({ role: 'viewer', dept: 'workshop' }, eqImp), false);
+    assert.equal(ok({ role: 'admin' }, eqImp), true);
+    assert.equal(ok({ role: 'supervisor' }, eqImp), true, 'no department = full supervisor rights');
+    assert.ok(SYNCABLE.has('eq/import'));
+  });
+  test('equipment imports reach only members who read assets; certificates only to certificate readers', () => {
+    assert.equal(viewAction(sup('hr'), eqImp), null);
+    assert.equal(viewAction(sup('ops'), eqImp), null);
+    assert.deepEqual(viewAction(sup('hse'), eqImp), eqImp);
+    assert.deepEqual(viewAction(sup('workshop'), eqImp), eqImp);
+    assert.equal(viewAction({ role: 'tech', emp_id: 'e9' }, eqImp), null);
+  });
+  test('skills travel with the person to readers of employees; technicians see only public fields of others', () => {
+    assert.deepEqual(viewAction(sup('ops'), people).payload.employees[0].skills, people.payload.employees[0].skills);
+    assert.deepEqual(viewAction(sup('workshop'), people).payload.employees[0].skills, people.payload.employees[0].skills);
+    assert.equal(viewAction({ role: 'tech', emp_id: 'other' }, people).payload.employees[0].skills, undefined);
+  });
+});

@@ -1,7 +1,7 @@
 // Server-side rules for ops.html cloud sync. Pure JS (runs in Supabase Edge Functions/Deno and in Node tests).
 // Mirrors OpsCore.authorize in ops/src/core.js — the server is the real enforcement point.
 
-export const WS_ACTIONS = ['eq/save', 'eq/delete', 'cert/save', 'cert/delete', 'maint/save', 'maint/delete', 'prep/save', 'prep/delete'];
+export const WS_ACTIONS = ['eq/save', 'eq/import', 'eq/delete', 'cert/save', 'cert/delete', 'maint/save', 'maint/delete', 'prep/save', 'prep/delete'];
 export const SYNCABLE = new Set(['emp/save', 'emp/delete', 'job/save', 'job/delete', 'job/thread', 'fleet/set', 'crew/status', 'job/tbm', 'ts/set', 'ts/bulk', 'lock/add', 'lock/remove', 'import/apply', 'company/save', ...WS_ACTIONS]);
 const SUPERVISOR = ['emp/save', 'emp/delete', 'job/save', 'job/delete', 'job/thread', 'fleet/set', 'crew/status', 'job/tbm', 'ts/set', 'ts/bulk', 'lock/add', 'lock/remove', 'import/apply', ...WS_ACTIONS];
 export const ROLES = ['admin', 'supervisor', 'viewer', 'tech'];
@@ -15,7 +15,7 @@ export const DEPT_WRITE = {
   ops: ['job/save', 'job/delete', 'job/thread', 'job/tbm', 'fleet/set', 'crew/status', 'ts/set', 'ts/bulk', 'lock/add', 'lock/remove', 'import/apply', 'wa/save'],
   workshop: WS_ACTIONS,
   hse: ['cert/save', 'cert/delete', 'job/tbm'],
-  hr: ['emp/save', 'emp/delete', 'crew/status'],
+  hr: ['emp/save', 'emp/delete', 'crew/status', 'import/apply'], // import/apply: people lists only (importAllowed)
   finance: ['lock/add', 'lock/remove'],
   mgmt: '*',
 };
@@ -115,6 +115,10 @@ export function viewAction(member, a) {
   if (read === '*') return a;
   if (a.type === 'import/apply') {
     return { ...a, payload: { ...p, employees: read.includes('employees') ? p.employees || [] : [], jobs: read.includes('jobs') ? p.jobs || [] : [], entries: read.includes('ts') ? p.entries || [] : [] } };
+  }
+  if (a.type === 'eq/import') { // assets + certificates in one action
+    if (!read.includes('assets')) return null;
+    return read.includes('certs') ? a : { ...a, payload: { ...p, certs: [] } };
   }
   const col = collectionOf(a.type);
   return col && read.includes(col) ? a : null;

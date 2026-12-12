@@ -113,6 +113,9 @@ const OpsCore = (() => {
       'al.k.fleet': 'Rigs', 'al.k.missing': 'Timesheets', 'al.k.rotation': 'Rotation', 'al.fill': 'Fill in', 'al.open': 'Open', 'al.count': '{n} alerts',
       'cp.title': 'Crew planning', 'cp.hint': 'Ready crew ranked for each rig that needs one: longest rest first, a fair share of field days, then experience on that rig and size.', 'cp.none': 'No rig is waiting for a crew. Set a target date or next size in WBS → Fleet.',
       'cp.rest': 'rested {n} days', 'cp.restNone': 'no recent field days', 'cp.field': '{n} field days in {days}', 'cp.site': '{n} days on this rig before', 'cp.size': '{n} days on {size}', 'cp.short': 'only {n} days rest (min {min})',
+      'cp.skill': '{skill}: {level}', 'sk.title': 'Job skills', 'sk.skill': 'Skill', 'sk.level': 'Level', 'sk.note': 'Note', 'sk.lv.Trainee': 'Trainee', 'sk.lv.Competent': 'Competent', 'sk.lv.Expert': 'Expert', 'sk.lv.': 'Not assessed', 'sk.add': '+ Skill', 'sk.none': 'No skills recorded', 'sk.needed': 'Skills needed', 'sk.any': 'Any skill', 'sk.has': 'Has the skill', 'sk.list': 'Job skills (company list)', 'sk.listHelp': 'Your own list, one per line — for example tong operator, CRT operator, torque-turn operator, stabber, supervisor, helper. Used in People, crew planning and Dispatch.',
+      'pi.title': 'Import people', 'pi.help': 'Excel (.xlsx / .xls) or CSV. Only a name is needed: people without an employee ID get a new ID. Skill / Level / Note columns (also "Skill 2", "Level 2"), or one "Skills" column like "Tong operator: Expert; Helper: Trainee", fill the assessment. Levels: Trainee / Competent / Expert (or 1 / 2 / 3).', 'pi.template': 'Empty template', 'pi.newId': 'new ID', 'pi.newSkills': 'New skills: {list}', 'pi.addSkills': 'They will be added to the company list.', 'pi.keepSkills': 'Only an admin adds them to the company list; they are kept on each person.', 'pi.col': 'Column for', 'pi.none': '— not in the sheet —',
+      'ei.title': 'Import equipment', 'ei.help': 'Excel (.xlsx / .xls) or CSV with your equipment list. Columns are matched by header (Arabic or English). Rows update the asset with the same asset no., else the same serial. Certificate type / number / dates add or update certificates.', 'ei.certs': 'Certificates', 'imp.warn': 'Warnings', 'imp.file': 'Choose file', 'ws.name': 'Name',
       'cp.suggest': 'Suggest crew', 'cp.use': 'Dispatch this crew', 'cp.applied': 'Suggested crew selected', 'cp.noReady': 'No ready crew for this date', 'cp.score': 'Score', 'cp.why': 'Why',
       'sf.suggest': 'Suggested', 'sf.apply': 'Use', 'sf.from': 'from your past jobs, tickets and timesheets',
       'ai.title': 'AI assistant', 'ai.off': 'The assistant is off. It turns on only when you add your own Anthropic API key in Settings → AI assistant. Until then nothing is sent anywhere.', 'ai.goSettings': 'Open settings',
@@ -251,6 +254,9 @@ const OpsCore = (() => {
       'al.k.fleet': 'الحفارات', 'al.k.missing': 'سجل الدوام', 'al.k.rotation': 'الروتيشن', 'al.fill': 'تسجيل', 'al.open': 'فتح', 'al.count': '{n} تنبيهات',
       'cp.title': 'تخطيط الطاقم', 'cp.hint': 'الطاقم الجاهز مرتب لكل حفار يحتاج طاقمًا: الأطول راحة أولًا، ثم توزيع عادل لأيام الحقل، ثم الخبرة على نفس الحفار والمقاس.', 'cp.none': 'لا يوجد حفار ينتظر طاقمًا. حدد موعدًا مستهدفًا أو المقاس التالي في هيكل العمل ← الأسطول.',
       'cp.rest': 'راحة {n} يوم', 'cp.restNone': 'لا أيام حقل مؤخرًا', 'cp.field': '{n} يوم حقل خلال {days}', 'cp.site': '{n} يوم سابق على هذا الحفار', 'cp.size': '{n} يوم على {size}', 'cp.short': 'راحة {n} يوم فقط (الحد الأدنى {min})',
+      'cp.skill': '{skill}: {level}', 'sk.title': 'المهارات الوظيفية', 'sk.skill': 'المهارة', 'sk.level': 'المستوى', 'sk.note': 'ملاحظة', 'sk.lv.Trainee': 'متدرب', 'sk.lv.Competent': 'كفء', 'sk.lv.Expert': 'خبير', 'sk.lv.': 'غير مقيّم', 'sk.add': '+ مهارة', 'sk.none': 'لا توجد مهارات مسجلة', 'sk.needed': 'المهارات المطلوبة', 'sk.any': 'أي مهارة', 'sk.has': 'لديه المهارة', 'sk.list': 'المهارات الوظيفية (قائمة الشركة)', 'sk.listHelp': 'قائمتكم الخاصة، مهارة في كل سطر — مثل مشغل التونغ، مشغل CRT، مشغل عزم الدوران، الستابر، المشرف، المساعد. تُستخدم في الأفراد وتخطيط الطاقم والتوزيع.',
+      'pi.title': 'استيراد الأفراد', 'pi.help': 'ملف Excel (.xlsx / .xls) أو CSV. يكفي الاسم: من ليس له رقم موظف يُنشأ له رقم جديد. أعمدة المهارة / المستوى / الملاحظة (وأيضًا "المهارة 2" و"المستوى 2")، أو عمود "المهارات" مثل "مشغل تونغ: خبير؛ مساعد: متدرب" تملأ التقييم. المستويات: متدرب / كفء / خبير (أو 1 / 2 / 3).', 'pi.template': 'قالب فارغ', 'pi.newId': 'رقم جديد', 'pi.newSkills': 'مهارات جديدة: {list}', 'pi.addSkills': 'ستُضاف إلى قائمة الشركة.', 'pi.keepSkills': 'يضيفها المدير فقط إلى قائمة الشركة؛ وتبقى محفوظة لكل شخص.', 'pi.col': 'العمود الخاص بـ', 'pi.none': '— غير موجود في الملف —',
+      'ei.title': 'استيراد المعدات', 'ei.help': 'ملف Excel (.xlsx / .xls) أو CSV بقائمة معداتكم. تُطابق الأعمدة حسب العنوان (عربي أو إنجليزي). يُحدَّث الأصل ذو رقم الأصل نفسه، وإلا ذو الرقم التسلسلي نفسه. نوع الشهادة ورقمها وتواريخها تضيف الشهادات أو تحدّثها.', 'ei.certs': 'الشهادات', 'imp.warn': 'تنبيهات', 'imp.file': 'اختر ملفًا', 'ws.name': 'الاسم',
       'cp.suggest': 'اقتراح الطاقم', 'cp.use': 'إرسال هذا الطاقم', 'cp.applied': 'تم اختيار الطاقم المقترح', 'cp.noReady': 'لا يوجد طاقم جاهز لهذا التاريخ', 'cp.score': 'النقاط', 'cp.why': 'السبب',
       'sf.suggest': 'مقترح', 'sf.apply': 'استخدام', 'sf.from': 'من مهامك وتذاكرك وسجل الدوام السابق',
       'ai.title': 'المساعد الذكي', 'ai.off': 'المساعد متوقف. يعمل فقط بعد إضافة مفتاح Anthropic API الخاص بك في الإعدادات ← المساعد الذكي. حتى ذلك الحين لا يُرسل أي شيء إلى أي جهة.', 'ai.goSettings': 'فتح الإعدادات',
@@ -369,6 +375,7 @@ const OpsCore = (() => {
         attendanceCodes: clone(ATTENDANCE),
         ...defaultScheme(),
         sizes: [...SIZES],
+        skills: [],
         tbmTemplates: clone(DEFAULT_TBM),
         periods: { byType: { Direct: 'monthly', Consultant: 'semi-monthly-16-15' }, default: 'semi-monthly-16-15', weekStart: 0 },
       },
@@ -895,7 +902,7 @@ const OpsCore = (() => {
    * Crew planning: rank ready field staff for a rig on a date — rested first, fair share of field days, then site / size experience.
    * Returns [{ emp, score, rest, field, siteDays, sizeDays, reasons: [{ key, vars }] }] (best first); `picks` = suggested crew of size n.
    */
-  function suggestCrew(co, data, { site = '', date, size = '', n = 3, exclude = [] } = {}) {
+  function suggestCrew(co, data, { site = '', date, size = '', n = 3, exclude = [], skills = [] } = {}) {
     const cfg = smartCfg(co);
     const win = [];
     for (let i = 1; i <= cfg.fairWindowDays; i++) win.push(D.add(date, -i));
@@ -931,16 +938,24 @@ const OpsCore = (() => {
         if (size && (j.sizes || []).includes(size)) sizeDays++;
       }
       const shortRest = lw && rest < cfg.minRestDays;
-      const score = Math.min(rest, 30) + (avg - field) * 0.5 + Math.min(siteDays, 10) * 0.6 + Math.min(sizeDays, 10) * 0.6 - (shortRest ? 15 : 0);
+      const has = skillsMatch(e, skills); // the rig's needed skills this person has, best level first
+      const skillPts = has.reduce((t, s) => t + 3 * (LEVEL_POINTS[s.level] || 1), 0);
+      const score = Math.min(rest, 30) + (avg - field) * 0.5 + Math.min(siteDays, 10) * 0.6 + Math.min(sizeDays, 10) * 0.6 - (shortRest ? 15 : 0) + skillPts;
       const reasons = [{ key: lw ? 'cp.rest' : 'cp.restNone', vars: { n: rest } }, { key: 'cp.field', vars: { n: field, days: cfg.fairWindowDays } }];
       if (siteDays) reasons.push({ key: 'cp.site', vars: { n: siteDays } });
       if (sizeDays) reasons.push({ key: 'cp.size', vars: { n: sizeDays, size } });
+      for (const s of has) reasons.push({ key: 'cp.skill', vars: { skill: s.skill, level: s.level } });
       if (shortRest) reasons.push({ key: 'cp.short', vars: { n: rest, min: cfg.minRestDays } });
-      rows.push({ emp: e, score: Math.round(score * 10) / 10, rest, field, siteDays, sizeDays, shortRest: !!shortRest, reasons });
+      rows.push({ emp: e, score: Math.round(score * 10) / 10, rest, field, siteDays, sizeDays, shortRest: !!shortRest, skills: has, reasons });
     }
     rows.sort((a, b) => b.score - a.score || String(a.emp.empNo).localeCompare(String(b.emp.empNo)));
     // pick n, spreading positions (a tong operator, a CRT operator, a stabber… before doubling one up)
     const picks = [], pool = [...rows];
+    for (const need of skills) { // first cover each needed skill with the best person who has it
+      if (picks.length >= n || picks.some((p) => p.skills.some((s) => skillKey(s.skill) === skillKey(need)))) continue;
+      const best = pool.filter((r) => r.skills.some((s) => skillKey(s.skill) === skillKey(need))).sort((a, b) => b.score - a.score)[0];
+      if (best) { picks.push(best); pool.splice(pool.indexOf(best), 1); }
+    }
     while (picks.length < n && pool.length) {
       const used = new Set(picks.map((p) => p.emp.position || p.emp.role));
       const best = pool.reduce((b, r) => { const s = r.score - (used.has(r.emp.position || r.emp.role) ? 4 : 0); return !b || s > b.s ? { r, s } : b; }, null).r;
@@ -960,7 +975,7 @@ const OpsCore = (() => {
         return s0 && date >= s0 && date <= e0;
       })());
       if (job) return { ...r, date, size: r.rec.nextSize || r.rec.size || '', job, assigned: job.crew.map((c) => c.emp || c), suggest: { rows: [], picks: [] } };
-      const s = suggestCrew(co, data, { site: r.site.id, date, size: r.rec.nextSize || r.rec.size || '', n, exclude: taken });
+      const s = suggestCrew(co, data, { site: r.site.id, date, size: r.rec.nextSize || r.rec.size || '', n, exclude: taken, skills: r.rec.skills || [] });
       taken.push(...s.picks);
       return { ...r, date, size: r.rec.nextSize || r.rec.size || '', job: null, assigned: [], suggest: s };
     });
@@ -1195,12 +1210,12 @@ const OpsCore = (() => {
   // before departments existed carry no `dept` and keep full access ('mgmt') — read that way, never rewritten.
   // The server (supabase/functions/_shared/sync-logic.js) holds the same table and is the real enforcement point.
   const DEPTS = ['ops', 'workshop', 'hse', 'hr', 'finance', 'mgmt'];
-  const WS_ACTIONS = ['eq/save', 'eq/delete', 'cert/save', 'cert/delete', 'maint/save', 'maint/delete', 'prep/save', 'prep/delete'];
+  const WS_ACTIONS = ['eq/save', 'eq/import', 'eq/delete', 'cert/save', 'cert/delete', 'maint/save', 'maint/delete', 'prep/save', 'prep/delete'];
   const DEPT_DEF = {
     ops: { pages: ['dashboard', 'smart', 'wbs', 'pob', 'timesheet', 'summary', 'analytics', 'whatsapp', 'io', 'settings'], readOnly: [], write: ['job/save', 'job/delete', 'job/thread', 'job/tbm', 'fleet/set', 'crew/status', 'ts/set', 'ts/bulk', 'lock/add', 'lock/remove', 'import/apply', 'wa/save'], read: ['employees', 'jobs', 'ts', 'fleet', 'crewStatus', 'locks', 'preps'], alerts: ['fleet', 'rotation', 'missing'] },
     workshop: { pages: ['equipment', 'workshop', 'smart', 'settings'], readOnly: [], write: WS_ACTIONS, read: ['employees', 'jobs', 'locks', 'assets', 'certs', 'maint', 'preps'], alerts: ['cert', 'maint'] },
     hse: { pages: ['hse', 'equipment', 'smart', 'settings'], readOnly: ['equipment'], write: ['cert/save', 'cert/delete', 'job/tbm'], read: ['employees', 'jobs', 'locks', 'assets', 'certs', 'maint', 'preps'], alerts: ['cert'] },
-    hr: { pages: ['people', 'timesheet', 'summary', 'settings'], readOnly: ['timesheet', 'summary'], write: ['emp/save', 'emp/delete', 'crew/status'], read: ['employees', 'jobs', 'ts', 'crewStatus', 'locks'], alerts: [] },
+    hr: { pages: ['people', 'timesheet', 'summary', 'settings'], readOnly: ['timesheet', 'summary'], write: ['emp/save', 'emp/delete', 'crew/status', 'import/apply'], read: ['employees', 'jobs', 'ts', 'crewStatus', 'locks'], alerts: [] },
     finance: { pages: ['summary', 'analytics', 'timesheet', 'settings'], readOnly: ['summary', 'analytics'], write: ['lock/add', 'lock/remove'], read: ['employees', 'jobs', 'ts', 'locks'], alerts: [] },
     mgmt: { pages: '*', readOnly: [], write: '*', read: '*', alerts: '*' },
   };
@@ -1460,6 +1475,23 @@ const OpsCore = (() => {
         if (p.status && !ASSET_STATUSES.includes(p.status)) return { ok: false, error: 'invalid' };
         upsert(list, { status: 'Available', ...p, assetNo: no, updatedAt: at }); return { ok: true };
       }
+      case 'eq/import': { // a whole equipment sheet at once: assets (by id) and their certificates
+        const list = (data.assets ??= []), cl = (data.certs ??= []);
+        const as = p.assets || [], cs = p.certs || [];
+        const low = (x) => String(x ?? '').trim().toLowerCase();
+        const nos = new Map(list.map((a) => [low(a.assetNo), a.id]));
+        for (const a of as) {
+          if (!a || !a.id || !low(a.assetNo) || (a.status && !ASSET_STATUSES.includes(a.status))) return { ok: false, error: 'invalid' };
+          const other = nos.get(low(a.assetNo));
+          if (other && other !== a.id) return { ok: false, error: 'duplicate' };
+          nos.set(low(a.assetNo), a.id);
+        }
+        const ids = new Set([...list.map((a) => a.id), ...as.map((a) => a.id)]);
+        for (const c of cs) if (!c || !c.id || !ids.has(c.assetId) || !CERT_KINDS.includes(c.kind)) return { ok: false, error: 'invalid' };
+        for (const a of as) upsert(list, { status: 'Available', ...a, assetNo: String(a.assetNo).trim(), updatedAt: at });
+        for (const c of cs) upsert(cl, { ...c, updatedAt: at });
+        return { ok: true, n: as.length + cs.length };
+      }
       case 'eq/delete':
         data.assets = (data.assets || []).filter((a) => a.id !== p.id);
         data.certs = (data.certs || []).filter((c) => c.assetId !== p.id);
@@ -1530,6 +1562,7 @@ const OpsCore = (() => {
     if (!L0.aliases || typeof L0.aliases !== 'object') L0.aliases = defaultScheme().aliases;
     if (!Array.isArray(L0.clients)) L0.clients = [];
     if (!Array.isArray(L0.sites)) L0.sites = [];
+    if (!Array.isArray(L0.skills)) L0.skills = [];
     L0.attendanceCodes.forEach((c) => { c.symbol ??= c.code; });
     return co;
   }
@@ -2108,6 +2141,355 @@ const OpsCore = (() => {
     return pv;
   }
 
+  // ---------------------------------------------------------------- people: job skills & assessment, people import
+  // Each person can carry job skills (the company's own list, co.lists.skills, starts empty) with a level and a note:
+  // emp.skills = [{ skill, level: 'Trainee' | 'Competent' | 'Expert' | '' (not assessed), note }].
+  const SKILL_LEVELS = ['Trainee', 'Competent', 'Expert'];
+  const LEVEL_POINTS = { Trainee: 1, Competent: 2, Expert: 3 };
+  const LEVEL_WORDS = {
+    Trainee: ['1', 't', 'trainee', 'training', 'in training', 'beginner', 'junior', 'learner', 'apprentice', 'متدرب', 'تحت التدريب', 'مبتدئ'],
+    Competent: ['2', 'c', 'competent', 'qualified', 'intermediate', 'skilled', 'certified', 'كفء', 'كفؤ', 'مؤهل', 'متوسط', 'ماهر'],
+    Expert: ['3', 'e', 'expert', 'senior', 'advanced', 'master', 'lead', 'خبير', 'متقدم', 'محترف'],
+  };
+  /** Level text (English, Arabic or 1/2/3) → a SKILL_LEVELS value, '' when empty, null when not recognised. */
+  function skillLevelOf(v) {
+    const s = String(v ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
+    if (!s) return '';
+    for (const [lv, words] of Object.entries(LEVEL_WORDS)) if (words.includes(s)) return lv;
+    for (const [lv, words] of Object.entries(LEVEL_WORDS)) if (words.some((w) => w.length > 2 && s.startsWith(w))) return lv;
+    return null;
+  }
+  const skillKey = (s) => String(s ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
+  /** The company's skill list plus any skill already recorded on a person (so nothing recorded is ever hidden). */
+  function skillList(co, data) {
+    const out = [...(co.lists.skills || [])];
+    for (const e of data?.employees || []) for (const s of e.skills || []) if (s?.skill && !out.some((x) => skillKey(x) === skillKey(s.skill))) out.push(s.skill);
+    return out;
+  }
+  /** Same skill name as written in the company list, when it is there. */
+  const canonSkill = (co, name) => (co.lists.skills || []).find((x) => skillKey(x) === skillKey(name)) || String(name ?? '').trim().replace(/\s+/g, ' ');
+  /** Clean a skills list: drop empty names, one entry per skill (the last one wins), valid level. */
+  function normSkills(co, list) {
+    const out = [];
+    for (const s of list || []) {
+      if (!s || !String(s.skill ?? '').trim()) continue;
+      const lv = SKILL_LEVELS.includes(s.level) ? s.level : (skillLevelOf(s.level) || '');
+      const item = { skill: canonSkill(co, s.skill), level: lv, note: String(s.note ?? '').trim() };
+      const i = out.findIndex((x) => skillKey(x.skill) === skillKey(item.skill));
+      if (i >= 0) out[i] = item; else out.push(item);
+    }
+    return out;
+  }
+  /** Imported skills over existing ones: same skill → new level / note (an empty note keeps the old note). */
+  function mergeSkills(co, old, add) {
+    const out = normSkills(co, old);
+    for (const s of normSkills(co, add)) {
+      const i = out.findIndex((x) => skillKey(x.skill) === skillKey(s.skill));
+      if (i < 0) out.push(s);
+      else out[i] = { skill: out[i].skill, level: s.level || out[i].level, note: s.note || out[i].note };
+    }
+    return out;
+  }
+  /**
+   * "Tong operator: Expert (night shifts); Stabber - Trainee; CRT operator" → [{ skill, level, note }].
+   * Parts are split by ; | newline (or commas outside brackets); level after ':' '=' ' - ' or as the last word(s).
+   */
+  function parseSkills(text) {
+    const out = [], bad = [];
+    for (let part of String(text ?? '').split(/[;|\n؛]+|[,،](?![^()]*\))/)) {
+      part = part.trim();
+      if (!part) continue;
+      let note = '';
+      const m = part.match(/^(.*?)\s*[([]([^)\]]*)[)\]]\s*$/);
+      if (m) { part = m[1].trim(); note = m[2].trim(); }
+      let skill = part, level = '';
+      const sep = part.match(/^(.*?)\s*(?::|=|\s[-–]\s|\/)\s*(.+)$/);
+      if (sep && skillLevelOf(sep[2]) !== null) { skill = sep[1]; level = skillLevelOf(sep[2]); }
+      else {
+        const w = part.split(/\s+/);
+        for (const k of [2, 1]) {
+          const tail = w.slice(-k).join(' ').toLowerCase();
+          const lv = tail.length > 1 && w.length > k && Object.keys(LEVEL_WORDS).find((x) => LEVEL_WORDS[x].includes(tail));
+          if (lv) { skill = w.slice(0, -k).join(' '); level = lv; break; }
+        }
+        if (sep && !level && /[:=]/.test(part)) { skill = sep[1]; bad.push(sep[2]); }
+      }
+      if (skill.trim()) out.push({ skill: skill.trim(), level, note });
+    }
+    return { skills: out, bad };
+  }
+  /** Skills of a person that are in `wanted` (names), best level first. */
+  const skillsMatch = (emp, wanted) => (emp?.skills || []).filter((s) => (wanted || []).some((w) => skillKey(w) === skillKey(s.skill))).sort((a, b) => (LEVEL_POINTS[b.level] || 0) - (LEVEL_POINTS[a.level] || 0));
+
+  const PEOPLE_COLUMNS = [
+    { key: 'empNo', names: ['employee id', 'emp id', 'id', 'id number', 'id no', 'empid', 'emp no', 'employee no', 'employee number', 'staff id', 'staff no', 'badge', 'badge no', 'رقم الموظف', 'الرقم الوظيفي', 'الرقم', 'رقم الهوية الوظيفية'] },
+    { key: 'name', req: true, names: ['name', 'employee', 'employee name', 'full name', 'staff name', 'technician', 'الاسم', 'اسم الموظف', 'الاسم الكامل', 'الموظف'] },
+    { key: 'nameEn', names: ['name (english)', 'name en', 'english name', 'name english', 'الاسم (إنجليزي)', 'الاسم بالإنجليزي'] },
+    { key: 'nameAr', names: ['name (arabic)', 'name ar', 'arabic name', 'name arabic', 'الاسم (عربي)', 'الاسم بالعربي'] },
+    { key: 'role', names: ['role', 'category', 'work site', 'worksite', 'الدور', 'الفئة'] },
+    { key: 'position', names: ['position', 'job title', 'title', 'designation', 'المسمى الوظيفي', 'الوظيفة', 'المسمى'] },
+    { key: 'type', names: ['employment type', 'type', 'contract type', 'نوع التوظيف', 'النوع'] },
+    { key: 'rotation', names: ['rotation', 'الروتيشن', 'المناوبة'] },
+    { key: 'department', names: ['department', 'company', 'dept', 'القسم', 'الإدارة'] },
+    { key: 'area', names: ['area', 'region', 'المنطقة'] },
+    { key: 'site', names: ['site', 'site / rig', 'rig', 'location', 'الموقع', 'الموقع / الحفار', 'الحفار'] },
+    { key: 'mobile', names: ['mobile', 'phone', 'whatsapp', 'mobile no', 'الجوال', 'الهاتف', 'رقم الجوال'] },
+    { key: 'nationality', names: ['nationality', 'الجنسية'] },
+    { key: 'skills', names: ['skills', 'skill set', 'skillset', 'job skills', 'competencies', 'competency', 'assessment', 'skills & levels', 'skills and levels', 'المهارات', 'التقييم', 'الكفاءات', 'المهارات والمستوى'] },
+    { key: 'skill', names: ['skill', 'job skill', 'works as', 'trade', 'craft', 'job', 'المهارة', 'يعمل ك', 'يعمل كـ', 'المهنة', 'العمل'] },
+    { key: 'level', names: ['level', 'skill level', 'grade', 'rating', 'المستوى', 'مستوى المهارة', 'الدرجة', 'التقدير'] },
+    { key: 'note', names: ['note', 'notes', 'assessment note', 'skill note', 'remarks', 'comment', 'comments', 'ملاحظة', 'ملاحظات', 'ملاحظة التقييم'] },
+  ];
+  const EQUIP_COLUMNS = [
+    { key: 'assetNo', req: true, names: ['asset no', 'asset number', 'asset', 'asset id', 'asset tag', 'tag', 'tag no', 'tag number', 'equipment no', 'equipment number', 'equipment id', 'item no', 'رقم الأصل', 'رقم المعدة', 'رقم الاصل', 'الرقم', 'رقم التعريف'] },
+    { key: 'name', names: ['name', 'description', 'equipment', 'equipment name', 'item', 'asset name', 'asset description', 'الاسم', 'الوصف', 'اسم المعدة', 'المعدة', 'البيان'] },
+    { key: 'type', names: ['type', 'category', 'equipment type', 'asset type', 'class', 'group', 'النوع', 'الفئة', 'نوع المعدة'] },
+    { key: 'serial', names: ['serial', 'serial no', 'serial number', 's/n', 'sn', 'الرقم التسلسلي', 'الرقم المتسلسل', 'رقم تسلسلي', 'الرقم التسلسلى'] },
+    { key: 'size', names: ['size', 'sizes', 'range', 'size range', 'المقاس', 'المقاسات'] },
+    { key: 'maker', names: ['maker', 'manufacturer', 'make', 'brand', 'oem', 'vendor', 'الصانع', 'الشركة المصنعة', 'المصنع', 'الماركة'] },
+    { key: 'model', names: ['model', 'model no', 'الموديل', 'الطراز'] },
+    { key: 'location', names: ['location', 'base', 'yard', 'site', 'store', 'الموقع', 'المكان', 'المستودع'] },
+    { key: 'status', names: ['status', 'condition', 'state', 'الحالة', 'الوضع'] },
+    { key: 'certKind', names: ['certificate type', 'cert type', 'certificate kind', 'certificate', 'cert', 'نوع الشهادة', 'الشهادة'] },
+    { key: 'certNo', names: ['certificate no', 'certificate number', 'cert no', 'cert number', 'certificate id', 'رقم الشهادة'] },
+    { key: 'certIssued', names: ['issue date', 'issued', 'issued on', 'certificate date', 'cert date', 'inspection date', 'test date', 'تاريخ الإصدار', 'تاريخ الاصدار', 'تاريخ الفحص'] },
+    { key: 'certExpires', names: ['expiry', 'expiry date', 'expires', 'expiration', 'expiration date', 'valid until', 'valid to', 'due date', 'cert expiry', 'certificate expiry', 'next inspection', 'تاريخ الانتهاء', 'الانتهاء', 'صالحة حتى', 'تاريخ انتهاء الشهادة'] },
+    { key: 'certIssuer', names: ['issued by', 'issuer', 'inspector', 'inspection company', 'الجهة المصدرة', 'جهة الفحص'] },
+    { key: 'maintIntervalDays', names: ['pm every', 'pm interval', 'pm days', 'maintenance interval', 'interval days', 'صيانة كل', 'دورة الصيانة'] },
+    { key: 'notes', names: ['notes', 'note', 'remarks', 'comment', 'comments', 'ملاحظات', 'ملاحظة'] },
+  ];
+  /** header cells → { field: column index } by the column lists above (first match wins, each column used once). */
+  function guessColumns(cols, header) {
+    const map = {}, used = new Set();
+    for (const f of cols) {
+      const i = (header || []).findIndex((h, k) => !used.has(k) && f.names.includes(hdrKey(h)));
+      if (i >= 0) { map[f.key] = i; used.add(i); }
+    }
+    return map;
+  }
+  /** First row (of the first 10) with at least `min` recognised headers; -1 when none. */
+  function headerRowBy(cols, rows, min = 1) {
+    let best = -1, n = 0;
+    rows.slice(0, 10).forEach((r, i) => { const k = Object.keys(guessColumns(cols, r)).length; if (k >= min && k > n) { best = i; n = k; } });
+    return best;
+  }
+  const cleanRows = (rows) => (rows || []).map((r) => (r || []).map((c) => (c == null ? '' : String(c).trim())));
+  /** Next free employee IDs in the company's own style (prefix + number, e.g. E1014); E0001 for a first list. */
+  function idMaker(data, taken = []) {
+    const used = new Set([...data.employees.map((e) => String(e.empNo || '').toUpperCase()), ...taken.map((x) => String(x).toUpperCase())]);
+    const pref = new Map();
+    for (const e of data.employees) { const m = String(e.empNo || '').match(/^(.*?)(\d+)$/); if (m) { const p = pref.get(m[1]) || { n: 0, max: 0, w: 0 }; p.n++; p.max = Math.max(p.max, Number(m[2])); p.w = Math.max(p.w, m[2].length); pref.set(m[1], p); } }
+    const top = [...pref.entries()].sort((a, b) => b[1].n - a[1].n)[0];
+    const prefix = top ? top[0] : 'E', width = top ? top[1].w : 4;
+    let next = top ? top[1].max + 1 : 1;
+    return () => { let id; do { id = `${prefix}${String(next++).padStart(width, '0')}`; } while (used.has(id.toUpperCase())); used.add(id.toUpperCase()); return id; };
+  }
+  const sameName = (a, b) => skillKey(a) && skillKey(a) === skillKey(b);
+  /**
+   * People list (Excel / CSV rows) → preview, with job skills. Only a name is required: rows without an employee ID
+   * match an existing person by name, else get a new ID in the company's style (flagged `generated`).
+   * Skills come from a "skills" column ("Skill: Level (note); …") and/or skill / level / note columns
+   * (also numbered: "Skill 2", "Level 2"). Unknown roles / types / levels are warnings, not rejections.
+   * A sheet with a single unlabelled column is read as a list of names.
+   * Returns { header, headerRow, map, rows: [{ row, emp, isNew, generated, warn }], add, update, reject, warnings, newSkills }.
+   */
+  function importPeople(co, data, rows, map) {
+    const clean = cleanRows(rows);
+    let h = headerRowBy(PEOPLE_COLUMNS, clean);
+    let header = h >= 0 ? clean[h] : [];
+    let m = map || guessColumns(PEOPLE_COLUMNS, header);
+    if (!map && m.name === undefined && m.nameEn === undefined && m.nameAr === undefined) {
+      // only names, without a header: the first non-empty column holds the names
+      const firstRow = clean.findIndex((r) => r.some((c) => c !== ''));
+      const col = firstRow >= 0 ? clean[firstRow].findIndex((c) => c !== '') : 0;
+      h = -1; header = []; m = { ...m, name: col };
+    }
+    const extra = []; // numbered skill / level / note columns
+    header.forEach((c, i) => {
+      const k = hdrKey(c), sm = k.match(/^(?:skill|المهارة)\s*(\d+)$/), lm = k.match(/^(?:level|المستوى)\s*(\d+)$/), nm = k.match(/^(?:note|ملاحظة)\s*(\d+)$/);
+      const n = sm?.[1] || lm?.[1] || nm?.[1];
+      if (!n) return;
+      const x = extra.find((e) => e.n === n) || (extra.push({ n }), extra[extra.length - 1]);
+      if (sm) x.skill = i; else if (lm) x.level = i; else x.note = i;
+    });
+    const pv = { header, headerRow: h, map: m, rows: [], add: [], update: [], reject: [], warnings: [], newSkills: [] };
+    const known = new Set((co.lists.skills || []).map(skillKey));
+    const sheetIds = clean.slice(h + 1).map((r) => (m.empNo !== undefined ? r[m.empNo] : '')).filter(Boolean);
+    const nextId = idMaker(data, sheetIds);
+    const out = new Map(); // key → preview row (rows of the same person are merged)
+    clean.slice(h + 1).forEach((r, i) => {
+      if (!r.some((c) => c !== '')) return;
+      const row = h + i + 2;
+      const get = (k) => (m[k] !== undefined ? String(r[m[k]] ?? '').trim() : '');
+      const warn = [];
+      const nm = get('name');
+      const name = { en: get('nameEn') || (nm && !hasArabic(nm) ? nm : ''), ar: get('nameAr') || (hasArabic(nm) ? nm : '') };
+      let empNo = get('empNo');
+      const byNo = empNo ? data.employees.find((e) => String(e.empNo).toUpperCase() === empNo.toUpperCase()) : null;
+      if (!name.en && !name.ar && !byNo) return pv.reject.push({ row, reason: empNo ? `missing name (${empNo} is not on the list)` : 'missing name' });
+      const rawRole = get('role'), rawType = get('type');
+      const role = rawRole ? co.lists.roles.find((x) => x.toLowerCase() === rawRole.toLowerCase()) : '';
+      const type = rawType ? co.lists.employmentTypes.find((t) => rawType.toLowerCase().includes(t.toLowerCase())) : '';
+      if (rawRole && !role) warn.push(`unknown role ${rawRole}`);
+      if (rawType && !type) warn.push(`unknown employment type ${rawType}`);
+      const siteTxt = get('site');
+      const site = siteTxt ? co.lists.sites.find((s) => [s.id, s.code, s.name.en, s.name.ar].some((x) => x && skillKey(x) === skillKey(siteTxt))) : null;
+      if (siteTxt && !site) warn.push(`unknown site ${siteTxt}`);
+      // skills
+      const skills = [];
+      if (get('skills')) { const p = parseSkills(get('skills')); skills.push(...p.skills); p.bad.forEach((b) => warn.push(`unknown level ${b}`)); }
+      const one = (s, l, n) => {
+        if (!s) return;
+        const parsed = s.includes(';') || s.includes(':') ? parseSkills(s).skills : [{ skill: s, level: '', note: '' }];
+        const lv = skillLevelOf(l);
+        if (l && lv === null) warn.push(`unknown level ${l}`);
+        parsed.forEach((x, k) => skills.push({ skill: x.skill, level: (k === 0 && lv) || x.level, note: (k === 0 && n) || x.note }));
+      };
+      one(get('skill'), get('level'), get('note'));
+      for (const x of extra) one(x.skill !== undefined ? r[x.skill] : '', x.level !== undefined ? r[x.level] : '', x.note !== undefined ? r[x.note] : '');
+      if (!get('skill') && !get('skills') && get('level')) warn.push('level without a skill');
+      for (const s of skills) { const k = skillKey(s.skill); if (!known.has(k) && !pv.newSkills.some((x) => skillKey(x) === k)) pv.newSkills.push(s.skill.trim()); }
+      // who is it?
+      let existing = byNo;
+      if (!empNo) {
+        const byName = data.employees.filter((e) => (name.en && sameName(e.name?.en, name.en)) || (name.ar && sameName(e.name?.ar, name.ar)));
+        if (byName.length === 1) existing = byName[0];
+        else if (byName.length > 1) warn.push(`${byName.length} people with this name — a new ID was made`);
+      }
+      const key = existing ? `id:${existing.id}` : empNo ? `no:${empNo.toUpperCase()}` : `nm:${skillKey(name.en || name.ar)}`;
+      const prev = out.get(key);
+      if (prev) { // same person again: add skills, keep the first row's details
+        prev.emp.skills = mergeSkills(co, prev.emp.skills, skills);
+        prev.warn.push(...warn);
+        return;
+      }
+      let generated = false;
+      if (!empNo) { if (existing) empNo = existing.empNo; else { empNo = nextId(); generated = true; } }
+      const base = existing || { id: uid('emp'), active: true };
+      const emp = {
+        ...base, empNo,
+        name: { en: name.en || base.name?.en || '', ar: name.ar || base.name?.ar || '' },
+        role: role || base.role || 'Field', type: type || base.type || co.lists.employmentTypes[0] || 'Direct',
+        site: site?.id || base.site || '', mobile: get('mobile') || base.mobile || '', nationality: get('nationality') || base.nationality || '',
+        position: get('position') || base.position || '', rotation: get('rotation') || base.rotation || '',
+        department: get('department') || base.department || '', area: get('area') || base.area || '',
+        skills: mergeSkills(co, base.skills, skills),
+      };
+      const pr = { row, emp, isNew: !existing, generated, warn };
+      out.set(key, pr);
+      pv.rows.push(pr);
+    });
+    for (const pr of pv.rows) { (pr.isNew ? pv.add : pv.update).push(pr.emp); pr.warn.forEach((w) => pv.warnings.push({ row: pr.row, msg: w })); }
+    pv.generated = pv.rows.filter((x) => x.generated).length;
+    return pv;
+  }
+
+  // ---------------------------------------------------------------- equipment import (asset register + certificates)
+  const STATUS_WORDS = {
+    Available: ['available', 'ready', 'in service', 'serviceable', 'ok', 'good', 'active', 'in stock', 'متاح', 'متاحة', 'جاهز', 'جاهزة', 'صالح', 'في المستودع'],
+    'On job': ['on job', 'on-job', 'in use', 'deployed', 'rented', 'on rig', 'field', 'at rig', 'في العمل', 'بالموقع', 'على الحفار', 'مستخدم'],
+    'In maintenance': ['in maintenance', 'maintenance', 'under maintenance', 'repair', 'under repair', 'workshop', 'servicing', 'صيانة', 'تحت الصيانة', 'إصلاح', 'اصلاح', 'في الورشة'],
+    Quarantine: ['quarantine', 'hold', 'on hold', 'red tag', 'red tagged', 'failed', 'defective', 'damaged', 'not ok', 'حجر', 'معطل', 'معطلة', 'تالف', 'موقوف'],
+    Retired: ['retired', 'scrap', 'scrapped', 'disposed', 'out of service', 'decommissioned', 'مستبعد', 'خردة', 'متقاعد', 'خارج الخدمة'],
+  };
+  function assetStatusOf(v) {
+    const s = String(v ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
+    if (!s) return '';
+    const exact = ASSET_STATUSES.find((x) => x.toLowerCase() === s);
+    if (exact) return exact;
+    for (const [st, words] of Object.entries(STATUS_WORDS)) if (words.includes(s)) return st;
+    for (const [st, words] of Object.entries(STATUS_WORDS)) if (words.some((w) => w.length > 3 && s.startsWith(w))) return st;
+    return null;
+  }
+  function certKindOf(v) {
+    const s = String(v ?? '').trim().toLowerCase();
+    if (!s) return '';
+    const exact = CERT_KINDS.find((x) => x.toLowerCase() === s);
+    if (exact) return exact;
+    if (/^(coc|c\.o\.c|certificate of conformity|conformity|شهادة مطابقة|مطابقة)/.test(s)) return 'COC';
+    if (/(load|proof|اختبار حمل|حمل)/.test(s)) return 'Load test';
+    if (/^(ndt|mpi|mt|ut|dpi|pt|ultrasonic|magnetic|dye|فحص غير إتلافي|غير اتلافي)/.test(s)) return 'NDT';
+    if (/(calib|معايرة)/.test(s)) return 'Calibration';
+    if (/(insp|فحص|تفتيش)/.test(s)) return 'Inspection';
+    return null;
+  }
+  /**
+   * Equipment sheet → preview of the asset register. Columns are matched by header (Arabic or English); `map` overrides.
+   * Rows update an asset with the same asset no., else the same serial; new assets need an asset no.
+   * Rows of the same asset are merged (e.g. one row per certificate). Certificate type / no. / dates make a certificate:
+   * the same asset + type + number (or + expiry when there is no number) updates it.
+   * Returns { header, headerRow, map, add, update, certs: { add, update }, reject, warnings }.
+   */
+  function importEquipment(co, data, rows, map) {
+    const clean = cleanRows(rows);
+    const h = Math.max(0, headerRowBy(EQUIP_COLUMNS, clean));
+    const header = clean[h] || [];
+    const m = map || guessColumns(EQUIP_COLUMNS, header);
+    const pv = { header, headerRow: h, map: m, add: [], update: [], certs: { add: [], update: [] }, reject: [], warnings: [] };
+    if (m.assetNo === undefined && m.serial === undefined) { pv.reject.push({ row: h + 1, reason: 'no asset no. or serial column' }); return pv; }
+    const assets = data.assets || [], certs = data.certs || [];
+    const byKey = new Map(); // asset id → { asset, isNew }
+    const lower = (x) => String(x ?? '').trim().toLowerCase();
+    const FIELDS = ['name', 'type', 'serial', 'size', 'maker', 'model', 'location', 'notes'];
+    clean.slice(h + 1).forEach((r, i) => {
+      if (!r.some((c) => c !== '')) return;
+      const row = h + i + 2;
+      const get = (k) => (m[k] !== undefined ? String(r[m[k]] ?? '').trim() : '');
+      const no = get('assetNo'), serial = get('serial');
+      const pending = [...byKey.values()];
+      let hit = (no && (pending.find((x) => lower(x.asset.assetNo) === lower(no)) || assets.find((a) => lower(a.assetNo) === lower(no))))
+        || (serial && (pending.find((x) => lower(x.asset.serial) === lower(serial)) || assets.find((a) => lower(a.serial) === lower(serial))));
+      if (hit && hit.asset) hit = hit.asset;
+      if (!hit && !no) return pv.reject.push({ row, reason: serial ? `serial ${serial} not found and no asset no.` : 'missing asset no.' });
+      const cur = hit ? (byKey.get(hit.id) || { asset: clone(hit), isNew: !assets.includes(hit) && !assets.some((a) => a.id === hit.id) }) : { asset: { id: uid('ast'), assetNo: no, status: 'Available' }, isNew: true };
+      const a = cur.asset;
+      if (hit && no && lower(a.assetNo) !== lower(no)) pv.warnings.push({ row, msg: `matched by serial ${serial}; asset no. kept as ${a.assetNo} (sheet: ${no})` });
+      for (const f of FIELDS) if (get(f)) a[f] = get(f);
+      const st = assetStatusOf(get('status'));
+      if (st === null) pv.warnings.push({ row, msg: `unknown status ${get('status')} — kept ${a.status || 'Available'}` });
+      else if (st) a.status = st;
+      const every = numOf(get('maintIntervalDays'));
+      if (get('maintIntervalDays') && !(every > 0)) pv.warnings.push({ row, msg: `PM interval ${get('maintIntervalDays')} is not a number` });
+      else if (every > 0) a.maintIntervalDays = Math.round(every);
+      // certificate
+      const ck = get('certKind'), cn = get('certNo'), ci = get('certIssued'), ce = get('certExpires'), cb = get('certIssuer');
+      if (ck || cn || ce || ci) {
+        let kind = certKindOf(ck);
+        if (kind === null || !kind) { pv.warnings.push({ row, msg: ck ? `unknown certificate type ${ck} — saved as Inspection` : 'certificate without a type — saved as Inspection' }); kind = 'Inspection'; }
+        const issued = ci ? dateOf(ci) : '', expires = ce ? dateOf(ce) : '';
+        if (ci && !issued) pv.warnings.push({ row, msg: `issue date ${ci} not understood` });
+        if (ce && !expires) pv.warnings.push({ row, msg: `expiry date ${ce} not understood` });
+        const same = (c) => c.assetId === a.id && c.kind === kind && (cn ? lower(c.number) === lower(cn) : !c.number && (c.expires || '') === (expires || ''));
+        const inSheet = [...pv.certs.add, ...pv.certs.update].find(same);
+        const old = inSheet || certs.find(same);
+        const cert = { ...(old || { id: uid('crt'), assetId: a.id, files: [] }), kind, ...(cn ? { number: cn } : {}), ...(issued ? { issued } : {}), ...(expires ? { expires } : {}), ...(cb ? { issuer: cb } : {}) };
+        if (inSheet) Object.assign(inSheet, cert);
+        else (old ? pv.certs.update : pv.certs.add).push(cert);
+      }
+      byKey.set(a.id, cur);
+    });
+    for (const { asset, isNew } of byKey.values()) {
+      const clash = assets.find((x) => x.id !== asset.id && lower(x.assetNo) === lower(asset.assetNo));
+      if (clash) { pv.reject.push({ row: 0, reason: `asset no. ${asset.assetNo} already used` }); continue; }
+      (isNew ? pv.add : pv.update).push(asset);
+    }
+    const ok = new Set([...pv.add, ...pv.update].map((a) => a.id));
+    pv.certs.add = pv.certs.add.filter((c) => ok.has(c.assetId));
+    pv.certs.update = pv.certs.update.filter((c) => ok.has(c.assetId));
+    return pv;
+  }
+  /** Empty templates for the two imports (header + one example row; fictional values). */
+  function peopleTemplate(lang = 'en') {
+    return lang === 'ar'
+      ? [['رقم الموظف', 'الاسم', 'الدور', 'المسمى الوظيفي', 'نوع التوظيف', 'الجوال', 'المهارة', 'المستوى', 'ملاحظة', 'المهارة 2', 'المستوى 2'], ['', 'مثال: أحمد', 'Field', '', 'Direct', '', 'مشغل تونغ', 'كفء', '', 'مساعد', 'خبير']]
+      : [['Employee ID', 'Name', 'Role', 'Position', 'Employment type', 'Mobile', 'Skill', 'Level', 'Note', 'Skill 2', 'Level 2'], ['', 'Example Person', 'Field', '', 'Direct', '', 'Tong operator', 'Competent', '', 'Helper', 'Expert']];
+  }
+  function equipmentTemplate(lang = 'en') {
+    return lang === 'ar'
+      ? [['رقم الأصل', 'الاسم', 'النوع', 'الرقم التسلسلي', 'المقاس', 'الصانع', 'الموديل', 'الموقع', 'الحالة', 'نوع الشهادة', 'رقم الشهادة', 'تاريخ الإصدار', 'تاريخ الانتهاء'], ['EX-001', 'مثال', 'Power tong', 'SN-0000', '9 5/8"', '', '', 'الورشة', 'متاح', 'COC', 'C-0000', '2026-01-01', '2027-01-01']]
+      : [['Asset no.', 'Name', 'Type', 'Serial no.', 'Size', 'Maker', 'Model', 'Location', 'Status', 'Certificate type', 'Certificate no.', 'Issue date', 'Expiry date'], ['EX-001', 'Example asset', 'Power tong', 'SN-0000', '9 5/8"', '', '', 'Workshop', 'Available', 'COC', 'C-0000', '2026-01-01', '2027-01-01']];
+  }
+
   // ---------------------------------------------------------------- IO: POB workbook (day list · by site · by day)
   function pobDayTable(co, data, date, lang = 'en') {
     const H = ['Employee ID', 'Name', 'Role', 'Position', 'Code', 'POB', 'WBS', 'Site', 'Group', 'Country', 'In/Out', 'Size'];
@@ -2672,6 +3054,7 @@ const OpsCore = (() => {
         { ...newAllowance('FOOD'), symbol: 'F', name: { en: 'Food allowance', ar: 'بدل الطعام' } },
         MOVE_DEF(),
       ],
+      skills: ['Tong operator', 'CRT operator', 'Torque-turn operator', 'Stabber', 'Supervisor', 'Helper'],
       combos: [
         { status: 'P', allowances: ['BONUS', 'FOOD'], symbol: 'BF' },
         { status: 'P', allowances: ['BONUS'], symbol: 'B' },
@@ -2700,6 +3083,7 @@ const OpsCore = (() => {
     data.employees = people.map(([empNo, en, ar, role, type, site, client, nat], i) => ({
       id: `emp_${empNo}`, empNo, name: { en, ar }, role, type, site, client, nationality: nat, mobile: `+9665${String(50000000 + i * 1234567).slice(0, 8)}`, pin: '0000', active: true,
       position: role === 'Field' ? ['Tong Operator', 'CRT Operator', 'Stabber'][i % 3] : role === 'Workshop' ? 'Mechanic' : 'Coordinator', rotation: type === 'Consultant' ? '2/1' : '11/1', department: `TRS - ${client || 'BASE'}`, area: 'KSA',
+      skills: role === 'Field' ? [{ skill: ['Tong operator', 'CRT operator', 'Stabber'][i % 3], level: SKILL_LEVELS[(i * 2 + 1) % 3], note: '' }, ...(i % 2 ? [{ skill: 'Torque-turn operator', level: 'Competent', note: '' }] : []), ...(i === 0 ? [{ skill: 'Supervisor', level: 'Expert', note: '' }] : [])] : [],
     }));
     const E = (no) => `emp_${no}`;
     const cur = period('semi-monthly-16-15', today);
@@ -2791,7 +3175,7 @@ const OpsCore = (() => {
     period, shiftPeriod, periodForEmployee, totals, bonusEligible, entryCountry, pob, pobRange,
     defaultScheme, newAllowance, companyCode, parseCompanyCode, parseAllowance, checkScheme, symbolColumns, statusSym, allowSym, migrate, normAllow,
     wbsCode, nextWbs, kpis, conflicts, activeJobFor, authorize, isLocked, reduce, createStore, readState, createSync,
-    csv, parseCsv, xls, parseXls, tableFromSheet, encodeCell, decodeCell, importEmployees, importTimesheet,
+    csv, parseCsv, xls, parseXls, tableFromSheet, encodeCell, decodeCell, importEmployees, importTimesheet, SKILL_LEVELS, skillLevelOf, skillList, normSkills, mergeSkills, parseSkills, skillsMatch, PEOPLE_COLUMNS, EQUIP_COLUMNS, guessColumns, importPeople, assetStatusOf, certKindOf, importEquipment, peopleTemplate, equipmentTemplate,
     employeesTable, timesheetMatrix, timesheetLong, summaryTable, jobsTable, snapshot, importSnapshot,
     WA, Brand, seed, KEY_GLOBAL, siteByWbs, rangeItems, allTimeDays, cycleCode, jobPushItems, analytics, matchesSearch,
     parseTicket, ticketToJob, ticketDate,

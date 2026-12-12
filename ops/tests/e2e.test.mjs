@@ -1226,3 +1226,84 @@ describe('ERP stage 1 — departments, equipment & workshop, technician month (U
     await ctx.close();
   });
 });
+
+// ---------------- People import with skills (HR / admin), equipment import (workshop / admin)
+describe('People import with skills, equipment import (UI)', () => {
+  const csv = (name, text) => ({ name, mimeType: 'text/csv', buffer: Buffer.from(text, 'utf8') });
+  test('HR imports a names-only list (new IDs shown), sees skills in People and edits them in the employee card', async () => {
+    const { ctx, page, errors } = await open();
+    await loginMgmt(page, '4444', 'u_hr');
+    await go(page, '#/m/people');
+    await page.click('[data-action=imp-open][data-what=people]');
+    await page.waitForSelector('[data-testid=import-modal]');
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('[data-action=imp-template]')]);
+    assert.match(dl.suggestedFilename(), /people_template\.xlsx$/);
+    await page.setInputFiles('#imp-file', csv('names.csv', 'Imported Alpha\nImported Beta\n'));
+    await page.waitForSelector('[data-testid=imp-table]');
+    assert.equal(await page.$$eval('[data-gen]', (x) => x.length), 2, 'both rows get a new ID');
+    const ids = await page.$$eval('[data-imp-row] td:first-child', (td) => td.map((x) => x.textContent.trim().split(/\s/)[0]));
+    assert.ok(ids.every((x) => /^E\d+$/.test(x)), ids.join());
+    await page.setInputFiles('#imp-file', csv('skills.csv', 'Name,Skill,Level,Note\nImported Gamma,Stabber,Expert,good hands\nImported Delta,Tong operator,متدرب,\n'));
+    await page.waitForFunction(() => document.querySelectorAll('[data-imp-row]').length === 2 && /Gamma/.test(document.querySelector('[data-testid=imp-table]').textContent));
+    assert.match(await page.textContent('[data-testid=imp-table]'), /Stabber · (Expert|خبير)/);
+    await page.click('[data-action=imp-apply]');
+    await page.waitForSelector('[data-testid=import-modal]', { state: 'detached' });
+    const row = page.locator('tbody tr', { hasText: 'Imported Gamma' });
+    assert.match(await row.textContent(), /Stabber · (Expert|خبير)/);
+    // filter by skill
+    await page.selectOption('#people-skill', 'Stabber');
+    assert.ok(await page.locator('tbody tr', { hasText: 'Imported Gamma' }).count());
+    assert.equal(await page.locator('tbody tr', { hasText: 'Imported Delta' }).count(), 0);
+    // employee card: skills editor
+    await row.click();
+    await page.waitForSelector('[data-testid=emp-skills]');
+    await page.click('[data-action=sk-add]');
+    await page.fill('[data-m="skills.1.skill"]', 'Helper');
+    await page.selectOption('[data-m="skills.1.level"]', 'Competent');
+    await page.click('[data-action=emp-save]');
+    await page.waitForTimeout(150);
+    const saved = await page.evaluate(() => { const st = window.__ops.store.get(); return st.data[st.activeId].employees.find((e) => e.name.en === 'Imported Gamma')?.skills; });
+    assert.deepEqual(saved?.map((x) => `${x.skill}:${x.level}`), ['Stabber:Expert', 'Helper:Competent']);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+  test('workshop imports an equipment sheet with Arabic headers; certificates appear; ops has no import', async () => {
+    const { ctx, page, errors } = await open();
+    await loginMgmt(page, '4442', 'u_ws');
+    await go(page, '#/m/equipment');
+    await page.click('[data-testid=eq-import]');
+    await page.setInputFiles('#imp-file', csv('eq.csv', 'رقم الأصل,الاسم,النوع,الرقم التسلسلي,الحالة,نوع الشهادة,رقم الشهادة,تاريخ الانتهاء\nIMP-1,Imported tong,Power tong,SN-IMP-1,متاح,COC,C-IMP,2030-05-01\nPT-001,,,,صيانة,,,\n,,,,,,,\n'));
+    await page.waitForSelector('[data-testid=imp-table]');
+    const counts = await page.textContent('[data-testid=imp-counts]');
+    assert.match(counts, /1[\s\S]*1/);
+    assert.ok(await page.$('[data-imp-asset="IMP-1"]'));
+    await page.click('[data-action=imp-apply]');
+    await page.waitForSelector('[data-asset="IMP-1"]');
+    assert.match(await page.textContent('[data-asset="IMP-1"]'), /Imported tong/);
+    assert.match(await page.textContent('[data-asset="PT-001"]'), /maintenance|صيانة/i);
+    await page.click('[data-action=eq-tab][data-v=certs]');
+    assert.match(await page.textContent('[data-testid=cert-table]'), /C-IMP/);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+    const o = await open();
+    await loginMgmt(o.page, '4441', 'u_ops');
+    await go(o.page, '#/m/people');
+    assert.equal(await o.page.$('[data-action=imp-open]'), null, 'ops cannot import people');
+    await o.ctx.close();
+  });
+  test('admin keeps the skill list in Settings; Dispatch ranks people with the needed skill; rig records needed skills', async () => {
+    const { ctx, page, errors } = await open();
+    await loginMgmt(page);
+    await go(page, '#/m/settings');
+    assert.match(await page.inputValue('#set-skills'), /Tong operator/);
+    await go(page, '#/m/wbs');
+    await page.evaluate(() => { const b = document.querySelector('[data-action=wbs-view][data-v=dispatch], [data-v=dispatch]'); b?.click(); });
+    await page.waitForSelector('[data-testid=dp-skills]');
+    await page.check('[data-dp-skill="Supervisor"]');
+    await page.waitForTimeout(100);
+    const first = await page.$eval('[data-dp-crew]', (x) => x.closest('label').textContent);
+    assert.match(first, /Supervisor/, 'people with the skill are listed first');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+});
