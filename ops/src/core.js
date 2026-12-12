@@ -113,6 +113,7 @@ const OpsCore = (() => {
       'al.k.fleet': 'Rigs', 'al.k.missing': 'Timesheets', 'al.k.rotation': 'Rotation', 'al.fill': 'Fill in', 'al.open': 'Open', 'al.count': '{n} alerts',
       'cp.title': 'Crew planning', 'cp.hint': 'Ready crew ranked for each rig that needs one: longest rest first, a fair share of field days, then experience on that rig and size.', 'cp.none': 'No rig is waiting for a crew. Set a target date or next size in WBS → Fleet.',
       'cp.rest': 'rested {n} days', 'cp.restNone': 'no recent field days', 'cp.field': '{n} field days in {days}', 'cp.site': '{n} days on this rig before', 'cp.size': '{n} days on {size}', 'cp.short': 'only {n} days rest (min {min})',
+      'nav.crew': 'Certificates & leave', 'al.k.ccert': 'Crew certificate', 'al.k.leave': 'Leave', 'al.ccertExpired': '{name}: {kind} expired on {date}', 'al.ccertSoon': '{name}: {kind} expires in {n} days ({date})', 'al.leavePending': '{name}: leave request {from} → {to} ({n} days) waits for a decision', 'al.leaveClash': '{name}: leave {from} → {to} clashes with job {wbs}', 'cp.certExpired': '{kind} expired {date}', 'lv.title': 'Leave', 'lv.new': 'New leave', 'lv.request': 'Request leave', 'lv.type': 'Leave type', 'lv.from': 'From', 'lv.to': 'To', 'lv.days': 'Days', 'lv.note': 'Note', 'lv.status': 'Status', 'lv.st.Pending': 'Pending', 'lv.st.Approved': 'Approved', 'lv.st.Rejected': 'Rejected', 'lv.st.Cancelled': 'Cancelled', 'lv.approve': 'Approve', 'lv.reject': 'Reject', 'lv.cancel': 'Cancel leave', 'lv.decided': '{status} by {by} · {at}', 'lv.requested': 'Requested by {by} · {at}', 'lv.balance': 'Leave balance', 'lv.year': 'Year', 'lv.entitlement': 'Days per year', 'lv.taken': 'Taken', 'lv.pending': 'Pending', 'lv.remaining': 'Remaining', 'lv.other': 'Other leave', 'lv.clash': 'Clashes with job {wbs}', 'lv.none': 'No leave', 'lv.onLeave': 'On leave', 'lv.sent': 'Leave request sent', 'lv.mine': 'My leave', 'lv.types': 'Leave types — KEY | Name EN | Name AR | timesheet code | counts against the balance (yes / no)', 'lv.daysDefault': 'Leave days per year (default)', 'lv.daysEmp': 'Leave days per year (this person; empty = company default)', 'lv.badDates': 'Check the dates', 'lv.all': 'All', 'lv.decisionNote': 'Decision note', 'cc.title': 'Crew certificates', 'cc.new': 'Add certificate', 'cc.kind': 'Certificate type', 'cc.number': 'Certificate no.', 'cc.issued': 'Issued', 'cc.expires': 'Expires', 'cc.issuer': 'Issued by', 'cc.files': 'File / photo', 'cc.st.expired': 'Expired', 'cc.st.d7': '≤ 7 days', 'cc.st.d30': '≤ 30 days', 'cc.st.d60': '≤ 60 days', 'cc.st.ok': 'Valid', 'cc.st.none': 'No expiry', 'cc.kinds': 'Crew certificate types', 'cc.kindsHelp': 'Your own list, one per line — for example first aid, H2S, working at height, medical fitness.', 'cc.import': 'Import crew certificates', 'cc.importHelp': 'Excel (.xlsx / .xls) or CSV, one row per certificate. Each row finds its person by employee no., or by name when the name is unique. Type, number, issue and expiry dates; the same person + type + number updates a certificate.', 'cc.none': 'No certificates', 'cc.newKinds': 'New certificate types: {list}', 'cc.mine': 'My certificates', 'cc.status': 'Certificates', 'cc.person': 'Person', 'dp.issues': 'Check before dispatch', 'dp.iss.leave': '{name}: on leave {from} → {to}', 'dp.iss.leave-pending': '{name}: leave request {from} → {to}', 'dp.iss.ccert-expired': '{name}: {kind} expired {date}', 'dp.iss.ccert-during': '{name}: {kind} expires {date}, during the job', 'dp.confirm': 'Dispatch anyway?', 'pob.onLeave': 'On approved leave',
       'cp.skill': '{skill}: {level}', 'sk.title': 'Job skills', 'sk.skill': 'Skill', 'sk.level': 'Level', 'sk.note': 'Note', 'sk.lv.Trainee': 'Trainee', 'sk.lv.Competent': 'Competent', 'sk.lv.Expert': 'Expert', 'sk.lv.': 'Not assessed', 'sk.add': '+ Skill', 'sk.none': 'No skills recorded', 'sk.needed': 'Skills needed', 'sk.any': 'Any skill', 'sk.has': 'Has the skill', 'sk.list': 'Job skills (company list)', 'sk.listHelp': 'Your own list, one per line — for example tong operator, CRT operator, torque-turn operator, stabber, supervisor, helper. Used in People, crew planning and Dispatch.',
       'pi.title': 'Import people', 'pi.help': 'Excel (.xlsx / .xls) or CSV. Only a name is needed: people without an employee ID get a new ID. Skill / Level / Note columns (also "Skill 2", "Level 2"), or one "Skills" column like "Tong operator: Expert; Helper: Trainee", fill the assessment. Levels: Trainee / Competent / Expert (or 1 / 2 / 3).', 'pi.template': 'Empty template', 'pi.newId': 'new ID', 'pi.newSkills': 'New skills: {list}', 'pi.addSkills': 'They will be added to the company list.', 'pi.keepSkills': 'Only an admin adds them to the company list; they are kept on each person.', 'pi.col': 'Column for', 'pi.none': '— not in the sheet —',
       'ei.title': 'Import equipment', 'ei.help': 'Excel (.xlsx / .xls) or CSV with your equipment list. Columns are matched by header (Arabic or English). Rows update the asset with the same asset no., else the same serial. Certificate type / number / dates add or update certificates.', 'ei.certs': 'Certificates', 'imp.warn': 'Warnings', 'imp.file': 'Choose file', 'ws.name': 'Name',
@@ -254,6 +255,7 @@ const OpsCore = (() => {
       'al.k.fleet': 'الحفارات', 'al.k.missing': 'سجل الدوام', 'al.k.rotation': 'الروتيشن', 'al.fill': 'تسجيل', 'al.open': 'فتح', 'al.count': '{n} تنبيهات',
       'cp.title': 'تخطيط الطاقم', 'cp.hint': 'الطاقم الجاهز مرتب لكل حفار يحتاج طاقمًا: الأطول راحة أولًا، ثم توزيع عادل لأيام الحقل، ثم الخبرة على نفس الحفار والمقاس.', 'cp.none': 'لا يوجد حفار ينتظر طاقمًا. حدد موعدًا مستهدفًا أو المقاس التالي في هيكل العمل ← الأسطول.',
       'cp.rest': 'راحة {n} يوم', 'cp.restNone': 'لا أيام حقل مؤخرًا', 'cp.field': '{n} يوم حقل خلال {days}', 'cp.site': '{n} يوم سابق على هذا الحفار', 'cp.size': '{n} يوم على {size}', 'cp.short': 'راحة {n} يوم فقط (الحد الأدنى {min})',
+      'nav.crew': 'الشهادات والإجازات', 'al.k.ccert': 'شهادة طاقم', 'al.k.leave': 'إجازة', 'al.ccertExpired': '{name}: انتهت شهادة {kind} في {date}', 'al.ccertSoon': '{name}: تنتهي شهادة {kind} خلال {n} يوم ({date})', 'al.leavePending': '{name}: طلب إجازة {from} ← {to} ({n} يوم) بانتظار القرار', 'al.leaveClash': '{name}: الإجازة {from} ← {to} تتعارض مع العمل {wbs}', 'cp.certExpired': 'انتهت {kind} في {date}', 'lv.title': 'الإجازات', 'lv.new': 'إجازة جديدة', 'lv.request': 'طلب إجازة', 'lv.type': 'نوع الإجازة', 'lv.from': 'من', 'lv.to': 'إلى', 'lv.days': 'الأيام', 'lv.note': 'ملاحظة', 'lv.status': 'الحالة', 'lv.st.Pending': 'قيد الانتظار', 'lv.st.Approved': 'موافق عليها', 'lv.st.Rejected': 'مرفوضة', 'lv.st.Cancelled': 'ملغاة', 'lv.approve': 'موافقة', 'lv.reject': 'رفض', 'lv.cancel': 'إلغاء الإجازة', 'lv.decided': '{status} بواسطة {by} · {at}', 'lv.requested': 'طلبها {by} · {at}', 'lv.balance': 'رصيد الإجازات', 'lv.year': 'السنة', 'lv.entitlement': 'أيام في السنة', 'lv.taken': 'المأخوذ', 'lv.pending': 'قيد الانتظار', 'lv.remaining': 'المتبقي', 'lv.other': 'إجازات أخرى', 'lv.clash': 'تتعارض مع العمل {wbs}', 'lv.none': 'لا توجد إجازات', 'lv.onLeave': 'في إجازة', 'lv.sent': 'تم إرسال طلب الإجازة', 'lv.mine': 'إجازاتي', 'lv.types': 'أنواع الإجازات — المفتاح | الاسم EN | الاسم AR | رمز الدوام | تُخصم من الرصيد (yes / no)', 'lv.daysDefault': 'أيام الإجازة في السنة (افتراضي)', 'lv.daysEmp': 'أيام الإجازة في السنة (لهذا الشخص؛ فارغ = افتراضي الشركة)', 'lv.badDates': 'تحقق من التواريخ', 'lv.all': 'الكل', 'lv.decisionNote': 'ملاحظة القرار', 'cc.title': 'شهادات الطاقم', 'cc.new': 'إضافة شهادة', 'cc.kind': 'نوع الشهادة', 'cc.number': 'رقم الشهادة', 'cc.issued': 'تاريخ الإصدار', 'cc.expires': 'تاريخ الانتهاء', 'cc.issuer': 'الجهة المصدرة', 'cc.files': 'ملف / صورة', 'cc.st.expired': 'منتهية', 'cc.st.d7': '≤ 7 أيام', 'cc.st.d30': '≤ 30 يوم', 'cc.st.d60': '≤ 60 يوم', 'cc.st.ok': 'سارية', 'cc.st.none': 'بدون انتهاء', 'cc.kinds': 'أنواع شهادات الطاقم', 'cc.kindsHelp': 'قائمتكم الخاصة، نوع في كل سطر — مثل الإسعافات الأولية، H2S، العمل على ارتفاع، اللياقة الطبية.', 'cc.import': 'استيراد شهادات الطاقم', 'cc.importHelp': 'ملف Excel (.xlsx / .xls) أو CSV، صف لكل شهادة. يُعثر على الشخص برقم الموظف، أو بالاسم إذا كان فريدًا. النوع والرقم وتاريخا الإصدار والانتهاء؛ الشخص والنوع والرقم نفسه يحدّث الشهادة.', 'cc.none': 'لا توجد شهادات', 'cc.newKinds': 'أنواع شهادات جديدة: {list}', 'cc.mine': 'شهاداتي', 'cc.status': 'الشهادات', 'cc.person': 'الشخص', 'dp.issues': 'تحقق قبل الإرسال', 'dp.iss.leave': '{name}: في إجازة {from} ← {to}', 'dp.iss.leave-pending': '{name}: طلب إجازة {from} ← {to}', 'dp.iss.ccert-expired': '{name}: انتهت {kind} في {date}', 'dp.iss.ccert-during': '{name}: تنتهي {kind} في {date} أثناء العمل', 'dp.confirm': 'الإرسال على أي حال؟', 'pob.onLeave': 'في إجازة معتمدة',
       'cp.skill': '{skill}: {level}', 'sk.title': 'المهارات الوظيفية', 'sk.skill': 'المهارة', 'sk.level': 'المستوى', 'sk.note': 'ملاحظة', 'sk.lv.Trainee': 'متدرب', 'sk.lv.Competent': 'كفء', 'sk.lv.Expert': 'خبير', 'sk.lv.': 'غير مقيّم', 'sk.add': '+ مهارة', 'sk.none': 'لا توجد مهارات مسجلة', 'sk.needed': 'المهارات المطلوبة', 'sk.any': 'أي مهارة', 'sk.has': 'لديه المهارة', 'sk.list': 'المهارات الوظيفية (قائمة الشركة)', 'sk.listHelp': 'قائمتكم الخاصة، مهارة في كل سطر — مثل مشغل التونغ، مشغل CRT، مشغل عزم الدوران، الستابر، المشرف، المساعد. تُستخدم في الأفراد وتخطيط الطاقم والتوزيع.',
       'pi.title': 'استيراد الأفراد', 'pi.help': 'ملف Excel (.xlsx / .xls) أو CSV. يكفي الاسم: من ليس له رقم موظف يُنشأ له رقم جديد. أعمدة المهارة / المستوى / الملاحظة (وأيضًا "المهارة 2" و"المستوى 2")، أو عمود "المهارات" مثل "مشغل تونغ: خبير؛ مساعد: متدرب" تملأ التقييم. المستويات: متدرب / كفء / خبير (أو 1 / 2 / 3).', 'pi.template': 'قالب فارغ', 'pi.newId': 'رقم جديد', 'pi.newSkills': 'مهارات جديدة: {list}', 'pi.addSkills': 'ستُضاف إلى قائمة الشركة.', 'pi.keepSkills': 'يضيفها المدير فقط إلى قائمة الشركة؛ وتبقى محفوظة لكل شخص.', 'pi.col': 'العمود الخاص بـ', 'pi.none': '— غير موجود في الملف —',
       'ei.title': 'استيراد المعدات', 'ei.help': 'ملف Excel (.xlsx / .xls) أو CSV بقائمة معداتكم. تُطابق الأعمدة حسب العنوان (عربي أو إنجليزي). يُحدَّث الأصل ذو رقم الأصل نفسه، وإلا ذو الرقم التسلسلي نفسه. نوع الشهادة ورقمها وتواريخها تضيف الشهادات أو تحدّثها.', 'ei.certs': 'الشهادات', 'imp.warn': 'تنبيهات', 'imp.file': 'اختر ملفًا', 'ws.name': 'الاسم',
@@ -376,6 +378,9 @@ const OpsCore = (() => {
         ...defaultScheme(),
         sizes: [...SIZES],
         skills: [],
+        crewCertKinds: [],
+        leaveTypes: DEFAULT_LEAVE_TYPES(),
+        leaveDays: 30,
         tbmTemplates: clone(DEFAULT_TBM),
         periods: { byType: { Direct: 'monthly', Consultant: 'semi-monthly-16-15' }, default: 'semi-monthly-16-15', weekStart: 0 },
       },
@@ -390,7 +395,7 @@ const OpsCore = (() => {
   }
 
   function emptyData() {
-    return { employees: [], jobs: [], ts: {}, assets: [], certs: [], maint: [], preps: [], fleet: {}, crewStatus: {}, locks: [], outbox: [], audit: [], settings: { sync: { enabled: false, target: 'rest', url: '', token: '' }, wa: { mgmt: '', crew: {} } }, lastSync: null, syncCursor: null, syncRejected: [], cloudUser: null };
+    return { employees: [], jobs: [], ts: {}, assets: [], certs: [], maint: [], preps: [], crewCerts: [], leaves: [], fleet: {}, crewStatus: {}, locks: [], outbox: [], audit: [], settings: { sync: { enabled: false, target: 'rest', url: '', token: '' }, wa: { mgmt: '', crew: {} } }, lastSync: null, syncCursor: null, syncRejected: [], cloudUser: null };
   }
   const emptyDataWith = (employees) => ({ ...emptyData(), employees: clone(employees) });
   function initialState(company, data) {
@@ -543,13 +548,14 @@ const OpsCore = (() => {
 
   // ---------------------------------------------------------------- POB
   function pob(co, data, date) {
-    const r = { date, total: 0, groups: {}, bySite: {}, inCountry: 0, outCountry: 0, leave: {} };
+    const r = { date, total: 0, groups: {}, bySite: {}, inCountry: 0, outCountry: 0, leave: {}, onLeave: [] };
     for (const c of co.lists.attendanceCodes) if (c.trackCountry) r.leave[c.code] = { IN: 0, OUT: 0 };
     for (const s of co.lists.sites) { r.groups[s.group || s.kind] ??= 0; r.bySite[s.id] = 0; }
     for (const e of data.employees) {
       if (e.active === false) continue;
       const en = data.ts[e.id]?.[date];
       const def = en && codeDef(co, en.c);
+      if ((!def || !def.pob) && leaveOn(data, e.id, date)) r.onLeave.push(e.id); // approved leave (not counted on board)
       if (!def) continue;
       if (def.pob) {
         const s = siteOf(co, en.site || e.site);
@@ -730,6 +736,8 @@ const OpsCore = (() => {
     if (ov?.status && (!ov.until || ov.until >= today)) return { status: ov.status, manual: true, note: ov.note || '', until: ov.until || '' };
     const en = data.ts[emp.id]?.[today];
     const def = en && codeDef(co, en.c);
+    const lv = (!def || !def.worked) && leaveOn(data, emp.id, today);
+    if (lv) return { status: leaveTypeOf(co, lv.type).code === 'SL' ? 'SICK' : 'VACATION', manual: false, leave: lv.id, until: lv.to };
     if (!def) return { status: 'READY', manual: false };
     if (def.family === 'leave' && def.code === 'SL') return { status: 'SICK', manual: false };
     if (def.trackCountry) return { status: 'VACATION', manual: false };
@@ -891,7 +899,22 @@ const OpsCore = (() => {
     for (const r of maintSchedule(co, data, today)) {
       if (r.flag === 'OVERDUE' || r.flag === 'DUE_SOON') out.push({ id: `maint:${r.asset.id}`, kind: 'maint', level: r.flag === 'OVERDUE' ? 'bad' : 'warn', key: r.flag === 'OVERDUE' ? 'al.maintOver' : 'al.maintDue', vars: { asset: r.asset.assetNo, date: r.due, n: Math.abs(r.days) }, asset: r.asset.id });
     }
-    const rank = { bad: 0, warn: 1 }, kinds = { fleet: 0, rotation: 1, missing: 2, cert: 3, maint: 4 };
+    // crew certificates: expired, or expiring within 60 / 30 / 7 days
+    for (const e of data.employees.filter((x) => x.active !== false)) {
+      for (const c of crewCertsOf(data, e.id)) {
+        const s = ccertState(c, today);
+        if (s === 'ok' || s === 'none') continue;
+        out.push({ id: `ccert:${c.id}`, kind: 'ccert', level: s === 'expired' || s === 'd7' ? 'bad' : s === 'd30' ? 'warn' : 'info', key: s === 'expired' ? 'al.ccertExpired' : 'al.ccertSoon', vars: { name: e.name, emp: e.empNo, kind: c.kind, date: c.expires, n: Math.abs(D.diff(today, c.expires)) }, emp: e.id });
+      }
+    }
+    // leave: requests waiting for a decision; approved / pending leave that clashes with an open job
+    for (const l of (data.leaves || []).filter((x) => ['Pending', 'Approved'].includes(x.status) && x.to >= today)) {
+      const e = empById(data, l.emp);
+      if (!e) continue;
+      if (l.status === 'Pending') out.push({ id: `leave:${l.id}`, kind: 'leave', level: 'warn', key: 'al.leavePending', vars: { name: e.name, emp: e.empNo, from: l.from, to: l.to, n: leaveDays(l) }, emp: e.id, leave: l.id });
+      for (const j of leaveClashes(co, data, l)) out.push({ id: `leaveclash:${l.id}:${j.id}`, kind: 'leave', level: 'bad', key: 'al.leaveClash', vars: { name: e.name, emp: e.empNo, from: l.from, to: l.to, wbs: j.wbs }, emp: e.id, leave: l.id, job: j.id });
+    }
+    const rank = { bad: 0, warn: 1, info: 2 }, kinds = { fleet: 0, rotation: 1, missing: 2, cert: 3, maint: 4, ccert: 5, leave: 6 };
     return out.sort((a, b) => rank[a.level] - rank[b.level] || kinds[a.kind] - kinds[b.kind] || String(a.id).localeCompare(String(b.id)));
   }
   function alertText(a, lang = 'en') {
@@ -938,13 +961,15 @@ const OpsCore = (() => {
         if (size && (j.sizes || []).includes(size)) sizeDays++;
       }
       const shortRest = lw && rest < cfg.minRestDays;
+      const iss = crewIssues(co, data, e.id, date).filter((x) => x.kind === 'ccert-expired');
       const has = skillsMatch(e, skills); // the rig's needed skills this person has, best level first
       const skillPts = has.reduce((t, s) => t + 3 * (LEVEL_POINTS[s.level] || 1), 0);
-      const score = Math.min(rest, 30) + (avg - field) * 0.5 + Math.min(siteDays, 10) * 0.6 + Math.min(sizeDays, 10) * 0.6 - (shortRest ? 15 : 0) + skillPts;
+      const score = Math.min(rest, 30) + (avg - field) * 0.5 + Math.min(siteDays, 10) * 0.6 + Math.min(sizeDays, 10) * 0.6 - (shortRest ? 15 : 0) + skillPts - iss.length * 10;
       const reasons = [{ key: lw ? 'cp.rest' : 'cp.restNone', vars: { n: rest } }, { key: 'cp.field', vars: { n: field, days: cfg.fairWindowDays } }];
       if (siteDays) reasons.push({ key: 'cp.site', vars: { n: siteDays } });
       if (sizeDays) reasons.push({ key: 'cp.size', vars: { n: sizeDays, size } });
       for (const s of has) reasons.push({ key: 'cp.skill', vars: { skill: s.skill, level: s.level } });
+      for (const x of iss) reasons.push({ key: 'cp.certExpired', vars: { kind: x.cert.kind, date: x.cert.expires } });
       if (shortRest) reasons.push({ key: 'cp.short', vars: { n: rest, min: cfg.minRestDays } });
       rows.push({ emp: e, score: Math.round(score * 10) / 10, rest, field, siteDays, sizeDays, shortRest: !!shortRest, skills: has, reasons });
     }
@@ -1211,11 +1236,13 @@ const OpsCore = (() => {
   // The server (supabase/functions/_shared/sync-logic.js) holds the same table and is the real enforcement point.
   const DEPTS = ['ops', 'workshop', 'hse', 'hr', 'finance', 'mgmt'];
   const WS_ACTIONS = ['eq/save', 'eq/import', 'eq/delete', 'cert/save', 'cert/delete', 'maint/save', 'maint/delete', 'prep/save', 'prep/delete'];
+  // ERP stage 2: crew certificates and leave (HR writes both; HSE adds / edits certificates; a technician requests his own leave)
+  const CREW_ACTIONS = ['ccert/save', 'ccert/delete', 'ccert/import', 'leave/request', 'leave/save', 'leave/decide', 'leave/delete'];
   const DEPT_DEF = {
-    ops: { pages: ['dashboard', 'smart', 'wbs', 'pob', 'timesheet', 'summary', 'analytics', 'whatsapp', 'io', 'settings'], readOnly: [], write: ['job/save', 'job/delete', 'job/thread', 'job/tbm', 'fleet/set', 'crew/status', 'ts/set', 'ts/bulk', 'lock/add', 'lock/remove', 'import/apply', 'wa/save'], read: ['employees', 'jobs', 'ts', 'fleet', 'crewStatus', 'locks', 'preps'], alerts: ['fleet', 'rotation', 'missing'] },
+    ops: { pages: ['dashboard', 'smart', 'wbs', 'pob', 'timesheet', 'summary', 'analytics', 'whatsapp', 'io', 'crew', 'settings'], readOnly: ['crew'], write: ['job/save', 'job/delete', 'job/thread', 'job/tbm', 'fleet/set', 'crew/status', 'ts/set', 'ts/bulk', 'lock/add', 'lock/remove', 'import/apply', 'wa/save'], read: ['employees', 'jobs', 'ts', 'fleet', 'crewStatus', 'locks', 'preps', 'crewCerts', 'leaves'], limited: { crewCerts: ['id', 'emp', 'kind', 'expires'], leaves: ['id', 'emp', 'type', 'from', 'to', 'status'] }, alerts: ['fleet', 'rotation', 'missing', 'ccert', 'leave'] },
     workshop: { pages: ['equipment', 'workshop', 'smart', 'settings'], readOnly: [], write: WS_ACTIONS, read: ['employees', 'jobs', 'locks', 'assets', 'certs', 'maint', 'preps'], alerts: ['cert', 'maint'] },
-    hse: { pages: ['hse', 'equipment', 'smart', 'settings'], readOnly: ['equipment'], write: ['cert/save', 'cert/delete', 'job/tbm'], read: ['employees', 'jobs', 'locks', 'assets', 'certs', 'maint', 'preps'], alerts: ['cert'] },
-    hr: { pages: ['people', 'timesheet', 'summary', 'settings'], readOnly: ['timesheet', 'summary'], write: ['emp/save', 'emp/delete', 'crew/status', 'import/apply'], read: ['employees', 'jobs', 'ts', 'crewStatus', 'locks'], alerts: [] },
+    hse: { pages: ['hse', 'equipment', 'crew', 'smart', 'settings'], readOnly: ['equipment'], write: ['cert/save', 'cert/delete', 'job/tbm', 'ccert/save', 'ccert/import'], read: ['employees', 'jobs', 'locks', 'assets', 'certs', 'maint', 'preps', 'crewCerts'], alerts: ['cert', 'ccert'] },
+    hr: { pages: ['people', 'crew', 'timesheet', 'summary', 'settings'], readOnly: ['timesheet', 'summary'], write: ['emp/save', 'emp/delete', 'crew/status', 'import/apply', ...CREW_ACTIONS], read: ['employees', 'jobs', 'ts', 'crewStatus', 'locks', 'crewCerts', 'leaves'], alerts: ['ccert', 'leave'] },
     finance: { pages: ['summary', 'analytics', 'timesheet', 'settings'], readOnly: ['summary', 'analytics'], write: ['lock/add', 'lock/remove'], read: ['employees', 'jobs', 'ts', 'locks'], alerts: [] },
     mgmt: { pages: '*', readOnly: [], write: '*', read: '*', alerts: '*' },
   };
@@ -1232,12 +1259,12 @@ const OpsCore = (() => {
     if (actor.level === 'admin') return null;
     if (actor.level !== 'supervisor') return [];
     const w = deptDef(deptOf(actor)).write;
-    return w === '*' ? [...MGMT_WRITE.supervisor, ...WS_ACTIONS] : w;
+    return w === '*' ? [...MGMT_WRITE.supervisor, ...WS_ACTIONS, ...CREW_ACTIONS] : w;
   }
   /** An import carries employees, jobs and day entries; each part needs its own right. */
   const importAllowed = (list, p = {}) => (!(p.employees || []).length || list.includes('emp/save')) && (!(p.jobs || []).length || list.includes('job/save')) && (!(p.entries || []).length || list.includes('ts/set') || list.includes('ts/bulk'));
   const canDo = (actor, type, payload) => {
-    if (actor?.role === 'tech') return type === 'ts/set' && (!payload || payload.emp === actor.empId);
+    if (actor?.role === 'tech') return ['ts/set', 'leave/request'].includes(type) && (!payload || payload.emp === actor.empId);
     const list = writeList(actor);
     if (list === null) return true;
     return list.includes(type) && (type !== 'import/apply' || !payload || importAllowed(list, payload));
@@ -1346,6 +1373,7 @@ const OpsCore = (() => {
     if (!actor || LOCAL.has(action.type)) return { ok: true };
     if (actor.role === 'mgmt') return canDo(actor, action.type, action.payload) ? { ok: true } : { ok: false, error: 'forbidden' };
     if (actor.role === 'tech') {
+      if (action.type === 'leave/request') return action.payload?.emp === actor.empId && (!action.payload.status || action.payload.status === 'Pending') ? { ok: true } : { ok: false, error: 'forbidden' };
       if (action.type !== 'ts/set' || action.payload.emp !== actor.empId) return { ok: false, error: 'forbidden' };
       const co = state.companies[state.activeId];
       const back = D.diff(action.payload.date, today);
@@ -1475,6 +1503,41 @@ const OpsCore = (() => {
         if (p.status && !ASSET_STATUSES.includes(p.status)) return { ok: false, error: 'invalid' };
         upsert(list, { status: 'Available', ...p, assetNo: no, updatedAt: at }); return { ok: true };
       }
+      case 'ccert/save': {
+        if (!p.id || !p.emp || !String(p.kind || '').trim()) return { ok: false, error: 'invalid' };
+        if (p.expires && !D.valid(p.expires)) return { ok: false, error: 'invalid' };
+        upsert((data.crewCerts ??= []), { files: [], ...p, kind: String(p.kind).trim(), updatedAt: at }); return { ok: true };
+      }
+      case 'ccert/delete': data.crewCerts = (data.crewCerts || []).filter((c) => c.id !== p.id); return { ok: true };
+      case 'ccert/import': {
+        const cs = p.certs || [];
+        for (const c of cs) if (!c || !c.id || !c.emp || !String(c.kind || '').trim()) return { ok: false, error: 'invalid' };
+        for (const c of cs) upsert((data.crewCerts ??= []), { files: [], ...c, updatedAt: at });
+        return { ok: true, n: cs.length };
+      }
+      case 'leave/request': case 'leave/save': {
+        if (!p.id || !p.emp || !p.type || !D.valid(p.from) || !D.valid(p.to) || p.from > p.to) return { ok: false, error: 'invalid' };
+        const list = (data.leaves ??= []);
+        const old = list.find((l) => l.id === p.id);
+        if (old && old.emp !== p.emp) return { ok: false, error: 'invalid' };
+        if (action.type === 'leave/request') {
+          if (old && old.status !== 'Pending') return { ok: false, error: 'decided' };
+          upsert(list, { ...(old || {}), id: p.id, emp: p.emp, type: p.type, from: p.from, to: p.to, note: String(p.note || ''), status: 'Pending', requestedAt: old?.requestedAt || at, requestedBy: old?.requestedBy || action.by, updatedAt: at });
+          return { ok: true };
+        }
+        const status = p.status || old?.status || 'Approved';
+        if (!LEAVE_STATUSES.includes(status)) return { ok: false, error: 'invalid' };
+        const decided = status !== 'Pending' && status !== old?.status;
+        upsert(list, { ...(old || {}), ...p, status, requestedAt: old?.requestedAt || p.requestedAt || at, requestedBy: old?.requestedBy || p.requestedBy || action.by, ...(decided ? { decidedAt: at, decidedBy: action.by } : {}), updatedAt: at });
+        return { ok: true };
+      }
+      case 'leave/decide': {
+        const l = (data.leaves || []).find((x) => x.id === p.id);
+        if (!l || !['Approved', 'Rejected', 'Cancelled'].includes(p.status)) return { ok: false, error: l ? 'invalid' : 'missing' };
+        Object.assign(l, { status: p.status, decidedAt: at, decidedBy: action.by, decisionNote: String(p.note || ''), updatedAt: at });
+        return { ok: true };
+      }
+      case 'leave/delete': data.leaves = (data.leaves || []).filter((l) => l.id !== p.id); return { ok: true };
       case 'eq/import': { // a whole equipment sheet at once: assets (by id) and their certificates
         const list = (data.assets ??= []), cl = (data.certs ??= []);
         const as = p.assets || [], cs = p.certs || [];
@@ -1534,7 +1597,7 @@ const OpsCore = (() => {
   // ---------------------------------------------------------------- store (localStorage-compatible + broadcast)
   const KEY_GLOBAL = 'ops:v1:global';
   const keyCo = (id) => `ops:v1:co:${id}`;
-  const SYNCED = new Set(['emp/save', 'emp/delete', 'job/save', 'job/delete', 'job/thread', 'fleet/set', 'crew/status', 'job/tbm', 'ts/set', 'ts/bulk', 'lock/add', 'lock/remove', 'import/apply', 'company/save', ...WS_ACTIONS]);
+  const SYNCED = new Set(['emp/save', 'emp/delete', 'job/save', 'job/delete', 'job/thread', 'fleet/set', 'crew/status', 'job/tbm', 'ts/set', 'ts/bulk', 'lock/add', 'lock/remove', 'import/apply', 'company/save', ...WS_ACTIONS, ...CREW_ACTIONS]);
 
   function readState(storage) {
     const g = storage.getItem(KEY_GLOBAL);
@@ -1563,6 +1626,9 @@ const OpsCore = (() => {
     if (!Array.isArray(L0.clients)) L0.clients = [];
     if (!Array.isArray(L0.sites)) L0.sites = [];
     if (!Array.isArray(L0.skills)) L0.skills = [];
+    if (!Array.isArray(L0.crewCertKinds)) L0.crewCertKinds = [];
+    if (!Array.isArray(L0.leaveTypes) || !L0.leaveTypes.length) L0.leaveTypes = DEFAULT_LEAVE_TYPES();
+    if (!Number.isFinite(Number(L0.leaveDays))) L0.leaveDays = 30;
     L0.attendanceCodes.forEach((c) => { c.symbol ??= c.code; });
     return co;
   }
@@ -2490,6 +2556,134 @@ const OpsCore = (() => {
       : [['Asset no.', 'Name', 'Type', 'Serial no.', 'Size', 'Maker', 'Model', 'Location', 'Status', 'Certificate type', 'Certificate no.', 'Issue date', 'Expiry date'], ['EX-001', 'Example asset', 'Power tong', 'SN-0000', '9 5/8"', '', '', 'Workshop', 'Available', 'COC', 'C-0000', '2026-01-01', '2027-01-01']];
   }
 
+  // ---------------------------------------------------------------- ERP stage 2: crew certificates & leave
+  // data.crewCerts = [{ id, emp, kind, number, issued, expires, issuer, files }] — kinds are the company's own list
+  // (co.lists.crewCertKinds, starts empty). data.leaves = [{ id, emp, type, from, to, note, status, requestedAt,
+  // requestedBy, decidedAt, decidedBy, decisionNote }]. Leave types: co.lists.leaveTypes; yearly days: co.lists.leaveDays
+  // (or emp.leaveDays for one person).
+  const LEAVE_STATUSES = ['Pending', 'Approved', 'Rejected', 'Cancelled'];
+  const DEFAULT_LEAVE_TYPES = () => [
+    { key: 'Annual', name: { en: 'Annual leave', ar: 'إجازة سنوية' }, code: 'AL', deduct: true },
+    { key: 'Sick', name: { en: 'Sick leave', ar: 'إجازة مرضية' }, code: 'SL', deduct: false },
+    { key: 'Emergency', name: { en: 'Emergency leave', ar: 'إجازة طارئة' }, code: 'AL', deduct: true },
+    { key: 'Unpaid', name: { en: 'Unpaid leave', ar: 'إجازة بدون راتب' }, code: 'UL', deduct: false },
+  ];
+  const CCERT_DAYS = [60, 30, 7];
+  const leaveTypeOf = (co, key) => (co.lists.leaveTypes || []).find((x) => x.key === key) || { key, name: { en: key, ar: key }, code: 'AL', deduct: false };
+  const overlapDays = (a1, a2, b1, b2) => { const s = a1 > b1 ? a1 : b1, e = a2 < b2 ? a2 : b2; return s <= e ? D.diff(s, e) + 1 : 0; };
+  const leaveDays = (lv) => (D.valid(lv?.from) && D.valid(lv?.to) && lv.from <= lv.to ? D.diff(lv.from, lv.to) + 1 : 0);
+  /** Approved leave of a person covering a date (with { pending: true } also pending requests). */
+  const leaveOn = (data, empId, date, { pending = false } = {}) => (data.leaves || []).find((l) => l.emp === empId && (l.status === 'Approved' || (pending && l.status === 'Pending')) && date >= l.from && date <= l.to) || null;
+  /** Leave balance of a person for a calendar year: entitlement, approved days that count, pending days, remaining. */
+  function leaveBalance(co, data, emp, year) {
+    const from = `${year}-01-01`, to = `${year}-12-31`;
+    const entitlement = Number.isFinite(Number(emp?.leaveDays)) && emp?.leaveDays !== '' && emp?.leaveDays != null ? Number(emp.leaveDays) : Number(co.lists.leaveDays ?? 30);
+    const r = { year, entitlement, taken: 0, pending: 0, other: 0, byType: {} };
+    for (const l of (data.leaves || []).filter((x) => x.emp === emp?.id)) {
+      const n = overlapDays(l.from, l.to, from, to);
+      if (!n) continue;
+      const tp = leaveTypeOf(co, l.type);
+      if (l.status === 'Approved') { r.byType[l.type] = (r.byType[l.type] || 0) + n; if (tp.deduct) r.taken += n; else r.other += n; }
+      else if (l.status === 'Pending' && tp.deduct) r.pending += n;
+    }
+    r.remaining = r.entitlement - r.taken;
+    return r;
+  }
+  const jobRange = (j) => { const s = String(j.schedule || j.start || '').slice(0, 10); const e = String(j.end || '').slice(0, 10) || s; return [s, e]; };
+  /** Open jobs a leave clashes with (the person is on the crew and the dates overlap). */
+  function leaveClashes(co, data, lv) {
+    return (data.jobs || []).filter((j) => !['Cancelled', 'Completed'].includes(j.status) && (j.crew || []).some((c) => (c.emp || c) === lv.emp) && (() => { const [s, e] = jobRange(j); return D.valid(s) && overlapDays(s, D.valid(e) ? e : s, lv.from, lv.to) > 0; })());
+  }
+  /** Certificate state on a date: none (no expiry), ok, d60 / d30 / d7 (expires within), expired. */
+  function ccertState(c, today) {
+    if (!c?.expires || !D.valid(c.expires)) return 'none';
+    const n = D.diff(today, c.expires);
+    if (n < 0) return 'expired';
+    for (const d of [...CCERT_DAYS].sort((a, b) => a - b)) if (n <= d) return `d${d}`;
+    return 'ok';
+  }
+  /** A person's current certificate of each kind (the latest expiry / issue wins). */
+  function crewCertsOf(data, empId) {
+    const by = new Map();
+    for (const c of (data.crewCerts || []).filter((x) => x.emp === empId)) {
+      const cur = by.get(skillKey(c.kind));
+      if (!cur || (c.expires || c.issued || '') > (cur.expires || cur.issued || '')) by.set(skillKey(c.kind), c);
+    }
+    return [...by.values()].sort((a, b) => String(a.kind).localeCompare(String(b.kind)));
+  }
+  /**
+   * Why a person should not (or only carefully) be dispatched from..to: approved leave (or pending), certificates that
+   * are expired on the first day or expire before the last day. [{ kind: 'leave' | 'leave-pending' | 'ccert-expired' | 'ccert-during', … }]
+   */
+  function crewIssues(co, data, empId, from, to = from) {
+    const out = [];
+    for (const l of (data.leaves || []).filter((x) => x.emp === empId && ['Approved', 'Pending'].includes(x.status) && overlapDays(x.from, x.to, from, to) > 0)) out.push({ kind: l.status === 'Approved' ? 'leave' : 'leave-pending', leave: l });
+    for (const c of crewCertsOf(data, empId)) {
+      if (!c.expires || !D.valid(c.expires)) continue;
+      if (c.expires < from) out.push({ kind: 'ccert-expired', cert: c });
+      else if (c.expires <= to) out.push({ kind: 'ccert-during', cert: c });
+    }
+    return out;
+  }
+  const CCERT_COLUMNS = [
+    { key: 'empNo', names: PEOPLE_COLUMNS[0].names },
+    { key: 'name', names: PEOPLE_COLUMNS[1].names },
+    { key: 'kind', req: true, names: ['certificate', 'certificate type', 'cert type', 'type', 'course', 'training', 'certification', 'نوع الشهادة', 'الشهادة', 'الدورة', 'التدريب', 'النوع'] },
+    { key: 'number', names: ['certificate no', 'certificate number', 'cert no', 'cert number', 'number', 'card no', 'رقم الشهادة', 'الرقم', 'رقم البطاقة'] },
+    { key: 'issued', names: ['issue date', 'issued', 'issued on', 'date', 'completion date', 'تاريخ الإصدار', 'تاريخ الاصدار', 'تاريخ الحصول'] },
+    { key: 'expires', names: ['expiry', 'expiry date', 'expires', 'expiration', 'expiration date', 'valid until', 'valid to', 'due date', 'تاريخ الانتهاء', 'الانتهاء', 'صالحة حتى'] },
+    { key: 'issuer', names: ['issued by', 'issuer', 'provider', 'training provider', 'center', 'الجهة المصدرة', 'مركز التدريب', 'الجهة'] },
+  ];
+  /**
+   * Crew certificates sheet → preview. A row finds its person by employee no., else by a unique name; the same
+   * person + type + number (or + expiry when there is no number) updates a certificate. Unknown types are kept as
+   * written and listed in `newKinds`. Returns { header, headerRow, map, rows, add, update, reject, warnings, newKinds }.
+   */
+  function importCrewCerts(co, data, rows, map) {
+    const clean = cleanRows(rows);
+    const h = Math.max(0, headerRowBy(CCERT_COLUMNS, clean));
+    const header = clean[h] || [];
+    const m = map || guessColumns(CCERT_COLUMNS, header);
+    const pv = { header, headerRow: h, map: m, rows: [], add: [], update: [], reject: [], warnings: [], newKinds: [] };
+    if (m.kind === undefined) { pv.reject.push({ row: h + 1, reason: 'no certificate type column' }); return pv; }
+    const kinds = co.lists.crewCertKinds || [];
+    const low = (x) => String(x ?? '').trim().toLowerCase();
+    clean.slice(h + 1).forEach((r, i) => {
+      if (!r.some((c) => c !== '')) return;
+      const row = h + i + 2;
+      const get = (k) => (m[k] !== undefined ? String(r[m[k]] ?? '').trim() : '');
+      const no = get('empNo'), nm = get('name');
+      let emp = no ? data.employees.find((e) => low(e.empNo) === low(no)) : null;
+      if (!emp && nm) {
+        const hits = data.employees.filter((e) => sameName(e.name?.en, nm) || sameName(e.name?.ar, nm));
+        if (hits.length === 1) emp = hits[0];
+        else if (hits.length > 1) return pv.reject.push({ row, reason: `${hits.length} people named ${nm} — add the employee no.` });
+      }
+      if (!emp) return pv.reject.push({ row, reason: no || nm ? `person not found: ${no || nm}` : 'no employee no. or name' });
+      const kt = get('kind');
+      if (!kt) return pv.reject.push({ row, reason: 'missing certificate type' });
+      const kind = kinds.find((k) => low(k) === low(kt)) || kt.replace(/\s+/g, ' ');
+      if (!kinds.some((k) => low(k) === low(kind)) && !pv.newKinds.some((k) => low(k) === low(kind))) pv.newKinds.push(kind);
+      const issued = get('issued') ? dateOf(get('issued')) : '', expires = get('expires') ? dateOf(get('expires')) : '';
+      if (get('issued') && !issued) pv.warnings.push({ row, msg: `issue date ${get('issued')} not understood` });
+      if (get('expires') && !expires) pv.warnings.push({ row, msg: `expiry date ${get('expires')} not understood` });
+      const num = get('number');
+      const same = (c) => c.emp === emp.id && low(c.kind) === low(kind) && (num ? low(c.number) === low(num) : !c.number && (c.expires || '') === (expires || ''));
+      const inSheet = [...pv.add, ...pv.update].find(same);
+      const old = inSheet || (data.crewCerts || []).find(same);
+      const cert = { ...(old || { id: uid('cc'), emp: emp.id, files: [] }), kind, ...(num ? { number: num } : {}), ...(issued ? { issued } : {}), ...(expires ? { expires } : {}), ...(get('issuer') ? { issuer: get('issuer') } : {}) };
+      if (inSheet) Object.assign(inSheet, cert);
+      else { (old ? pv.update : pv.add).push(cert); pv.rows.push({ row, cert, emp, isNew: !old }); }
+    });
+    for (const x of pv.rows) x.cert = [...pv.add, ...pv.update].find((c) => c.id === x.cert.id) || x.cert;
+    return pv;
+  }
+  function crewCertTemplate(lang = 'en') {
+    return lang === 'ar'
+      ? [['رقم الموظف', 'الاسم', 'نوع الشهادة', 'رقم الشهادة', 'تاريخ الإصدار', 'تاريخ الانتهاء', 'الجهة المصدرة'], ['E0001', 'مثال', 'الإسعافات الأولية', 'FA-0000', '2026-01-01', '2028-01-01', '']]
+      : [['Employee ID', 'Name', 'Certificate type', 'Certificate no.', 'Issue date', 'Expiry date', 'Issued by'], ['E0001', 'Example Person', 'First aid', 'FA-0000', '2026-01-01', '2028-01-01', '']];
+  }
+
   // ---------------------------------------------------------------- IO: POB workbook (day list · by site · by day)
   function pobDayTable(co, data, date, lang = 'en') {
     const H = ['Employee ID', 'Name', 'Role', 'Position', 'Code', 'POB', 'WBS', 'Site', 'Group', 'Country', 'In/Out', 'Size'];
@@ -3164,6 +3358,15 @@ const OpsCore = (() => {
       { id: 'prep_1', jobId: 'job_CLC-C03-RIG310-001', status: 'In prep', due: D.add(today, 1), assets: ['ast_CRT-001', 'ast_SL-001'], people: [E('E1010')], checklist: DEFAULT_PREP_CHECKLIST.map((text, i) => ({ text, done: i < 2 })), notes: '', createdAt: `${today}T06:00:00.000Z` },
       { id: 'prep_2', jobId: 'job_CLA-C01-RIG101-003', status: 'Requested', due: D.add(today, 4), assets: [], people: [], checklist: DEFAULT_PREP_CHECKLIST.map((text) => ({ text, done: false })), notes: '', createdAt: `${today}T06:00:00.000Z` },
     ];
+    // ERP stage 2 demo: fictional crew certificates (one expired, some expiring soon) and leave (approved and pending)
+    co.lists.crewCertKinds = ['First aid', 'H2S awareness', 'Working at height', 'Medical fitness'];
+    const cc = (no, kind, issuedOff, expOff) => ({ id: `cc_${no}_${kind.replace(/\W/g, '')}`, emp: E(no), kind, number: `${kind.replace(/\W/g, '').slice(0, 3).toUpperCase()}-${no.slice(1)}`, issuer: 'Training centre', issued: D.add(today, issuedOff), expires: D.add(today, expOff), files: [] });
+    data.crewCerts = [
+      ...['E1001', 'E1002', 'E1003', 'E1004', 'E1005', 'E1006', 'E1007', 'E1008', 'E1009'].map((no, i) => cc(no, 'First aid', -200 - i * 10, 500 + i * 20)),
+      cc('E1001', 'H2S awareness', -300, 400), cc('E1002', 'H2S awareness', -360, 5), cc('E1004', 'H2S awareness', -340, 20), cc('E1005', 'H2S awareness', -400, -12), cc('E1007', 'Medical fitness', -320, 50),
+    ];
+    const lv = (n, no, type, fromOff, toOff, status, extra = {}) => ({ id: `lv_${n}`, emp: E(no), type, from: D.add(today, fromOff), to: D.add(today, toOff), note: '', status, requestedAt: `${D.add(today, -10)}T08:00:00.000Z`, requestedBy: 'Admin / HR', ...(status !== 'Pending' ? { decidedAt: `${D.add(today, -8)}T08:00:00.000Z`, decidedBy: 'Admin / HR' } : {}), ...extra });
+    data.leaves = [lv(1, 'E1008', 'Annual', 10, 20, 'Approved'), lv(2, 'E1006', 'Annual', 6, 12, 'Pending', { note: 'Family visit', requestedBy: 'Employee 6' }), lv(3, 'E1013', 'Annual', -40, -30, 'Approved')];
     const st = initialState(co, data);
     st.prefs = { lang: 'ar', theme: 'light' };
     return st;
@@ -3175,7 +3378,7 @@ const OpsCore = (() => {
     period, shiftPeriod, periodForEmployee, totals, bonusEligible, entryCountry, pob, pobRange,
     defaultScheme, newAllowance, companyCode, parseCompanyCode, parseAllowance, checkScheme, symbolColumns, statusSym, allowSym, migrate, normAllow,
     wbsCode, nextWbs, kpis, conflicts, activeJobFor, authorize, isLocked, reduce, createStore, readState, createSync,
-    csv, parseCsv, xls, parseXls, tableFromSheet, encodeCell, decodeCell, importEmployees, importTimesheet, SKILL_LEVELS, skillLevelOf, skillList, normSkills, mergeSkills, parseSkills, skillsMatch, PEOPLE_COLUMNS, EQUIP_COLUMNS, guessColumns, importPeople, assetStatusOf, certKindOf, importEquipment, peopleTemplate, equipmentTemplate,
+    csv, parseCsv, xls, parseXls, tableFromSheet, encodeCell, decodeCell, importEmployees, importTimesheet, SKILL_LEVELS, skillLevelOf, skillList, normSkills, mergeSkills, parseSkills, skillsMatch, PEOPLE_COLUMNS, EQUIP_COLUMNS, CREW_ACTIONS, LEAVE_STATUSES, DEFAULT_LEAVE_TYPES, CCERT_DAYS, CCERT_COLUMNS, leaveTypeOf, leaveDays, leaveOn, leaveBalance, leaveClashes, ccertState, crewCertsOf, crewIssues, importCrewCerts, crewCertTemplate, guessColumns, importPeople, assetStatusOf, certKindOf, importEquipment, peopleTemplate, equipmentTemplate,
     employeesTable, timesheetMatrix, timesheetLong, summaryTable, jobsTable, snapshot, importSnapshot,
     WA, Brand, seed, KEY_GLOBAL, siteByWbs, rangeItems, allTimeDays, cycleCode, jobPushItems, analytics, matchesSearch,
     parseTicket, ticketToJob, ticketDate,

@@ -1625,3 +1625,222 @@ describe('People import with skills, equipment import (core)', () => {
     }
   });
 });
+
+// ---------------- ERP stage 2: crew certificates and leave
+describe('Crew certificates and leave (core)', () => {
+  const T0 = '2026-12-01';
+  const store = () => C.createStore({ storage: memoryStorage(), now: () => NOW, initial: () => C.seed(NOW) });
+  const sup = (dept) => ({ role: 'mgmt', level: 'supervisor', name: dept, dept });
+  const st0 = (s) => s.get().data[s.get().activeId];
+  const co0 = (s) => s.get().companies[s.get().activeId];
+  const blank = () => { const co = C.defaultCompany({ id: 'co_t' }); const data = C.emptyData(); data.employees = [
+    { id: 'e1', empNo: 'E1', name: { en: 'Person One', ar: 'شخص واحد' }, active: true },
+    { id: 'e2', empNo: 'E2', name: { en: 'Person Two', ar: 'شخص اثنان' }, active: true },
+    { id: 'e3', empNo: 'E3', name: { en: 'Person Two', ar: 'شخص ثلاثة' }, active: true },
+  ]; return { co, data }; };
+
+  test('a new company has no certificate types (no built-in names), default leave types and 30 days', () => {
+    const co = C.defaultCompany();
+    assert.deepEqual(co.lists.crewCertKinds, []);
+    assert.deepEqual(co.lists.leaveTypes.map((t) => t.key), ['Annual', 'Sick', 'Emergency', 'Unpaid']);
+    assert.ok(co.lists.leaveTypes.every((t) => t.name.en && t.name.ar));
+    assert.equal(co.lists.leaveDays, 30);
+    const old = C.defaultCompany(); delete old.lists.crewCertKinds; delete old.lists.leaveTypes; delete old.lists.leaveDays;
+    const m = C.migrate({ schema: 2, companies: { x: old } }).companies.x.lists;
+    assert.deepEqual(m.crewCertKinds, []); assert.equal(m.leaveTypes.length, 4); assert.equal(m.leaveDays, 30);
+    const d = C.emptyData(); assert.deepEqual(d.crewCerts, []); assert.deepEqual(d.leaves, []);
+  });
+
+  test('certificate state: expired, within 7 / 30 / 60 days, ok, none', () => {
+    const st = (expires) => C.ccertState({ expires }, T0);
+    assert.equal(st('2026-11-30'), 'expired');
+    assert.equal(st('2026-12-01'), 'd7');
+    assert.equal(st('2026-12-08'), 'd7');
+    assert.equal(st('2026-12-09'), 'd30');
+    assert.equal(st('2026-12-31'), 'd30');
+    assert.equal(st('2027-01-01'), 'd60');
+    assert.equal(st('2027-01-30'), 'd60');
+    assert.equal(st('2027-01-31'), 'ok');
+    assert.equal(st(''), 'none');
+    assert.deepEqual(C.CCERT_DAYS, [60, 30, 7]);
+  });
+
+  test('the latest certificate of a kind is the current one; alerts at 60/30/7 days and expired', () => {
+    const { co, data } = blank();
+    data.crewCerts = [
+      { id: 'a', emp: 'e1', kind: 'First aid', expires: '2026-11-01' },
+      { id: 'b', emp: 'e1', kind: 'first aid', expires: '2028-01-01' }, // renewed: the old one no longer alerts
+      { id: 'c', emp: 'e2', kind: 'H2S', expires: '2026-12-05' },
+      { id: 'd', emp: 'e2', kind: 'Medical', expires: '2026-12-20' },
+      { id: 'e', emp: 'e3', kind: 'Medical', expires: '2027-01-15' },
+      { id: 'f', emp: 'e3', kind: 'H2S', expires: '2026-11-20' },
+    ];
+    assert.deepEqual(C.crewCertsOf(data, 'e1').map((c) => c.id), ['b']);
+    const al = C.alerts(co, data, T0).filter((a) => a.kind === 'ccert');
+    const lv = Object.fromEntries(al.map((a) => [a.vars.kind + '/' + a.emp, a.level]));
+    assert.deepEqual(lv, { 'H2S/e2': 'bad', 'Medical/e2': 'warn', 'Medical/e3': 'info', 'H2S/e3': 'bad' });
+    assert.ok(al.find((a) => a.emp === 'e3' && a.vars.kind === 'H2S').key === 'al.ccertExpired');
+    assert.ok(al.every((a) => !JSON.stringify(a).includes('First aid')));
+    // department filter: HSE and HR see certificate alerts; finance does not
+    assert.ok(C.alertsForDept(al, 'hse').length === al.length);
+    assert.ok(C.alertsForDept(al, 'hr').length === al.length);
+    assert.equal(C.alertsForDept(al, 'finance').length, 0);
+  });
+
+  test('leave: days, balance per year (only deducting types), pending, per-person entitlement', () => {
+    const { co, data } = blank();
+    data.leaves = [
+      { id: 'l1', emp: 'e1', type: 'Annual', from: '2026-12-28', to: '2027-01-03', status: 'Approved' }, // 4 days in 2026, 3 in 2027
+      { id: 'l2', emp: 'e1', type: 'Sick', from: '2026-03-01', to: '2026-03-02', status: 'Approved' },
+      { id: 'l3', emp: 'e1', type: 'Annual', from: '2026-06-01', to: '2026-06-05', status: 'Pending' },
+      { id: 'l4', emp: 'e1', type: 'Annual', from: '2026-07-01', to: '2026-07-10', status: 'Rejected' },
+    ];
+    assert.equal(C.leaveDays(data.leaves[0]), 7);
+    assert.equal(C.leaveDays({ from: '2026-02-02', to: '2026-02-01' }), 0);
+    const b = C.leaveBalance(co, data, data.employees[0], 2026);
+    assert.deepEqual([b.entitlement, b.taken, b.pending, b.other, b.remaining], [30, 4, 5, 2, 26]);
+    assert.equal(C.leaveBalance(co, data, data.employees[0], 2027).taken, 3);
+    assert.equal(C.leaveBalance(co, data, { ...data.employees[0], leaveDays: 21 }, 2026).remaining, 17);
+    co.lists.leaveDays = 25;
+    assert.equal(C.leaveBalance(co, data, data.employees[0], 2026).entitlement, 25);
+  });
+
+  test('approved leave shows in crew status, POB, and blocks dispatch; clashes with jobs are found', () => {
+    const { co, data } = blank();
+    data.leaves = [
+      { id: 'l1', emp: 'e1', type: 'Annual', from: '2026-11-28', to: '2026-12-05', status: 'Approved' },
+      { id: 'l2', emp: 'e2', type: 'Sick', from: T0, to: T0, status: 'Approved' },
+      { id: 'l3', emp: 'e3', type: 'Annual', from: T0, to: T0, status: 'Pending' },
+    ];
+    assert.equal(C.crewStatusOf(co, data, data.employees[0], T0).status, 'VACATION');
+    assert.equal(C.crewStatusOf(co, data, data.employees[1], T0).status, 'SICK');
+    assert.equal(C.crewStatusOf(co, data, data.employees[2], T0).status, 'READY', 'pending leave is not leave yet');
+    assert.deepEqual(C.pob(co, data, T0).onLeave.sort(), ['e1', 'e2']);
+    assert.equal(C.leaveOn(data, 'e3', T0), null);
+    assert.equal(C.leaveOn(data, 'e3', T0, { pending: true }).id, 'l3');
+    data.jobs = [
+      { id: 'j1', wbs: 'W-1', status: 'Planned', schedule: '2026-12-04', end: '2026-12-10', crew: [{ emp: 'e1' }] },
+      { id: 'j2', wbs: 'W-2', status: 'Completed', schedule: '2026-12-01', crew: [{ emp: 'e1' }] },
+      { id: 'j3', wbs: 'W-3', status: 'Planned', schedule: '2026-12-20', crew: ['e1'] },
+    ];
+    assert.deepEqual(C.leaveClashes(co, data, data.leaves[0]).map((j) => j.wbs), ['W-1']);
+    const al = C.alerts(co, data, T0).filter((a) => a.kind === 'leave');
+    assert.ok(al.some((a) => a.key === 'al.leaveClash' && a.level === 'bad'));
+    assert.ok(al.some((a) => a.key === 'al.leavePending' && a.emp === 'e3'));
+  });
+
+  test('crew issues for a dispatch: leave, pending leave, expired certificates, certificates expiring during the job', () => {
+    const { co, data } = blank();
+    data.leaves = [{ id: 'l1', emp: 'e1', type: 'Annual', from: '2026-12-10', to: '2026-12-12', status: 'Approved' }, { id: 'l2', emp: 'e2', type: 'Annual', from: '2026-12-03', to: '2026-12-03', status: 'Pending' }];
+    data.crewCerts = [{ id: 'c1', emp: 'e2', kind: 'H2S', expires: '2026-11-30' }, { id: 'c2', emp: 'e3', kind: 'Medical', expires: '2026-12-05' }, { id: 'c3', emp: 'e3', kind: 'First aid', expires: '2027-12-05' }];
+    const k = (emp, a, b) => C.crewIssues(co, data, emp, a, b).map((x) => x.kind);
+    assert.deepEqual(k('e1', T0, '2026-12-09'), []);
+    assert.deepEqual(k('e1', T0, '2026-12-10'), ['leave']);
+    assert.deepEqual(k('e2', T0, '2026-12-07'), ['leave-pending', 'ccert-expired']);
+    assert.deepEqual(k('e3', T0, '2026-12-07'), ['ccert-during']);
+    assert.deepEqual(k('e3', T0, '2026-12-04'), []);
+  });
+
+  test('crew suggestions rank people with expired certificates lower', () => {
+    const co = testCompany();
+    const rig = co.lists.sites.find((x) => x.kind === 'Rig');
+    const data = C.emptyData();
+    data.employees = ['a', 'b'].map((id) => ({ id, empNo: id.toUpperCase(), name: { en: id, ar: id }, role: 'Field', type: 'Direct', site: rig.id, position: 'Stabber', rotation: '28/28', active: true }));
+    const rows = () => C.suggestCrew(co, data, { site: rig.id, date: T0, n: 5 }).rows;
+    const before = rows().find((r) => r.emp.id === 'a');
+    data.crewCerts = [{ id: 'x', emp: 'a', kind: 'H2S', expires: '2026-11-01' }];
+    const after = rows().find((r) => r.emp.id === 'a');
+    assert.equal(after.score, before.score - 10);
+    assert.ok(after.reasons.some((r) => r.key === 'cp.certExpired' && r.vars.kind === 'H2S'));
+  });
+
+  test('leave actions: request is always Pending; save / decide record who and when; reject needs a known leave', () => {
+    const s = store(), hr = sup('hr'), d = () => st0(s);
+    const emp = d().employees[0];
+    assert.equal(s.dispatch({ type: 'leave/request', payload: { id: 'q1', emp: emp.id, type: 'Annual', from: '2027-02-01', to: '2027-02-05', status: 'Approved' } }, hr).ok, true);
+    assert.equal(d().leaves.find((l) => l.id === 'q1').status, 'Pending');
+    assert.equal(s.dispatch({ type: 'leave/request', payload: { id: 'q2', emp: emp.id, type: 'Annual', from: '2027-02-05', to: '2027-02-01' } }, hr).error, 'invalid');
+    assert.equal(s.dispatch({ type: 'leave/decide', payload: { id: 'q1', emp: emp.id, status: 'Approved' } }, hr).ok, true);
+    const l = d().leaves.find((x) => x.id === 'q1');
+    assert.equal(l.status, 'Approved'); assert.ok(l.decidedAt); assert.ok(l.decidedBy);
+    assert.equal(s.dispatch({ type: 'leave/request', payload: { id: 'q1', emp: emp.id, type: 'Annual', from: '2027-02-01', to: '2027-02-06' } }, hr).error, 'decided');
+    assert.equal(s.dispatch({ type: 'leave/decide', payload: { id: 'nope', emp: emp.id, status: 'Approved' } }, hr).error, 'missing');
+    assert.equal(s.dispatch({ type: 'leave/decide', payload: { id: 'q1', emp: emp.id, status: 'Maybe' } }, hr).error, 'invalid');
+    assert.equal(s.dispatch({ type: 'leave/decide', payload: { id: 'q1', emp: emp.id, status: 'Cancelled', note: 'job moved' } }, hr).ok, true);
+    assert.equal(d().leaves.find((x) => x.id === 'q1').decisionNote, 'job moved');
+    assert.equal(s.dispatch({ type: 'leave/save', payload: { id: 'q3', emp: emp.id, type: 'Sick', from: '2027-03-01', to: '2027-03-01', status: 'Approved' } }, hr).ok, true);
+    assert.ok(d().leaves.find((x) => x.id === 'q3').decidedBy);
+    assert.ok(d().outbox.some((a) => a.type === 'leave/decide'), 'synced');
+    assert.equal(s.dispatch({ type: 'leave/delete', payload: { id: 'q3', emp: emp.id } }, hr).ok, true);
+    assert.equal(d().leaves.some((x) => x.id === 'q3'), false);
+  });
+
+  test('certificate actions: save needs person and type; import adds many; synced', () => {
+    const s = store(), hse = sup('hse'), d = () => st0(s);
+    const emp = d().employees[0];
+    assert.equal(s.dispatch({ type: 'ccert/save', payload: { id: 'k1', emp: emp.id, kind: '' } }, hse).error, 'invalid');
+    assert.equal(s.dispatch({ type: 'ccert/save', payload: { id: 'k1', emp: emp.id, kind: 'X', expires: 'soon' } }, hse).error, 'invalid');
+    assert.equal(s.dispatch({ type: 'ccert/save', payload: { id: 'k1', emp: emp.id, kind: ' Rigging ', expires: '2027-05-01' } }, hse).ok, true);
+    assert.equal(d().crewCerts.find((c) => c.id === 'k1').kind, 'Rigging');
+    assert.equal(s.dispatch({ type: 'ccert/import', payload: { certs: [{ id: 'k2', emp: emp.id, kind: 'A' }, { id: 'k3', emp: emp.id, kind: 'B' }] } }, hse).ok, true);
+    assert.ok(['k2', 'k3'].every((id) => d().crewCerts.some((c) => c.id === id)));
+    assert.ok(d().outbox.some((a) => a.type === 'ccert/import'));
+    assert.equal(s.dispatch({ type: 'ccert/delete', payload: { id: 'k1', emp: emp.id } }, hse).ok, false, 'HSE cannot delete');
+    assert.equal(s.dispatch({ type: 'ccert/delete', payload: { id: 'k1', emp: emp.id } }, sup('hr')).ok, true);
+  });
+
+  test('sections: HR writes leave and certificates, HSE adds/edits certificates, ops reads a limited view, tech requests own leave', () => {
+    for (const a of C.CREW_ACTIONS) assert.equal(C.canDo(sup('hr'), a), true, a);
+    assert.deepEqual(C.CREW_ACTIONS.filter((a) => C.canDo(sup('hse'), a)), ['ccert/save', 'ccert/import']);
+    assert.deepEqual(C.CREW_ACTIONS.filter((a) => C.canDo(sup('ops'), a)), []);
+    assert.deepEqual(C.CREW_ACTIONS.filter((a) => C.canDo(sup('finance'), a)), []);
+    assert.deepEqual(C.CREW_ACTIONS.filter((a) => C.canDo(sup('workshop'), a)), []);
+    assert.ok(C.DEPT_DEF.hse.read.includes('crewCerts') && !C.DEPT_DEF.hse.read.includes('leaves'));
+    assert.ok(C.DEPT_DEF.ops.read.includes('crewCerts') && C.DEPT_DEF.ops.read.includes('leaves'));
+    assert.deepEqual(C.DEPT_DEF.ops.limited.crewCerts, ['id', 'emp', 'kind', 'expires']);
+    assert.ok(!C.DEPT_DEF.ops.limited.leaves.includes('note'));
+    assert.ok(C.pageReadOnly('ops', 'crew'));
+    assert.ok(C.DEPT_DEF.hse.pages.includes('crew') && C.DEPT_DEF.hr.pages.includes('crew'));
+    const tech = { role: 'tech', empId: 'emp_E1003' };
+    assert.equal(C.canDo(tech, 'leave/request', { emp: 'emp_E1003' }), true);
+    assert.equal(C.canDo(tech, 'leave/request', { emp: 'emp_E1004' }), false);
+    for (const a of ['leave/save', 'leave/decide', 'ccert/save', 'ccert/import', 'ccert/delete']) assert.equal(C.canDo(tech, a, { emp: 'emp_E1003' }), false, a);
+    const s = store(), id = st0(s).employees.find((e) => e.empNo === 'E1003').id;
+    const t = { role: 'tech', empId: id };
+    assert.equal(s.dispatch({ type: 'leave/request', payload: { id: 'tq', emp: id, type: 'Annual', from: '2027-01-10', to: '2027-01-12' } }, t).ok, true);
+    assert.equal(s.dispatch({ type: 'leave/request', payload: { id: 'tq2', emp: 'emp_other', type: 'Annual', from: '2027-01-10', to: '2027-01-12' } }, t).ok, false);
+    assert.equal(s.dispatch({ type: 'leave/request', payload: { id: 'tq3', emp: id, type: 'Annual', from: '2027-01-10', to: '2027-01-12', status: 'Approved' } }, t).ok, false);
+    assert.equal(st0(s).leaves.find((l) => l.id === 'tq').status, 'Pending');
+  });
+
+  test('crew certificate import: by employee no., by unique name, ambiguous names rejected, new types listed, re-import updates', () => {
+    const { co, data } = blank();
+    co.lists.crewCertKinds = ['First aid'];
+    const rows = [
+      ['Employee ID', 'Name', 'Certificate type', 'Certificate no.', 'Issue date', 'Expiry date', 'Issued by'],
+      ['E1', '', 'first aid', 'FA-1', '2026-01-01', '2028-01-01', 'Centre'],
+      ['', 'شخص واحد', 'H2S', 'H-1', '', 46400, ''],
+      ['', 'Person Two', 'H2S', 'H-2', '', '2027-01-01', ''],
+      ['E9', '', 'H2S', '', '', '', ''],
+      ['E2', '', '', '', '', '', ''],
+      ['E2', '', 'Medical', '', '', 'whenever', ''],
+    ];
+    const pv = C.importCrewCerts(co, data, rows);
+    assert.equal(pv.add.length, 3);
+    assert.equal(pv.add[0].kind, 'First aid', 'matches the company list spelling');
+    assert.equal(pv.add[1].emp, 'e1'); assert.equal(pv.add[1].expires, '2027-01-13');
+    assert.equal(pv.reject.length, 3);
+    assert.ok(pv.reject.some((r) => /2 people named/.test(r.reason)));
+    assert.ok(pv.warnings.some((w) => /whenever/.test(w.msg)));
+    assert.deepEqual(pv.newKinds, ['H2S', 'Medical']);
+    data.crewCerts = pv.add;
+    const again = C.importCrewCerts(co, data, [rows[0], ['E1', '', 'First aid', 'FA-1', '', '2029-01-01', '']]);
+    assert.equal(again.add.length, 0); assert.equal(again.update.length, 1);
+    assert.equal(again.update[0].expires, '2029-01-01'); assert.equal(again.update[0].issuer, 'Centre');
+    for (const lang of ['en', 'ar']) {
+      const tp = C.importCrewCerts(co, { ...data, employees: [...data.employees, { id: 'ex', empNo: 'E0001', name: { en: 'Example Person', ar: 'مثال' } }] }, C.crewCertTemplate(lang));
+      assert.equal(tp.add.length, 1, lang); assert.equal(tp.add[0].emp, 'ex', lang); assert.equal(tp.add[0].expires, '2028-01-01', lang);
+    }
+    assert.equal(C.importCrewCerts(co, data, [['Name'], ['Person One']]).reject[0].reason, 'no certificate type column');
+  });
+});
