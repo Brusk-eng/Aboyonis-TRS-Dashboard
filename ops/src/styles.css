@@ -455,3 +455,10 @@ table.matrix .jumped { animation: jumpflash 1.8s ease-out; }
 .sk-edit .sk-row > input, .sk-edit .sk-row > select { width: 100%; min-width: 0; margin: 0; }
 @media (max-width: 560px) { .sk-edit .sk-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; } .sk-edit .sk-row > input.grow { grid-column: 1 / -2; grid-row: 2; } }
 .imp-map summary { cursor: pointer; font-weight: 600; margin: 6px 0; }
+/* ERP stage 2: leave & crew certificates */
+td.on-leave { background: color-mix(in srgb, var(--surface-sunken) 70%, transparent); }
+.chip.leave-ghost { opacity: .55; border: 1.5px dashed var(--border-strong); background: transparent; }
+.tm-cal .d.on-leave { outline: 2px dashed var(--border-strong); outline-offset: -3px; }
+ul.plain { list-style: none; padding: 0; margin: 6px 0; display: grid; gap: 4px; }
+.card.soft { background: var(--surface-sunken); padding: 10px 12px; box-shadow: none; }
+.badge.info { }

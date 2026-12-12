@@ -85,7 +85,7 @@
     waT: { template: 'status', date: today(), hours: '', reason: '', kind: 'Equipment', details: '', text: '', dirty: false },
     ci: { date: today(), draft: null, forDate: null },
     hist: { anchor: today() },
-    eq: { q: '', status: '', tab: 'assets' }, tm: { month: today().slice(0, 7) },
+    eq: { q: '', status: '', tab: 'assets' }, crew: { q: '', status: '', tab: 'leave', year: '' }, tm: { month: today().slice(0, 7) },
     ticket: { file: null, busy: false, status: '', draft: null },
     ai: { busy: false, q: '', answer: '', error: '' },
     io: { kind: 'timesheet', layout: 'matrix', mode: 'merge', file: null, preview: null, year: Number(today().slice(0, 4)) },
@@ -178,7 +178,7 @@
   }
 
   // ---------------------------------------------------------------- routing
-  const MGMT = [['dashboard', '📊'], ['smart', '✨'], ['wbs', '🗂'], ['pob', '👷'], ['timesheet', '🗓'], ['summary', '🧾'], ['analytics', '📈'], ['people', '👥'], ['whatsapp', '💬'], ['io', '⇅'], ['equipment', '🧰'], ['workshop', '🛠'], ['hse', '🦺'], ['settings', '⚙']];
+  const MGMT = [['dashboard', '📊'], ['smart', '✨'], ['wbs', '🗂'], ['pob', '👷'], ['timesheet', '🗓'], ['summary', '🧾'], ['analytics', '📈'], ['people', '👥'], ['crew', '🪪'], ['whatsapp', '💬'], ['io', '⇅'], ['equipment', '🧰'], ['workshop', '🛠'], ['hse', '🦺'], ['settings', '⚙']];
   const TECH = [['home', '🔧'], ['checkin', '✅'], ['month', '📅'], ['history', '🗓'], ['report', '💬']];
   const myPages = () => MGMT.filter(([p]) => C.pageAllowed(dept(), p));
   const route = () => { const m = /^#\/(m|t)\/([\w-]+)/.exec(location.hash); return m ? { area: m[1], page: m[2] } : { area: '', page: '' }; };
@@ -355,7 +355,7 @@
 
   // ================================================================= MANAGEMENT PAGES
   function mgmtPage(p) {
-    return ({ dashboard: viewDashboard, smart: viewSmart, wbs: viewWbs, pob: viewPob, timesheet: viewTimesheet, summary: viewSummary, analytics: viewAnalytics, people: viewPeople, whatsapp: viewWaMgmt, io: viewIO, settings: viewSettings, equipment: viewEquipment, workshop: viewWorkshop, hse: viewHse }[p] || viewDashboard)();
+    return ({ dashboard: viewDashboard, smart: viewSmart, wbs: viewWbs, pob: viewPob, timesheet: viewTimesheet, summary: viewSummary, analytics: viewAnalytics, people: viewPeople, crew: viewCrew, whatsapp: viewWaMgmt, io: viewIO, settings: viewSettings, equipment: viewEquipment, workshop: viewWorkshop, hse: viewHse }[p] || viewDashboard)();
   }
 
   // ---------------- dashboard
@@ -549,6 +549,17 @@
 
   // ---------------- Dispatch (FTS operations): open a job for a crew, push to timesheet, message thread with attachments
   const isOpenJob = (j) => !['Completed', 'Cancelled'].includes(j.status);
+  /** Dispatch dates: the schedule day to the end date, or the rotation length when no end is set. */
+  function dpRange() {
+    const f = ui.dp, a = String(f.schedule || today()).slice(0, 10) || today();
+    const b = f.end && C.D.valid(f.end) && f.end >= a ? f.end : C.D.add(a, Math.max(0, (C.smartCfg(co()).rotationDays || 1) - 1));
+    return [a, b];
+  }
+  function dpIssues() { const [a, b] = dpRange(); return ui.dp.crew.flatMap((id) => { const e = empOf(id); return e ? C.crewIssues(co(), data(), id, a, b).map((x) => ({ ...x, e })) : []; }); }
+  function dpIssuesHtml() {
+    const is = dpIssues();
+    return is.length ? `<div class="card soft" data-testid="dp-issues"><b>⚠ ${T('dp.issues')}</b><ul class="plain">${is.map((x) => `<li class="small ${['leave', 'ccert-expired'].includes(x.kind) ? 'bad-text' : ''}">${esc(crewIssueText(x, x.e))}</li>`).join('')}</ul></div>` : '';
+  }
   function viewDispatch() {
     const c = co(), d = data(), f = ui.dp;
     const need = f.skills || [];
@@ -560,11 +571,13 @@
       <label class="field"><span>${T('f.site')}</span><select id="dp-site">${opt('', '—', f.site)}${c.lists.sites.map((x) => opt(x.id, `${L(x.name)}${x.client ? ` · ${x.client}` : ''}`, f.site)).join('')}</select></label>
       <label class="field"><span>${T('f.size')}</span><select id="dp-size">${opt('', '—', f.size)}${c.lists.sizes.map((x) => opt(x, x, f.size)).join('')}</select></label>
       <label class="field"><span>${T('dp.schedule')}</span><input type="datetime-local" id="dp-schedule" value="${esc(f.schedule || `${today()}T06:00`)}"></label>
+      <label class="field"><span>${T('f.end')}</span><input type="date" id="dp-end" value="${esc(f.end || '')}"></label>
       <label class="field"><span>${T('dp.code')}</span><select id="dp-code">${C.symbolColumns(c).map((x) => opt(x, x, f.code || (c.lists.combos?.find((k) => k.allowances.length === 1 && k.allowances[0] === 'BONUS')?.symbol) || 'P')).join('')}</select></label>
       <label class="field span2"><span>${T('ui.notes')}</span><textarea id="dp-note" style="min-height:44px">${esc(f.note)}</textarea></label>
       <label class="field"><span>${T('dp.attach')}</span><input type="file" id="dp-files" multiple></label></div>
+      ${dpIssuesHtml()}
       ${C.skillList(c, d).length ? `<div class="field" data-testid="dp-skills"><span>🎯 ${T('sk.needed')}</span>${skillCheckGrid('data-dp-skill', need)}</div>` : ''}
-      <div class="field"><span>${T('dp.crew')} (${f.crew.length})</span><div class="check-grid">${crew.map((e) => `<label class="check"><input type="checkbox" data-dp-crew="${esc(e.id)}" ${f.crew.includes(e.id) ? 'checked' : ''}> <span class="mono">${esc(e.empNo)}</span> ${esc(empName(e))} <span class="muted micro">${esc(e.position || e.role)}</span>${need.length ? ` ${skillChips(C.skillsMatch(e, need), need)}` : ''}</label>`).join('')}</div></div>
+      <div class="field"><span>${T('dp.crew')} (${f.crew.length})</span><div class="check-grid">${crew.map((e) => `<label class="check"><input type="checkbox" data-dp-crew="${esc(e.id)}" ${f.crew.includes(e.id) ? 'checked' : ''}> <span class="mono">${esc(e.empNo)}</span> ${esc(empName(e))} <span class="muted micro">${esc(e.position || e.role)}</span>${need.length ? ` ${skillChips(C.skillsMatch(e, need), need)}` : ''}${(() => { const [a, b] = dpRange(); const is = C.crewIssues(c, d, e.id, a, b); return is.length ? ` <span class="badge ${is.some((x) => ['leave', 'ccert-expired'].includes(x.kind)) ? 'bad' : 'warn'}" data-dp-issue="${esc(e.id)}" title="${esc(is.map((x) => crewIssueText(x, e)).join(' · '))}">${is.some((x) => x.kind.startsWith('leave')) ? '🌴' : '🪪'}</span>` : ''; })()}</label>`).join('')}</div></div>
       <div class="row"><label class="check"><input type="checkbox" id="dp-push" ${f.push ? 'checked' : ''}> ${T('dp.push')}</label><span class="grow"></span><button class="btn" data-action="dp-suggest" title="${esc(T('cp.hint'))}">✨ ${T('cp.suggest')}</button><button class="btn primary" data-action="dispatch-open">🚀 ${T('dp.open')}</button></div>${ui.dpWhy ? `<p class="small muted" data-testid="dp-why">${ui.dpWhy}</p>` : ''}${wbsDatalist()}
     </section>` : '';
     const cards = jobs.map((j) => {
@@ -650,7 +663,9 @@
         ${kpi('in', T('k.inCountry'), p.inCountry)}
         ${kpi('al', T('k.alInOut'), `${p.leave.AL?.IN || 0} / ${p.leave.AL?.OUT || 0}`)}
         ${kpi('ul', T('k.ulInOut'), `${p.leave.UL?.IN || 0} / ${p.leave.UL?.OUT || 0}`)}
+        ${kpi('onleave', `🌴 ${T('pob.onLeave')}`, p.onLeave.length)}
       </section>
+      ${p.onLeave.length ? `<section class="card" data-testid="pob-leave"><h2>🌴 ${T('pob.onLeave')}</h2><p class="small">${p.onLeave.map((id) => { const e = empOf(id), l = C.leaveOn(d, id, ui.pobDate); return `<span class="badge">${esc(empName(e))} · ${esc(lvType(l?.type))} ${dates(l?.from, l?.to)}</span>`; }).join(' ')}</p></section>` : ''}
       <section class="card"><h2>${T('f.site')}</h2><div class="table-wrap"><table><thead><tr><th>${T('f.site')}</th><th>${T('f.country')}</th><th class="num">POB</th><th>${T('f.crew')}</th></tr></thead><tbody>
         ${c.lists.sites.map((s) => `<tr><td><b>${esc(L(s.name))}</b> <span class="badge">${esc(grpT(s.group || s.kind))}</span></td><td>${esc(s.country)}</td><td class="num"><b>${p.bySite[s.id] || 0}</b></td>
           <td class="small">${d.employees.filter((e) => { const en = d.ts[e.id]?.[ui.pobDate]; return en && C.codeDef(c, en.c)?.pob && (en.site || e.site) === s.id; }).map((e) => esc(empName(e))).join(', ')}</td></tr>`).join('')}
@@ -714,7 +729,8 @@
             const en = row[x]; if (en?.c === 'P') pCount++;
             const w = C.D.dow(x);
             const lk = C.isLocked(d, x);
-            return `<td class="${lk ? '' : 'cell'} ${w === 5 || w === 6 ? 'we' : ''} ${x === t ? 'today' : ''} ${selKey.has(`${e.id}|${x}`) ? 'sel' : ''}" data-emp="${esc(e.id)}" data-date="${x}" title="${esc(empName(e))} · ${x}${en ? ` · ${esc(C.encodeCell(en))}` : ''}">${chip(en)}${dots(en)}</td>`;
+            const lvx = !en && C.leaveOn(d, e.id, x);
+            return `<td class="${lk ? '' : 'cell'} ${w === 5 || w === 6 ? 'we' : ''} ${x === t ? 'today' : ''} ${selKey.has(`${e.id}|${x}`) ? 'sel' : ''} ${lvx ? 'on-leave' : ''}" data-emp="${esc(e.id)}" data-date="${x}" title="${esc(empName(e))} · ${x}${en ? ` · ${esc(C.encodeCell(en))}` : ''}${lvx ? ` · 🌴 ${esc(lvType(lvx.type))}` : ''}">${chip(en)}${dots(en)}${lvx ? `<span class="chip leave-ghost" data-leave-day>${esc(C.statusSym(c, C.leaveTypeOf(c, lvx.type).code))}</span>` : ''}</td>`;
           }).join('');
           const wbsCells = p.days.map((x) => {
             const en = row[x], w = C.D.dow(x), lk = C.isLocked(d, x);
@@ -882,6 +898,115 @@
   }
 
   // ---------------- people
+  // ---------------- ERP stage 2: crew certificates & leave
+  const canC = (type) => isMgmt() && level() !== 'viewer' && !C.pageReadOnly(dept(), 'crew') && can(type);
+  const reads = (col) => { const r = C.DEPT_DEF[C.deptOf({ dept: dept() })]?.read; return !isMgmt() || r === '*' || (r || []).includes(col); };
+  // Departments with a limited view (ops) see availability and status only, not the details.
+  const limitedC = () => isMgmt() && !!C.DEPT_DEF[C.deptOf({ dept: dept() })]?.limited;
+  const CC_TONE = { expired: 'bad', d7: 'bad', d30: 'warn', d60: 'info', ok: 'good', none: '' };
+  const LV_TONE = { Pending: 'warn', Approved: 'good', Rejected: 'bad', Cancelled: '' };
+  const ccBadge = (c) => { const s = C.ccertState(c, today()); return `<span class="badge ${CC_TONE[s]}" data-cc-state="${s}">${T(`cc.st.${s}`)}</span>`; };
+  const lvBadge = (l) => `<span class="badge ${LV_TONE[l.status] || ''}" data-lv-status="${esc(l.status)}">${T(`lv.st.${l.status}`)}</span>`;
+  const lvType = (k) => L(C.leaveTypeOf(co(), k).name);
+  const empOf = (id) => C.empById(data(), id);
+  const dates = (a, b) => `<bdi class="mono nowrap" dir="ltr">${esc(a || '')}${b && b !== a ? ` → ${esc(b)}` : ''}</bdi>`;
+  const stamp = (at) => esc(String(at || '').replace('T', ' ').slice(0, 16));
+  const crewIssueText = (x, e) => T(`dp.iss.${x.kind}`, { name: empName(e), from: x.leave?.from, to: x.leave?.to, kind: x.cert?.kind, date: x.cert?.expires });
+  function leaveTable(list, { person = true, actions = true } = {}) {
+    if (!list.length) return `<div class="empty">${T('lv.none')}</div>`;
+    const c = co(), d = data(), lim = limitedC();
+    return `<div class="table-wrap"><table data-testid="leave-table"><thead><tr>${person ? `<th>${T('cc.person')}</th>` : ''}<th>${T('lv.type')}</th><th>${T('lv.from')} → ${T('lv.to')}</th><th class="num">${T('lv.days')}</th><th>${T('lv.status')}</th>${lim ? '' : `<th>${T('lv.note')}</th>`}${actions && !lim ? '<th></th>' : ''}</tr></thead><tbody>
+      ${list.map((l) => { const e = empOf(l.emp), clash = C.leaveClashes(c, d, l); return `<tr data-leave="${esc(l.id)}">${person ? `<td><b>${esc(empName(e) || l.emp)}</b> <span class="mono small muted">${esc(e?.empNo || '')}</span></td>` : ''}<td>${esc(lvType(l.type))}</td><td>${dates(l.from, l.to)}</td><td class="num">${C.leaveDays(l)}</td>
+        <td>${lvBadge(l)}${lim ? '' : l.decidedBy ? `<div class="micro muted">${esc(T('lv.decided', { status: T(`lv.st.${l.status}`), by: l.decidedBy, at: stamp(l.decidedAt) }))}</div>` : l.requestedBy ? `<div class="micro muted">${esc(T('lv.requested', { by: l.requestedBy, at: stamp(l.requestedAt) }))}</div>` : ''}${clash.length && ['Pending', 'Approved'].includes(l.status) ? `<div class="small bad-text" data-clash>⚠ ${esc(T('lv.clash', { wbs: clash.map((j) => j.wbs).join(', ') }))}</div>` : ''}</td>
+        ${lim ? '' : `<td class="small">${esc(l.note || '')}${l.decisionNote ? `<div class="muted">${esc(l.decisionNote)}</div>` : ''}</td>`}
+        ${actions && !lim ? `<td class="nowrap">${l.status === 'Pending' && canC('leave/decide') ? `<button class="btn sm primary" data-action="lv-decide" data-id="${esc(l.id)}" data-v="Approved">✓ ${T('lv.approve')}</button> <button class="btn sm danger" data-action="lv-decide" data-id="${esc(l.id)}" data-v="Rejected">✕ ${T('lv.reject')}</button>` : ''}${l.status === 'Approved' && canC('leave/decide') ? `<button class="btn sm" data-action="lv-decide" data-id="${esc(l.id)}" data-v="Cancelled">${T('lv.cancel')}</button>` : ''}${canC('leave/save') ? ` <button class="btn sm ghost" data-action="lv-open" data-id="${esc(l.id)}" aria-label="${T('ui.edit')}">✎</button>` : ''}</td>` : ''}</tr>`; }).join('')}</tbody></table></div>`;
+  }
+  function ccTable(list, { person = true } = {}) {
+    if (!list.length) return `<div class="empty">${T('cc.none')}</div>`;
+    const edit = canC('ccert/save'), lim = limitedC();
+    if (lim) return `<div class="table-wrap"><table data-testid="ccert-table" data-limited><thead><tr>${person ? `<th>${T('cc.person')}</th>` : ''}<th>${T('cc.kind')}</th><th>${T('cc.expires')}</th><th>${T('lv.status')}</th></tr></thead><tbody>
+      ${list.map((x) => { const e = empOf(x.emp); return `<tr data-ccert="${esc(x.id)}">${person ? `<td><b>${esc(empName(e) || x.emp)}</b> <span class="mono small muted">${esc(e?.empNo || '')}</span></td>` : ''}<td>${esc(x.kind)}</td><td class="mono">${esc(x.expires || '')}</td><td>${ccBadge(x)}</td></tr>`; }).join('')}</tbody></table></div>`;
+    return `<div class="table-wrap"><table data-testid="ccert-table"><thead><tr>${person ? `<th>${T('cc.person')}</th>` : ''}<th>${T('cc.kind')}</th><th>${T('cc.number')}</th><th>${T('cc.issuer')}</th><th>${T('cc.issued')}</th><th>${T('cc.expires')}</th><th>${T('lv.status')}</th><th>${T('cc.files')}</th></tr></thead><tbody>
+      ${list.map((x) => { const e = empOf(x.emp); return `<tr class="${edit ? 'click' : ''}" ${edit ? `data-action="cc-open" data-id="${esc(x.id)}"` : ''} data-ccert="${esc(x.id)}">${person ? `<td><b>${esc(empName(e) || x.emp)}</b> <span class="mono small muted">${esc(e?.empNo || '')}</span></td>` : ''}<td>${esc(x.kind)}</td><td class="mono">${esc(x.number || '')}</td><td>${esc(x.issuer || '')}</td><td class="mono">${esc(x.issued || '')}</td><td class="mono">${esc(x.expires || '')}</td><td>${ccBadge(x)}</td><td data-action="noop">${filesLinks(x.files)}</td></tr>`; }).join('')}</tbody></table></div>`;
+  }
+  function viewCrew() {
+    const c = co(), d = data(), s = ui.crew;
+    const tabs = [reads('leaves') && 'leave', reads('crewCerts') && 'certs', reads('leaves') && !limitedC() && 'balance'].filter(Boolean);
+    if (!tabs.includes(s.tab)) s.tab = tabs[0];
+    const q = s.q.toLowerCase();
+    const match = (empId) => { if (!q) return true; const e = empOf(empId); return [e?.empNo, e?.name?.en, e?.name?.ar].some((x) => String(x || '').toLowerCase().includes(q)); };
+    const al = C.alertsForDept(C.alerts(c, d, today()), dept()).filter((a) => ['ccert', 'leave'].includes(a.kind));
+    let body = '', tools = '';
+    if (s.tab === 'leave') {
+      const order = { Pending: 0, Approved: 1, Rejected: 2, Cancelled: 3 };
+      const list = (d.leaves || []).filter((l) => match(l.emp) && (!s.status || l.status === s.status)).sort((a, b) => order[a.status] - order[b.status] || String(b.from).localeCompare(String(a.from)));
+      tools = `<select id="crew-status" aria-label="${T('lv.status')}">${opt('', T('lv.all'), s.status)}${C.LEAVE_STATUSES.map((x) => opt(x, T(`lv.st.${x}`), s.status)).join('')}</select>${canC('leave/save') ? `<button class="btn primary" data-action="lv-new" data-testid="lv-new">＋ ${T('lv.new')}</button>` : ''}`;
+      body = leaveTable(list);
+    } else if (s.tab === 'certs') {
+      const rank = { expired: 0, d7: 1, d30: 2, d60: 3, ok: 4, none: 5 };
+      const list = d.employees.filter((e) => e.active !== false && match(e.id)).flatMap((e) => C.crewCertsOf(d, e.id)).filter((x) => !s.status || C.ccertState(x, today()) === s.status).sort((a, b) => rank[C.ccertState(a, today())] - rank[C.ccertState(b, today())] || String(a.expires || '9').localeCompare(String(b.expires || '9')));
+      tools = `<select id="crew-status" aria-label="${T('lv.status')}">${opt('', T('lv.all'), s.status)}${['expired', 'd7', 'd30', 'd60', 'ok', 'none'].map((x) => opt(x, T(`cc.st.${x}`), s.status)).join('')}</select>${canC('ccert/import') ? `<button class="btn" data-action="imp-open" data-what="ccert" data-testid="cc-import">📥 ${T('cc.import')}</button>` : ''}${canC('ccert/save') ? `<button class="btn primary" data-action="cc-new" data-testid="cc-new">＋ ${T('cc.new')}</button>` : ''}`;
+      body = ccTable(list);
+    } else {
+      const yr = Number(s.year) || Number(today().slice(0, 4));
+      const rows = d.employees.filter((e) => e.active !== false && match(e.id)).map((e) => ({ e, b: C.leaveBalance(c, d, e, yr) }));
+      tools = `<label class="row small">${T('lv.year')} <input type="number" id="crew-year" min="2000" max="2100" value="${yr}" style="width:96px"></label>`;
+      body = `<div class="table-wrap"><table data-testid="balance-table"><thead><tr><th>${T('cc.person')}</th><th class="num">${T('lv.entitlement')}</th><th class="num">${T('lv.taken')}</th><th class="num">${T('lv.pending')}</th><th class="num">${T('lv.remaining')}</th><th class="num">${T('lv.other')}</th></tr></thead><tbody>
+        ${rows.map(({ e, b }) => `<tr data-balance="${esc(e.id)}"><td><b>${esc(empName(e))}</b> <span class="mono small muted">${esc(e.empNo)}</span></td><td class="num">${b.entitlement}</td><td class="num">${b.taken}</td><td class="num">${b.pending}</td><td class="num"><b class="${b.remaining < 0 ? 'bad-text' : ''}">${b.remaining}</b></td><td class="num">${b.other}</td></tr>`).join('')}</tbody></table></div>`;
+    }
+    const tabBtns = tabs.map((k) => `<button type="button" data-action="crew-tab" data-v="${k}" aria-pressed="${s.tab === k}">${T(k === 'leave' ? 'lv.title' : k === 'certs' ? 'cc.title' : 'lv.balance')}</button>`).join('');
+    return `${pageHead(`🪪 ${T('nav.crew')}`, `${(d.leaves || []).filter((l) => l.status === 'Pending').length} ${T('lv.st.Pending')} · ${d.employees.filter((e) => C.leaveOn(d, e.id, today())).length} ${T('lv.onLeave')}`, `<input id="crew-q" type="search" placeholder="${T('ui.search')}" value="${esc(s.q)}">${tools}`)}
+      <div class="seg no-print" role="group">${tabBtns}</div>
+      ${al.length ? `<section class="grid-cards">${alertsCard(al, 6)}</section>` : ''}
+      <section class="card flush" data-testid="crew-body">${body}</section>`;
+  }
+  function leaveModal(m) {
+    const c = co(), d = data(), x = m.draft, tech = !isMgmt();
+    const e = empOf(x.emp), b = e ? C.leaveBalance(c, d, e, Number(String(x.from || today()).slice(0, 4))) : null;
+    const ok = C.D.valid(x.from) && C.D.valid(x.to) && x.from <= x.to;
+    const clash = ok && x.emp ? C.leaveClashes(c, d, x) : [];
+    const people = d.employees.filter((p) => p.active !== false);
+    return `<div class="modal" role="dialog" data-testid="leave-modal"><div class="card-head"><h2>🌴 ${tech ? T('lv.request') : esc(m.isNew ? T('lv.new') : empName(e))}</h2><button class="btn ghost icon" data-action="modal-close">✕</button></div>
+      <div class="grid3">${tech ? '' : `<label class="field"><span>${T('cc.person')}</span><select id="lv-emp" data-m="emp" data-rerender>${opt('', '—', x.emp)}${people.map((p) => opt(p.id, `${p.empNo} · ${empName(p)}`, x.emp)).join('')}</select></label>`}
+        <label class="field"><span>${T('lv.type')}</span><select id="lv-type" data-m="type" data-rerender>${(c.lists.leaveTypes || []).map((t) => opt(t.key, L(t.name), x.type)).join('')}</select></label>
+        <label class="field"><span>${T('lv.from')}</span><input type="date" id="lv-from" data-m="from" data-rerender value="${esc(x.from || '')}"></label>
+        <label class="field"><span>${T('lv.to')}</span><input type="date" id="lv-to" data-m="to" data-rerender value="${esc(x.to || '')}"></label>
+        ${tech ? '' : `<label class="field"><span>${T('lv.status')}</span><select id="lv-status" data-m="status">${C.LEAVE_STATUSES.map((s) => opt(s, T(`lv.st.${s}`), x.status)).join('')}</select></label>`}
+        <label class="field span-all"><span>${T('lv.note')}</span><input id="lv-note" data-m="note" value="${esc(x.note || '')}"></label></div>
+      <p class="small" data-testid="lv-summary">${ok ? `${T('lv.days')}: <b>${C.leaveDays(x)}</b>` : `<span class="bad-text">${T('lv.badDates')}</span>`}${b ? ` · ${T('lv.balance')} ${b.year}: ${T('lv.remaining')} <b>${b.remaining}</b> / ${b.entitlement}${b.pending ? ` (${T('lv.pending')} ${b.pending})` : ''}` : ''}</p>
+      ${clash.length ? `<p class="small bad-text" data-clash>⚠ ${esc(T('lv.clash', { wbs: clash.map((j) => j.wbs).join(', ') }))}</p>` : ''}
+      <div class="row" style="justify-content:space-between">${!m.isNew && canC('leave/delete') ? `<button class="btn danger" data-action="lv-delete">${T('ui.delete')}</button>` : '<span></span>'}<div class="row"><button class="btn" data-action="modal-close">${T('ui.cancel')}</button><button class="btn primary" data-action="lv-save" data-testid="lv-save">${tech ? T('lv.request') : T('ui.save')}</button></div></div></div>`;
+  }
+  function ccertModal(m) {
+    const c = co(), d = data(), x = m.draft;
+    const f = (k, label, type = 'text', extra = '') => `<label class="field"><span>${label}</span><input type="${type}" id="cc-${k}" data-m="${k}" value="${esc(x[k] ?? '')}" ${extra}></label>`;
+    return `<div class="modal" role="dialog" data-testid="ccert-modal"><div class="card-head"><h2>🪪 ${esc(empName(empOf(x.emp)) || T('cc.new'))}</h2><button class="btn ghost icon" data-action="modal-close">✕</button></div>
+      <datalist id="cc-kinds">${(c.lists.crewCertKinds || []).map((k) => `<option value="${esc(k)}">`).join('')}</datalist>
+      <div class="grid3"><label class="field"><span>${T('cc.person')}</span><select id="cc-emp" data-m="emp">${opt('', '—', x.emp)}${d.employees.filter((p) => p.active !== false || p.id === x.emp).map((p) => opt(p.id, `${p.empNo} · ${empName(p)}`, x.emp)).join('')}</select></label>
+        ${f('kind', T('cc.kind'), 'text', 'list="cc-kinds" required')}${f('number', T('cc.number'), 'text', 'class="mono"')}${f('issuer', T('cc.issuer'))}${f('issued', T('cc.issued'), 'date')}${f('expires', T('cc.expires'), 'date')}
+        <label class="field span-all"><span>${T('cc.files')}</span><input type="file" id="cc-files" multiple accept=".pdf,image/*"></label></div>
+      ${(x.files || []).length ? `<div class="row">${filesLinks(x.files)}</div>` : ''}
+      <div class="row" style="justify-content:space-between">${!m.isNew && canC('ccert/delete') ? `<button class="btn danger" data-action="cc-delete">${T('ui.delete')}</button>` : '<span></span>'}<div class="row"><button class="btn" data-action="modal-close">${T('ui.cancel')}</button><button class="btn primary" data-action="cc-save" data-testid="cc-save">${T('ui.save')}</button></div></div></div>`;
+  }
+  /** Employee card: certificates and leave of the person (read rules of the department apply). */
+  function empCrewSections(m) {
+    if (m.isNew) return '';
+    const c = co(), d = data(), e = m.draft, yr = Number(today().slice(0, 4));
+    const certs = reads('crewCerts') ? `<fieldset class="stack sk-edit" data-testid="emp-ccerts"><legend>🪪 ${T('cc.title')}</legend>${ccTable((d.crewCerts || []).filter((x) => x.emp === e.id).sort((a, b) => String(a.kind).localeCompare(String(b.kind))), { person: false })}
+      ${canC('ccert/save') ? `<div><button type="button" class="btn sm" data-action="cc-new" data-emp="${esc(e.id)}">＋ ${T('cc.new')}</button></div>` : ''}</fieldset>` : '';
+    const b = C.leaveBalance(c, d, e, yr);
+    const leave = reads('leaves') ? `<fieldset class="stack sk-edit" data-testid="emp-leave"><legend>🌴 ${T('lv.title')}${limitedC() ? '' : ` · <span class="small">${T('lv.balance')} ${yr}: ${T('lv.remaining')} <b>${b.remaining}</b> / ${b.entitlement}${b.pending ? ` · ${T('lv.pending')} ${b.pending}` : ''}</span>`}</legend>
+      ${leaveTable((d.leaves || []).filter((l) => l.emp === e.id).sort((a, b2) => String(b2.from).localeCompare(String(a.from))).slice(0, 8), { person: false })}
+      ${canC('leave/save') ? `<div><button type="button" class="btn sm" data-action="lv-new" data-emp="${esc(e.id)}">＋ ${T('lv.new')}</button></div>` : ''}</fieldset>` : '';
+    return certs + leave;
+  }
+  const leaveTypesText = (list) => (list || []).map((t) => [t.key, t.name?.en || '', t.name?.ar || '', t.code || '', t.deduct ? 'yes' : 'no'].join(' | ')).join('\n');
+  function parseLeaveTypes(text, old = []) {
+    const out = String(text || '').split('\n').map((l) => l.split('|').map((x) => x.trim())).filter((p) => p[0]).map(([key, en, ar, code, ded]) => ({ ...(old.find((o) => o.key === key) || {}), key, name: { en: en || key, ar: ar || en || key }, code: (code || 'AL').toUpperCase(), deduct: /^(y|yes|true|1|نعم)$/i.test(ded || '') }));
+    return out.length ? out : old;
+  }
+  /** Back to the employee card a certificate / leave form was opened from, else close. */
+  const crewBack = (m) => { const e = m?.backEmp && empOf(m.backEmp); ui.modal = e ? { kind: 'emp', draft: C.clone(e) } : null; render(); };
   // ---------------- job skills (assessment): chips, editor rows, import modal
   const LEVEL_RANK = { Trainee: 1, Competent: 2, Expert: 3 };
   const SK_TONE = { Trainee: 'warn', Competent: 'info', Expert: 'good', '': '' };
@@ -889,18 +1014,24 @@
   const skillChips = (list, hi = []) => (list || []).map((x) => `<span class="badge sk ${SK_TONE[x.level || ''] || ''}${hi.some((h) => h.toLowerCase() === String(x.skill).toLowerCase()) ? ' sk-hit' : ''}" title="${esc([lvText(x.level), x.note].filter(Boolean).join(' · '))}">${esc(x.skill)} · ${esc(lvText(x.level))}</span>`).join(' ');
   const skillCheckGrid = (attr, chosen) => { const all = C.skillList(co(), data()); return all.length ? `<div class="check-grid sk-grid">${all.map((x) => `<label class="check"><input type="checkbox" ${attr}="${esc(x)}" ${(chosen || []).some((c) => c.toLowerCase() === x.toLowerCase()) ? 'checked' : ''}> ${esc(x)}</label>`).join('')}</div>` : `<p class="small muted">${T('sk.listHelp')}</p>`; };
   function importModal(m) {
-    const c = co(), d = data(), people = m.what === 'people';
-    const cols = people ? C.PEOPLE_COLUMNS : C.EQUIP_COLUMNS;
-    const pv = m.rows ? (people ? C.importPeople(c, d, m.rows, m.map || undefined) : C.importEquipment(c, d, m.rows, m.map || undefined)) : null;
+    const c = co(), d = data(), people = m.what === 'people', crew = m.what === 'ccert';
+    const cols = people ? C.PEOPLE_COLUMNS : crew ? C.CCERT_COLUMNS : C.EQUIP_COLUMNS;
+    const pv = m.rows ? (people ? C.importPeople(c, d, m.rows, m.map || undefined) : crew ? C.importCrewCerts(c, d, m.rows, m.map || undefined) : C.importEquipment(c, d, m.rows, m.map || undefined)) : null;
     m.pv = pv;
     if (pv) m.map = { ...pv.map };
     const letter = (i) => { let x = ''; for (let n = i + 1; n > 0; n = Math.floor((n - 1) / 26)) x = String.fromCharCode(65 + ((n - 1) % 26)) + x; return x; };
-    const label = (k) => (people ? { empNo: T('f.empNo'), name: T('f.name'), nameEn: T('f.nameEn'), nameAr: T('f.nameAr'), role: T('f.role'), position: T('f.position'), type: T('f.type'), rotation: T('f.rotation'), department: T('f.department'), area: T('f.area'), site: T('f.site'), mobile: T('f.mobile'), nationality: T('f.nationality'), skills: T('sk.title'), skill: T('sk.skill'), level: T('sk.level'), note: T('sk.note') }
+    const label = (k) => (crew ? { empNo: T('f.empNo'), name: T('f.name'), kind: T('cc.kind'), number: T('cc.number'), issued: T('cc.issued'), expires: T('cc.expires'), issuer: T('cc.issuer') } : people ? { empNo: T('f.empNo'), name: T('f.name'), nameEn: T('f.nameEn'), nameAr: T('f.nameAr'), role: T('f.role'), position: T('f.position'), type: T('f.type'), rotation: T('f.rotation'), department: T('f.department'), area: T('f.area'), site: T('f.site'), mobile: T('f.mobile'), nationality: T('f.nationality'), skills: T('sk.title'), skill: T('sk.skill'), level: T('sk.level'), note: T('sk.note') }
       : { assetNo: T('ws.assetNo'), name: T('ws.name'), type: T('ws.type'), serial: T('ws.serial'), size: T('ws.size'), maker: T('ws.maker'), model: T('ws.model'), location: T('ws.location'), status: T('ws.status'), certKind: `${T('ei.certs')} · ${T('ws.kind')}`, certNo: T('ws.number'), certIssued: T('ws.issued'), certExpires: T('ws.expires'), certIssuer: T('ws.issuer'), maintIntervalDays: T('ws.every'), notes: T('ui.notes') })[k] || k;
     const grid = pv && pv.header.length ? `<details class="imp-map" ${m.mapOpen ? 'open' : ''}><summary>${T('jm.title')}</summary><div class="grid4">${cols.map((f) => `<label class="field"><span>${esc(label(f.key))}${f.req ? ' *' : ''}</span><select data-impmap="${f.key}">${opt('', T('pi.none'), pv.map[f.key] >= 0 ? String(pv.map[f.key]) : '')}${pv.header.map((h, i) => opt(String(i), `${letter(i)} · ${h || '—'}`, pv.map[f.key] >= 0 ? String(pv.map[f.key]) : '')).join('')}</select></label>`).join('')}</div></details>` : '';
     const list = (arr, cls, f) => arr.slice(0, 12).map((x) => `<div class="small ${cls}">${x.row ? `#${x.row} ` : ''}${esc(f(x))}</div>`).join('') + (arr.length > 12 ? `<div class="small muted">… +${arr.length - 12}</div>` : '');
     let body = '';
-    if (pv && people) {
+    if (pv && crew) {
+      const rows = pv.rows.slice(0, 60).map((r) => `<tr data-imp-row="${r.row}"><td class="mono">${esc(r.emp.empNo)}</td><td>${esc(empName(r.emp))}</td><td>${esc(r.cert.kind)}</td><td class="mono">${esc(r.cert.number || '')}</td><td class="mono">${esc(r.cert.expires || '')}</td><td>${ccBadge(r.cert)}</td><td><span class="badge ${r.isNew ? 'good' : 'info'}">${r.isNew ? T('io.add') : T('io.update')}</span></td></tr>`).join('');
+      body = `<p data-testid="imp-counts">🪪 <span class="badge good">${T('io.add')}: ${pv.add.length}</span> <span class="badge info">${T('io.update')}: ${pv.update.length}</span> <span class="badge bad">${T('io.reject')}: ${pv.reject.length}</span></p>
+        ${pv.newKinds.length ? `<p class="small">🪪 ${esc(T('cc.newKinds', { list: pv.newKinds.join(', ') }))} — ${isAdmin() ? T('pi.addSkills') : T('pi.keepSkills')}</p>` : ''}
+        ${list(pv.reject, 'bad-text', (x) => x.reason)}${pv.warnings.length ? `<details><summary class="small">${T('imp.warn')} (${pv.warnings.length})</summary>${list(pv.warnings, 'muted', (x) => x.msg)}</details>` : ''}
+        ${rows ? `<div class="table-wrap"><table data-testid="imp-table"><thead><tr><th>${T('f.empNo')}</th><th>${T('f.name')}</th><th>${T('cc.kind')}</th><th>${T('cc.number')}</th><th>${T('cc.expires')}</th><th>${T('lv.status')}</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : ''}`;
+    } else if (pv && people) {
       const rows = pv.rows.slice(0, 60).map((r) => `<tr data-imp-row="${r.row}"><td class="mono">${esc(r.emp.empNo)}${r.generated ? ` <span class="badge info" data-gen>${T('pi.newId')}</span>` : ''}</td><td>${esc(r.emp.name.en || r.emp.name.ar)}${r.emp.name.en && r.emp.name.ar ? `<div class="small muted">${esc(r.emp.name.ar)}</div>` : ''}</td><td>${esc(r.emp.role)}${r.emp.position ? `<div class="small muted">${esc(r.emp.position)}</div>` : ''}</td><td>${skillChips(r.emp.skills) || '<span class="muted small">—</span>'}</td><td><span class="badge ${r.isNew ? 'good' : 'info'}">${r.isNew ? T('io.add') : T('io.update')}</span></td></tr>`).join('');
       body = `<p data-testid="imp-counts">👷 <span class="badge good">${T('io.add')}: ${pv.add.length}</span> <span class="badge info">${T('io.update')}: ${pv.update.length}</span> <span class="badge bad">${T('io.reject')}: ${pv.reject.length}</span>${pv.generated ? ` · 🆔 ${T('pi.newId')}: <b>${pv.generated}</b>` : ''}</p>
         ${pv.newSkills.length ? `<p class="small">🎯 ${esc(T('pi.newSkills', { list: pv.newSkills.join(', ') }))} — ${isAdmin() ? T('pi.addSkills') : T('pi.keepSkills')}</p>` : ''}
@@ -914,9 +1045,9 @@
         ${list(pv.reject, 'bad-text', (x) => x.reason)}${pv.warnings.length ? `<details><summary class="small">${T('imp.warn')} (${pv.warnings.length})</summary>${list(pv.warnings, 'muted', (x) => x.msg)}</details>` : ''}
         ${rows ? `<div class="table-wrap"><table data-testid="imp-table"><thead><tr><th>${T('ws.assetNo')}</th><th>${T('ws.name')}</th><th>${T('ws.type')}</th><th>${T('ws.serial')}</th><th>${T('ws.status')}</th><th>${T('ei.certs')}</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>${all.length > 60 ? `<div class="small muted">… +${all.length - 60}</div>` : ''}` : ''}`;
     }
-    const ok = pv && (people ? pv.add.length + pv.update.length : pv.add.length + pv.update.length + pv.certs.add.length + pv.certs.update.length) > 0;
-    return `<div class="modal wide" role="dialog" data-testid="import-modal"><div class="card-head"><h2>📥 ${T(people ? 'pi.title' : 'ei.title')}</h2><button class="btn ghost icon" data-action="modal-close">✕</button></div>
-      <p class="small muted">${T(people ? 'pi.help' : 'ei.help')}</p>
+    const ok = pv && (people || crew ? pv.add.length + pv.update.length : pv.add.length + pv.update.length + pv.certs.add.length + pv.certs.update.length) > 0;
+    return `<div class="modal wide" role="dialog" data-testid="import-modal"><div class="card-head"><h2>📥 ${T(people ? 'pi.title' : crew ? 'cc.import' : 'ei.title')}</h2><button class="btn ghost icon" data-action="modal-close">✕</button></div>
+      <p class="small muted">${T(people ? 'pi.help' : crew ? 'cc.importHelp' : 'ei.help')}</p>
       <div class="row"><label class="field grow"><span>Excel (.xlsx / .xls) / CSV</span><input type="file" id="imp-file" accept=".xlsx,.xls,.csv,.txt,.xml,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label><button class="btn" data-action="imp-template">⬇ ${T('pi.template')}</button></div>
       ${m.error ? `<p class="badge bad">⛔ ${esc(m.error)}</p>` : ''}${m.name ? `<p class="small muted">📄 ${esc(m.name)}</p>` : ''}${grid}${body}
       <div class="row" style="justify-content:flex-end"><button class="btn" data-action="modal-close">${T('ui.cancel')}</button><button class="btn primary" data-action="imp-apply" ${ok ? '' : 'disabled'}>${T('io.apply')}</button></div></div>`;
@@ -947,11 +1078,12 @@
         <label class="field"><span>${T('f.site')}</span><select data-m="site">${c.lists.sites.map((x) => opt(x.id, L(x.name), e.site)).join('')}</select></label>
         <label class="field"><span>${T('f.client')}</span><select data-m="client">${opt('', '—', e.client)}${c.lists.clients.map((x) => opt(x.code, x.code, e.client)).join('')}</select></label>
         ${f('position', T('f.position'))}${f('rotation', T('f.rotation'), 'text', 'placeholder="11/1"')}${f('department', T('f.department'))}${f('area', T('f.area'))}
-        ${f('mobile', T('f.mobile'), 'tel')}${f('nationality', T('f.nationality'))}${f('pin', T('f.pin'), 'text', 'inputmode="numeric"')}
+        ${f('mobile', T('f.mobile'), 'tel')}${f('nationality', T('f.nationality'))}${f('pin', T('f.pin'), 'text', 'inputmode="numeric"')}${f('leaveDays', T('lv.daysEmp'), 'number', `min="0" placeholder="${esc(c.lists.leaveDays ?? 30)}"`)}
         <label class="field"><span>${T('f.active')}</span><select data-m="active" data-bool>${opt('true', T('ui.yes'), String(e.active !== false))}${opt('false', T('ui.no'), String(e.active !== false))}</select></label></div>
       <fieldset class="stack sk-edit" data-testid="emp-skills"><legend>🎯 ${T('sk.title')}</legend><datalist id="sk-list">${C.skillList(c, data()).map((x) => `<option value="${esc(x)}">`).join('')}</datalist>
         ${(e.skills || []).map((x, i) => `<div class="row sk-row"><input data-m="skills.${i}.skill" list="sk-list" placeholder="${T('sk.skill')}" value="${esc(x.skill || '')}" aria-label="${T('sk.skill')}"><select data-m="skills.${i}.level" aria-label="${T('sk.level')}">${opt('', lvText(''), x.level || '')}${C.SKILL_LEVELS.map((lv) => opt(lv, lvText(lv), x.level || '')).join('')}</select><input class="grow" data-m="skills.${i}.note" placeholder="${T('sk.note')}" value="${esc(x.note || '')}" aria-label="${T('sk.note')}"><button type="button" class="btn ghost icon" data-action="sk-del" data-i="${i}" aria-label="${T('ui.delete')}">✕</button></div>`).join('') || `<p class="small muted">${T('sk.none')}</p>`}
         <div><button type="button" class="btn sm" data-action="sk-add">${T('sk.add')}</button></div></fieldset>
+      ${empCrewSections(m)}
       <div class="row" style="justify-content:space-between">${m.isNew ? '<span></span>' : `<button class="btn danger" data-action="emp-delete">${T('ui.delete')}</button>`}<div class="row"><button class="btn" data-action="modal-close">${T('ui.cancel')}</button><button class="btn primary" data-action="emp-save">${T('ui.save')}</button></div></div></div>`;
   }
 
@@ -1045,10 +1177,11 @@
   const AI_KEY = 'ops:ai';
   const aiCfg = () => { try { return JSON.parse(storage.getItem(AI_KEY) || 'null') || {}; } catch { return {}; } };
   const aiOn = () => /^sk-ant-/.test(aiCfg().key || '');
-  const LEVEL_TONE = { bad: 'bad', warn: 'warn' };
+  const LEVEL_TONE = { bad: 'bad', warn: 'warn', info: 'info' };
   function alertRow(a) {
     const act = a.kind === 'missing' && canEdit() ? `<button class="btn sm" data-action="alert-fill" data-emp="${esc(a.emp)}" data-from="${esc(a.dates[0])}" data-to="${esc(a.dates[a.dates.length - 1])}">✍ ${T('al.fill')}</button>`
       : a.kind === 'fleet' ? `<a class="btn sm" href="#/m/wbs" data-action="wbs-view" data-v="fleet">${T('al.open')}</a>`
+        : a.kind === 'ccert' || a.kind === 'leave' ? `<button class="btn sm" data-action="crew-goto" data-v="${a.kind === 'ccert' ? 'certs' : 'leave'}">${T('al.open')}</button>`
         : a.kind === 'cert' || a.kind === 'maint' ? `<button class="btn sm" data-action="eq-goto" data-v="${a.kind === 'cert' ? 'certs' : 'schedule'}">${T('al.open')}</button>`
         : `<a class="btn sm" href="#/m/people">${T('al.open')}</a>`;
     return `<li data-alert="${esc(a.id)}" data-kind="${a.kind}" data-level="${a.level}"><span class="badge ${LEVEL_TONE[a.level]}">${T(`al.k.${a.kind}`)}</span><span class="grow">${esc(C.alertText(a, lang()))}</span>${act}</li>`;
@@ -1503,6 +1636,9 @@
           <label class="field"><span>${T('set.roles')} (${T('set.onePerLine')})</span><textarea data-list="roles" ${dis}>${esc(dr.lists.roles.join('\n'))}</textarea></label>
           <label class="field"><span>${T('set.types')} (${T('set.onePerLine')})</span><textarea data-list="employmentTypes" ${dis}>${esc(dr.lists.employmentTypes.join('\n'))}</textarea></label>
           <label class="field span-all"><span>${T('set.sizes')} (${T('set.onePerLine')})</span><textarea data-list="sizes" class="mono" ${dis}>${esc(dr.lists.sizes.join('\n'))}</textarea></label>
+          <label class="field span-all"><span>🪪 ${T('cc.kinds')} (${T('set.onePerLine')})</span><textarea data-list="crewCertKinds" id="set-ccert-kinds" ${dis}>${esc((dr.lists.crewCertKinds || []).join('\n'))}</textarea><span class="small muted">${T('cc.kindsHelp')}</span></label>
+          <label class="field"><span>🌴 ${T('lv.daysDefault')}</span><input type="number" min="0" id="set-leave-days" value="${esc(dr.lists.leaveDays ?? 30)}" ${dis}></label>
+          <label class="field span-all"><span>🌴 ${T('lv.types')}</span><textarea id="set-leave-types" class="mono" ${dis}>${esc(leaveTypesText(dr.lists.leaveTypes))}</textarea></label>
           <label class="field span-all"><span>🎯 ${T('sk.list')} (${T('set.onePerLine')})</span><textarea data-list="skills" id="set-skills" ${dis}>${esc((dr.lists.skills || []).join('\n'))}</textarea><span class="small muted">${T('sk.listHelp')}</span></label>
         </div>
         <h3>${T('set.periods')}</h3>
@@ -1820,7 +1956,11 @@
       <section class="card"><h2>🗂 ${T('tm.jobs')}</h2>${m.jobs.length ? `<div class="table-wrap"><table data-testid="tm-jobs"><thead><tr><th>${T('tm.wbs')}</th><th>${T('f.site')}</th><th>${T('f.client')}</th><th>${T('f.start')}</th><th>${T('f.end')}</th><th>${T('tm.days')}</th></tr></thead><tbody>
         ${m.jobs.map((g) => `<tr data-tm-job="${esc(g.wbs || g.site)}"><td class="mono"><b>${esc(g.wbs || '—')}</b>${g.logged && g.logged !== g.wbs ? `<div class="small muted">${esc(g.logged)}</div>` : ''}</td><td>${esc(siteName(g.site))}</td><td>${esc(g.client || '—')}</td><td class="mono">${esc(g.from)}</td><td class="mono">${esc(g.to)}</td><td class="num">${g.days}</td></tr>`).join('')}</tbody></table></div>` : `<p class="muted small">${T('tm.noJobs')}</p>`}</section>
       <section class="card"><h2>🗓 ${T('tm.days')}</h2><div class="cal tm-cal" data-testid="tm-cal">${Array.from({ length: 7 }, (_, i) => `<div class="h">${esc(dowShort(C.D.add(m.from, i - lead)))}</div>`).join('')}${'<div></div>'.repeat(lead)}
-        ${m.days.map((x) => `<div class="d ${x.date === today() ? 'today' : ''}" data-day="${x.date}"><span class="muted">${x.date.slice(8)}</span>${chip(x.entry)}${x.worked && (x.site || x.wbs) ? `<span class="tm-where small">${x.site ? esc(siteName(x.site)) : ''}${x.wbs ? `<bdi class="mono" dir="ltr">${esc(x.wbs)}</bdi>` : ''}</span>` : ''}</div>`).join('')}</div></section>`;
+        ${m.days.map((x) => `<div class="d ${x.date === today() ? 'today' : ''} ${C.leaveOn(d, e.id, x.date) ? 'on-leave' : ''}" data-day="${x.date}" ${C.leaveOn(d, e.id, x.date) ? `title="🌴 ${esc(lvType(C.leaveOn(d, e.id, x.date).type))}"` : ''}><span class="muted">${x.date.slice(8)}</span>${chip(x.entry)}${x.worked && (x.site || x.wbs) ? `<span class="tm-where small">${x.site ? esc(siteName(x.site)) : ''}${x.wbs ? `<bdi class="mono" dir="ltr">${esc(x.wbs)}</bdi>` : ''}</span>` : ''}</div>`).join('')}</div></section>
+      <section class="card" data-testid="tm-ccerts"><h2>🪪 ${T('cc.mine')}</h2>${(() => { const list = C.crewCertsOf(d, e.id); return list.length ? `<ul class="plain">${list.map((x) => `<li data-ccert="${esc(x.id)}"><b>${esc(x.kind)}</b> <span class="mono small">${esc(x.number || '')}</span> · ${T('cc.expires')} <bdi class="mono" dir="ltr">${esc(x.expires || '—')}</bdi> ${ccBadge(x)}</li>`).join('')}</ul>` : `<p class="muted small">${T('cc.none')}</p>`; })()}</section>
+      <section class="card" data-testid="tm-leave"><div class="card-head"><h2>🌴 ${T('lv.mine')}</h2><button class="btn primary sm" data-action="lv-new-me" data-testid="lv-request">＋ ${T('lv.request')}</button></div>
+        ${(() => { const b = C.leaveBalance(c, d, e, Number(mo.slice(0, 4))); return `<p class="small">${T('lv.balance')} ${b.year}: ${T('lv.remaining')} <b data-testid="lv-remaining">${b.remaining}</b> / ${b.entitlement}${b.pending ? ` · ${T('lv.pending')} ${b.pending}` : ''}</p>`; })()}
+        ${leaveTable((d.leaves || []).filter((l) => l.emp === e.id).sort((a, b) => String(b.from).localeCompare(String(a.from))), { person: false, actions: false })}</section>`;
   }
 
   // ================================================================= MODALS
@@ -1829,7 +1969,7 @@
     const m = ui.modal;
     if (!m || !session) { root.innerHTML = ''; return; }
     const c = capture();
-    const body = { job: jobModal, emp: empModal, fleet: fleetModal, tbm: tbmModal, report: reportModal, asset: assetModal, cert: certModal, maint: maintModal, prep: prepModal, imp: importModal }[m.kind] || empModal;
+    const body = { job: jobModal, emp: empModal, fleet: fleetModal, tbm: tbmModal, report: reportModal, asset: assetModal, cert: certModal, maint: maintModal, prep: prepModal, imp: importModal, leave: leaveModal, ccert: ccertModal }[m.kind] || empModal;
     root.innerHTML = `<div class="modal-bg" data-action="modal-bg">${body(m)}</div>`;
     restore(c);
   }
@@ -1995,17 +2135,48 @@
       if (!e.empNo || !(e.name.en || e.name.ar)) return toast(`⚠ ${T('f.empNo')} / ${T('f.name')}`, 'bad');
       if (data().employees.some((x) => x.empNo === e.empNo && x.id !== e.id)) return toast(`⚠ ${T('f.empNo')} duplicate`, 'bad');
       e.skills = C.normSkills(co(), e.skills);
+      if (e.leaveDays === '' || e.leaveDays == null || !Number.isFinite(Number(e.leaveDays))) delete e.leaveDays; else e.leaveDays = Number(e.leaveDays);
       if (act('emp/save', e).ok) { ui.modal = null; render(); }
     },
+    'crew-tab': (el) => { ui.crew.tab = el.dataset.v; ui.crew.status = ''; render(); },
+    'crew-goto': (el) => { ui.crew.tab = el.dataset.v; ui.crew.status = ''; location.hash = '#/m/crew'; render(); },
+    'lv-new': (el) => { const c = co(); ui.modal = { kind: 'leave', isNew: true, backEmp: el.dataset.emp && ui.modal?.kind === 'emp' ? el.dataset.emp : null, draft: { id: C.uid('lv'), emp: el.dataset.emp || '', type: c.lists.leaveTypes?.[0]?.key || 'Annual', from: today(), to: today(), note: '', status: 'Approved' } }; renderModal(); },
+    'lv-new-me': () => { const c = co(); ui.modal = { kind: 'leave', isNew: true, draft: { id: C.uid('lv'), emp: session.empId, type: c.lists.leaveTypes?.[0]?.key || 'Annual', from: C.D.add(today(), 1), to: C.D.add(today(), 1), note: '' } }; renderModal(); },
+    'lv-open': (el) => { const l = (data().leaves || []).find((x) => x.id === el.dataset.id); if (l) { ui.modal = { kind: 'leave', backEmp: ui.modal?.kind === 'emp' ? l.emp : null, draft: C.clone(l) }; renderModal(); } },
+    'lv-save': () => {
+      const m = ui.modal, x = m.draft;
+      if (!x.emp) return toast(`⚠ ${T('cc.person')}`, 'bad');
+      if (!(C.D.valid(x.from) && C.D.valid(x.to) && x.from <= x.to)) return toast(`⚠ ${T('lv.badDates')}`, 'bad');
+      const r = isMgmt() ? act('leave/save', { ...x, note: String(x.note || '') }) : act('leave/request', { id: x.id, emp: x.emp, type: x.type, from: x.from, to: x.to, note: String(x.note || '') });
+      if (r.ok) { toast(isMgmt() ? T('ui.saved') : T('lv.sent')); crewBack(m); }
+    },
+    'lv-delete': () => { const m = ui.modal; if (confirm(`${T('ui.delete')}?`) && act('leave/delete', { id: m.draft.id, emp: m.draft.emp }).ok) crewBack(m); },
+    'lv-decide': (el) => {
+      const l = (data().leaves || []).find((x) => x.id === el.dataset.id); if (!l) return;
+      const note = el.dataset.v === 'Approved' ? '' : (prompt(T('lv.decisionNote'), '') ?? null);
+      if (note === null) return;
+      if (act('leave/decide', { id: l.id, emp: l.emp, status: el.dataset.v, note }).ok) { toast(T(`lv.st.${el.dataset.v}`)); ui.modal?.kind === 'emp' ? renderModal() : render(); }
+    },
+    'cc-new': (el) => { ui.modal = { kind: 'ccert', isNew: true, backEmp: el.dataset.emp && ui.modal?.kind === 'emp' ? el.dataset.emp : null, draft: { id: C.uid('cc'), emp: el.dataset.emp || '', kind: '', number: '', issuer: '', issued: '', expires: '', files: [] } }; renderModal(); },
+    'cc-open': (el) => { const x = (data().crewCerts || []).find((c) => c.id === el.dataset.id); if (x) { ui.modal = { kind: 'ccert', backEmp: ui.modal?.kind === 'emp' ? x.emp : null, draft: C.clone(x) }; renderModal(); } },
+    'cc-save': async () => {
+      const m = ui.modal, x = m.draft;
+      if (!x.emp || !String(x.kind || '').trim()) return toast(`⚠ ${T('cc.person')} / ${T('cc.kind')}`, 'bad');
+      if (x.expires && x.issued && x.expires < x.issued) return toast(`⚠ ${T('cc.expires')}`, 'bad');
+      const files = await saveFiles($('#cc-files')?.files);
+      if (act('ccert/save', { ...x, kind: String(x.kind).trim(), files: [...(x.files || []), ...files] }).ok) { toast(T('ui.saved')); crewBack(m); }
+    },
+    'cc-delete': () => { const m = ui.modal; if (confirm(`${T('ui.delete')}?`) && act('ccert/delete', { id: m.draft.id, emp: m.draft.emp }).ok) crewBack(m); },
     'sk-add': () => { const e = ui.modal.draft; e.skills = [...(e.skills || []), { skill: '', level: '', note: '' }]; renderModal(); $('#modal-root .sk-row:last-of-type input')?.focus(); },
     'sk-del': (el) => { const e = ui.modal.draft; e.skills = (e.skills || []).filter((_, i) => i !== Number(el.dataset.i)); renderModal(); },
     'imp-open': (el) => { ui.modal = { kind: 'imp', what: el.dataset.what, rows: null, map: null, name: '' }; renderModal(); },
     'imp-template': () => {
-      const people = ui.modal.what === 'people', rows = people ? C.peopleTemplate(lang()) : C.equipmentTemplate(lang());
-      const sheets = [{ name: people ? 'People' : 'Equipment', rows, freeze: { rows: 1, cols: 1 }, bold: [0] }];
-      if (people) sheets.push({ name: 'Lists', rows: [[T('sk.skill'), T('sk.level')], ...Array.from({ length: Math.max(C.skillList(co(), data()).length, 3) }, (_, i) => [C.skillList(co(), data())[i] || '', C.SKILL_LEVELS[i] ? lvText(C.SKILL_LEVELS[i]) : ''])], bold: [0] });
+      const what = ui.modal.what, people = what === 'people', rows = people ? C.peopleTemplate(lang()) : what === 'ccert' ? C.crewCertTemplate(lang()) : C.equipmentTemplate(lang());
+      const sheets = [{ name: people ? 'People' : what === 'ccert' ? 'Certificates' : 'Equipment', rows, freeze: { rows: 1, cols: 1 }, bold: [0] }];
+      if (what === 'ccert') sheets.push({ name: 'Lists', rows: [[T('cc.kind')], ...(co().lists.crewCertKinds || []).map((k) => [k])], bold: [0] });
+      else if (people) sheets.push({ name: 'Lists', rows: [[T('sk.skill'), T('sk.level')], ...Array.from({ length: Math.max(C.skillList(co(), data()).length, 3) }, (_, i) => [C.skillList(co(), data())[i] || '', C.SKILL_LEVELS[i] ? lvText(C.SKILL_LEVELS[i]) : ''])], bold: [0] });
       else sheets.push({ name: 'Lists', rows: [[T('ws.status'), `${T('ei.certs')} · ${T('ws.kind')}`], ...Array.from({ length: Math.max(C.ASSET_STATUSES.length, C.CERT_KINDS.length) }, (_, i) => [C.ASSET_STATUSES[i] || '', C.CERT_KINDS[i] || ''])], bold: [0] });
-      download(`${slug()}_${people ? 'people' : 'equipment'}_template.xlsx`, C.Xlsx.write(sheets), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      download(`${slug()}_${people ? 'people' : what === 'ccert' ? 'crew_certificates' : 'equipment'}_template.xlsx`, C.Xlsx.write(sheets), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     },
     'imp-apply': () => {
       const m = ui.modal, pv = m?.pv;
@@ -2014,6 +2185,9 @@
       if (m.what === 'people') {
         if (pv.newSkills.length && isAdmin()) { const c = co(); act('company/save', { ...c, lists: { ...c.lists, skills: [...(c.lists.skills || []), ...pv.newSkills] } }); }
         r = act('import/apply', { employees: [...pv.add, ...pv.update] });
+      } else if (m.what === 'ccert') {
+        if (pv.newKinds.length && isAdmin()) { const c = co(); act('company/save', { ...c, lists: { ...c.lists, crewCertKinds: [...(c.lists.crewCertKinds || []), ...pv.newKinds] } }); }
+        r = act('ccert/import', { certs: [...pv.add, ...pv.update] });
       } else r = act('eq/import', { assets: [...pv.add, ...pv.update], certs: [...pv.certs.add, ...pv.certs.update] });
       if (r.ok) { ui.modal = null; toast(T('io.done', { n: r.n ?? 0 })); render(); }
     },
@@ -2038,16 +2212,18 @@
     'dispatch-open': async () => {
       const c = co(), f = ui.dp;
       if (!f.wbs.trim() || !f.crew.length) return toast(`⚠ WBS / ${T('dp.crew')}`, 'bad');
+      const iss = dpIssues();
+      if (iss.length && !confirm(`${T('dp.issues')}:\n${iss.map((x) => `• ${crewIssueText(x, x.e)}`).join('\n')}\n\n${T('dp.confirm')}`)) return;
       const site = f.site || C.siteByWbs(c, f.wbs)?.id || '';
       const schedule = f.schedule || `${today()}T06:00`;
       const code = f.code || $('#dp-code')?.value || 'P';
-      const job = { id: C.uid('job'), wbs: f.wbs.trim(), client: C.siteOf(c, site)?.client || '', contract: '', site, sizes: f.size ? [f.size] : [], status: 'In Progress', start: schedule.slice(0, 10), end: '', schedule, jobCode: code,
+      const job = { id: C.uid('job'), wbs: f.wbs.trim(), client: C.siteOf(c, site)?.client || '', contract: '', site, sizes: f.size ? [f.size] : [], status: 'In Progress', start: schedule.slice(0, 10), end: f.end && f.end >= schedule.slice(0, 10) ? f.end : '', schedule, jobCode: code,
         crew: f.crew.map((id) => ({ emp: id, role: C.empById(data(), id)?.position || '' })), equipment: [], notes: f.note, safety: '', thread: [] };
       if (!act('job/save', job).ok) return;
       const files = await saveFiles(f.files);
       if (f.note || files.length) act('job/thread', { jobId: job.id, msg: { id: C.uid('msg'), text: f.note || T('dp.attach'), files } });
       if (f.push) act('ts/bulk', { items: C.jobPushItems(c, job, data()) });
-      ui.dp = { wbs: '', site: '', size: '', schedule: '', code: f.code, crew: [], push: true, note: '', files: null, skills: [] };
+      ui.dp = { wbs: '', site: '', size: '', schedule: '', end: '', code: f.code, crew: [], push: true, note: '', files: null, skills: [] };
       toast(`✓ ${T('dp.opened', { wbs: job.wbs })}`); render();
     },
     'thread-send': async (el) => {
@@ -2319,7 +2495,7 @@
     if (el.dataset.dpSkill) { const k = el.dataset.dpSkill; ui.dp.skills = el.checked ? [...new Set([...(ui.dp.skills || []), k])] : (ui.dp.skills || []).filter((x) => x !== k); return render(); }
     if (el.dataset.flSkill && ui.modal?.kind === 'fleet') { const k = el.dataset.flSkill, r = ui.modal.draft; r.skills = el.checked ? [...new Set([...(r.skills || []), k])] : (r.skills || []).filter((x) => x !== k); return; }
     if (el.dataset.impmap && ui.modal?.kind === 'imp' && !live) { const m = ui.modal; m.map = { ...(m.map || {}) }; if (v === '') delete m.map[el.dataset.impmap]; else m.map[el.dataset.impmap] = Number(v); m.mapOpen = true; renderModal(); return; }
-    if (el.dataset.dpCrew) { const id2 = el.dataset.dpCrew; ui.dp.crew = el.checked ? [...new Set([...ui.dp.crew, id2])] : ui.dp.crew.filter((x) => x !== id2); return; }
+    if (el.dataset.dpCrew) { const id2 = el.dataset.dpCrew; ui.dp.crew = el.checked ? [...new Set([...ui.dp.crew, id2])] : ui.dp.crew.filter((x) => x !== id2); const box = $('[data-testid=dp-issues]'), html = dpIssuesHtml(); if (box) box.outerHTML = html || '<span hidden></span>'; else if (html) render(); return; }
     if (el.dataset.rigf) { const [i, k] = el.dataset.rigf.split(':'); const r = rigDraft()[Number(i)]; if (k === 'name.en' || k === 'name.ar') r.name[k.slice(5)] = v; else r[k] = k === 'country' ? v.toUpperCase() : v; return; }
     if (el.dataset.codesym !== undefined) { draft().lists.attendanceCodes[Number(el.dataset.codesym)].symbol = v.trim().toUpperCase(); return; }
     if (el.dataset.combof) {
@@ -2378,8 +2554,15 @@
       case 'rng-emp': case 'rng-from': case 'rng-to': case 'rng-code': case 'rng-wbs': case 'rng-size': case 'rng-rev': case 'rng-note': ui.rng[id.slice(4)] = v; if (!live && ['rng-emp', 'rng-from'].includes(id)) render(); return;
       case 'dp-wbs': ui.dp.wbs = v; { const st = C.siteByWbs(co(), v); if (st && !live) { ui.dp.site = st.id; render(); } } return;
       case 'dp-site': ui.dp.site = v; if (!live && !(ui.dp.skills || []).length && (data().fleet?.[v]?.skills || []).length) { ui.dp.skills = [...data().fleet[v].skills]; render(); } return;
-      case 'dp-size': case 'dp-schedule': case 'dp-code': case 'dp-note': ui.dp[id.slice(3)] = v; return;
+      case 'dp-schedule': ui.dp.schedule = v; if (!live) render(); return; // crew leave / certificate warnings follow the date
+      case 'dp-size': case 'dp-code': case 'dp-note': ui.dp[id.slice(3)] = v; return;
       case 'people-skill': ui.peopleSkill = v; return render();
+      case 'crew-q': ui.crew.q = v; return render();
+      case 'crew-status': ui.crew.status = v; return render();
+      case 'crew-year': if (!live) { ui.crew.year = v; render(); } return;
+      case 'dp-end': ui.dp.end = v; if (!live) render(); return;
+      case 'set-leave-days': if (!live) draft().lists.leaveDays = Math.max(0, Number(v) || 0); return;
+      case 'set-leave-types': if (!live) draft().lists.leaveTypes = parseLeaveTypes(v, draft().lists.leaveTypes); return;
       case 'imp-file': if (!live && ui.modal?.kind === 'imp') {
         const m = ui.modal, file = el.files[0];
         if (!file) return;

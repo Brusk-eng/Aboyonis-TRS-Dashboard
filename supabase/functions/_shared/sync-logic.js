@@ -2,8 +2,10 @@
 // Mirrors OpsCore.authorize in ops/src/core.js — the server is the real enforcement point.
 
 export const WS_ACTIONS = ['eq/save', 'eq/import', 'eq/delete', 'cert/save', 'cert/delete', 'maint/save', 'maint/delete', 'prep/save', 'prep/delete'];
-export const SYNCABLE = new Set(['emp/save', 'emp/delete', 'job/save', 'job/delete', 'job/thread', 'fleet/set', 'crew/status', 'job/tbm', 'ts/set', 'ts/bulk', 'lock/add', 'lock/remove', 'import/apply', 'company/save', ...WS_ACTIONS]);
-const SUPERVISOR = ['emp/save', 'emp/delete', 'job/save', 'job/delete', 'job/thread', 'fleet/set', 'crew/status', 'job/tbm', 'ts/set', 'ts/bulk', 'lock/add', 'lock/remove', 'import/apply', ...WS_ACTIONS];
+// ERP stage 2: crew certificates and leave (same list as OpsCore.CREW_ACTIONS)
+export const CREW_ACTIONS = ['ccert/save', 'ccert/delete', 'ccert/import', 'leave/request', 'leave/save', 'leave/decide', 'leave/delete'];
+export const SYNCABLE = new Set(['emp/save', 'emp/delete', 'job/save', 'job/delete', 'job/thread', 'fleet/set', 'crew/status', 'job/tbm', 'ts/set', 'ts/bulk', 'lock/add', 'lock/remove', 'import/apply', 'company/save', ...WS_ACTIONS, ...CREW_ACTIONS]);
+const SUPERVISOR = ['emp/save', 'emp/delete', 'job/save', 'job/delete', 'job/thread', 'fleet/set', 'crew/status', 'job/tbm', 'ts/set', 'ts/bulk', 'lock/add', 'lock/remove', 'import/apply', ...WS_ACTIONS, ...CREW_ACTIONS];
 export const ROLES = ['admin', 'supervisor', 'viewer', 'tech'];
 
 // ---------------------------------------------------------------- departments (ERP stage 1)
@@ -14,22 +16,27 @@ export const DEPTS = ['ops', 'workshop', 'hse', 'hr', 'finance', 'mgmt'];
 export const DEPT_WRITE = {
   ops: ['job/save', 'job/delete', 'job/thread', 'job/tbm', 'fleet/set', 'crew/status', 'ts/set', 'ts/bulk', 'lock/add', 'lock/remove', 'import/apply', 'wa/save'],
   workshop: WS_ACTIONS,
-  hse: ['cert/save', 'cert/delete', 'job/tbm'],
-  hr: ['emp/save', 'emp/delete', 'crew/status', 'import/apply'], // import/apply: people lists only (importAllowed)
+  hse: ['cert/save', 'cert/delete', 'job/tbm', 'ccert/save', 'ccert/import'],
+  hr: ['emp/save', 'emp/delete', 'crew/status', 'import/apply', ...CREW_ACTIONS], // import/apply: people lists only (importAllowed)
   finance: ['lock/add', 'lock/remove'],
   mgmt: '*',
 };
 export const DEPT_READ = {
-  ops: ['employees', 'jobs', 'ts', 'fleet', 'crewStatus', 'locks', 'preps'],
+  ops: ['employees', 'jobs', 'ts', 'fleet', 'crewStatus', 'locks', 'preps', 'crewCerts', 'leaves'],
   workshop: ['employees', 'jobs', 'locks', 'assets', 'certs', 'maint', 'preps'],
-  hse: ['employees', 'jobs', 'locks', 'assets', 'certs', 'maint', 'preps'],
-  hr: ['employees', 'jobs', 'ts', 'crewStatus', 'locks'],
+  hse: ['employees', 'jobs', 'locks', 'assets', 'certs', 'maint', 'preps', 'crewCerts'],
+  hr: ['employees', 'jobs', 'ts', 'crewStatus', 'locks', 'crewCerts', 'leaves'],
   finance: ['employees', 'jobs', 'ts', 'locks'],
   mgmt: '*',
 };
+// Collections a department reads only in part (same as OpsCore.DEPT_DEF[dept].limited): Operations sees who is away
+// and certificate status (type, expiry) — not certificate numbers, files, issuers or leave notes.
+export const DEPT_LIMITED = {
+  ops: { crewCerts: ['id', 'emp', 'kind', 'expires'], leaves: ['id', 'emp', 'type', 'from', 'to', 'status'] },
+};
 export const deptOf = (m) => (DEPTS.includes(m?.dept) ? m.dept : 'mgmt');
-const COLLECTION = { emp: 'employees', job: 'jobs', ts: 'ts', fleet: 'fleet', crew: 'crewStatus', lock: 'locks', eq: 'assets', cert: 'certs', maint: 'maint', prep: 'preps' };
-export const COLLECTIONS = ['employees', 'jobs', 'ts', 'fleet', 'crewStatus', 'locks', 'assets', 'certs', 'maint', 'preps'];
+const COLLECTION = { emp: 'employees', job: 'jobs', ts: 'ts', fleet: 'fleet', crew: 'crewStatus', lock: 'locks', eq: 'assets', cert: 'certs', maint: 'maint', prep: 'preps', ccert: 'crewCerts', leave: 'leaves' };
+export const COLLECTIONS = ['employees', 'jobs', 'ts', 'fleet', 'crewStatus', 'locks', 'assets', 'certs', 'maint', 'preps', 'crewCerts', 'leaves'];
 const collectionOf = (type) => COLLECTION[String(type).split('/')[0]] || null;
 /** Full readers get the whole company (and may read the raw tables through RLS): admins and the management department. */
 export const isFullReader = (m) => m?.role === 'admin' || ((m?.role === 'supervisor' || m?.role === 'viewer') && deptOf(m) === 'mgmt');
@@ -45,6 +52,7 @@ export function authorizeAction(member, a, { today, techWindowDays = 2 } = {}) {
   if (!a || typeof a !== 'object' || typeof a.id !== 'string' || !a.id || typeof a.type !== 'string' || !a.payload || typeof a.payload !== 'object') return { ok: false, reason: 'invalid' };
   if (!SYNCABLE.has(a.type)) return { ok: false, reason: 'unsupported' };
   if (a.type === 'ts/set' && (!ISO.test(a.payload.date || '') || !a.payload.emp)) return { ok: false, reason: 'invalid' };
+  if ((a.type === 'leave/request' || a.type === 'leave/save') && (!a.payload.emp || !ISO.test(a.payload.from || '') || !ISO.test(a.payload.to || '') || a.payload.from > a.payload.to)) return { ok: false, reason: 'invalid' };
   switch (member?.role) {
     case 'admin': return { ok: true };
     case 'supervisor': {
@@ -54,6 +62,8 @@ export function authorizeAction(member, a, { today, techWindowDays = 2 } = {}) {
       return { ok: true };
     }
     case 'tech': {
+      // a technician may request leave for himself only, always as a request (no status, no decision)
+      if (a.type === 'leave/request') return member.emp_id && a.payload.emp === member.emp_id && (!a.payload.status || a.payload.status === 'Pending') ? { ok: true } : { ok: false, reason: 'forbidden' };
       if (a.type !== 'ts/set' || !member.emp_id || a.payload.emp !== member.emp_id) return { ok: false, reason: 'forbidden' };
       const back = dayDiff(a.payload.date, today);
       // one day ahead tolerated: device local date may be ahead of server UTC date
@@ -104,6 +114,9 @@ export function viewAction(member, a) {
       case 'job/save': return onCrew(p, me) ? a : null;
       case 'job/delete': case 'emp/delete': case 'lock/add': case 'lock/remove': return a;
       case 'emp/save': return p.id === me ? a : { ...a, payload: pick(p, EMP_PUBLIC) };
+      case 'ccert/save': case 'leave/request': case 'leave/save': case 'leave/decide': case 'leave/delete': return p.emp === me ? a : null;
+      case 'ccert/import': { const certs = (p.certs || []).filter((c) => c && c.emp === me); return certs.length ? { ...a, payload: { ...p, certs } } : null; }
+      case 'ccert/delete': return a;
       case 'import/apply': {
         const out = { employees: (p.employees || []).map((e) => (e?.id === me ? e : pick(e, EMP_PUBLIC))), jobs: (p.jobs || []).filter((j) => onCrew(j, me)), entries: (p.entries || []).filter((it) => it && it.emp === me) };
         return { ...a, payload: { ...p, ...out } };
@@ -115,6 +128,16 @@ export function viewAction(member, a) {
   if (read === '*') return a;
   if (a.type === 'import/apply') {
     return { ...a, payload: { ...p, employees: read.includes('employees') ? p.employees || [] : [], jobs: read.includes('jobs') ? p.jobs || [] : [], entries: read.includes('ts') ? p.entries || [] : [] } };
+  }
+  const lim = DEPT_LIMITED[deptOf(member)] || {};
+  if (a.type.startsWith('ccert/') || a.type.startsWith('leave/')) {
+    const col = collectionOf(a.type);
+    if (!read.includes(col)) return null;
+    const keys = lim[col];
+    if (!keys || a.type.endsWith('/delete')) return a;
+    if (a.type === 'ccert/import') return { ...a, payload: { ...p, certs: (p.certs || []).map((c) => pick(c, keys)) } };
+    if (a.type === 'leave/decide') return { ...a, payload: pick(p, ['id', 'emp', 'status']) };
+    return { ...a, payload: pick(p, keys) };
   }
   if (a.type === 'eq/import') { // assets + certificates in one action
     if (!read.includes('assets')) return null;
@@ -133,7 +156,9 @@ export function viewSnapshot(member, snap) {
   data.settings = { ...(d.settings || {}), sync: { enabled: false, target: 'rest', url: '', token: '' }, wa: { mgmt: d.settings?.wa?.mgmt || '', crew: {} } };
   if (member.role === 'tech') {
     const me = member.emp_id;
-    for (const k of COLLECTIONS) if (!['employees', 'jobs', 'ts', 'locks'].includes(k)) data[k] = empty(k);
+    for (const k of COLLECTIONS) if (!['employees', 'jobs', 'ts', 'locks', 'crewCerts', 'leaves'].includes(k)) data[k] = empty(k);
+    data.crewCerts = (d.crewCerts || []).filter((c) => c && c.emp === me);
+    data.leaves = (d.leaves || []).filter((l) => l && l.emp === me);
     data.jobs = (d.jobs || []).filter((j) => onCrew(j, me));
     data.employees = (d.employees || []).map((e) => (e.id === me ? e : pick(e, EMP_PUBLIC)));
     data.ts = d.ts?.[me] ? { [me]: d.ts[me] } : {};
@@ -141,6 +166,7 @@ export function viewSnapshot(member, snap) {
   }
   const read = DEPT_READ[deptOf(member)];
   for (const k of COLLECTIONS) if (!read.includes(k) && d[k] !== undefined) data[k] = empty(k);
+  for (const [k, keys] of Object.entries(DEPT_LIMITED[deptOf(member)] || {})) if (Array.isArray(d[k])) data[k] = d[k].map((x) => pick(x, keys));
   if (deptOf(member) === 'ops') data.settings.wa = d.settings?.wa || data.settings.wa;
   return { ...snap, data };
 }

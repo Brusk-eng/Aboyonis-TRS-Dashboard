@@ -2,7 +2,7 @@
 // Run: npm run test:ops
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { authorizeAction, planBatch, isLocked, DEPTS, DEPT_WRITE, DEPT_READ, WS_ACTIONS, SYNCABLE, viewAction, viewSnapshot, isFullReader } from '../../supabase/functions/_shared/sync-logic.js';
+import { authorizeAction, planBatch, isLocked, DEPTS, DEPT_WRITE, DEPT_READ, DEPT_LIMITED, WS_ACTIONS, CREW_ACTIONS, SYNCABLE, viewAction, viewSnapshot, isFullReader } from '../../supabase/functions/_shared/sync-logic.js';
 import { loadCore } from './load-core.mjs';
 import { handleSync, handleAdmin } from '../../supabase/functions/_shared/handler.js';
 import { memoryAdapter } from './memory-adapter.mjs';
@@ -320,5 +320,82 @@ describe('Imports — server rules (people with skills, equipment)', () => {
     assert.deepEqual(viewAction(sup('ops'), people).payload.employees[0].skills, people.payload.employees[0].skills);
     assert.deepEqual(viewAction(sup('workshop'), people).payload.employees[0].skills, people.payload.employees[0].skills);
     assert.equal(viewAction({ role: 'tech', emp_id: 'other' }, people).payload.employees[0].skills, undefined);
+  });
+});
+
+// ---------- ERP stage 2: crew certificates and leave ----------
+describe('Crew certificates and leave — server rules (ERP stage 2)', () => {
+  const sup = (dept, role = 'supervisor') => ({ role, dept });
+  const ok = (m, a) => authorizeAction(m, a, { today: TODAY }).ok;
+  const lv = (p = {}) => ({ id: 'l1', emp: 'e1', type: 'Annual', from: '2027-01-10', to: '2027-01-12', ...p });
+  const cc = (p = {}) => ({ id: 'c1', emp: 'e1', kind: 'H2S', number: 'H-1', issuer: 'Centre', issued: '2026-01-01', expires: '2027-01-01', files: [{ name: 'card.pdf' }], ...p });
+  test('the server tables match the app: actions, limited views, sync', () => {
+    const C = loadCore();
+    assert.deepEqual(CREW_ACTIONS, C.CREW_ACTIONS);
+    for (const t of CREW_ACTIONS) assert.ok(SYNCABLE.has(t), t);
+    for (const d of DEPTS) assert.deepEqual(DEPT_LIMITED[d], C.DEPT_DEF[d].limited, `limited ${d}`);
+  });
+  test('HR writes leave and certificates; HSE adds and edits certificates only; ops, workshop and finance neither', () => {
+    const all = [act('ccert/save', cc()), act('ccert/import', { certs: [cc()] }), act('ccert/delete', { id: 'c1', emp: 'e1' }), act('leave/request', lv()), act('leave/save', lv({ status: 'Approved' })), act('leave/decide', { id: 'l1', emp: 'e1', status: 'Approved' }), act('leave/delete', { id: 'l1', emp: 'e1' })];
+    assert.deepEqual(all.map((a) => ok(sup('hr'), a)), [true, true, true, true, true, true, true]);
+    assert.deepEqual(all.map((a) => ok(sup('hse'), a)), [true, true, false, false, false, false, false]);
+    for (const d of ['ops', 'workshop', 'finance']) assert.deepEqual(all.map((a) => ok(sup(d), a)), [false, false, false, false, false, false, false], d);
+    assert.ok(all.every((a) => ok({ role: 'supervisor' }, a)), 'management supervisors keep full rights');
+    assert.ok(all.every((a) => ok({ role: 'admin', dept: 'ops' }, a)));
+    assert.ok(all.every((a) => !ok(sup('hr', 'viewer'), a)), 'viewers stay read-only');
+  });
+  test('leave dates are checked on the server', () => {
+    assert.equal(ok(sup('hr'), act('leave/request', lv({ from: '2027-01-12', to: '2027-01-10' }))), false);
+    assert.equal(ok(sup('hr'), act('leave/save', lv({ from: 'soon' }))), false);
+    assert.equal(ok(sup('hr'), act('leave/save', lv({ emp: '' }))), false);
+  });
+  test('a technician may only send a pending leave request for himself', () => {
+    const me = { role: 'tech', emp_id: 'e1' };
+    assert.equal(ok(me, act('leave/request', lv())), true);
+    assert.equal(ok(me, act('leave/request', lv({ status: 'Pending' }))), true);
+    assert.equal(ok(me, act('leave/request', lv({ status: 'Approved' }))), false);
+    assert.equal(ok(me, act('leave/request', lv({ emp: 'e2' }))), false);
+    for (const t of ['leave/save', 'leave/decide', 'leave/delete', 'ccert/save', 'ccert/import', 'ccert/delete']) assert.equal(ok(me, act(t, t === 'ccert/import' ? { certs: [cc()] } : t.startsWith('ccert') ? cc() : lv({ status: 'Approved' }))), false, t);
+  });
+  const snap = { app: 'ops', company: { id: 'co' }, data: {
+    employees: [{ id: 'e1', empNo: 'E1' }, { id: 'e2', empNo: 'E2' }], jobs: [], ts: {}, locks: [], assets: [], certs: [], maint: [], preps: [], fleet: {}, crewStatus: {},
+    crewCerts: [cc(), cc({ id: 'c2', emp: 'e2', kind: 'Medical' })],
+    leaves: [lv({ status: 'Approved', note: 'family', decidedBy: 'HR', decisionNote: 'ok' }), lv({ id: 'l2', emp: 'e2', status: 'Pending', note: 'private' })],
+    settings: { sync: {}, wa: { crew: {} } },
+  } };
+  test('ops sees who is away and certificate status only, not the details', () => {
+    const v = viewSnapshot(sup('ops'), snap).data;
+    assert.deepEqual(v.crewCerts[0], { id: 'c1', emp: 'e1', kind: 'H2S', expires: '2027-01-01' });
+    assert.deepEqual(Object.keys(v.leaves[0]).sort(), ['emp', 'from', 'id', 'status', 'to', 'type']);
+    assert.ok(!JSON.stringify(v).includes('private') && !JSON.stringify(v).includes('H-1') && !JSON.stringify(v).includes('card.pdf'));
+    const a = viewAction(sup('ops'), act('leave/save', lv({ note: 'private', status: 'Approved' })));
+    assert.equal(a.payload.note, undefined); assert.equal(a.payload.status, 'Approved');
+    assert.deepEqual(Object.keys(viewAction(sup('ops'), act('leave/decide', { id: 'l1', emp: 'e1', status: 'Rejected', note: 'why' })).payload).sort(), ['emp', 'id', 'status']);
+    assert.deepEqual(viewAction(sup('ops'), act('ccert/import', { certs: [cc()] })).payload.certs[0], { id: 'c1', emp: 'e1', kind: 'H2S', expires: '2027-01-01' });
+    assert.ok(viewAction(sup('ops'), act('ccert/delete', { id: 'c1', emp: 'e1' })));
+  });
+  test('HSE gets certificates in full but no leave; HR gets both; workshop and finance neither', () => {
+    const h = viewSnapshot(sup('hse'), snap).data;
+    assert.equal(h.crewCerts[0].number, 'H-1'); assert.deepEqual(h.leaves, []);
+    assert.equal(viewAction(sup('hse'), act('leave/request', lv())), null);
+    assert.equal(viewAction(sup('hse'), act('ccert/save', cc())).payload.number, 'H-1');
+    const r = viewSnapshot(sup('hr'), snap).data;
+    assert.equal(r.leaves[1].note, 'private'); assert.equal(r.crewCerts.length, 2);
+    for (const d of ['workshop', 'finance']) {
+      const v = viewSnapshot(sup(d), snap).data;
+      assert.deepEqual(v.crewCerts, [], d); assert.deepEqual(v.leaves, [], d);
+      assert.equal(viewAction(sup(d), act('ccert/save', cc())), null, d);
+    }
+  });
+  test('a technician receives only his own certificates and leave', () => {
+    const me = { role: 'tech', emp_id: 'e1' };
+    const v = viewSnapshot(me, snap).data;
+    assert.deepEqual(v.crewCerts.map((c) => c.id), ['c1']);
+    assert.deepEqual(v.leaves.map((l) => l.id), ['l1']);
+    assert.equal(viewAction(me, act('leave/decide', { id: 'l2', emp: 'e2', status: 'Approved' })), null);
+    assert.ok(viewAction(me, act('leave/decide', { id: 'l1', emp: 'e1', status: 'Approved' })));
+    assert.equal(viewAction(me, act('ccert/save', cc({ emp: 'e2' }))), null);
+    assert.deepEqual(viewAction(me, act('ccert/import', { certs: [cc(), cc({ id: 'c9', emp: 'e2' })] })).payload.certs.map((c) => c.id), ['c1']);
+    assert.equal(viewAction(me, act('ccert/import', { certs: [cc({ emp: 'e2' })] })), null);
   });
 });

@@ -211,6 +211,40 @@ Each import also offers an **empty template** (.xlsx, with a *Lists* sheet of th
 - Equipment goes through a new `eq/import` action (Workshop and Management, in `WS_ACTIONS`). The server checks it like the other workshop actions and sends it only to members who read assets.
 - Skills are part of the person record. Technicians see only the name and number of other staff.
 
+## Crew certificates and leave (ERP stage 2)
+
+A new page, **Certificates & leave** (🪪), next to People.
+
+**Crew certificates**
+- Each person has a list of certificates: type, number, issue date, expiry date, issuer, and an optional file or photo.
+- Certificate types are a list each company keeps in **Settings → Lists**. A new company starts with none.
+- Alerts appear on the dashboard, in Smart ops and on the page. A certificate is flagged 60, 30 and 7 days before it expires, and again once it has expired. Only the latest certificate of each type counts.
+- **Excel import** (`.xlsx` / `.csv`, English or Arabic headers) works like the people import, with a template and a preview. Each row finds its person by employee number, or by name when only one person has that name. Importing the same person, type and number again updates the certificate instead of adding a copy.
+- Dispatch warns when a crew member's certificate is expired on the first day of the job, or expires before it ends. Crew suggestions rank that person lower.
+
+**Leave**
+- A leave request has a type, from and to dates, and a note. It can be approved, rejected or cancelled, and the app records who decided and when.
+- Leave types (name, timesheet code, and whether it counts against the balance) and the yearly entitlement are set in Settings. The entitlement can also be set per person on the employee card.
+- Each person has a leave balance per year: entitlement, days taken, days pending and days remaining.
+- Approved leave shows up in:
+  - crew status (on vacation, or sick for sick leave);
+  - POB, as "on leave";
+  - the timesheet, as a marker on empty days;
+  - Dispatch, as a 🌴 badge and a confirmation before dispatching.
+- A clash between leave and an open job the person is crewed on raises an alert.
+
+**Who sees what**
+
+| Section | Certificates | Leave |
+|---|---|---|
+| HR | add, edit, delete, import | request, edit, approve / reject, delete |
+| HSE | add, edit, import | — |
+| Operations | type, expiry and status only | who is away and when (no notes, no balance) |
+| Technician | own, in My month | own, in My month, and can send a request for himself (always pending) |
+| Management / admin | everything | everything |
+
+The server applies the same rules in `supabase/functions/_shared/sync-logic.js` (`DEPT_WRITE`, `DEPT_READ`, `DEPT_LIMITED`, `viewAction`, `viewSnapshot`). **No new SQL is needed**: certificates and leave are stored in the company snapshot and the action log like every other collection. After merging, the `ops-sync` function needs to be redeployed with the new `sync-logic.js`.
+
 ## Service tickets (PDF / scan)
 
 **Import / Export → Service ticket** (Admin and Supervisor):
