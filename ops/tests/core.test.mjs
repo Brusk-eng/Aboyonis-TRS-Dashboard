@@ -1448,3 +1448,180 @@ describe('ERP stage 1 — departments, equipment & workshop, technician month (c
     assert.equal(merged.data.co_demo.preps.length, 2);
   });
 });
+
+// ---------------- People import with job skills (assessment) and equipment import
+describe('People import with skills, equipment import (core)', () => {
+  const store = () => C.createStore({ storage: memoryStorage(), now: () => NOW, initial: () => C.seed(NOW) });
+  const sup = (dept) => ({ role: 'mgmt', level: 'supervisor', name: dept, dept });
+  const blank = () => { const co = C.defaultCompany({ id: 'co_t' }); return { co, data: C.emptyData() }; };
+
+  test('a new company starts with an empty skill list; old profiles get one', () => {
+    assert.deepEqual(C.defaultCompany().lists.skills, []);
+    const old = C.defaultCompany(); delete old.lists.skills;
+    assert.deepEqual(C.migrate({ schema: 2, companies: { x: old } }).companies.x.lists.skills, []);
+  });
+  test('levels are read in English, Arabic or 1/2/3; unknown is null', () => {
+    assert.deepEqual(['Trainee', 'competent', 'EXPERT', '1', '2', '3', 'متدرب', 'كفء', 'خبير', 'senior', ''].map(C.skillLevelOf), ['Trainee', 'Competent', 'Expert', 'Trainee', 'Competent', 'Expert', 'Trainee', 'Competent', 'Expert', 'Expert', '']);
+    assert.equal(C.skillLevelOf('sometimes'), null);
+  });
+  test('a skills cell is split into skill, level and note', () => {
+    const p = C.parseSkills('Tong operator: Expert (night shifts); Stabber - Trainee | CRT operator; مشغل عزم الدوران: كفء');
+    assert.deepEqual(p.skills, [
+      { skill: 'Tong operator', level: 'Expert', note: 'night shifts' },
+      { skill: 'Stabber', level: 'Trainee', note: '' },
+      { skill: 'CRT operator', level: '', note: '' },
+      { skill: 'مشغل عزم الدوران', level: 'Competent', note: '' },
+    ]);
+    assert.deepEqual(C.parseSkills('Helper: maybe').bad, ['maybe']);
+  });
+  test('a sheet with only names (no header, no IDs) creates people with new IDs', () => {
+    const { co, data } = blank();
+    const pv = C.importPeople(co, data, [['Person One'], ['شخص اثنان'], [''], ['Person One']]);
+    assert.equal(pv.add.length, 2, 'the repeated name is one person');
+    assert.deepEqual(pv.add.map((e) => e.empNo), ['E0001', 'E0002']);
+    assert.equal(pv.generated, 2);
+    assert.equal(pv.add[1].name.ar, 'شخص اثنان');
+    assert.ok(pv.rows.every((r) => r.generated && r.isNew));
+  });
+  test('new IDs follow the company style and skip IDs already used in the sheet', () => {
+    const { company: co, data } = fixture();
+    const max = Math.max(...data.employees.map((e) => Number(String(e.empNo).replace(/\D/g, '')) || 0));
+    const pv = C.importPeople(co, data, [['Name', 'Employee ID'], ['Fresh Person', ''], ['Other Person', `E${max + 1}`]]);
+    const gen = pv.rows.find((r) => r.generated);
+    assert.ok(gen, 'one generated');
+    assert.notEqual(gen.emp.empNo, `E${max + 1}`);
+    assert.ok(!data.employees.some((e) => e.empNo === gen.emp.empNo));
+  });
+  test('skill / level / note columns (Arabic headers, numbered columns) fill the assessment; existing people merge', () => {
+    const { company: co, data } = fixture();
+    co.lists.skills = ['Tong operator', 'Stabber'];
+    const known = data.employees[0];
+    known.skills = [{ skill: 'Stabber', level: 'Trainee', note: 'keep me' }];
+    const pv = C.importPeople(co, data, [
+      ['رقم الموظف', 'الاسم', 'المهارة', 'المستوى', 'ملاحظة', 'المهارة 2', 'المستوى 2'],
+      [known.empNo, '', 'stabber', 'خبير', '', 'Tong operator', '2'],
+      ['', 'New Hand', 'Helper', 'Trainee', 'first rotation', '', ''],
+    ]);
+    assert.equal(pv.reject.length, 0);
+    const up = pv.update.find((e) => e.id === known.id);
+    assert.deepEqual(up.skills, [{ skill: 'Stabber', level: 'Expert', note: 'keep me' }, { skill: 'Tong operator', level: 'Competent', note: '' }]);
+    assert.equal(up.name.en, known.name.en, 'empty cells keep saved values');
+    const nw = pv.add[0];
+    assert.deepEqual(nw.skills, [{ skill: 'Helper', level: 'Trainee', note: 'first rotation' }]);
+    assert.deepEqual(pv.newSkills, ['Helper']);
+  });
+  test('people without an ID match an existing person by name; unknown role / level are warnings', () => {
+    const { company: co, data } = fixture();
+    const e = data.employees[1];
+    const pv = C.importPeople(co, data, [['Name', 'Role', 'Skill', 'Level'], [e.name.en, 'Astronaut', 'Stabber', 'sometimes']]);
+    assert.equal(pv.update.length, 1);
+    assert.equal(pv.update[0].empNo, e.empNo);
+    assert.equal(pv.update[0].role, e.role);
+    assert.ok(pv.warnings.some((w) => /role/.test(w.msg)) && pv.warnings.some((w) => /level/.test(w.msg)));
+  });
+  test('HR imports a people list (import/apply with people only); not jobs or days', () => {
+    const s = store();
+    const hr = sup('hr');
+    assert.equal(C.canDo(hr, 'import/apply', { employees: [{ id: 'x' }] }), true);
+    assert.equal(C.canDo(hr, 'import/apply', { jobs: [{ id: 'x' }] }), false);
+    assert.equal(C.canDo(hr, 'import/apply', { entries: [{ emp: 'x', date: '2026-12-01' }] }), false);
+    assert.equal(C.canDo(sup('workshop'), 'import/apply', { employees: [{ id: 'x' }] }), false);
+    const st = s.get(), co = st.companies[st.activeId];
+    const pv = C.importPeople(co, st.data[st.activeId], [['Name', 'Skills'], ['Imported Person', 'Tong operator: Expert']]);
+    const r = s.dispatch({ type: 'import/apply', payload: { employees: pv.add } }, hr);
+    assert.equal(r.ok, true);
+    const saved = s.get().data[st.activeId].employees.find((x) => x.name.en === 'Imported Person');
+    assert.deepEqual(saved.skills, [{ skill: 'Tong operator', level: 'Expert', note: '' }]);
+    assert.ok(s.get().data[st.activeId].outbox.some((a) => a.type === 'import/apply'), 'synced');
+  });
+  test('crew planning ranks people with the rig\'s needed skill and covers each needed skill', () => {
+    const s = store();
+    const st = s.get(), co = st.companies[st.activeId], data = st.data[st.activeId];
+    const base = C.suggestCrew(co, data, { site: 'st_rig205', date: '2026-12-20', n: 3 });
+    assert.ok(base.rows.length >= 3);
+    const last = base.rows[base.rows.length - 1].emp;
+    for (const e of data.employees) e.skills = (e.skills || []).filter((x) => x.skill !== 'Supervisor');
+    last.skills = [...(last.skills || []), { skill: 'Supervisor', level: 'Expert', note: '' }];
+    const r = C.suggestCrew(co, data, { site: 'st_rig205', date: '2026-12-20', n: 3, skills: ['Supervisor'] });
+    assert.ok(r.picks.includes(last.id), 'the only supervisor is picked');
+    const row = r.rows.find((x) => x.emp.id === last.id);
+    assert.ok(row.reasons.some((x) => x.key === 'cp.skill' && x.vars.level === 'Expert'));
+    assert.ok(row.score > base.rows.find((x) => x.emp.id === last.id).score);
+    // the rig record carries the skills it needs → crew plan uses them
+    data.fleet.st_rig205 = { ...(data.fleet.st_rig205 || {}), nextSize: '7"', skills: ['Supervisor'] };
+    const plan = C.crewPlan(co, data, '2026-12-01').find((p) => p.site.id === 'st_rig205');
+    assert.ok(plan && !plan.job, 'rig 205 needs a crew');
+    const mine = plan.suggest.rows.find((x) => x.emp.id === last.id);
+    if (mine) assert.ok(mine.reasons.some((x) => x.key === 'cp.skill'), 'crew plan passes the rig skills');
+    assert.ok(plan.suggest.rows.every((x) => x.emp.id === last.id || !x.reasons.some((y) => y.key === 'cp.skill')));
+  });
+  test('equipment sheet: headers matched in Arabic/English, update by asset no. or serial, certificates added', () => {
+    const s = store();
+    const st = s.get(), co = st.companies[st.activeId], data = st.data[st.activeId];
+    const pt = data.assets.find((a) => a.assetNo === 'PT-001');
+    const crt = data.assets.find((a) => a.assetNo === 'CRT-001');
+    crt.serial = crt.serial || 'SN-CRT-1';
+    const pv = C.importEquipment(co, data, [
+      ['Equipment list'],
+      ['رقم الأصل', 'Description', 'S/N', 'الحالة', 'Certificate Type', 'Cert No.', 'Expiry Date', 'Maker'],
+      ['PT-001', 'Power tong A', '', 'ready', 'Load test', 'LT-77', '2027-03-01', 'Maker X'],
+      ['', '', crt.serial, 'صيانة', '', '', '', ''],
+      ['NEW-9', 'Spare elevator', 'SN-9', 'quarantine', 'COC', 'C-9', '46400', ''],
+      ['NEW-9', '', '', '', 'NDT', '', '2027-06-30', ''],
+      ['', 'no number', 'SN-NONE', '', '', '', '', ''],
+      ['NEW-10', 'Odd', '', 'flying', 'Hologram', '', '2027-01-01', ''],
+    ]);
+    assert.equal(pv.headerRow, 1, 'title row skipped');
+    assert.deepEqual(pv.add.map((a) => a.assetNo).sort(), ['NEW-10', 'NEW-9']);
+    assert.deepEqual(pv.update.map((a) => a.assetNo).sort(), ['CRT-001', 'PT-001']);
+    assert.equal(pv.update.find((a) => a.id === pt.id).name, 'Power tong A');
+    assert.equal(pv.update.find((a) => a.id === pt.id).maker, 'Maker X');
+    assert.equal(pv.update.find((a) => a.id === crt.id).status, 'In maintenance');
+    const nine = pv.add.find((a) => a.assetNo === 'NEW-9');
+    assert.equal(nine.status, 'Quarantine');
+    assert.equal(nine.serial, 'SN-9');
+    assert.equal(pv.reject.length, 1, 'unknown serial without asset no.');
+    const ninec = pv.certs.add.filter((c) => c.assetId === nine.id);
+    assert.deepEqual(ninec.map((c) => c.kind).sort(), ['COC', 'NDT']);
+    assert.equal(ninec.find((c) => c.kind === 'COC').expires, '2027-01-13', 'Excel serial date');
+    assert.ok(pv.warnings.some((w) => /flying/.test(w.msg)) && pv.warnings.some((w) => /Hologram/.test(w.msg)));
+    // same file again: the certificates now update instead of duplicating
+    const r = s.dispatch({ type: 'eq/import', payload: { assets: [...pv.add, ...pv.update], certs: [...pv.certs.add, ...pv.certs.update] } }, sup('workshop'));
+    assert.equal(r.ok, true);
+    const d2 = s.get().data[st.activeId];
+    assert.ok(d2.outbox.some((a) => a.type === 'eq/import'), 'synced');
+    const again = C.importEquipment(co, d2, [['Asset no', 'Certificate type', 'Certificate no', 'Expiry'], ['PT-001', 'Load test', 'LT-77', '2027-04-01']]);
+    assert.equal(again.certs.add.length, 0);
+    assert.equal(again.certs.update.length, 1);
+    assert.equal(again.certs.update[0].expires, '2027-04-01');
+  });
+  test('eq/import is a workshop / admin action; checks duplicates, status and certificate kinds', () => {
+    const s = store();
+    assert.equal(C.canDo(sup('workshop'), 'eq/import'), true);
+    assert.equal(C.canDo(sup('hse'), 'eq/import'), false);
+    assert.equal(C.canDo(sup('ops'), 'eq/import'), false);
+    assert.equal(C.canDo(sup('hr'), 'eq/import'), false);
+    const ws = sup('workshop');
+    assert.equal(s.dispatch({ type: 'eq/import', payload: { assets: [{ id: 'x1', assetNo: 'PT-001' }] } }, ws).error, 'duplicate');
+    assert.equal(s.dispatch({ type: 'eq/import', payload: { assets: [{ id: 'x1', assetNo: 'Z-1' }, { id: 'x2', assetNo: 'z-1' }] } }, ws).error, 'duplicate');
+    assert.equal(s.dispatch({ type: 'eq/import', payload: { assets: [{ id: 'x1', assetNo: 'Z-1', status: 'Lost' }] } }, ws).error, 'invalid');
+    assert.equal(s.dispatch({ type: 'eq/import', payload: { assets: [{ id: 'x1', assetNo: 'Z-1' }], certs: [{ id: 'c1', assetId: 'x1', kind: 'Magic' }] } }, ws).error, 'invalid');
+    assert.equal(s.dispatch({ type: 'eq/import', payload: { assets: [{ id: 'x1', assetNo: 'Z-1' }], certs: [{ id: 'c1', assetId: 'x1', kind: 'COC', expires: '2027-01-01' }] } }, ws).ok, true);
+    const d = s.get().data[s.get().activeId];
+    assert.equal(d.assets.find((a) => a.id === 'x1').status, 'Available');
+    assert.equal(d.certs.find((c) => c.id === 'c1').assetId, 'x1');
+  });
+  test('templates for both imports read back through the importers', () => {
+    const { co, data } = blank();
+    for (const lang of ['en', 'ar']) {
+      const p = C.importPeople(co, data, C.peopleTemplate(lang));
+      assert.equal(p.add.length, 1, lang);
+      assert.equal(p.add[0].skills.length, 2, lang);
+      assert.ok(p.add[0].skills.every((x) => x.level), lang);
+      const e = C.importEquipment(co, data, C.equipmentTemplate(lang));
+      assert.equal(e.add.length, 1, lang);
+      assert.equal(e.certs.add.length, 1, lang);
+      assert.equal(e.add[0].status, 'Available', lang);
+    }
+  });
+});

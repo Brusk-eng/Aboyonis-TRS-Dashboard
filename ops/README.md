@@ -146,9 +146,9 @@ The thresholds can be changed in Settings → Smart rules: due-soon days, look-b
 | Department | Pages | Can change |
 |---|---|---|
 | Operations | Dashboard, Smart ops, WBS & Jobs, POB, Timesheet, Summary, Analytics, WhatsApp, Import / Export | jobs, dispatch, fleet, crew status, TBM, timesheets, period locks, imports of jobs / days |
-| Workshop | Equipment, Workshop, Smart ops (equipment alerts) | assets, certificates, maintenance, workshop preps |
+| Workshop | Equipment, Workshop, Smart ops (equipment alerts) | assets, certificates, maintenance, workshop preps, equipment imports |
 | HSE | HSE, Equipment (read-only), Smart ops (certificate alerts) | certificates and inspections, toolbox talks |
-| Admin / HR | People, Timesheet (read-only), Summary (read-only) | staff records, crew status |
+| Admin / HR | People, Timesheet (read-only), Summary (read-only) | staff records, job skills, crew status, people imports |
 | Finance | Summary, Analytics (read-only), Timesheet | period locks only |
 | Management | everything | everything (as before) |
 
@@ -169,6 +169,47 @@ The thresholds can be changed in Settings → Smart rules: due-soon days, look-b
 - Certificate and maintenance files stay on the device, like dispatch attachments.
 
 **Technician month.** Each technician's *My month* page shows the month's days (code, rig, WBS), the jobs he worked (grouped by job, with WBS, rig, first and last day, days) and the month totals. Check-in has a WBS field with his jobs suggested. He sees and changes only his own data, within the edit window set in Settings.
+
+## People import with job skills, equipment import
+
+**Job skills (assessment).** Each person can carry one or more job skills, each with a level — *Trainee*, *Competent* or *Expert* (or *not assessed*) — and an optional note.
+- The skill list is the company's own (Settings → Lists → *Job skills*). A new company starts with an empty list.
+- Skills show in **People** (a column, plus a skill filter that puts the best levels first) and in the **employee card**, where they can be edited.
+- **Crew planning** ranks people who have the skills the rig needs. Set them in the rig record (WBS → Fleet → rig → *Skills needed*). The suggestion first covers each needed skill with the best person who has it, then fills the rest as before. The reason shows, for example, "Stabber: Expert".
+- **Dispatch** has the same *Skills needed* boxes. They list matching people first, show their levels, and feed ✨ Suggest.
+
+**People import** (People → 📥 *Import people*; Admin and HR).
+- Excel (.xlsx, or the XML .xls that Excel saves as "XML Spreadsheet") or CSV.
+- Only a name is needed:
+  - A sheet with just a column of names works, even without a header.
+  - Rows without an employee ID match an existing person by name. If there is no match, they get a new ID in the company's own style (prefix + next number, e.g. `E1015`; `E0001` for a first list). New IDs are marked *new ID* in the preview.
+- Skills come from *Skill / Level / Note* columns (also *Skill 2 / Level 2 …*) or from one *Skills* column, e.g. `Tong operator: Expert (nights); Helper: Trainee`.
+- Levels can be written in English, in Arabic (متدرب / كفء / خبير) or as 1 / 2 / 3.
+- Imported skills are added to a person's existing skills. The same skill gets the new level.
+- Unknown roles, types or levels are warnings, not rejections.
+- New skill names are added to the company list when an admin imports. Otherwise they stay on each person.
+
+**Equipment import** (Equipment → 📥 *Import equipment*; Admin and Workshop). Columns are matched by header, Arabic or English:
+- asset no., name, type, serial, size, maker, model, location, status;
+- certificate type / number / issue date / expiry date / issuer;
+- PM interval and notes.
+
+How the rows are applied:
+- A row updates the asset with the same asset no., or else the one with the same serial. A new asset needs an asset no.
+- Several rows of one asset are merged, e.g. one row per certificate.
+- A certificate updates the one with the same asset + type + number; otherwise it is added.
+- Statuses and certificate types accept common words in both languages.
+
+Both imports show a preview before anything is saved:
+- the column matching, which can be changed;
+- new / updated / rejected rows, and warnings.
+
+Each import also offers an **empty template** (.xlsx, with a *Lists* sheet of the allowed values). Binary Excel 97-2003 `.xls` files must be saved as `.xlsx` first.
+
+**Sync and rules.**
+- People go through the existing `import/apply` action, which the server limits to the people part for HR.
+- Equipment goes through a new `eq/import` action (Workshop and Management, in `WS_ACTIONS`). The server checks it like the other workshop actions and sends it only to members who read assets.
+- Skills are part of the person record. Technicians see only the name and number of other staff.
 
 ## Service tickets (PDF / scan)
 

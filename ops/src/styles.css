@@ -444,3 +444,14 @@ table.matrix .jumped { animation: jumpflash 1.8s ease-out; }
 .tm-where bdi { font-size: 10px; color: var(--text-muted); }
 @media (max-width: 599px) { .prep-board { grid-template-columns: 1fr; } .tm-cal .d { min-height: 60px; } .tm-where bdi { display: none; } }
 .prep-card .nowrap, .nowrap { white-space: nowrap; }
+/* job skills (assessment) */
+.badge.sk { height: auto; min-height: 22px; white-space: normal; }
+.badge.sk.sk-hit { outline: 2px solid var(--brand-accent); outline-offset: -1px; }
+.sk-cell { max-width: 260px; }
+.sk-cell .badge { margin: 1px 0; }
+.sk-edit { border: 1px solid var(--border); border-radius: var(--radius-md, 10px); padding: 10px 12px; }
+.sk-edit legend { font-weight: 700; padding: 0 6px; }
+.sk-edit .sk-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1.2fr) minmax(0, 2fr) auto; gap: 6px; align-items: center; }
+.sk-edit .sk-row > input, .sk-edit .sk-row > select { width: 100%; min-width: 0; margin: 0; }
+@media (max-width: 560px) { .sk-edit .sk-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; } .sk-edit .sk-row > input.grow { grid-column: 1 / -2; grid-row: 2; } }
+.imp-map summary { cursor: pointer; font-weight: 600; margin: 6px 0; }
