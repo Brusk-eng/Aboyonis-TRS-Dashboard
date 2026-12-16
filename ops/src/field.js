@@ -178,11 +178,11 @@
     const count = { work: 0, leave: 0, sick: 0, off: 0, absent: 0 };
     for (const r of tm.days) { const k = dayKind(c, r.entry); if (k in count) count[k]++; }
     const label = { work: F('days.work'), leave: F('days.leave'), sick: F('days.sick'), off: F('days.off'), absent: F('days.absent'), empty: F('days.empty') };
-    const cell = (r) => { const k = dayKind(c, r.entry); return `<div class="f-day k-${k} ${r.date === today() ? 'today' : ''}" data-day="${r.date}" role="gridcell" aria-label="${esc(`${fDate(r.date, true)}: ${label[k]}${r.wbs ? ` · ${r.wbs}` : ''}`)}"><b>${Number(r.date.slice(8))}</b><span>${k === 'empty' ? '' : esc(r.entry?.c || '')}</span></div>`; };
-    const dows = Array.from({ length: 7 }, (_, i) => `<div class="f-dow" role="columnheader">${esc(new Intl.DateTimeFormat(lang() === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { weekday: 'narrow', timeZone: 'UTC' }).format(C.D.parse(C.D.add(tm.from, i - lead))))}</div>`).join('');
+    const cell = (r) => { const k = dayKind(c, r.entry); return `<div class="f-day k-${k} ${r.date === today() ? 'today' : ''}" data-day="${r.date}" role="listitem" aria-label="${esc(`${fDate(r.date, true)}: ${label[k]}${r.wbs ? ` · ${r.wbs}` : ''}`)}"><b>${Number(r.date.slice(8))}</b><span>${k === 'empty' ? '' : esc(r.entry?.c || '')}</span></div>`; };
+    const dows = Array.from({ length: 7 }, (_, i) => `<div class="f-dow" aria-hidden="true">${esc(new Intl.DateTimeFormat(lang() === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { weekday: 'narrow', timeZone: 'UTC' }).format(C.D.parse(C.D.add(tm.from, i - lead))))}</div>`).join('');
     const shift = (n) => { const [y, mo] = m.split('-').map(Number); const dt = new Date(Date.UTC(y, mo - 1 + n, 1)); return dt.toISOString().slice(0, 7); };
     return `<div class="f-month"><button class="f-icon" data-action="f-days" data-m="${shift(-1)}" aria-label="${esc(F('days.prev'))}">${lang() === 'ar' ? '→' : '←'}</button><h2 data-testid="f-month">${esc(fMonth(m))}</h2><button class="f-icon" data-action="f-days" data-m="${shift(1)}" aria-label="${esc(F('days.next'))}">${lang() === 'ar' ? '←' : '→'}</button></div>
-      <div class="f-cal" role="grid" data-testid="f-days">${dows}${'<div></div>'.repeat(lead)}${tm.days.map(cell).join('')}</div>
+      <div class="f-cal" role="list" data-testid="f-days">${dows}${'<div aria-hidden="true"></div>'.repeat(lead)}${tm.days.map(cell).join('')}</div>
       <section class="f-card"><h2>${F('days.total')}</h2><ul class="f-totals" data-testid="f-totals">${Object.keys(count).map((k) => `<li class="k-${k}" data-total="${k}"><span class="f-sw" aria-hidden="true"></span><span class="grow">${label[k]}</span><b>${count[k]}</b></li>`).join('')}</ul></section>`;
   }
 

@@ -1215,11 +1215,6 @@
       ${l.unpaidDeduction ? row(`${T('pr.unpaidDeduction')} (${l.unpaidDays})`, -l.unpaidDeduction) : ''}${l.other ? row(T('pr.other'), -l.other) : ''}${row(T('pr.net'), l.net, true)}</table>
       ${e?.iban ? `<p class="muted">${esc(e.bank || '')} · ${esc(e.iban)}</p>` : ''}${l.note ? `<p>${esc(l.note)}</p>` : ''}<p class="muted">${T(`pr.st.${run.status}`)}</p></body></html>`;
   }
-  /** Technician: own payslips of approved / paid runs. */
-  function myPayslips(e) {
-    const runs = (data().payroll || []).filter((r) => ['Approved', 'Paid'].includes(r.status) && r.lines.some((l) => l.emp === e.id)).sort((a, b) => String(b.from).localeCompare(String(a.from)));
-    return `<section class="card" data-testid="tm-pay"><h2>💵 ${T('pr.mine')}</h2>${runs.length ? `<ul class="plain">${runs.map((r) => { const l = r.lines.find((x) => x.emp === e.id); return `<li data-payslip="${esc(r.id)}"><b>${esc(r.label || r.from)}</b> · ${T('pr.net')} <b>${amt(l.net)}</b> ${prBadge(r)} <button class="btn sm" data-action="pr-slip" data-run="${esc(r.id)}" data-emp="${esc(e.id)}">📄 ${T('pr.payslip')}</button></li>`; }).join('')}</ul>` : `<p class="muted small">${T('pr.noneMine')}</p>`}</section>`;
-  }
   const payFieldsHtml = (e) => (reads('payroll') || isAdmin() ? `<fieldset class="stack" data-testid="emp-pay"><legend>💵 ${T('emp.pay')}</legend><div class="grid3">
       ${[['salary', 'emp.salary'], ['dayRate', 'emp.dayRate'], ['fixedAllow', 'emp.fixedAllow']].map(([k, l]) => `<label class="field"><span>${T(l)}</span><input type="number" min="0" step="0.01" data-num data-m="${k}" id="emp-${k}" value="${esc(e[k] ?? '')}"></label>`).join('')}
       <label class="field"><span>${T('emp.bank')}</span><input data-m="bank" value="${esc(e.bank || '')}"></label><label class="field span-2"><span>IBAN</span><input data-m="iban" class="mono" dir="ltr" value="${esc(e.iban || '')}"></label></div><p class="small muted">${T('emp.payHelp')}</p></fieldset>` : '');
@@ -2021,23 +2016,6 @@
   const refreshLogoPreview = () => { const p = $('#co-logo-preview'); if (p) p.src = C.Brand.logoSrc(ui.coDraft, lang()); };
 
   // ================================================================= TECHNICIAN PAGES
-  function viewTechHome() {
-    const c = co(), d = data(), e = me(), t = today();
-    const j = C.activeJobFor(d, e.id, t);
-    const en = d.ts[e.id]?.[t];
-    const checks = st().prefs.checks?.[j?.id] || {};
-    const brief = j ? `<section class="card brief"><div class="brief-band"><span class="small">${T('brief.title')} · ${T(`status.${j.status}`)}</span><span class="wbs mono">${esc(j.wbs)}</span><span>${esc(j.client)} · ${esc(siteName(j.site))}</span></div>
-      <div class="brief-body">
-        <dl class="kv"><dt>${T('f.sizes')}</dt><dd>${(j.sizes || []).map((z) => `<span class="badge">${esc(z)}</span>`).join(' ')}</dd><dt>${T('wa.l.dates')}</dt><dd class="mono">${esc(j.start)} → ${esc(j.end || '…')}</dd><dt>${T('f.contract')}</dt><dd>${esc(j.contract || '—')}</dd>${j.notes ? `<dt>${T('ui.notes')}</dt><dd>${esc(j.notes)}</dd>` : ''}</dl>
-        ${j.safety ? `<div class="callout">⚠ ${esc(j.safety)}</div>` : ''}
-        <h3>👷 ${T('f.crew')}</h3><ul class="crew-list">${(j.crew || []).map((cr) => { const m = C.empById(d, cr.emp); return `<li><span>${esc(empName(m))} <span class="muted mono small">${esc(m?.empNo)}</span> · <span class="small">${esc(cr.role || m?.role)}</span></span>${m?.mobile ? `<a class="btn sm" href="tel:${esc(m.mobile)}">📞 ${T('brief.call')}</a>` : ''}</li>`; }).join('')}</ul>
-        <h3>🧰 ${T('brief.checklist')}</h3>${(j.equipment || []).map((x, i) => `<label class="row"><input type="checkbox" data-check="${esc(j.id)}:${i}" ${checks[i] ?? x.done ? 'checked' : ''}> ${esc(x.name || x)}</label>`).join('') || `<p class="muted">${T('ui.none')}</p>`}
-      </div></section>` : `<section class="card"><div class="empty">${T('brief.none')}</div></section>`;
-    return `${pageHead(`👋 ${esc(empName(e))}`, `${esc(e.empNo)} · ${esc(e.role)} · ${esc(e.type)} · ${esc(siteName(e.site))}`)}
-      <section class="card row" style="justify-content:space-between"><div><div class="small muted">${T('ui.today')} · ${esc(fmtDate(t))}</div><div style="margin-top:6px">${en ? `${chip(en)} ${esc(codeT(en.c))} ${dots(en)}` : `<span class="badge warn">${T('ts.blank')}</span>`}</div></div>
-        <div class="row"><a class="btn accent" href="#/t/checkin">✅ ${T('nav.checkin')}</a><a class="btn wa" href="#/t/report">💬 ${T('nav.report')}</a></div></section>
-      ${brief}`;
-  }
   function ciDraft() {
     const e = me(), en = data().ts[e.id]?.[ui.ci.date];
     if (!ui.ci.draft || ui.ci.forDate !== ui.ci.date) {
@@ -2047,42 +2025,7 @@
     }
     return ui.ci.draft;
   }
-  function viewCheckin() {
-    const c = co(), e = me(), dr = ciDraft();
-    const def = C.codeDef(c, dr.c);
-    const dates = Array.from({ length: (c.techWindowDays ?? 2) + 1 }, (_, i) => C.D.add(today(), -i));
-    const locked = C.isLocked(data(), ui.ci.date);
-    return `${pageHead(`✅ ${T('ci.title')}`, `${esc(empName(e))} · ${esc(e.empNo)}`)}
-      <section class="card stack">
-        <label class="field"><span>${T('f.date')}</span><select id="ci-date">${dates.map((x) => opt(x, `${fmtDate(x)}${x === today() ? ` · ${T('ui.today')}` : ''}`, ui.ci.date)).join('')}</select></label>
-        ${locked ? `<div class="lock-banner">🔒 ${T('ci.locked')}</div>` : ''}
-        <div class="checkin-codes" role="group" aria-label="${T('f.code')}">${c.lists.attendanceCodes.map((x) => `<button type="button" data-action="ci-code" data-code="${x.code}" aria-pressed="${dr.c === x.code}"><b>${esc(x.symbol || x.code)}</b><small>${esc(codeT(x.code))}</small></button>`).join('')}</div>
-        <div class="field"><span>📍 ${T('ci.where')}</span>
-          <div class="seg" role="group">${['IN', 'OUT'].map((v) => `<button type="button" data-action="ci-cty" data-cty="${v}" aria-pressed="${(dr.cty || C.entryCountry(c, dr)) === v}">${v === 'IN' ? '🏠' : '✈'} ${T(`cty.${v}`)}</button>`).join('')}</div>
-          ${!def || def.pob ? `<select id="ci-site">${c.lists.sites.map((s) => opt(s.id, L(s.name), dr.site || e.site)).join('')}</select>` : ''}</div>
-        ${!def || def.worked || def.pob ? `<label class="field"><span>🗂 ${T('tm.wbs')}</span><input id="ci-wbs" class="mono" list="ci-wbs-list" value="${esc(dr.wbs || '')}" autocomplete="off"><datalist id="ci-wbs-list">${[...new Set(data().jobs.filter((j) => (j.crew || []).some((x) => x.emp === e.id)).map((j) => j.wbs))].map((w) => `<option value="${esc(w)}">`).join('')}</datalist></label>` : ''}
-        <div class="field"><span>💰 ${T('f.bonus')}</span><div class="bonus-grid tech-bonus">${c.lists.bonusCodes.map((b) => { const ok = dr.c && C.bonusEligible(c, e, { ...dr, site: dr.site || e.site }, b.code).ok; return `<button type="button" data-action="ci-bonus" data-bonus="${b.code}" aria-pressed="${dr.b.includes(b.code)}" ${ok ? '' : 'disabled'} title="${esc(L(b.name))}">${allowLabel(b)}</button>`; }).join('')}</div></div>
-        ${codePreview(dr)}
-        <label class="field"><span>${T('ui.notes')}</span><textarea id="ci-note" style="min-height:60px">${esc(dr.note)}</textarea></label>
-        <button class="btn accent big-cta" data-action="checkin-save" ${dr.c && !locked ? '' : 'disabled'}>💾 ${T('ci.save')}</button>
-        <a class="btn wa big-cta" href="#/t/report">💬 ${T('wa.t.status')}</a>
-      </section>`;
-  }
   function histPeriod() { const e = me(); return e ? C.periodForEmployee(co(), e, ui.hist.anchor) : C.period('monthly', today()); }
-  function viewHistory() {
-    const c = co(), d = data(), e = me(), p = histPeriod(), tt = C.totals(c, d, e.id, p.days);
-    const lead = (C.D.dow(p.from) - (c.lists.periods.weekStart ?? 0) + 7) % 7;
-    const box = (k, label, v) => `<div class="t"><span class="small muted">${label}</span><b data-total="${k}">${v}</b></div>`;
-    return `${pageHead(`🗓 ${T('nav.history')}`, `${T(`p.${p.type}`)} · ${esc(p.from)} → ${esc(p.to)}`, `<button class="btn icon" data-action="hist-shift" data-dir="-1"><span class="flip">◀</span></button><button class="btn icon" data-action="hist-shift" data-dir="1"><span class="flip">▶</span></button><button class="btn" data-action="pdf" title="${T('pdf.title')}">📄</button><button class="btn" data-action="print">🖨</button>`)}
-      <section class="card"><div class="cal">${Array.from({ length: 7 }, (_, i) => `<div class="h">${esc(dowShort(C.D.add(p.from, i - lead)))}</div>`).join('')}${'<div></div>'.repeat(lead)}
-        ${p.days.map((x) => { const en = d.ts[e.id]?.[x]; return `<div class="d ${x === today() ? 'today' : ''}"><span class="muted">${x.slice(8)}</span>${chip(en)}${dots(en)}</div>`; }).join('')}</div></section>
-      <section class="card"><h2>${T('ui.total')}</h2><div class="totals" style="margin-top:12px">
-        ${C.symbolColumns(c).map((x) => box(x, esc(x), tt.symbols[x] || 0)).join('')}
-        ${box('AL_IN', `${esc(C.statusSym(c, 'AL'))} 🏠`, tt.country.AL?.IN ?? 0)}${box('AL_OUT', `${esc(C.statusSym(c, 'AL'))} ✈`, tt.country.AL?.OUT ?? 0)}${box('UL_IN', `${esc(C.statusSym(c, 'UL'))} 🏠`, tt.country.UL?.IN ?? 0)}${box('UL_OUT', `${esc(C.statusSym(c, 'UL'))} ✈`, tt.country.UL?.OUT ?? 0)}
-        ${box('worked', T('ts.worked'), tt.worked)}${box('paid', T('ts.paid'), tt.paid)}${box('unpaid', T('ts.unpaid'), tt.unpaid)}${box('blank', T('ts.blank'), tt.blank)}
-        ${c.lists.bonusCodes.map((b) => box(`allow:${b.code}`, `Σ ${esc(b.symbol)} · ${esc(L(b.name))}`, tt.bonus[b.code] || 0)).join('')}${box('rate', T('ts.rate'), pct(tt.attendanceRate))}
-      </div></section>`;
-  }
   const TECH_TEMPLATES = ['status', 'issue', 'request'];
   function waTechText() {
     const c = co(), d = data(), e = me(), w = ui.waT;
@@ -2091,25 +2034,6 @@
     if (w.template === 'issue') return C.WA.tech.issue({ ...args, hours: w.hours || 0, reason: w.reason });
     if (w.template === 'request') return C.WA.tech.request({ ...args, kind: w.kind, details: w.details });
     return C.WA.tech.status(args);
-  }
-  function viewReport() {
-    const c = co(), d = data(), w = ui.waT;
-    if (!w.dirty) w.text = waTechText();
-    const to = st().prefs.waMgmt || d.settings.wa.mgmt || '';
-    const dates = Array.from({ length: (c.techWindowDays ?? 2) + 1 }, (_, i) => C.D.add(today(), -i));
-    return `${pageHead(`💬 ${T('wa.toMgmt')}`, T('wa.hub'))}
-      <section class="card stack">
-        <div class="grid2">
-          <label class="field"><span>${T('wa.template')}</span><select id="wa-template">${TECH_TEMPLATES.map((x) => opt(x, T(`wa.t.${x}`), w.template)).join('')}</select></label>
-          <label class="field"><span>${T('f.date')}</span><select id="wa-date">${dates.map((x) => opt(x, x, w.date)).join('')}</select></label>
-          ${w.template === 'issue' ? `<label class="field"><span>${T('wa.hours')}</span><input id="wa-hours" type="number" step="0.5" min="0" value="${esc(w.hours)}"></label><label class="field"><span>${T('wa.reason')}</span><input id="wa-reason" value="${esc(w.reason)}"></label>` : ''}
-          ${w.template === 'request' ? `<label class="field"><span>${T('wa.l.kind')}</span><select id="wa-kind">${['Support', 'Equipment', 'Leave'].map((k) => opt(k, T(`wa.kind.${k}`), w.kind)).join('')}</select></label><label class="field"><span>${T('wa.l.details')}</span><input id="wa-details" value="${esc(w.details)}"></label>` : ''}
-          <label class="field span2"><span>${T('wa.mgmtNumber')}</span><div class="row"><input id="wa-to" class="mono grow" value="${esc(to)}" placeholder="+9665XXXXXXXX"><button class="btn" data-action="wa-tech-number">💾</button></div></label>
-        </div>
-        <label class="field"><span>${T('wa.preview')}</span><textarea id="wa-text" class="wa-preview" dir="auto">${esc(w.text)}</textarea></label>
-        <button class="btn wa big-cta" data-action="wa-send">🟢 ${T('wa.send')}</button>
-        <div class="row"><button class="btn grow" data-action="wa-copy">📋 ${T('ui.copy')}</button>${w.dirty ? `<button class="btn ghost" data-action="wa-reset">↻</button>` : ''}</div>
-      </section>`;
   }
 
   // ================================================================= ERP STAGE 1: EQUIPMENT, WORKSHOP, HSE
@@ -2252,25 +2176,6 @@
   }
 
   // ---------------- technician: my month
-  function viewTechMonth() {
-    const c = co(), d = data(), e = me(), mo = ui.tm.month, m = C.techMonth(c, d, e.id, mo), tt = m.totals;
-    const lead = (C.D.dow(m.from) - (c.lists.periods.weekStart ?? 0) + 7) % 7;
-    const box = (k, label, v) => `<div class="t"><span class="small muted">${label}</span><b data-total="${k}">${v}</b></div>`;
-    const title = new Intl.DateTimeFormat(lang() === 'ar' ? 'ar-SA-u-ca-gregory-nu-latn' : 'en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(C.D.parse(m.from));
-    return `${pageHead(`📅 ${T('tm.title')}`, `${esc(empName(e))} · ${esc(e.empNo)} · ${esc(title)}`, `<button class="btn icon" data-action="tm-shift" data-dir="-1" aria-label="previous"><span class="flip">◀</span></button><button class="btn icon" data-action="tm-shift" data-dir="1" aria-label="next"><span class="flip">▶</span></button><a class="btn accent" href="#/t/checkin">✅ ${T('tm.log')}</a><button class="btn" data-action="pdf" title="${T('pdf.title')}">📄</button>`)}
-      <section class="card"><h2>${T('tm.totals')}</h2><div class="totals" style="margin-top:12px" data-testid="tm-totals">
-        ${box('worked', T('ts.worked'), tt.worked)}${box('jobs', T('tm.jobs'), m.jobs.length)}${box('paid', T('ts.paid'), tt.paid)}${box('unpaid', T('ts.unpaid'), tt.unpaid)}${box('blank', T('ts.blank'), tt.blank)}
-        ${C.symbolColumns(c).map((x) => box(x, esc(x), tt.symbols[x] || 0)).join('')}</div></section>
-      <section class="card"><h2>🗂 ${T('tm.jobs')}</h2>${m.jobs.length ? `<div class="table-wrap"><table data-testid="tm-jobs"><thead><tr><th>${T('tm.wbs')}</th><th>${T('f.site')}</th><th>${T('f.client')}</th><th>${T('f.start')}</th><th>${T('f.end')}</th><th>${T('tm.days')}</th></tr></thead><tbody>
-        ${m.jobs.map((g) => `<tr data-tm-job="${esc(g.wbs || g.site)}"><td class="mono"><b>${esc(g.wbs || '—')}</b>${g.logged && g.logged !== g.wbs ? `<div class="small muted">${esc(g.logged)}</div>` : ''}</td><td>${esc(siteName(g.site))}</td><td>${esc(g.client || '—')}</td><td class="mono">${esc(g.from)}</td><td class="mono">${esc(g.to)}</td><td class="num">${g.days}</td></tr>`).join('')}</tbody></table></div>` : `<p class="muted small">${T('tm.noJobs')}</p>`}</section>
-      <section class="card"><h2>🗓 ${T('tm.days')}</h2><div class="cal tm-cal" data-testid="tm-cal">${Array.from({ length: 7 }, (_, i) => `<div class="h">${esc(dowShort(C.D.add(m.from, i - lead)))}</div>`).join('')}${'<div></div>'.repeat(lead)}
-        ${m.days.map((x) => `<div class="d ${x.date === today() ? 'today' : ''} ${C.leaveOn(d, e.id, x.date) ? 'on-leave' : ''}" data-day="${x.date}" ${C.leaveOn(d, e.id, x.date) ? `title="🌴 ${esc(lvType(C.leaveOn(d, e.id, x.date).type))}"` : ''}><span class="muted">${x.date.slice(8)}</span>${chip(x.entry)}${x.worked && (x.site || x.wbs) ? `<span class="tm-where small">${x.site ? esc(siteName(x.site)) : ''}${x.wbs ? `<bdi class="mono" dir="ltr">${esc(x.wbs)}</bdi>` : ''}</span>` : ''}</div>`).join('')}</div></section>
-      <section class="card" data-testid="tm-ccerts"><h2>🪪 ${T('cc.mine')}</h2>${(() => { const list = C.crewCertsOf(d, e.id); return list.length ? `<ul class="plain">${list.map((x) => `<li data-ccert="${esc(x.id)}"><b>${esc(x.kind)}</b> <span class="mono small">${esc(x.number || '')}</span> · ${T('cc.expires')} <bdi class="mono" dir="ltr">${esc(x.expires || '—')}</bdi> ${ccBadge(x)}</li>`).join('')}</ul>` : `<p class="muted small">${T('cc.none')}</p>`; })()}</section>
-      <section class="card" data-testid="tm-leave"><div class="card-head"><h2>🌴 ${T('lv.mine')}</h2><button class="btn primary sm" data-action="lv-new-me" data-testid="lv-request">＋ ${T('lv.request')}</button></div>
-        ${(() => { const b = C.leaveBalance(c, d, e, Number(mo.slice(0, 4))); return `<p class="small">${T('lv.balance')} ${b.year}: ${T('lv.remaining')} <b data-testid="lv-remaining">${b.remaining}</b> / ${b.entitlement}${b.pending ? ` · ${T('lv.pending')} ${b.pending}` : ''}</p>`; })()}
-        ${leaveTable((d.leaves || []).filter((l) => l.emp === e.id).sort((a, b) => String(b.from).localeCompare(String(a.from))), { person: false, actions: false })}</section>
-      ${myPayslips(e)}`;
-  }
 
   // ================================================================= MODALS
   function renderModal() {
