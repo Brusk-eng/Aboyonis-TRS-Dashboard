@@ -39,5 +39,8 @@
 - **Clean-up:** removed the old technician pages.
 
 ### Deployment notes
-- New migration `supabase/migrations/20261216120000_ops_realtime.sql`. It is additive only and has not been applied to any project yet.
-- `ops-sync` and `ops-admin` need a redeploy to send signals and accept `ccert/submit`. Until then, devices keep the normal 30 s sync. See `ops/README.md` → *Deploying real-time*.
+- New migration `supabase/migrations/20261216120000_ops_realtime.sql`. It is additive only.
+- Deployed on 2026-12-16 to the production project:
+  - the migration (`ops_realtime`);
+  - `ops-sync` v5 and `ops-admin` v4, both with `verify_jwt` off as before.
+- For other projects, follow `ops/README.md` → *Deploying real-time*.
