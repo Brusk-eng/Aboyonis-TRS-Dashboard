@@ -32,6 +32,11 @@ The technician app is a separate phone screen inside `ops/ops.html`. A technicia
 | Safety: photo (optional) | ![](ar-16-safety.png) | ![](en-16-safety.png) |
 | I need a tool or person | ![](ar-17-help.png) | ![](en-17-help.png) |
 | Sent ✓ | ![](ar-18-sent.png) | ![](en-18-sent.png) |
+| My days: change a day | ![](ar-19-change-day.png) | ![](en-19-change-day.png) |
+| Change a day: status | ![](ar-20-change-status.png) | ![](en-20-change-status.png) |
+| Change a day: check and send | ![](ar-21-change-review.png) | ![](en-21-change-review.png) |
+| Waiting for approval | ![](ar-22-waiting.png) | ![](en-22-waiting.png) |
+| Office: Day approvals | ![](ar-office-approvals.png) | ![](en-office-approvals.png) |
 | Office dashboard: Today from the field | ![](ar-office-field-updates.png) | ![](en-office-field-updates.png) |
 
 The screenshots use the built-in demo data. The people, company and rigs are all fictional.
@@ -54,7 +59,9 @@ The screenshots use the built-in demo data. The people, company and rigs are all
   - **Safety / سلامة:** incident, near miss or observation, then take a photo or send without one. It opens an **HSE report** for the safety team to review;
   - **I need a tool or person / أحتاج أداة أو شخص:** tool or person, then which one. The office marks it done and the phone shows **Done ✓**.
   - Each update is saved with the job, WBS, rig, technician and time. It works offline and is sent later. The office sees it live in the activity feed, on the dashboard (**Today from the field**), on the job card and the WBS window, and in the morning report (📲 section). Safety reports appear on the HSE page with the photo and a **Reviewed ✓** button.
-- **My days / أيامي:** a read-only colour calendar for each month (work, leave, sick, off, absent) with totals.
+- **My days / أيامي:** a colour calendar for each month (work, leave, sick, off, absent) with totals.
+  - **Change a day / غيّر يومًا:** for today and the days inside the company's edit window (Settings → technician edit window), and not in a closed period: pick the day, then the status (worked, sick, off, absent), check and **Send for approval**. The day does **not** change yet: it shows ⏳ until the approver decides. An approval changes the day; a rejection keeps it and shows the reason on Home. A new request for the same day replaces the waiting one.
+  - **Start / Finish** of today on a working day are still saved directly (they are the clock-in, not an edit).
 - **Leave / إجازتي:**
   - a 3-step request: type (annual or sick), first day, last day, then **Send**;
   - each request shows its status (waiting, approved, rejected).
@@ -79,6 +86,12 @@ Real-time updates run silently in the background. When the office decides a leav
 ### Phones and the office must share the cloud
 A phone and the office PC see each other's changes (certificates, leave, job updates) only when the company is connected to the cloud (**Import / Export → Sync → Supabase**) and each technician has been invited from **Settings → Cloud users** with their employee linked. Without that, every device keeps its own separate copy. The office dashboard now says so (📴 card with **Connect to cloud**), and the phone shows a note on **Help** and on an empty **My certificates** screen.
 
+## Teams and day approvals (office)
+- Each employee has a **Team** and a **Direct approver** (People → employee). Field technicians belong to **Operations**; workshop technicians belong to **Workshop and Operations**. The team defaults from the role (Field / Workshop / Office) and can be changed.
+- **Who sees whom (server rule in `ops-sync`):** Operations sees every technician and their requests; the Workshop sees the workshop team in full and other staff by name and number only, and only the workshop team's requests. HR and finance see requests (attendance) but cannot decide.
+- **Who decides:** admins and management; the person's direct approver (an office user linked to that employee: Settings → users → linked employee, or the cloud invite's linked employee); or a supervisor of one of the person's teams. Viewers cannot. A rejection needs a reason for the technician.
+- **Where:** the new **Day approvals / اعتماد الأيام** page, an alert while requests wait, a live toast, and a 📝 line in the morning report. A closed (locked) period refuses both the request and its approval.
+
 ## What a technician intentionally cannot do
 
 | Cannot | Why |
@@ -86,6 +99,7 @@ A phone and the office PC see each other's changes (certificates, leave, job upd
 | See or edit anyone else's timesheet, leave, certificates or payslip | The app and the server only accept the technician's own employee ID |
 | Change a day older than the company's edit window, or a locked period | The office closes periods for payroll |
 | Approve, reject or delete leave | Office decisions only |
+| Change a day directly (status, past days) | It is a request; the direct approver or a team supervisor decides. The server refuses direct changes |
 | Close a help request or review a safety report, or send an update for someone else | Office and HSE only; the server checks the employee ID |
 | Add, edit or delete certificate records (number, issuer, dates) | They can only **send a photo**; the office checks it and edits the record |
 | See salaries, allowances, bank or IBAN of anyone (their own included), job revenue, or open payroll, invoices, contracts or clients | Privacy. The server strips these from what a phone receives. Their own payslip is the only financial screen, and only if the company turns it on |

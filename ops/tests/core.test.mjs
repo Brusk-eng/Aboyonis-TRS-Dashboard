@@ -349,9 +349,11 @@ describe('Store, roles & sync (R1–R3, S1–S4)', () => {
     const tech = mk(storage);
     const id = mgmt.get().activeId;
     const emp = mgmt.get().data[id].employees.find((e) => e.role === 'Field');
-    const r = tech.dispatch({ type: 'ts/set', payload: { emp: emp.id, date: '2026-12-01', entry: { c: 'SL' } } }, { role: 'tech', empId: emp.id });
+    const r = tech.dispatch({ type: 'tsreq/save', payload: { id: 'tr1', emp: emp.id, date: '2026-12-01', old: null, entry: { c: 'SL' } } }, { role: 'tech', empId: emp.id });
     assert.equal(r.ok, true);
     mgmt.reload();
+    assert.equal(mgmt.get().data[id].tsRequests[0].status, 'Pending');
+    assert.equal(mgmt.dispatch({ type: 'tsreq/decide', payload: { id: 'tr1', emp: emp.id, date: '2026-12-01', status: 'Approved' } }, { role: 'mgmt', level: 'admin', name: 'Boss' }).ok, true);
     assert.equal(mgmt.get().data[id].ts[emp.id]['2026-12-01'].c, 'SL');
     assert.ok(mgmt.get().data[id].outbox.length >= 1);
   });
@@ -362,7 +364,11 @@ describe('Store, roles & sync (R1–R3, S1–S4)', () => {
     const tech = { role: 'tech', empId: a.id };
     assert.equal(store.dispatch({ type: 'ts/set', payload: { emp: b.id, date: '2026-12-01', entry: { c: 'P' } } }, tech).error, 'forbidden');
     assert.equal(store.dispatch({ type: 'ts/set', payload: { emp: a.id, date: '2026-11-20', entry: { c: 'P' } } }, tech).error, 'window');
-    assert.equal(store.dispatch({ type: 'ts/set', payload: { emp: a.id, date: '2026-11-29', entry: { c: 'P' } } }, tech).ok, true);
+    assert.equal(store.dispatch({ type: 'ts/set', payload: { emp: a.id, date: '2026-11-29', entry: { c: 'P' } } }, tech).error, 'window', 'past days only through a request');
+    assert.equal(store.dispatch({ type: 'ts/set', payload: { emp: a.id, date: '2026-12-01', entry: { c: 'SL' } } }, tech).error, 'needs-approval');
+    assert.equal(store.dispatch({ type: 'ts/set', payload: { emp: a.id, date: '2026-12-01', entry: { c: 'P', start: '07:00' } } }, tech).ok, true, 'Start of today');
+    assert.equal(store.dispatch({ type: 'tsreq/save', payload: { id: 'q1', emp: a.id, date: '2026-11-29', old: null, entry: { c: 'P' } } }, tech).ok, true);
+    assert.equal(store.dispatch({ type: 'tsreq/save', payload: { id: 'q2', emp: a.id, date: '2026-11-20', old: null, entry: { c: 'P' } } }, tech).error, 'window');
     assert.equal(store.dispatch({ type: 'job/save', payload: { id: 'x', wbs: 'X' } }, tech).error, 'forbidden');
     assert.equal(store.dispatch({ type: 'emp/save', payload: a }, { role: 'mgmt', level: 'viewer' }).error, 'forbidden');
     assert.equal(store.dispatch({ type: 'company/save', payload: store.get().companies[id] }, { role: 'mgmt', level: 'supervisor' }).error, 'forbidden');

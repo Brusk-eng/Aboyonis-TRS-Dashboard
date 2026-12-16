@@ -112,7 +112,7 @@
   const canEdit = () => { if (!isMgmt() || level() === 'viewer') return false; const pg = route().page; return !C.pageReadOnly(dept(), pg) && (!PAGE_WRITE[pg] || can(PAGE_WRITE[pg])); };
   const isAdmin = () => isMgmt() && level() === 'admin';
   const me = () => (session?.role === 'tech' ? C.empById(data(), session.empId) : null);
-  const actor = () => (isMgmt() ? { role: 'mgmt', level: level(), name: session.name, dept: C.deptOf(session) } : session?.role === 'tech' ? { role: 'tech', empId: session.empId, name: me()?.empNo } : null);
+  const actor = () => (isMgmt() ? { role: 'mgmt', level: level(), name: session.name, dept: C.deptOf(session), empId: session.empId || null } : session?.role === 'tech' ? { role: 'tech', empId: session.empId, name: me()?.empNo } : null);
   const currency = () => co().currency || 'SAR';
   const pct = (x) => (x === null || x === undefined || Number.isNaN(x) ? '—' : `${(x * 100).toFixed(1)}%`);
   const n1 = (x) => (x === null || x === undefined ? '—' : (Math.round(x * 100) / 100).toLocaleString('en-US'));
@@ -180,7 +180,7 @@
   }
 
   // ---------------------------------------------------------------- routing
-  const MGMT = [['dashboard', '📊'], ['smart', '✨'], ['wbs', '🗂'], ['pob', '👷'], ['timesheet', '🗓'], ['summary', '🧾'], ['analytics', '📈'], ['people', '👥'], ['crew', '🪪'], ['clients', '🤝'], ['finance', '💰'], ['payroll', '💵'], ['whatsapp', '💬'], ['io', '⇅'], ['equipment', '🧰'], ['workshop', '🛠'], ['hse', '🦺'], ['settings', '⚙']];
+  const MGMT = [['dashboard', '📊'], ['smart', '✨'], ['wbs', '🗂'], ['pob', '👷'], ['timesheet', '🗓'], ['approvals', '📝'], ['summary', '🧾'], ['analytics', '📈'], ['people', '👥'], ['crew', '🪪'], ['clients', '🤝'], ['finance', '💰'], ['payroll', '💵'], ['whatsapp', '💬'], ['io', '⇅'], ['equipment', '🧰'], ['workshop', '🛠'], ['hse', '🦺'], ['settings', '⚙']];
   const TECH = [['home'], ['job'], ['days'], ['leave'], ['certs'], ['help'], ['pay']]; // technician app pages (field.js)
   const myPages = () => MGMT.filter(([p]) => C.pageAllowed(dept(), p));
   const route = () => { const m = /^#\/(m|t)\/([\w-]+)/.exec(location.hash); return m ? { area: m[1], page: m[2] } : { area: '', page: '' }; };
@@ -363,7 +363,7 @@
 
   // ================================================================= MANAGEMENT PAGES
   function mgmtPage(p) {
-    return ({ dashboard: viewDashboard, smart: viewSmart, wbs: viewWbs, pob: viewPob, timesheet: viewTimesheet, summary: viewSummary, analytics: viewAnalytics, people: viewPeople, crew: viewCrew, clients: viewClients, finance: viewFinance, payroll: viewPayroll, whatsapp: viewWaMgmt, io: viewIO, settings: viewSettings, equipment: viewEquipment, workshop: viewWorkshop, hse: viewHse }[p] || viewDashboard)();
+    return ({ dashboard: viewDashboard, smart: viewSmart, wbs: viewWbs, pob: viewPob, timesheet: viewTimesheet, summary: viewSummary, analytics: viewAnalytics, people: viewPeople, crew: viewCrew, clients: viewClients, finance: viewFinance, payroll: viewPayroll, whatsapp: viewWaMgmt, io: viewIO, settings: viewSettings, equipment: viewEquipment, workshop: viewWorkshop, hse: viewHse, approvals: viewApprovals }[p] || viewDashboard)();
   }
 
   // ---------------- dashboard
@@ -1402,6 +1402,8 @@
     return `<div class="modal" role="dialog"><div class="card-head"><h2>${esc(e.empNo || T('ui.add'))}</h2><button class="btn ghost icon" data-action="modal-close">✕</button></div>
       <div class="grid3">${f('empNo', T('f.empNo'), 'text', 'class="mono" required')}${f('name.en', T('f.nameEn'))}${f('name.ar', T('f.nameAr'), 'text', 'dir="rtl"')}
         <label class="field"><span>${T('f.role')}</span><select data-m="role">${c.lists.roles.map((x) => opt(x, x, e.role)).join('')}</select></label>
+        <label class="field"><span>${T('f.team')}</span><select data-m="team" data-testid="emp-team">${C.TEAMS.map((x) => opt(x, T(`team.${x}`), C.teamOf(e))).join('')}</select></label>
+        <label class="field"><span>${T('f.approver')}</span><select data-m="approver" data-testid="emp-approver">${opt('', '—', e.approver || '')}${data().employees.filter((x) => x.id !== e.id && x.active !== false).map((x) => opt(x.id, `${x.empNo} · ${empName(x)}`, e.approver || '')).join('')}</select></label>
         <label class="field"><span>${T('f.type')}</span><select data-m="type">${c.lists.employmentTypes.map((x) => opt(x, x, e.type)).join('')}</select></label>
         <label class="field"><span>${T('f.site')}</span><select data-m="site">${c.lists.sites.map((x) => opt(x.id, L(x.name), e.site)).join('')}</select></label>
         <label class="field"><span>${T('f.client')}</span><select data-m="client">${opt('', '—', e.client)}${c.lists.clients.map((x) => opt(x.code, x.code, e.client)).join('')}</select></label>
@@ -2016,7 +2018,7 @@
         ${ro ? '' : `<div><button class="btn sm" data-action="combo-add">＋ ${T('set.addCombo')}</button></div>`}
         <label class="field"><span>${T('set.aliases')}</span><textarea data-aliases class="mono" style="min-height:70px" ${dis}>${esc(Object.entries(dr.lists.aliases || {}).map(([k, v]) => `${k} = ${v}`).join('\n'))}</textarea></label>
       </section>
-      ${isAdmin() ? `<section class="card stack"><h2>🔐 ${T('set.users')}</h2><div class="table-wrap"><table><tbody>${dr.users.map((u, i) => `<tr><td><input data-userf="${i}:name" value="${esc(u.name)}"></td><td><select data-userf="${i}:level">${['admin', 'supervisor', 'viewer'].map((l) => opt(l, l, u.level)).join('')}</select></td><td><select data-userf="${i}:dept" aria-label="${T('f.dept')}">${C.DEPTS.map((x) => opt(x, T(`dept.${x}`), C.deptOf(u))).join('')}</select></td><td><input data-userf="${i}:pin" value="${esc(u.pin)}" inputmode="numeric" class="mono"></td><td><button class="btn ghost sm" data-action="user-del" data-i="${i}">✕</button></td></tr>`).join('')}</tbody></table></div>
+      ${isAdmin() ? `<section class="card stack"><h2>🔐 ${T('set.users')}</h2><div class="table-wrap"><table><tbody>${dr.users.map((u, i) => `<tr><td><input data-userf="${i}:name" value="${esc(u.name)}"></td><td><select data-userf="${i}:level">${['admin', 'supervisor', 'viewer'].map((l) => opt(l, l, u.level)).join('')}</select></td><td><select data-userf="${i}:dept" aria-label="${T('f.dept')}">${C.DEPTS.map((x) => opt(x, T(`dept.${x}`), C.deptOf(u))).join('')}</select></td><td><input data-userf="${i}:pin" value="${esc(u.pin)}" inputmode="numeric" class="mono"></td><td><select data-userf="${i}:emp" aria-label="${T('f.empLink')}">${opt('', '—', u.emp || '')}${data().employees.map((x) => opt(x.id, `${x.empNo} · ${empName(x)}`, u.emp || '')).join('')}</select></td><td><button class="btn ghost sm" data-action="user-del" data-i="${i}">✕</button></td></tr>`).join('')}</tbody></table></div>
         <div><button class="btn" data-action="user-add">＋ ${T('ui.add')}</button></div>
         <h3>${T('wa.mgmtNumber')}</h3><div class="row"><input id="wa-mgmt" class="mono grow" value="${esc(d.settings.wa.mgmt)}"><button class="btn" data-action="wa-mgmt-save">💾</button></div>
         <p class="small muted">${T('set.storage', { kb: Math.round(storageKb()) })}</p></section>` : ''}
@@ -2039,7 +2041,7 @@
         <label class="field"><span>${T('cloud.tempPassword')}</span><input id="inv-password" type="text" autocomplete="off" value="${fv('inv-password')}"></label>
         <label class="field"><span>${T('f.role')}</span><select id="inv-role">${['tech', 'supervisor', 'viewer', 'admin'].map((r) => opt(r, r, ui.form['inv-role'] || 'tech')).join('')}</select></label>
         <label class="field"><span>${T('f.dept')}</span><select id="inv-dept">${C.DEPTS.map((x) => opt(x, T(`dept.${x}`), ui.form['inv-dept'] || 'mgmt')).join('')}</select></label>
-        <label class="field"><span>${T('f.empNo')} (tech)</span><select id="inv-emp">${opt('', '—', ui.form['inv-emp'])}${emps.map((e) => opt(e.id, `${e.empNo} · ${empName(e)}`, ui.form['inv-emp'])).join('')}</select></label>
+        <label class="field"><span>${T('f.empLink')}</span><select id="inv-emp">${opt('', '—', ui.form['inv-emp'])}${emps.map((e) => opt(e.id, `${e.empNo} · ${empName(e)}`, ui.form['inv-emp'])).join('')}</select></label>
       </div>
       <div class="row"><button class="btn primary" data-action="cloud-invite">✉ ${T('cloud.invite')}</button></div>
     </section>`;
@@ -2205,6 +2207,25 @@
   }
 
   // ---------------- HSE section
+  /** Day-change requests from the technicians' phones: approve (the day changes) or reject with a reason. */
+  function viewApprovals() {
+    const d = data(), a = actor(), list = (d.tsRequests || []).filter((r) => { const e = C.empById(d, r.emp); return e && (a.level === 'admin' || C.seesPerson(a, e)); });
+    const pend = list.filter((r) => r.status === 'Pending').sort((x, y) => String(x.at).localeCompare(String(y.at)));
+    const done = list.filter((r) => r.status !== 'Pending').sort((x, y) => String(y.decidedAt || y.updatedAt).localeCompare(String(x.decidedAt || x.updatedAt))).slice(0, 40);
+    const code = (en) => (en ? `<span class="mono">${esc(en.c)}</span>${en.start || en.end ? ` <span class="small muted" dir="ltr">${esc(en.start || '')}–${esc(en.end || '')}</span>` : ''}` : '<span class="muted">—</span>');
+    const tone = { Pending: 'warn', Approved: 'good', Rejected: 'bad', Cancelled: '' };
+    const person = (e) => `<b>${esc(empName(e))}</b> <span class="mono small muted">${esc(e.empNo)}</span><div class="micro muted">${esc(T(`team.${C.teamOf(e)}`))}${e.approver ? ` · ${T('tr.approver')}: ${esc(empName(C.empById(d, e.approver)) || e.approver)}` : ''}</div>`;
+    const row = (r) => {
+      const e = C.empById(d, r.emp), may = r.status === 'Pending' && C.canDecide(a, e);
+      return `<tr data-tsreq="${esc(r.id)}" data-status="${esc(r.status)}"><td>${person(e)}</td><td class="mono nowrap">${esc(r.date)}</td><td>${code(r.old)}</td><td>${code(r.entry)}</td>
+        <td><span class="badge ${tone[r.status] || ''}">${esc(T(`tr.st.${r.status}`))}</span><div class="micro muted">${esc(String(r.at || '').replace('T', ' ').slice(0, 16))}${r.decidedBy ? ` · ${esc(T('tr.by', { by: r.decidedBy, at: String(r.decidedAt || '').replace('T', ' ').slice(0, 16) }))}` : ''}</div>${r.decisionNote ? `<div class="small">${esc(r.decisionNote)}</div>` : ''}</td>
+        <td>${may ? `<div class="row nowrap"><input data-trnote="${esc(r.id)}" placeholder="${esc(T('tr.note'))}" aria-label="${esc(T('tr.note'))}" style="min-width:140px"><button class="btn sm primary" data-action="tr-decide" data-id="${esc(r.id)}" data-v="Approved" data-testid="tr-approve">✓ ${T('tr.approve')}</button><button class="btn sm danger" data-action="tr-decide" data-id="${esc(r.id)}" data-v="Rejected" data-testid="tr-reject">✕ ${T('tr.reject')}</button></div>` : r.status === 'Pending' ? `<span class="small muted">${esc(T('tr.noRight'))}</span>` : ''}</td></tr>`;
+    };
+    const table = (rows, tid) => (rows.length ? `<div class="table-wrap"><table data-testid="${tid}"><thead><tr><th>${T('tr.person')}</th><th>${T('tr.date')}</th><th>${T('tr.old')}</th><th>${T('tr.new')}</th><th>${T('tr.status')}</th><th></th></tr></thead><tbody>${rows.map(row).join('')}</tbody></table></div>` : `<div class="empty">${T('tr.none')}</div>`);
+    return `${pageHead(`📝 ${T('tr.title')}`, T('tr.sub'))}
+      <section class="card flush"><div class="card-head" style="padding:12px 16px"><h2>⏳ ${T('tr.pending')} (${pend.length})</h2></div>${table(pend, 'tr-pending')}</section>
+      <section class="card flush"><div class="card-head" style="padding:12px 16px"><h2>${T('tr.history')}</h2></div>${table(done, 'tr-history')}</section>`;
+  }
   function viewHse() {
     const d = data(), t = today(), cfg = C.smartCfg(co());
     const rows = (d.assets || []).filter((a) => a.status !== 'Retired').flatMap((a) => C.currentCerts(d, a.id).map((c) => ({ a, c, st: C.certState(c, t, cfg.certWarnDays) }))).filter((x) => x.st !== 'ok').sort((x, y) => (x.c.expires || '').localeCompare(y.c.expires || ''));
@@ -2242,7 +2263,7 @@
     'login-mgmt': () => {
       const u = co().users.find((x) => x.id === $('#login-user').value);
       if (!u || String(u.pin) !== $('#login-pin').value) return toast(T('role.badpin'), 'bad');
-      setSession({ role: 'mgmt', level: u.level, name: u.name, userId: u.id, dept: C.deptOf(u) });
+      setSession({ role: 'mgmt', level: u.level, name: u.name, userId: u.id, dept: C.deptOf(u), empId: u.emp || null });
       ui.loginRole = null; location.hash = `#/m/${myPages()[0][0]}`; render();
     },
     'login-tech': () => {
@@ -2585,6 +2606,13 @@
       if (!j || !e) return;
       const l = C.WA.link(e.mobile || '', crewBrief(j, e));
       window.open(l.missing ? `https://wa.me/?text=${encodeURIComponent(crewBrief(j, e))}` : l.url, '_blank', 'noopener');
+    },
+    'tr-decide': (el) => {
+      const r = (data().tsRequests || []).find((x) => x.id === el.dataset.id);
+      if (!r) return;
+      const note = String($(`[data-trnote="${CSS.escape(r.id)}"]`)?.value || '').trim();
+      if (el.dataset.v === 'Rejected' && !note) { toast(T('tr.rejectNeedsNote'), 'bad'); $(`[data-trnote="${CSS.escape(r.id)}"]`)?.focus(); return; }
+      act('tsreq/decide', { id: r.id, emp: r.emp, date: r.date, status: el.dataset.v, ...(note ? { note } : {}) });
     },
     'fu-done': (el) => { const u = (data().jobUpdates || []).find((x) => x.id === el.dataset.id); if (u) act('jobu/save', { ...u, status: 'Done' }); },
     'hsr-review': (el) => act('hsr/save', { id: el.dataset.id, status: 'Reviewed' }),
@@ -2965,7 +2993,7 @@
   window.addEventListener('resize', () => { if (ui.editor) { ui.editor = null; renderEditor(); } });
 
   // ---------------------------------------------------------------- cloud flows
-  const sessionFor = (m, user) => (m.role === 'tech' ? { role: 'tech', empId: m.emp_id, cloud: true, email: user.email } : { role: 'mgmt', level: m.role, dept: C.deptOf(m), name: m.display_name || user.email, cloud: true, email: user.email });
+  const sessionFor = (m, user) => (m.role === 'tech' ? { role: 'tech', empId: m.emp_id, cloud: true, email: user.email } : { role: 'mgmt', level: m.role, dept: C.deptOf(m), name: m.display_name || user.email, empId: m.emp_id || null, cloud: true, email: user.email });
   async function enterCompany(m, user) {
     if (!store.get().companies[m.company_id]) store.dispatch({ type: 'company/save', payload: C.defaultCompany({ id: m.company_id, name: m.company_name || { en: m.company_id, ar: m.company_id } }) });
     store.dispatch({ type: 'company/activate', payload: { id: m.company_id } });
@@ -3119,7 +3147,7 @@
       const after = C.liveRecord(data(), sig);
       const ev = C.liveEvent(sig, before, after, td);
       Live.feed.unshift({ sig, ev, area: C.liveArea(sig) });
-      if (ev && !isMgmt()) { if (ev.kind === 'leave' && ['Approved', 'Rejected'].includes(ev.status)) toast(F(`alert.leave.${ev.status}`), ev.status === 'Approved' ? '' : 'bad'); else if (ev.kind === 'cert') toast(F(ev.state === 'expired' ? 'alert.cert.expired' : 'alert.cert.soon', { kind: after?.kind || '', date: after?.expires || '' }), 'bad'); }
+      if (ev && !isMgmt()) { if (ev.kind === 'leave' && ['Approved', 'Rejected'].includes(ev.status)) toast(F(`alert.leave.${ev.status}`), ev.status === 'Approved' ? '' : 'bad'); else if (ev.kind === 'tsreqd') toast(F(`alert.tr.${ev.status}`, { date: ev.ref }), ev.status === 'Approved' ? '' : 'bad'); else if (ev.kind === 'cert') toast(F(ev.state === 'expired' ? 'alert.cert.expired' : 'alert.cert.soon', { kind: after?.kind || '', date: after?.expires || '' }), 'bad'); }
       else if (ev && liveShows({ sig, ev, area: C.liveArea(sig) }, 'important')) toast(T(`live.ev.${ev.kind}`, { ref: ev.ref || '', by: sig.by || '', status: ev.status ? T(`lv.st.${ev.status}`) : '' }), ev.kind === 'hse' ? 'bad' : '');
       if (ed && sameRef(ed, sig)) Live.conflict = { ...sig };
     }

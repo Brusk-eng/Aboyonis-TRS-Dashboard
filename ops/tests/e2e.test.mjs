@@ -1122,7 +1122,7 @@ describe('ERP stage 1 — departments, equipment & workshop, technician month (U
   test('a workshop user sees only the workshop section; other pages redirect; register, certificate, prep with blocking', async () => {
     const { ctx, page, errors } = await open();
     await loginMgmt(page, '4442', 'u_ws');
-    assert.deepEqual(await navPages(page), ['smart', 'equipment', 'workshop', 'settings']);
+    assert.deepEqual(await navPages(page), ['smart', 'approvals', 'equipment', 'workshop', 'settings']);
     assert.match(page.url(), /#\/m\/smart$/);
     await go(page, '#/m/timesheet');
     assert.match(page.url(), /#\/m\/smart$/, 'timesheet is not in the workshop section');
@@ -1200,7 +1200,7 @@ describe('ERP stage 1 — departments, equipment & workshop, technician month (U
     await page.waitForTimeout(100);
     await page.click('[data-action=logout]');
     await loginMgmt(page, '2222', 'u_sup');
-    assert.deepEqual(await navPages(page), ['timesheet', 'summary', 'analytics', 'clients', 'finance', 'payroll', 'settings']);
+    assert.deepEqual(await navPages(page), ['timesheet', 'approvals', 'summary', 'analytics', 'clients', 'finance', 'payroll', 'settings']);
     assert.ok(await page.$('[data-action=ts-lock], [data-action=ts-unlock]'), 'finance closes periods');
     await page.click('table.matrix td.cell');
     await page.waitForTimeout(100);

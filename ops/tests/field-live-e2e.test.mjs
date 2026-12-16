@@ -65,6 +65,17 @@ before(async () => {
     await admin.click('[data-action=cloud-invite]');
     await admin.waitForFunction((e) => document.querySelector('[data-testid=cloud-users]')?.textContent.includes(e), email);
   }
+  await admin.fill('#inv-email', 'tech-ws@example.test');
+  await admin.fill('#inv-password', 'Field-12345');
+  await admin.selectOption('#inv-role', 'tech');
+  await admin.selectOption('#inv-emp', 'emp_E1010');
+  await admin.click('[data-action=cloud-invite]');
+  await admin.waitForFunction(() => document.querySelector('[data-testid=cloud-users]')?.textContent.includes('tech-ws@example.test'));
+  // supervisors of two departments (Operations and Workshop)
+  for (const [email, dept] of [['ops-sup@example.test', 'ops'], ['ws-sup@example.test', 'workshop']]) {
+    const u = sb.db.addUser(email, 'Super-12345');
+    await sb.db.upsertMember({ company_id: 'co_demo', user_id: u.id, role: 'supervisor', dept, emp_id: null, display_name: email });
+  }
   link = await admin.inputValue('#connect-link');
   await ctx.close();
 });
@@ -233,3 +244,96 @@ for (const [lang, email, emp] of [['ar', 'tech-ar@example.test', 'emp_E1001'], [
     await office.context().close(); await phoneCtx.close();
   });
 }
+
+const TR_TEXT = { ar: { approved: 'معتمد', rejected: 'مرفوض', waiting: 'بانتظار' }, en: { approved: 'Approved', rejected: 'Rejected', waiting: 'Waiting' } };
+for (const [lang, email, emp, decision] of [['ar', 'tech-ar@example.test', 'emp_E1001', 'Approved'], ['en', 'tech-en@example.test', 'emp_E1004', 'Rejected']]) {
+  test(`${lang}: a technician changes one of his days → a request (the day does not change) → the Operations supervisor ${decision === 'Approved' ? 'approves' : 'rejects with a reason'} → the phone shows it; the Workshop never sees a field technician`, async () => {
+    const T = TR_TEXT[lang];
+    const ops = await (await browser.newContext(PC)).newPage();
+    const ws = await (await browser.newContext(PC)).newPage();
+    const phone = await (await browser.newContext(PHONE)).newPage();
+    const errs = [ops, ws, phone].map(errorsOf);
+    await cloudLogin(ops, 'ops-sup@example.test', 'Super-12345');
+    await cloudLogin(ws, 'ws-sup@example.test', 'Super-12345');
+    await Promise.all([ops.waitForSelector('.app[data-view=mgmt]'), ws.waitForSelector('.app[data-view=mgmt]')]);
+    await setOfficeLang(ops, lang);
+    await Promise.all([live(ops), live(ws)]);
+    await cloudLogin(phone, email, 'Field-12345', lang);
+    await phone.waitForSelector('.app[data-view=tech]');
+    const day = await phone.evaluate(() => OpsCore.D.today()); // the demo data closes the period up to yesterday
+    const before = await phone.evaluate(([e, d]) => window.__ops.store.data().ts[e]?.[d]?.c || null, [emp, day]);
+    const target = before === 'SL' ? 'OFF' : 'SL';
+
+    // phone: My days → Change a day → yesterday → Sick → Send for approval → Done ✓
+    await go(phone, '#/t/days');
+    await phone.click(`[data-testid=f-tr-day-${day}]`);
+    await phone.click(`[data-testid=f-tr-code-${target}]`);
+    await phone.waitForSelector('[data-testid=f-tr-review]');
+    await phone.click('[data-testid=f-tr-send]');
+    await phone.waitForSelector('[data-testid=f-done]');
+    assert.equal(await phone.evaluate(([e, d]) => window.__ops.store.data().ts[e]?.[d]?.c || null, [emp, day]), before, 'the day is not changed before approval');
+    const t0 = Date.now();
+    await ops.waitForFunction((e) => (window.__ops.store.data().tsRequests || []).some((r) => r.emp === e && r.status === 'Pending'), emp, { timeout: 1000 });
+    console.log(`# ${lang} day request → Operations supervisor: ${Date.now() - t0} ms`);
+    await phone.click('[data-testid=f-done-ok]');
+    await go(phone, '#/t/days');
+    assert.match(await phone.textContent('[data-testid=f-tr-mine]'), new RegExp(T.waiting));
+
+    // the Workshop supervisor does not receive a field technician's request (server rule), nor his contact details
+    await ws.waitForTimeout(600);
+    const wsData = await ws.evaluate(() => window.__ops.store.data());
+    assert.ok(!(wsData.tsRequests || []).some((r) => r.emp === emp), 'workshop holds no request of a field technician');
+    assert.equal(wsData.employees.find((e) => e.id === emp)?.mobile, undefined, 'workshop sees a field technician by name only');
+
+    // Operations: Day approvals page → approve, or reject (a reason is required)
+    await go(ops, '#/m/approvals');
+    const row = `[data-testid=tr-pending] tr[data-status=Pending]:has-text("${await ops.evaluate((e) => window.__ops.store.data().employees.find((x) => x.id === e).empNo, emp)}")`;
+    await ops.waitForSelector(row);
+    if (decision === 'Rejected') {
+      await ops.click(`${row} [data-testid=tr-reject]`);
+      assert.ok((await ops.evaluate((e) => window.__ops.store.data().tsRequests.find((r) => r.emp === e && r.status === 'Pending'), emp)), 'no reason → not rejected');
+      await ops.fill(`${row} [data-trnote]`, 'Timesheet shows you on the rig');
+      await ops.click(`${row} [data-testid=tr-reject]`);
+    } else await ops.click(`${row} [data-testid=tr-approve]`);
+    const t1 = Date.now();
+    await phone.waitForFunction(([e, st]) => (window.__ops.store.data().tsRequests || []).some((r) => r.emp === e && r.status === st), [emp, decision], { timeout: 1000 });
+    console.log(`# ${lang} decision → phone: ${Date.now() - t1} ms`);
+    const after = await phone.evaluate(([e, d]) => window.__ops.store.data().ts[e]?.[d]?.c || null, [emp, day]);
+    assert.equal(after, decision === 'Approved' ? target : before);
+    await go(phone, '#/t/days');
+    assert.match(await phone.textContent('[data-testid=f-tr-mine]'), new RegExp(decision === 'Approved' ? T.approved : T.rejected));
+    await go(phone, '#/t/home');
+    await phone.waitForSelector('[data-testid=f-alerts]');
+    if (decision === 'Rejected') assert.match(await phone.textContent('[data-testid=f-alerts]'), /rig/);
+    // the office copy of the day follows the decision
+    await ops.waitForFunction(([e, d, c]) => (window.__ops.store.data().ts[e]?.[d]?.c || null) === c, [emp, day, after], { timeout: 2000 });
+    assert.deepEqual(errs.flat(), []);
+    for (const p of [ops, ws, phone]) await p.context().close();
+  });
+}
+
+test('a workshop technician\'s request reaches both the Workshop and Operations; the Workshop supervisor approves it', async () => {
+  const ops = await (await browser.newContext(PC)).newPage();
+  const ws = await (await browser.newContext(PC)).newPage();
+  const phone = await (await browser.newContext(PHONE)).newPage();
+  const errs = [ops, ws, phone].map(errorsOf);
+  await cloudLogin(ops, 'ops-sup@example.test', 'Super-12345');
+  await cloudLogin(ws, 'ws-sup@example.test', 'Super-12345');
+  await Promise.all([live(ops), live(ws)]);
+  await cloudLogin(phone, 'tech-ws@example.test', 'Field-12345', 'en');
+  await phone.waitForSelector('.app[data-view=tech]');
+  const day = await phone.evaluate(() => OpsCore.D.today());
+  await go(phone, '#/t/days');
+  await phone.click(`[data-testid=f-tr-day-${day}]`);
+  await phone.click('[data-testid=f-tr-code-OFF]');
+  await phone.click('[data-testid=f-tr-send]');
+  await phone.waitForSelector('[data-testid=f-done]');
+  const has = (p) => p.waitForFunction(() => (window.__ops.store.data().tsRequests || []).some((r) => r.emp === 'emp_E1010' && r.status === 'Pending'), null, { timeout: 1000 });
+  await Promise.all([has(ops), has(ws)]);
+  await go(ws, '#/m/approvals');
+  await ws.click('[data-testid=tr-pending] tr[data-status=Pending]:has-text("E1010") [data-testid=tr-approve]');
+  await phone.waitForFunction((d) => window.__ops.store.data().ts.emp_E1010?.[d]?.c === 'OFF', day, { timeout: 1000 });
+  await ops.waitForFunction(() => (window.__ops.store.data().tsRequests || []).some((r) => r.emp === 'emp_E1010' && r.status === 'Approved'), null, { timeout: 2000 });
+  assert.deepEqual(errs.flat(), []);
+  for (const p of [ops, ws, phone]) await p.context().close();
+});

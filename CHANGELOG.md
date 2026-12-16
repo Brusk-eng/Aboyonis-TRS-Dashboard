@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased: day-change approvals and teams
+
+- **Technician app:** My days → **Change a day** (inside the edit window, outside closed periods) sends a request; the day changes only after approval. Waiting requests show ⏳; decisions appear on Home with the reason. Start / Finish of today stay direct.
+- **Office:** new **Day approvals** page (approve, or reject with a reason), alerts, live toasts and a morning-report line. Employees get **Team** and **Direct approver** fields; office users and cloud members can be linked to an employee so they can act as someone's approver.
+- **Server (`ops-sync`):** new actions `tsreq/save` and `tsreq/decide` (collection `tsRequests`). The server keeps a team directory in `ops_companies.settings.teams` (employee id → team, approver; no names or pay) and working-day codes, refreshed from snapshots and people changes. It refuses direct day changes from phones except Start / Finish of today, decides who may approve (admin, management, direct approver, team supervisor), filters requests and people by team (Operations: all technicians; Workshop: its team), and refuses requests and approvals in a closed period. No database migration.
+- **Tests:** server rules and the edge-function handler; Playwright with a phone, an Operations supervisor and a Workshop supervisor together on the stand-in cloud in Arabic and English (request → supervisor about 0.3 s, decision → phone about 0.3 s); accessibility of the new phone screens.
+
 ## Unreleased: field job updates and certificate sync fix
 
 ### Job updates from the technician app
