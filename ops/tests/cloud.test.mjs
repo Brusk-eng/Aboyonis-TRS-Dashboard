@@ -510,7 +510,7 @@ describe('Real-time signals and rooms (PART A)', () => {
   test('a signal carries no record data: no pay, bank or IBAN', () => {
     const a = act('emp/save', { id: 'emp_1', name: 'Test', salary: 12345, bank: 'Bank X', iban: 'EG000011112222' });
     const sig = signalOf(a, 7);
-    assert.deepEqual(Object.keys(sig).sort(), ['action', 'at', 'by', 'id', 'module', 'seq']);
+    assert.deepEqual(Object.keys(sig).sort(), ['action', 'at', 'by', 'dev', 'id', 'module', 'seq']);
     assert.deepEqual([sig.module, sig.id, sig.action], ['employees', 'emp_1', 'emp/save']);
     const wire = JSON.stringify(rtMessages('co_a', [a]));
     for (const secret of ['12345', 'Bank X', 'EG000011112222', 'salary', 'iban']) assert.ok(!wire.includes(secret), secret);
@@ -537,6 +537,7 @@ describe('Real-time signals and rooms (PART A)', () => {
     assert.ok(all && all.private === true && all.event === 'sig');
     assert.equal(all.payload.signals[0].action, 'ts/set');
     assert.equal(all.payload.signals[0].id, `emp_E1001:${TODAY}`);
+    assert.equal(all.payload.signals[0].dev, 'devA');
     assert.ok(db.broadcasts.some((b) => b.topic === 'ops:co_demo:emp:emp_E1001'));
     const before = db.broadcasts.length;
     await call('ops-sync', admin.token, { companyId: 'co_demo', deviceId: 'devA', since: r.body.cursor, actions: [] });

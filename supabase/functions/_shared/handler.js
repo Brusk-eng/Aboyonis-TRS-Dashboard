@@ -69,7 +69,7 @@ export async function handleSync(db, req, { now = () => new Date() } = {}) {
     if (cs) await db.updateCompany(cid, { name: cs.payload.name, settings: { ...(company.settings || {}), techWindowDays: cs.payload.techWindowDays ?? company.settings?.techWindowDays ?? 2 } });
     // real-time: tell the rooms allowed to see each change that something changed (signals only, no data)
     if (db.broadcast) {
-      try { await db.broadcast(rtMessages(cid, plan.accepted.map((a) => ({ ...a, by: String(a.by || user.email || '') })))); } catch { /* polling still delivers the change */ }
+      try { await db.broadcast(rtMessages(cid, plan.accepted.map((a) => ({ ...a, by: String(a.by || user.email || ''), deviceId: String(body.deviceId || a.deviceId || '') })))); } catch { /* polling still delivers the change */ }
     }
   }
 

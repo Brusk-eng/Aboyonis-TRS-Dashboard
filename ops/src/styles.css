@@ -462,3 +462,22 @@ td.on-leave { background: color-mix(in srgb, var(--surface-sunken) 70%, transpar
 ul.plain { list-style: none; padding: 0; margin: 6px 0; display: grid; gap: 4px; }
 .card.soft { background: var(--surface-sunken); padding: 10px 12px; box-shadow: none; }
 .badge.info { }
+
+/* ---------------------------------------------------------------- live updates (presence, feed, follow-me) */
+.live-btn { gap: 6px; }
+.live-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--muted); flex: none; vertical-align: middle; }
+.live-dot.on { background: #16a34a; box-shadow: 0 0 0 3px color-mix(in srgb, #16a34a 25%, transparent); }
+.live-dot.wait { background: #d97706; }
+.live-dot.off { background: var(--bad); }
+.live-panel { position: fixed; inset-block: 64px 12px; inset-inline-end: 12px; width: min(360px, calc(100vw - 24px)); z-index: 60; overflow: auto; box-shadow: 0 12px 40px rgb(0 0 0 / .2); }
+.live-panel h3 { font-size: 14px; margin: 12px 0 6px; }
+.live-people, .live-feed { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.live-person { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 10px; }
+.live-feed-item { padding: 6px 8px; border-inline-start: 3px solid var(--border); }
+.live-feed-item.important { border-inline-start-color: var(--bad); background: color-mix(in srgb, var(--bad) 6%, transparent); }
+.live-banner { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 12px; margin-bottom: 10px; border-radius: 10px; background: color-mix(in srgb, var(--accent, #2563eb) 12%, var(--card, #fff)); border: 1px solid color-mix(in srgb, var(--accent, #2563eb) 40%, var(--border)); font-weight: 600; }
+.live-banner.warn { background: color-mix(in srgb, #d97706 14%, var(--card, #fff)); border-color: #d97706; }
+.live-note { margin: 8px 0; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); background: color-mix(in srgb, #d97706 10%, transparent); font-size: 14px; }
+.live-note.bad { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 10%, transparent); }
+.thread-msg.hse { border-inline-start: 4px solid var(--bad); padding-inline-start: 8px; }
+@media print { .live-panel, .live-banner, .live-btn { display: none !important; } }

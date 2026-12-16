@@ -130,6 +130,15 @@ const OpsCore = (() => {
       'io.apply': 'Apply import', 'io.replace': 'Replace all', 'io.merge': 'Merge (newest wins)', 'io.done': 'Import applied: {n} records',
       'sync.title': 'Sync', 'sync.enabled': 'Enable sync', 'sync.target': 'Target', 'sync.url': 'Endpoint URL', 'sync.token': 'Bearer token',
       'sync.now': 'Sync now', 'sync.queue': '{n} changes queued', 'sync.ok': 'Synced', 'sync.fail': 'Sync failed — retry in {s}s', 'sync.offline': 'Offline — queued',
+      'live.title': 'Live', 'live.btn': 'Online now and activity', 'live.online': 'Online now', 'live.none': 'Nobody else is online', 'live.you': 'you',
+      'live.st.live': 'Live', 'live.st.connecting': 'Connecting…', 'live.st.down': 'Live updates paused — checking every 10 s', 'live.st.off': 'Live updates off', 'live.st.offline': 'Offline — {n} changes saved on this device, will send when back online',
+      'live.feed': 'Activity', 'live.feedNone': 'No activity yet', 'live.f.all': 'All departments', 'live.f.mine': 'My department', 'live.f.important': 'Important only',
+      'live.saved': 'saved', 'live.deleted': 'deleted', 'live.changed': 'changed',
+      'live.follow': 'Follow', 'live.following': 'Following {name}', 'live.stop': 'Stop following', 'live.share': 'Follow me (share my screen)', 'live.sharing': 'Others can follow your screen', 'live.shareStop': 'Stop sharing', 'live.ended': '{name} stopped sharing', 'live.sharingBadge': 'sharing',
+      'live.editing': '{name} is editing this record too', 'live.conflict': '{name} changed this record while you were editing it ({at}). Saving will replace their change.', 'live.reloadRec': 'Load their version',
+      'live.ev.hse': '🚨 HSE incident · {ref} · {by}', 'live.ev.crew': '👷 Crew change · {ref} · {by}', 'live.ev.delay': '⏳ Job delayed · {ref} · {by}', 'live.ev.cert': '🪪 Certificate expiring · {ref}', 'live.ev.leave': '🌴 Leave {status} · {by}',
+      'live.hse': 'Report HSE incident', 'live.hseBadge': 'HSE incident',
+      'live.mod.employees': 'person', 'live.mod.jobs': 'job', 'live.mod.ts': 'timesheet', 'live.mod.fleet': 'rig', 'live.mod.crewStatus': 'crew status', 'live.mod.locks': 'period lock', 'live.mod.assets': 'equipment', 'live.mod.certs': 'equipment certificate', 'live.mod.maint': 'maintenance', 'live.mod.preps': 'job preparation', 'live.mod.crewCerts': 'crew certificate', 'live.mod.leaves': 'leave', 'live.mod.contracts': 'contract', 'live.mod.contacts': 'contact', 'live.mod.activities': 'client activity', 'live.mod.invoices': 'invoice', 'live.mod.payroll': 'payroll', 'live.mod.import': 'import', 'live.mod.company': 'company settings',
       'sync.local': 'Local only', 'sync.note': 'Without an endpoint, data is shared on this device (and by snapshot). Roles are enforced by the server, not this file.',
       'set.company': 'Company & brand', 'set.profiles': 'Company profiles', 'set.newProfile': 'New company', 'set.activate': 'Activate',
       'set.nameEn': 'Company name (English)', 'set.nameAr': 'Company name (Arabic)', 'set.taglineEn': 'Tagline (English)', 'set.taglineAr': 'Tagline (Arabic)',
@@ -272,6 +281,15 @@ const OpsCore = (() => {
       'io.apply': 'تطبيق الاستيراد', 'io.replace': 'استبدال الكل', 'io.merge': 'دمج (الأحدث يفوز)', 'io.done': 'تم الاستيراد: {n} سجل',
       'sync.title': 'المزامنة', 'sync.enabled': 'تفعيل المزامنة', 'sync.target': 'الوجهة', 'sync.url': 'رابط الخدمة', 'sync.token': 'رمز الدخول',
       'sync.now': 'مزامنة الآن', 'sync.queue': '{n} تغييرات بالانتظار', 'sync.ok': 'تمت المزامنة', 'sync.fail': 'فشلت المزامنة — إعادة المحاولة بعد {s} ث', 'sync.offline': 'غير متصل — بالانتظار',
+      'live.title': 'مباشر', 'live.btn': 'المتصلون الآن والنشاط', 'live.online': 'متصل الآن', 'live.none': 'لا يوجد غيرك متصل', 'live.you': 'أنت',
+      'live.st.live': 'مباشر', 'live.st.connecting': 'جارٍ الاتصال…', 'live.st.down': 'التحديث المباشر متوقف — نتحقق كل 10 ث', 'live.st.off': 'التحديث المباشر غير مفعّل', 'live.st.offline': 'غير متصل — {n} تغييرات محفوظة على الجهاز وستُرسل عند عودة الإنترنت',
+      'live.feed': 'النشاط', 'live.feedNone': 'لا يوجد نشاط بعد', 'live.f.all': 'كل الأقسام', 'live.f.mine': 'قسمي', 'live.f.important': 'المهم فقط',
+      'live.saved': 'حفظ', 'live.deleted': 'حذف', 'live.changed': 'عدّل',
+      'live.follow': 'متابعة', 'live.following': 'تتابع شاشة {name}', 'live.stop': 'إيقاف المتابعة', 'live.share': 'تابعني (مشاركة شاشتي)', 'live.sharing': 'يمكن للآخرين متابعة شاشتك', 'live.shareStop': 'إيقاف المشاركة', 'live.ended': 'أوقف {name} المشاركة', 'live.sharingBadge': 'يشارك',
+      'live.editing': '{name} يعدّل هذا السجل أيضًا', 'live.conflict': 'عدّل {name} هذا السجل أثناء تعديلك له ({at}). الحفظ سيستبدل تعديله.', 'live.reloadRec': 'تحميل نسخته',
+      'live.ev.hse': '🚨 حادث سلامة · {ref} · {by}', 'live.ev.crew': '👷 تغيير طاقم · {ref} · {by}', 'live.ev.delay': '⏳ تأخير عمل · {ref} · {by}', 'live.ev.cert': '🪪 شهادة قاربت على الانتهاء · {ref}', 'live.ev.leave': '🌴 الإجازة {status} · {by}',
+      'live.hse': 'إبلاغ عن حادث سلامة', 'live.hseBadge': 'حادث سلامة',
+      'live.mod.employees': 'موظف', 'live.mod.jobs': 'عمل', 'live.mod.ts': 'سجل الدوام', 'live.mod.fleet': 'حفار', 'live.mod.crewStatus': 'حالة الطاقم', 'live.mod.locks': 'قفل فترة', 'live.mod.assets': 'معدة', 'live.mod.certs': 'شهادة معدة', 'live.mod.maint': 'صيانة', 'live.mod.preps': 'تجهيز عمل', 'live.mod.crewCerts': 'شهادة موظف', 'live.mod.leaves': 'إجازة', 'live.mod.contracts': 'عقد', 'live.mod.contacts': 'جهة اتصال', 'live.mod.activities': 'نشاط عميل', 'live.mod.invoices': 'فاتورة', 'live.mod.payroll': 'رواتب', 'live.mod.import': 'استيراد', 'live.mod.company': 'إعدادات الشركة',
       'sync.local': 'محلي فقط', 'sync.note': 'بدون خادم، تتم مشاركة البيانات على هذا الجهاز (وعبر النسخ). الصلاحيات يفرضها الخادم وليس هذا الملف.',
       'set.company': 'الشركة والهوية', 'set.profiles': 'ملفات الشركات', 'set.newProfile': 'شركة جديدة', 'set.activate': 'تفعيل',
       'set.nameEn': 'اسم الشركة (إنجليزي)', 'set.nameAr': 'اسم الشركة (عربي)', 'set.taglineEn': 'الشعار النصي (إنجليزي)', 'set.taglineAr': 'الشعار النصي (عربي)',
@@ -1542,7 +1560,7 @@ const OpsCore = (() => {
         const j = data.jobs.find((x) => x.id === p.jobId);
         if (!j || !p.msg?.id) return { ok: false, error: 'missing' };
         j.thread ??= [];
-        if (!j.thread.some((m) => m.id === p.msg.id)) j.thread.push({ id: p.msg.id, text: String(p.msg.text || ''), files: (p.msg.files || []).map(({ id, name, type, size }) => ({ id, name, type, size })), at, by: action.by });
+        if (!j.thread.some((m) => m.id === p.msg.id)) j.thread.push({ id: p.msg.id, text: String(p.msg.text || ''), ...(p.msg.kind === 'hse' ? { kind: 'hse' } : {}), files: (p.msg.files || []).map(({ id, name, type, size }) => ({ id, name, type, size })), at, by: action.by });
         return { ok: true };
       }
       case 'ts/set': {
@@ -1837,13 +1855,14 @@ const OpsCore = (() => {
 
   function createStore({ storage, channel, deviceId = uid('dev'), now = () => new Date(), initial = () => seed(now()) } = {}) {
     let state = (storage && readState(storage)) || initial();
+    const tab = uid('tab'); // tabs of one browser share the device id
     if (storage && !storage.getItem(KEY_GLOBAL)) writeState(storage, state);
     const subs = new Set();
     const notify = (meta) => subs.forEach((f) => f(state, meta));
-    const persist = (cid) => {
+    const persist = (cid, sig) => {
       if (!storage) return;
       try { writeState(storage, state, cid); } catch (e) { notify({ error: 'quota', detail: String(e) }); throw e; }
-      channel?.postMessage?.({ type: 'changed', deviceId });
+      channel?.postMessage?.({ type: 'changed', deviceId, tab, ...(sig ? { sig } : {}) });
     };
     function dispatch(action, actor) {
       const a = { id: action.id || uid('act'), at: action.at || now().toISOString(), by: action.by || actor?.name || actor?.empId || 'system', deviceId, ...action };
@@ -1860,7 +1879,7 @@ const OpsCore = (() => {
         next.data[cid].audit.length = Math.min(next.data[cid].audit.length, 1000);
       }
       state = next;
-      persist(a.type.startsWith('company/') || a.type === 'prefs/set' ? undefined : cid);
+      persist(a.type.startsWith('company/') || a.type === 'prefs/set' ? undefined : cid, SYNCED.has(a.type) ? liveSignal(a, deviceId) : null);
       notify({ action: a });
       return { ...res, ok: true, action: a };
     }
@@ -1894,8 +1913,8 @@ const OpsCore = (() => {
       if (storage) for (const id of gone) storage.removeItem(keyCo(id));
       replace(next);
     }
-    function reload() { if (storage) { const s = readState(storage); if (s) { state = s; notify({ reloaded: true }); } } }
-    if (channel) channel.onmessage = (ev) => { if (ev?.data?.type === 'changed' && ev.data.deviceId !== deviceId) reload(); };
+    function reload(sig) { if (storage) { const s = readState(storage); if (s) { const before = state; state = s; notify({ reloaded: true, sig, before }); } } }
+    if (channel) channel.onmessage = (ev) => { if (ev?.data?.type === 'changed' && (ev.data.tab ? ev.data.tab !== tab : ev.data.deviceId !== deviceId)) reload(ev.data.sig); };
     return {
       get: () => state, dispatch, applyRemote, replace, reset, reload, deviceId,
       subscribe: (f) => { subs.add(f); return () => subs.delete(f); },
@@ -1921,7 +1940,7 @@ const OpsCore = (() => {
       busy = true;
       let sent = 0, received = 0;
       const conflicts = [], rejected = [];
-      let role = null, dept = null;
+      let role = null, dept = null, rooms = null;
       try {
         let headers = { 'Content-Type': 'application/json' };
         if (sb) {
@@ -1949,11 +1968,11 @@ const OpsCore = (() => {
           const remote = (reply.actions || []).filter((a) => reply.snapshot || a.deviceId !== dev);
           if (remote.length) { const m = store.applyRemote(remote); received += m.applied; conflicts.push(...m.conflicts); }
           store.dispatch({ type: 'outbox/ack', payload: { ids: outbox.map((a) => a.id), cursor: sb ? reply.cursor : undefined, rejected: reply.rejected || [] } });
-          sent += outbox.length; rejected.push(...(reply.rejected || [])); role = reply.role || role; dept = reply.dept || dept;
+          sent += outbox.length; rejected.push(...(reply.rejected || [])); role = reply.role || role; dept = reply.dept || dept; rooms = reply.rooms || rooms;
           if (!(sb && reply.hasMore) && !(page === 0 && store.get().data[cid].outbox.length && outbox.length === 200)) break;
         }
         failures = 0; nextRetryMs = 0;
-        return (last = { ok: true, sent, received, conflicts, rejected, role, dept });
+        return (last = { ok: true, sent, received, conflicts, rejected, role, dept, rooms });
       } catch (e) {
         failures++;
         const delay = Math.min(5000 * 2 ** (failures - 1), 300000);
@@ -3937,6 +3956,171 @@ const OpsCore = (() => {
     return st;
   }
 
+  // ---------------------------------------------------------------- live updates (PART A)
+  // The channel carries signals only: { module, id, action, by, at, dev, seq }. After a signal a device pulls through
+  // ops-sync (cloud) or reloads its own storage (local), so each person still receives only what they may read and pay,
+  // bank and IBAN never travel over the channel. Presence and follow-me use the office room (non-technicians only).
+  const LIVE_COLLECTION = { emp: 'employees', job: 'jobs', ts: 'ts', fleet: 'fleet', crew: 'crewStatus', lock: 'locks', eq: 'assets', cert: 'certs', maint: 'maint', prep: 'preps', ccert: 'crewCerts', leave: 'leaves', contract: 'contracts', contact: 'contacts', activity: 'activities', invoice: 'invoices', payroll: 'payroll' };
+  const LIVE_AREA = { employees: 'hr', jobs: 'ops', ts: 'ops', fleet: 'ops', crewStatus: 'ops', locks: 'hr', assets: 'workshop', certs: 'workshop', maint: 'workshop', preps: 'workshop', crewCerts: 'hse', leaves: 'hr', contracts: 'finance', contacts: 'ops', activities: 'ops', invoices: 'finance', payroll: 'hr' };
+  /** The signal for a local action (same shape the server sends; no payload). */
+  function liveSignal(a, dev = '') {
+    const p = a.payload || {}, head = String(a.type).split('/')[0];
+    const id = a.type === 'ts/set' ? `${p.emp || ''}:${p.date || ''}` : a.type === 'fleet/set' ? p.site || '' : a.type === 'crew/status' ? p.emp || ''
+      : a.type === 'job/tbm' || a.type === 'job/thread' ? p.jobId || '' : a.type.startsWith('lock/') ? `${p.from || ''}:${p.to || ''}` : typeof p.id === 'string' ? p.id : '';
+    return { module: LIVE_COLLECTION[head] || head, id, action: a.type, by: String(a.by || '').slice(0, 80), at: a.at || '', dev: String(dev || a.deviceId || '') };
+  }
+  /** The department a signal belongs to (feed filter). */
+  const liveArea = (sig) => (sig.action === 'job/thread' || sig.action === 'job/tbm' ? 'hse' : sig.action === 'leave/request' || sig.action === 'leave/decide' ? 'hr' : LIVE_AREA[sig.module] || 'mgmt');
+  /** The record a signal points at in a company's data (a copy), or null. */
+  function liveRecord(data, sig) {
+    if (!data || !sig) return null;
+    const pick = (x) => (x == null ? null : clone(x));
+    if (sig.module === 'ts') { const [emp, date] = String(sig.id).split(':'); return pick(data.ts?.[emp]?.[date]); }
+    if (sig.module === 'fleet') return pick(data.fleet?.[sig.id]);
+    if (sig.module === 'crewStatus') return pick(data.crewStatus?.[sig.id]);
+    const arr = data[sig.module];
+    return Array.isArray(arr) ? pick(arr.find((x) => x && x.id === sig.id)) : null;
+  }
+  /** Is this an important change (toast)? Compares the record before and after the pull.
+   *  → { kind: 'hse' | 'crew' | 'delay' | 'cert' | 'leave', ref } or null. */
+  function liveEvent(sig, before, after, today) {
+    if (!sig || !after) return null;
+    if (sig.action === 'job/thread') {
+      const old = new Set((before?.thread || []).map((m) => m.id));
+      const m = (after.thread || []).find((x) => !old.has(x.id) && x.kind === 'hse');
+      return m ? { kind: 'hse', ref: after.wbs || after.id, text: m.text } : null;
+    }
+    if (sig.action === 'crew/status') return { kind: 'crew', ref: sig.id };
+    if (sig.action === 'job/save') {
+      const crew = (j) => (j?.crew || []).map((c) => c.emp).sort().join(',');
+      if (before && crew(before) !== crew(after)) return { kind: 'crew', ref: after.wbs || after.id };
+      if ((after.status === 'Standby' && before?.status !== 'Standby') || (before?.end && after.end && after.end > before.end) || (before?.start && after.start && after.start > before.start)) return { kind: 'delay', ref: after.wbs || after.id };
+      return null;
+    }
+    if (sig.action === 'ccert/save' || sig.action === 'cert/save') {
+      const stt = ccertState(after, today);
+      return stt === 'expired' || stt === 'd7' || stt === 'd30' ? { kind: 'cert', ref: after.number || after.kind || after.id, state: stt } : null;
+    }
+    if (sig.action === 'leave/decide' && before?.status !== after.status) return { kind: 'leave', ref: after.id, status: after.status };
+    return null;
+  }
+
+  /** Supabase Realtime client (Phoenix protocol v2, private channels). Works in the browser and in Node 22 (global WebSocket). */
+  function createLive({ url, apiKey, token, WebSocketImpl = globalThis.WebSocket, presenceKey = uid('p'), onSignal, onPresence, onEvent, onStatus, heartbeatMs = 25000, retryMaxMs = 30000 }) {
+    let ws = null, ref = 0, rooms = [], status = 'off', hb = null, retry = 0, retryT = null, closed = false, meta = null;
+    const joined = new Map(); // topic -> { ref, ok }
+    const presence = new Map(); // key -> meta
+    const officeOf = () => rooms.find((t) => t.endsWith(':office'));
+    const setStatus = (v) => { if (v !== status) { status = v; onStatus?.(v); } };
+    const emitPresence = () => onPresence?.([...presence].map(([key, m]) => ({ key, ...m })));
+    const push = (joinRef, topic, event, payload, r = String(++ref)) => {
+      if (!ws || ws.readyState !== 1) return false;
+      ws.send(JSON.stringify([joinRef, r, `realtime:${topic}`, event, payload]));
+      return true;
+    };
+    const join = (topic, tok) => {
+      const r = String(++ref);
+      joined.set(topic, { ref: r, ok: false });
+      push(r, topic, 'phx_join', { config: { broadcast: { ack: false, self: false }, presence: { key: presenceKey, enabled: topic.endsWith(':office') }, postgres_changes: [], private: true }, access_token: tok || undefined }, r);
+    };
+    const trackNow = () => { const o = officeOf(), j = o && joined.get(o); if (meta && j?.ok) push(j.ref, o, 'presence', { type: 'presence', event: 'track', payload: meta }); };
+    const schedule = () => { if (closed) return; clearTimeout(retryT); retryT = setTimeout(open, Math.min(1000 * 2 ** retry++, retryMaxMs)); retryT.unref?.(); };
+    function handle(raw) {
+      let msg; try { msg = JSON.parse(raw); } catch { return; }
+      if (!Array.isArray(msg)) return;
+      const [, r, fullTopic, event, payload] = msg;
+      const topic = String(fullTopic || '').replace(/^realtime:/, '');
+      const j = joined.get(topic);
+      if (event === 'phx_reply' && j && r === j.ref) {
+        if (payload?.status === 'ok') { j.ok = true; if (topic === officeOf()) trackNow(); if ([...joined.values()].every((x) => x.ok)) setStatus('live'); }
+        else { joined.delete(topic); onEvent?.({ event: 'denied', topic }); if (!joined.size) setStatus('down'); else if ([...joined.values()].every((x) => x.ok)) setStatus('live'); }
+        return;
+      }
+      if (event === 'broadcast' && payload) {
+        if (payload.event === 'sig') onSignal?.(payload.payload?.signals || [], topic, !!payload.payload?.more);
+        else onEvent?.({ event: payload.event, payload: payload.payload, topic });
+        return;
+      }
+      if (event === 'presence_state' && topic === officeOf()) {
+        presence.clear();
+        for (const [key, v] of Object.entries(payload || {})) { const m = (v?.metas || []).slice(-1)[0]; if (m) presence.set(key, m); }
+        emitPresence(); return;
+      }
+      if (event === 'presence_diff' && topic === officeOf()) {
+        for (const key of Object.keys(payload?.leaves || {})) if (!payload?.joins?.[key]) presence.delete(key);
+        for (const [key, v] of Object.entries(payload?.joins || {})) { const m = (v?.metas || []).slice(-1)[0]; if (m) presence.set(key, m); }
+        emitPresence(); return;
+      }
+      if ((event === 'phx_error' || event === 'phx_close') && j) { j.ok = false; setTimeout(async () => { if (!closed && ws?.readyState === 1) join(topic, await Promise.resolve(token?.()).catch(() => null)); }, 1000); }
+    }
+    async function open() {
+      if (closed || !rooms.length || !WebSocketImpl) return;
+      setStatus('connecting');
+      let tok = null; try { tok = await token?.(); } catch { tok = null; }
+      if (closed) return;
+      const wsUrl = `${String(url).replace(/\/+$/, '').replace(/^http/, 'ws')}/realtime/v1/websocket?apikey=${encodeURIComponent(apiKey || '')}&vsn=2.0.0`;
+      let sock;
+      try { sock = new WebSocketImpl(wsUrl); } catch { setStatus('down'); schedule(); return; }
+      ws = sock;
+      sock.onopen = () => { retry = 0; for (const t of rooms) join(t, tok); clearInterval(hb); hb = setInterval(() => push(null, 'phoenix', 'heartbeat', {}), heartbeatMs); hb.unref?.(); };
+      sock.onmessage = (ev) => { if (ws === sock) handle(typeof ev.data === 'string' ? ev.data : String(ev.data)); };
+      sock.onclose = () => {
+        if (ws !== sock) return;
+        clearInterval(hb); joined.clear(); ws = null;
+        if (presence.size) { presence.clear(); emitPresence(); }
+        if (!closed) { setStatus('down'); schedule(); }
+      };
+      sock.onerror = () => { try { sock.close(); } catch { /* ignore */ } };
+    }
+    return {
+      /** Listen to these rooms (reconnects when the set changes). */
+      setRooms(list) {
+        const next = [...new Set(list || [])].sort();
+        if (next.join() === rooms.join() && (ws || retryT)) return;
+        rooms = next; closed = false;
+        const old = ws; ws = null; clearInterval(hb); joined.clear();
+        try { old?.close(); } catch { /* ignore */ }
+        if (!rooms.length) { setStatus('off'); return; }
+        retry = 0; open();
+      },
+      track(m) { meta = m; trackNow(); },
+      /** Send to the office room (presence helpers, follow-me). */
+      broadcast(event, payload) { const o = officeOf(), j = o && joined.get(o); return !!(j?.ok && push(j.ref, o, 'broadcast', { type: 'broadcast', event, payload })); },
+      refreshToken(tok) { for (const [t, j] of joined) push(j.ref, t, 'access_token', { access_token: tok }); },
+      close() { closed = true; clearTimeout(retryT); clearInterval(hb); const old = ws; ws = null; joined.clear(); presence.clear(); try { old?.close(); } catch { /* ignore */ } setStatus('off'); },
+      status: () => status, rooms: () => [...rooms], presence: () => [...presence].map(([key, m]) => ({ key, ...m })),
+    };
+  }
+  /** The same interface between tabs of one device (no cloud): BroadcastChannel 'ops-live'. */
+  function createLocalLive({ BroadcastChannelImpl = globalThis.BroadcastChannel, name = 'ops-live', presenceKey = uid('p'), onSignal, onPresence, onEvent, onStatus, ttlMs = 25000, beatMs = 8000 }) {
+    if (!BroadcastChannelImpl) return null;
+    const bc = new BroadcastChannelImpl(name);
+    const peers = new Map(); // key -> { meta, seen }
+    let meta = null, timer = null;
+    const emit = () => onPresence?.([...peers].map(([key, p]) => ({ key, ...p.meta })).concat(meta ? [{ key: presenceKey, ...meta }] : []));
+    const hello = () => meta && bc.postMessage({ t: 'hello', key: presenceKey, meta });
+    const prune = () => { const now = Date.now(); let ch = false; for (const [k, p] of peers) if (now - p.seen > ttlMs) { peers.delete(k); ch = true; } if (ch) emit(); };
+    bc.onmessage = (ev) => {
+      const m = ev?.data || {};
+      if (m.key === presenceKey) return;
+      if (m.t === 'hello') { const fresh = !peers.has(m.key); peers.set(m.key, { meta: m.meta, seen: Date.now() }); if (fresh) hello(); emit(); }
+      else if (m.t === 'bye') { if (peers.delete(m.key)) emit(); }
+      else if (m.t === 'sig') onSignal?.(m.signals || [], 'local', false);
+      else if (m.t === 'ev') onEvent?.({ event: m.event, payload: m.payload, topic: 'local' });
+    };
+    timer = setInterval(() => { hello(); prune(); }, beatMs);
+    onStatus?.('live');
+    return {
+      setRooms() {}, refreshToken() {},
+      track(m) { meta = m; hello(); emit(); },
+      untrack() { meta = null; bc.postMessage({ t: 'bye', key: presenceKey }); emit(); },
+      broadcast(event, payload) { bc.postMessage({ t: 'ev', key: presenceKey, event, payload }); return true; },
+      signal(sig) { bc.postMessage({ t: 'sig', key: presenceKey, signals: [sig] }); },
+      close() { clearInterval(timer); try { bc.postMessage({ t: 'bye', key: presenceKey }); bc.close(); } catch { /* ignore */ } onStatus?.('off'); },
+      status: () => 'live', rooms: () => ['local'], presence: () => [...peers].map(([key, p]) => ({ key, ...p.meta })),
+    };
+  }
+
   return {
     SCHEMA, D, I18N, t, L, clone, uid, JOB_STATUSES, SIZES, DEFAULT_COLORS,
     defaultCompany, emptyData, emptyDataWith, initialState, emptyState, siteOf, empById, codeDef,
@@ -3956,6 +4140,7 @@ const OpsCore = (() => {
     FIN_ACTIONS, CRM_ACTIONS, CONTRACT_STATUSES, RATE_UNITS, ACTIVITY_KINDS, INVOICE_STATUSES, PAYROLL_STATUSES, PAY_FIELDS, DEFAULT_FINANCE, finCfg, money, clientOf, jobDays, contractFor, contractState, contractUsage, unitQty, jobCharges,
     invoiceTotals, invoiceState, nextInvoiceNo, uninvoicedJobs, invoiceDraft, receivables, dayCost, jobProfit, payLine, payCalc, payrollLines, payrollTotals, runsOverlap, followUps, erpAlerts,
     CONTRACT_COLUMNS, CONTACT_COLUMNS, INVOICE_COLUMNS, PAY_COLUMNS, unitOf, importContracts, importContacts, importInvoices, importPay, erpTemplate,
+    liveSignal, liveArea, liveRecord, liveEvent, createLive, createLocalLive,
   };
 })();
 if (typeof window !== 'undefined') window.OpsCore = OpsCore;

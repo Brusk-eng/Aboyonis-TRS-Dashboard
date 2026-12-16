@@ -243,10 +243,10 @@ const recordIdOf = (a) => {
   if (a.type === 'lock/add' || a.type === 'lock/remove') return `${p.from || ''}:${p.to || ''}`;
   return typeof p.id === 'string' ? p.id : '';
 };
-/** The signal for one stored action (no payload). */
+/** The signal for one stored action (no payload). dev lets the sending device skip its own signal. */
 export function signalOf(a, seq = null) {
   const head = String(a.type).split('/')[0];
-  return { module: collectionOf(a.type) || head, id: recordIdOf(a), action: a.type, by: String(a.by || a.by_name || '').slice(0, 80), at: a.at || '', ...(seq != null ? { seq } : {}) };
+  return { module: collectionOf(a.type) || head, id: recordIdOf(a), action: a.type, by: String(a.by || a.by_name || '').slice(0, 80), at: a.at || '', dev: String(a.deviceId || a.device_id || '').slice(0, 80), ...(seq != null ? { seq } : {}) };
 }
 /** Employees an action is about (candidates for their personal room). */
 function empsOf(a) {

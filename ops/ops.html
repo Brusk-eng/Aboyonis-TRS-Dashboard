@@ -475,6 +475,25 @@ td.on-leave { background: color-mix(in srgb, var(--surface-sunken) 70%, transpar
 ul.plain { list-style: none; padding: 0; margin: 6px 0; display: grid; gap: 4px; }
 .card.soft { background: var(--surface-sunken); padding: 10px 12px; box-shadow: none; }
 .badge.info { }
+
+/* ---------------------------------------------------------------- live updates (presence, feed, follow-me) */
+.live-btn { gap: 6px; }
+.live-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--muted); flex: none; vertical-align: middle; }
+.live-dot.on { background: #16a34a; box-shadow: 0 0 0 3px color-mix(in srgb, #16a34a 25%, transparent); }
+.live-dot.wait { background: #d97706; }
+.live-dot.off { background: var(--bad); }
+.live-panel { position: fixed; inset-block: 64px 12px; inset-inline-end: 12px; width: min(360px, calc(100vw - 24px)); z-index: 60; overflow: auto; box-shadow: 0 12px 40px rgb(0 0 0 / .2); }
+.live-panel h3 { font-size: 14px; margin: 12px 0 6px; }
+.live-people, .live-feed { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.live-person { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 10px; }
+.live-feed-item { padding: 6px 8px; border-inline-start: 3px solid var(--border); }
+.live-feed-item.important { border-inline-start-color: var(--bad); background: color-mix(in srgb, var(--bad) 6%, transparent); }
+.live-banner { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 12px; margin-bottom: 10px; border-radius: 10px; background: color-mix(in srgb, var(--accent, #2563eb) 12%, var(--card, #fff)); border: 1px solid color-mix(in srgb, var(--accent, #2563eb) 40%, var(--border)); font-weight: 600; }
+.live-banner.warn { background: color-mix(in srgb, #d97706 14%, var(--card, #fff)); border-color: #d97706; }
+.live-note { margin: 8px 0; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); background: color-mix(in srgb, #d97706 10%, transparent); font-size: 14px; }
+.live-note.bad { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 10%, transparent); }
+.thread-msg.hse { border-inline-start: 4px solid var(--bad); padding-inline-start: 8px; }
+@media print { .live-panel, .live-banner, .live-btn { display: none !important; } }
 </style>
 </head>
 <body>
@@ -614,6 +633,15 @@ const OpsCore = (() => {
       'io.apply': 'Apply import', 'io.replace': 'Replace all', 'io.merge': 'Merge (newest wins)', 'io.done': 'Import applied: {n} records',
       'sync.title': 'Sync', 'sync.enabled': 'Enable sync', 'sync.target': 'Target', 'sync.url': 'Endpoint URL', 'sync.token': 'Bearer token',
       'sync.now': 'Sync now', 'sync.queue': '{n} changes queued', 'sync.ok': 'Synced', 'sync.fail': 'Sync failed — retry in {s}s', 'sync.offline': 'Offline — queued',
+      'live.title': 'Live', 'live.btn': 'Online now and activity', 'live.online': 'Online now', 'live.none': 'Nobody else is online', 'live.you': 'you',
+      'live.st.live': 'Live', 'live.st.connecting': 'Connecting…', 'live.st.down': 'Live updates paused — checking every 10 s', 'live.st.off': 'Live updates off', 'live.st.offline': 'Offline — {n} changes saved on this device, will send when back online',
+      'live.feed': 'Activity', 'live.feedNone': 'No activity yet', 'live.f.all': 'All departments', 'live.f.mine': 'My department', 'live.f.important': 'Important only',
+      'live.saved': 'saved', 'live.deleted': 'deleted', 'live.changed': 'changed',
+      'live.follow': 'Follow', 'live.following': 'Following {name}', 'live.stop': 'Stop following', 'live.share': 'Follow me (share my screen)', 'live.sharing': 'Others can follow your screen', 'live.shareStop': 'Stop sharing', 'live.ended': '{name} stopped sharing', 'live.sharingBadge': 'sharing',
+      'live.editing': '{name} is editing this record too', 'live.conflict': '{name} changed this record while you were editing it ({at}). Saving will replace their change.', 'live.reloadRec': 'Load their version',
+      'live.ev.hse': '🚨 HSE incident · {ref} · {by}', 'live.ev.crew': '👷 Crew change · {ref} · {by}', 'live.ev.delay': '⏳ Job delayed · {ref} · {by}', 'live.ev.cert': '🪪 Certificate expiring · {ref}', 'live.ev.leave': '🌴 Leave {status} · {by}',
+      'live.hse': 'Report HSE incident', 'live.hseBadge': 'HSE incident',
+      'live.mod.employees': 'person', 'live.mod.jobs': 'job', 'live.mod.ts': 'timesheet', 'live.mod.fleet': 'rig', 'live.mod.crewStatus': 'crew status', 'live.mod.locks': 'period lock', 'live.mod.assets': 'equipment', 'live.mod.certs': 'equipment certificate', 'live.mod.maint': 'maintenance', 'live.mod.preps': 'job preparation', 'live.mod.crewCerts': 'crew certificate', 'live.mod.leaves': 'leave', 'live.mod.contracts': 'contract', 'live.mod.contacts': 'contact', 'live.mod.activities': 'client activity', 'live.mod.invoices': 'invoice', 'live.mod.payroll': 'payroll', 'live.mod.import': 'import', 'live.mod.company': 'company settings',
       'sync.local': 'Local only', 'sync.note': 'Without an endpoint, data is shared on this device (and by snapshot). Roles are enforced by the server, not this file.',
       'set.company': 'Company & brand', 'set.profiles': 'Company profiles', 'set.newProfile': 'New company', 'set.activate': 'Activate',
       'set.nameEn': 'Company name (English)', 'set.nameAr': 'Company name (Arabic)', 'set.taglineEn': 'Tagline (English)', 'set.taglineAr': 'Tagline (Arabic)',
@@ -756,6 +784,15 @@ const OpsCore = (() => {
       'io.apply': 'تطبيق الاستيراد', 'io.replace': 'استبدال الكل', 'io.merge': 'دمج (الأحدث يفوز)', 'io.done': 'تم الاستيراد: {n} سجل',
       'sync.title': 'المزامنة', 'sync.enabled': 'تفعيل المزامنة', 'sync.target': 'الوجهة', 'sync.url': 'رابط الخدمة', 'sync.token': 'رمز الدخول',
       'sync.now': 'مزامنة الآن', 'sync.queue': '{n} تغييرات بالانتظار', 'sync.ok': 'تمت المزامنة', 'sync.fail': 'فشلت المزامنة — إعادة المحاولة بعد {s} ث', 'sync.offline': 'غير متصل — بالانتظار',
+      'live.title': 'مباشر', 'live.btn': 'المتصلون الآن والنشاط', 'live.online': 'متصل الآن', 'live.none': 'لا يوجد غيرك متصل', 'live.you': 'أنت',
+      'live.st.live': 'مباشر', 'live.st.connecting': 'جارٍ الاتصال…', 'live.st.down': 'التحديث المباشر متوقف — نتحقق كل 10 ث', 'live.st.off': 'التحديث المباشر غير مفعّل', 'live.st.offline': 'غير متصل — {n} تغييرات محفوظة على الجهاز وستُرسل عند عودة الإنترنت',
+      'live.feed': 'النشاط', 'live.feedNone': 'لا يوجد نشاط بعد', 'live.f.all': 'كل الأقسام', 'live.f.mine': 'قسمي', 'live.f.important': 'المهم فقط',
+      'live.saved': 'حفظ', 'live.deleted': 'حذف', 'live.changed': 'عدّل',
+      'live.follow': 'متابعة', 'live.following': 'تتابع شاشة {name}', 'live.stop': 'إيقاف المتابعة', 'live.share': 'تابعني (مشاركة شاشتي)', 'live.sharing': 'يمكن للآخرين متابعة شاشتك', 'live.shareStop': 'إيقاف المشاركة', 'live.ended': 'أوقف {name} المشاركة', 'live.sharingBadge': 'يشارك',
+      'live.editing': '{name} يعدّل هذا السجل أيضًا', 'live.conflict': 'عدّل {name} هذا السجل أثناء تعديلك له ({at}). الحفظ سيستبدل تعديله.', 'live.reloadRec': 'تحميل نسخته',
+      'live.ev.hse': '🚨 حادث سلامة · {ref} · {by}', 'live.ev.crew': '👷 تغيير طاقم · {ref} · {by}', 'live.ev.delay': '⏳ تأخير عمل · {ref} · {by}', 'live.ev.cert': '🪪 شهادة قاربت على الانتهاء · {ref}', 'live.ev.leave': '🌴 الإجازة {status} · {by}',
+      'live.hse': 'إبلاغ عن حادث سلامة', 'live.hseBadge': 'حادث سلامة',
+      'live.mod.employees': 'موظف', 'live.mod.jobs': 'عمل', 'live.mod.ts': 'سجل الدوام', 'live.mod.fleet': 'حفار', 'live.mod.crewStatus': 'حالة الطاقم', 'live.mod.locks': 'قفل فترة', 'live.mod.assets': 'معدة', 'live.mod.certs': 'شهادة معدة', 'live.mod.maint': 'صيانة', 'live.mod.preps': 'تجهيز عمل', 'live.mod.crewCerts': 'شهادة موظف', 'live.mod.leaves': 'إجازة', 'live.mod.contracts': 'عقد', 'live.mod.contacts': 'جهة اتصال', 'live.mod.activities': 'نشاط عميل', 'live.mod.invoices': 'فاتورة', 'live.mod.payroll': 'رواتب', 'live.mod.import': 'استيراد', 'live.mod.company': 'إعدادات الشركة',
       'sync.local': 'محلي فقط', 'sync.note': 'بدون خادم، تتم مشاركة البيانات على هذا الجهاز (وعبر النسخ). الصلاحيات يفرضها الخادم وليس هذا الملف.',
       'set.company': 'الشركة والهوية', 'set.profiles': 'ملفات الشركات', 'set.newProfile': 'شركة جديدة', 'set.activate': 'تفعيل',
       'set.nameEn': 'اسم الشركة (إنجليزي)', 'set.nameAr': 'اسم الشركة (عربي)', 'set.taglineEn': 'الشعار النصي (إنجليزي)', 'set.taglineAr': 'الشعار النصي (عربي)',
@@ -2026,7 +2063,7 @@ const OpsCore = (() => {
         const j = data.jobs.find((x) => x.id === p.jobId);
         if (!j || !p.msg?.id) return { ok: false, error: 'missing' };
         j.thread ??= [];
-        if (!j.thread.some((m) => m.id === p.msg.id)) j.thread.push({ id: p.msg.id, text: String(p.msg.text || ''), files: (p.msg.files || []).map(({ id, name, type, size }) => ({ id, name, type, size })), at, by: action.by });
+        if (!j.thread.some((m) => m.id === p.msg.id)) j.thread.push({ id: p.msg.id, text: String(p.msg.text || ''), ...(p.msg.kind === 'hse' ? { kind: 'hse' } : {}), files: (p.msg.files || []).map(({ id, name, type, size }) => ({ id, name, type, size })), at, by: action.by });
         return { ok: true };
       }
       case 'ts/set': {
@@ -2321,13 +2358,14 @@ const OpsCore = (() => {
 
   function createStore({ storage, channel, deviceId = uid('dev'), now = () => new Date(), initial = () => seed(now()) } = {}) {
     let state = (storage && readState(storage)) || initial();
+    const tab = uid('tab'); // tabs of one browser share the device id
     if (storage && !storage.getItem(KEY_GLOBAL)) writeState(storage, state);
     const subs = new Set();
     const notify = (meta) => subs.forEach((f) => f(state, meta));
-    const persist = (cid) => {
+    const persist = (cid, sig) => {
       if (!storage) return;
       try { writeState(storage, state, cid); } catch (e) { notify({ error: 'quota', detail: String(e) }); throw e; }
-      channel?.postMessage?.({ type: 'changed', deviceId });
+      channel?.postMessage?.({ type: 'changed', deviceId, tab, ...(sig ? { sig } : {}) });
     };
     function dispatch(action, actor) {
       const a = { id: action.id || uid('act'), at: action.at || now().toISOString(), by: action.by || actor?.name || actor?.empId || 'system', deviceId, ...action };
@@ -2344,7 +2382,7 @@ const OpsCore = (() => {
         next.data[cid].audit.length = Math.min(next.data[cid].audit.length, 1000);
       }
       state = next;
-      persist(a.type.startsWith('company/') || a.type === 'prefs/set' ? undefined : cid);
+      persist(a.type.startsWith('company/') || a.type === 'prefs/set' ? undefined : cid, SYNCED.has(a.type) ? liveSignal(a, deviceId) : null);
       notify({ action: a });
       return { ...res, ok: true, action: a };
     }
@@ -2378,8 +2416,8 @@ const OpsCore = (() => {
       if (storage) for (const id of gone) storage.removeItem(keyCo(id));
       replace(next);
     }
-    function reload() { if (storage) { const s = readState(storage); if (s) { state = s; notify({ reloaded: true }); } } }
-    if (channel) channel.onmessage = (ev) => { if (ev?.data?.type === 'changed' && ev.data.deviceId !== deviceId) reload(); };
+    function reload(sig) { if (storage) { const s = readState(storage); if (s) { const before = state; state = s; notify({ reloaded: true, sig, before }); } } }
+    if (channel) channel.onmessage = (ev) => { if (ev?.data?.type === 'changed' && (ev.data.tab ? ev.data.tab !== tab : ev.data.deviceId !== deviceId)) reload(ev.data.sig); };
     return {
       get: () => state, dispatch, applyRemote, replace, reset, reload, deviceId,
       subscribe: (f) => { subs.add(f); return () => subs.delete(f); },
@@ -2405,7 +2443,7 @@ const OpsCore = (() => {
       busy = true;
       let sent = 0, received = 0;
       const conflicts = [], rejected = [];
-      let role = null, dept = null;
+      let role = null, dept = null, rooms = null;
       try {
         let headers = { 'Content-Type': 'application/json' };
         if (sb) {
@@ -2433,11 +2471,11 @@ const OpsCore = (() => {
           const remote = (reply.actions || []).filter((a) => reply.snapshot || a.deviceId !== dev);
           if (remote.length) { const m = store.applyRemote(remote); received += m.applied; conflicts.push(...m.conflicts); }
           store.dispatch({ type: 'outbox/ack', payload: { ids: outbox.map((a) => a.id), cursor: sb ? reply.cursor : undefined, rejected: reply.rejected || [] } });
-          sent += outbox.length; rejected.push(...(reply.rejected || [])); role = reply.role || role; dept = reply.dept || dept;
+          sent += outbox.length; rejected.push(...(reply.rejected || [])); role = reply.role || role; dept = reply.dept || dept; rooms = reply.rooms || rooms;
           if (!(sb && reply.hasMore) && !(page === 0 && store.get().data[cid].outbox.length && outbox.length === 200)) break;
         }
         failures = 0; nextRetryMs = 0;
-        return (last = { ok: true, sent, received, conflicts, rejected, role, dept });
+        return (last = { ok: true, sent, received, conflicts, rejected, role, dept, rooms });
       } catch (e) {
         failures++;
         const delay = Math.min(5000 * 2 ** (failures - 1), 300000);
@@ -4421,6 +4459,171 @@ const OpsCore = (() => {
     return st;
   }
 
+  // ---------------------------------------------------------------- live updates (PART A)
+  // The channel carries signals only: { module, id, action, by, at, dev, seq }. After a signal a device pulls through
+  // ops-sync (cloud) or reloads its own storage (local), so each person still receives only what they may read and pay,
+  // bank and IBAN never travel over the channel. Presence and follow-me use the office room (non-technicians only).
+  const LIVE_COLLECTION = { emp: 'employees', job: 'jobs', ts: 'ts', fleet: 'fleet', crew: 'crewStatus', lock: 'locks', eq: 'assets', cert: 'certs', maint: 'maint', prep: 'preps', ccert: 'crewCerts', leave: 'leaves', contract: 'contracts', contact: 'contacts', activity: 'activities', invoice: 'invoices', payroll: 'payroll' };
+  const LIVE_AREA = { employees: 'hr', jobs: 'ops', ts: 'ops', fleet: 'ops', crewStatus: 'ops', locks: 'hr', assets: 'workshop', certs: 'workshop', maint: 'workshop', preps: 'workshop', crewCerts: 'hse', leaves: 'hr', contracts: 'finance', contacts: 'ops', activities: 'ops', invoices: 'finance', payroll: 'hr' };
+  /** The signal for a local action (same shape the server sends; no payload). */
+  function liveSignal(a, dev = '') {
+    const p = a.payload || {}, head = String(a.type).split('/')[0];
+    const id = a.type === 'ts/set' ? `${p.emp || ''}:${p.date || ''}` : a.type === 'fleet/set' ? p.site || '' : a.type === 'crew/status' ? p.emp || ''
+      : a.type === 'job/tbm' || a.type === 'job/thread' ? p.jobId || '' : a.type.startsWith('lock/') ? `${p.from || ''}:${p.to || ''}` : typeof p.id === 'string' ? p.id : '';
+    return { module: LIVE_COLLECTION[head] || head, id, action: a.type, by: String(a.by || '').slice(0, 80), at: a.at || '', dev: String(dev || a.deviceId || '') };
+  }
+  /** The department a signal belongs to (feed filter). */
+  const liveArea = (sig) => (sig.action === 'job/thread' || sig.action === 'job/tbm' ? 'hse' : sig.action === 'leave/request' || sig.action === 'leave/decide' ? 'hr' : LIVE_AREA[sig.module] || 'mgmt');
+  /** The record a signal points at in a company's data (a copy), or null. */
+  function liveRecord(data, sig) {
+    if (!data || !sig) return null;
+    const pick = (x) => (x == null ? null : clone(x));
+    if (sig.module === 'ts') { const [emp, date] = String(sig.id).split(':'); return pick(data.ts?.[emp]?.[date]); }
+    if (sig.module === 'fleet') return pick(data.fleet?.[sig.id]);
+    if (sig.module === 'crewStatus') return pick(data.crewStatus?.[sig.id]);
+    const arr = data[sig.module];
+    return Array.isArray(arr) ? pick(arr.find((x) => x && x.id === sig.id)) : null;
+  }
+  /** Is this an important change (toast)? Compares the record before and after the pull.
+   *  → { kind: 'hse' | 'crew' | 'delay' | 'cert' | 'leave', ref } or null. */
+  function liveEvent(sig, before, after, today) {
+    if (!sig || !after) return null;
+    if (sig.action === 'job/thread') {
+      const old = new Set((before?.thread || []).map((m) => m.id));
+      const m = (after.thread || []).find((x) => !old.has(x.id) && x.kind === 'hse');
+      return m ? { kind: 'hse', ref: after.wbs || after.id, text: m.text } : null;
+    }
+    if (sig.action === 'crew/status') return { kind: 'crew', ref: sig.id };
+    if (sig.action === 'job/save') {
+      const crew = (j) => (j?.crew || []).map((c) => c.emp).sort().join(',');
+      if (before && crew(before) !== crew(after)) return { kind: 'crew', ref: after.wbs || after.id };
+      if ((after.status === 'Standby' && before?.status !== 'Standby') || (before?.end && after.end && after.end > before.end) || (before?.start && after.start && after.start > before.start)) return { kind: 'delay', ref: after.wbs || after.id };
+      return null;
+    }
+    if (sig.action === 'ccert/save' || sig.action === 'cert/save') {
+      const stt = ccertState(after, today);
+      return stt === 'expired' || stt === 'd7' || stt === 'd30' ? { kind: 'cert', ref: after.number || after.kind || after.id, state: stt } : null;
+    }
+    if (sig.action === 'leave/decide' && before?.status !== after.status) return { kind: 'leave', ref: after.id, status: after.status };
+    return null;
+  }
+
+  /** Supabase Realtime client (Phoenix protocol v2, private channels). Works in the browser and in Node 22 (global WebSocket). */
+  function createLive({ url, apiKey, token, WebSocketImpl = globalThis.WebSocket, presenceKey = uid('p'), onSignal, onPresence, onEvent, onStatus, heartbeatMs = 25000, retryMaxMs = 30000 }) {
+    let ws = null, ref = 0, rooms = [], status = 'off', hb = null, retry = 0, retryT = null, closed = false, meta = null;
+    const joined = new Map(); // topic -> { ref, ok }
+    const presence = new Map(); // key -> meta
+    const officeOf = () => rooms.find((t) => t.endsWith(':office'));
+    const setStatus = (v) => { if (v !== status) { status = v; onStatus?.(v); } };
+    const emitPresence = () => onPresence?.([...presence].map(([key, m]) => ({ key, ...m })));
+    const push = (joinRef, topic, event, payload, r = String(++ref)) => {
+      if (!ws || ws.readyState !== 1) return false;
+      ws.send(JSON.stringify([joinRef, r, `realtime:${topic}`, event, payload]));
+      return true;
+    };
+    const join = (topic, tok) => {
+      const r = String(++ref);
+      joined.set(topic, { ref: r, ok: false });
+      push(r, topic, 'phx_join', { config: { broadcast: { ack: false, self: false }, presence: { key: presenceKey, enabled: topic.endsWith(':office') }, postgres_changes: [], private: true }, access_token: tok || undefined }, r);
+    };
+    const trackNow = () => { const o = officeOf(), j = o && joined.get(o); if (meta && j?.ok) push(j.ref, o, 'presence', { type: 'presence', event: 'track', payload: meta }); };
+    const schedule = () => { if (closed) return; clearTimeout(retryT); retryT = setTimeout(open, Math.min(1000 * 2 ** retry++, retryMaxMs)); retryT.unref?.(); };
+    function handle(raw) {
+      let msg; try { msg = JSON.parse(raw); } catch { return; }
+      if (!Array.isArray(msg)) return;
+      const [, r, fullTopic, event, payload] = msg;
+      const topic = String(fullTopic || '').replace(/^realtime:/, '');
+      const j = joined.get(topic);
+      if (event === 'phx_reply' && j && r === j.ref) {
+        if (payload?.status === 'ok') { j.ok = true; if (topic === officeOf()) trackNow(); if ([...joined.values()].every((x) => x.ok)) setStatus('live'); }
+        else { joined.delete(topic); onEvent?.({ event: 'denied', topic }); if (!joined.size) setStatus('down'); else if ([...joined.values()].every((x) => x.ok)) setStatus('live'); }
+        return;
+      }
+      if (event === 'broadcast' && payload) {
+        if (payload.event === 'sig') onSignal?.(payload.payload?.signals || [], topic, !!payload.payload?.more);
+        else onEvent?.({ event: payload.event, payload: payload.payload, topic });
+        return;
+      }
+      if (event === 'presence_state' && topic === officeOf()) {
+        presence.clear();
+        for (const [key, v] of Object.entries(payload || {})) { const m = (v?.metas || []).slice(-1)[0]; if (m) presence.set(key, m); }
+        emitPresence(); return;
+      }
+      if (event === 'presence_diff' && topic === officeOf()) {
+        for (const key of Object.keys(payload?.leaves || {})) if (!payload?.joins?.[key]) presence.delete(key);
+        for (const [key, v] of Object.entries(payload?.joins || {})) { const m = (v?.metas || []).slice(-1)[0]; if (m) presence.set(key, m); }
+        emitPresence(); return;
+      }
+      if ((event === 'phx_error' || event === 'phx_close') && j) { j.ok = false; setTimeout(async () => { if (!closed && ws?.readyState === 1) join(topic, await Promise.resolve(token?.()).catch(() => null)); }, 1000); }
+    }
+    async function open() {
+      if (closed || !rooms.length || !WebSocketImpl) return;
+      setStatus('connecting');
+      let tok = null; try { tok = await token?.(); } catch { tok = null; }
+      if (closed) return;
+      const wsUrl = `${String(url).replace(/\/+$/, '').replace(/^http/, 'ws')}/realtime/v1/websocket?apikey=${encodeURIComponent(apiKey || '')}&vsn=2.0.0`;
+      let sock;
+      try { sock = new WebSocketImpl(wsUrl); } catch { setStatus('down'); schedule(); return; }
+      ws = sock;
+      sock.onopen = () => { retry = 0; for (const t of rooms) join(t, tok); clearInterval(hb); hb = setInterval(() => push(null, 'phoenix', 'heartbeat', {}), heartbeatMs); hb.unref?.(); };
+      sock.onmessage = (ev) => { if (ws === sock) handle(typeof ev.data === 'string' ? ev.data : String(ev.data)); };
+      sock.onclose = () => {
+        if (ws !== sock) return;
+        clearInterval(hb); joined.clear(); ws = null;
+        if (presence.size) { presence.clear(); emitPresence(); }
+        if (!closed) { setStatus('down'); schedule(); }
+      };
+      sock.onerror = () => { try { sock.close(); } catch { /* ignore */ } };
+    }
+    return {
+      /** Listen to these rooms (reconnects when the set changes). */
+      setRooms(list) {
+        const next = [...new Set(list || [])].sort();
+        if (next.join() === rooms.join() && (ws || retryT)) return;
+        rooms = next; closed = false;
+        const old = ws; ws = null; clearInterval(hb); joined.clear();
+        try { old?.close(); } catch { /* ignore */ }
+        if (!rooms.length) { setStatus('off'); return; }
+        retry = 0; open();
+      },
+      track(m) { meta = m; trackNow(); },
+      /** Send to the office room (presence helpers, follow-me). */
+      broadcast(event, payload) { const o = officeOf(), j = o && joined.get(o); return !!(j?.ok && push(j.ref, o, 'broadcast', { type: 'broadcast', event, payload })); },
+      refreshToken(tok) { for (const [t, j] of joined) push(j.ref, t, 'access_token', { access_token: tok }); },
+      close() { closed = true; clearTimeout(retryT); clearInterval(hb); const old = ws; ws = null; joined.clear(); presence.clear(); try { old?.close(); } catch { /* ignore */ } setStatus('off'); },
+      status: () => status, rooms: () => [...rooms], presence: () => [...presence].map(([key, m]) => ({ key, ...m })),
+    };
+  }
+  /** The same interface between tabs of one device (no cloud): BroadcastChannel 'ops-live'. */
+  function createLocalLive({ BroadcastChannelImpl = globalThis.BroadcastChannel, name = 'ops-live', presenceKey = uid('p'), onSignal, onPresence, onEvent, onStatus, ttlMs = 25000, beatMs = 8000 }) {
+    if (!BroadcastChannelImpl) return null;
+    const bc = new BroadcastChannelImpl(name);
+    const peers = new Map(); // key -> { meta, seen }
+    let meta = null, timer = null;
+    const emit = () => onPresence?.([...peers].map(([key, p]) => ({ key, ...p.meta })).concat(meta ? [{ key: presenceKey, ...meta }] : []));
+    const hello = () => meta && bc.postMessage({ t: 'hello', key: presenceKey, meta });
+    const prune = () => { const now = Date.now(); let ch = false; for (const [k, p] of peers) if (now - p.seen > ttlMs) { peers.delete(k); ch = true; } if (ch) emit(); };
+    bc.onmessage = (ev) => {
+      const m = ev?.data || {};
+      if (m.key === presenceKey) return;
+      if (m.t === 'hello') { const fresh = !peers.has(m.key); peers.set(m.key, { meta: m.meta, seen: Date.now() }); if (fresh) hello(); emit(); }
+      else if (m.t === 'bye') { if (peers.delete(m.key)) emit(); }
+      else if (m.t === 'sig') onSignal?.(m.signals || [], 'local', false);
+      else if (m.t === 'ev') onEvent?.({ event: m.event, payload: m.payload, topic: 'local' });
+    };
+    timer = setInterval(() => { hello(); prune(); }, beatMs);
+    onStatus?.('live');
+    return {
+      setRooms() {}, refreshToken() {},
+      track(m) { meta = m; hello(); emit(); },
+      untrack() { meta = null; bc.postMessage({ t: 'bye', key: presenceKey }); emit(); },
+      broadcast(event, payload) { bc.postMessage({ t: 'ev', key: presenceKey, event, payload }); return true; },
+      signal(sig) { bc.postMessage({ t: 'sig', key: presenceKey, signals: [sig] }); },
+      close() { clearInterval(timer); try { bc.postMessage({ t: 'bye', key: presenceKey }); bc.close(); } catch { /* ignore */ } onStatus?.('off'); },
+      status: () => 'live', rooms: () => ['local'], presence: () => [...peers].map(([key, p]) => ({ key, ...p.meta })),
+    };
+  }
+
   return {
     SCHEMA, D, I18N, t, L, clone, uid, JOB_STATUSES, SIZES, DEFAULT_COLORS,
     defaultCompany, emptyData, emptyDataWith, initialState, emptyState, siteOf, empById, codeDef,
@@ -4440,6 +4643,7 @@ const OpsCore = (() => {
     FIN_ACTIONS, CRM_ACTIONS, CONTRACT_STATUSES, RATE_UNITS, ACTIVITY_KINDS, INVOICE_STATUSES, PAYROLL_STATUSES, PAY_FIELDS, DEFAULT_FINANCE, finCfg, money, clientOf, jobDays, contractFor, contractState, contractUsage, unitQty, jobCharges,
     invoiceTotals, invoiceState, nextInvoiceNo, uninvoicedJobs, invoiceDraft, receivables, dayCost, jobProfit, payLine, payCalc, payrollLines, payrollTotals, runsOverlap, followUps, erpAlerts,
     CONTRACT_COLUMNS, CONTACT_COLUMNS, INVOICE_COLUMNS, PAY_COLUMNS, unitOf, importContracts, importContacts, importInvoices, importPay, erpTemplate,
+    liveSignal, liveArea, liveRecord, liveEvent, createLive, createLocalLive,
   };
 })();
 if (typeof window !== 'undefined') window.OpsCore = OpsCore;
@@ -4464,7 +4668,7 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
   let channel = null;
   try { channel = new BroadcastChannel('ops'); } catch { channel = null; }
   const store = C.createStore({ storage, channel, deviceId });
-  window.addEventListener('storage', (e) => { if (e.key && e.key.startsWith('ops:v1')) store.reload(); });
+  window.addEventListener('storage', (e) => { if (!channel && e.key && e.key.startsWith('ops:v1')) store.reload(); }); // with BroadcastChannel the store reloads once per change, with its signal
   // ---------------------------------------------------------------- cloud (Supabase Auth + Edge Functions)
   const Cloud = {
     pending: null, // set during first-time setup, before the device is switched to cloud mode
@@ -4540,6 +4744,8 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
     cloud: { memberships: null, busy: false, members: null, membersLoading: false, error: '' },
     form: {}, // controlled values for cloud / invite inputs so re-renders (e.g. live sync) never wipe typing
   };
+  // live layer state (PART A); see the 'live updates' section below
+  const Live = { h: null, mode: 'none', key: C.uid('p'), status: 'off', rooms: null, people: [], feed: [], filter: 'mine', open: false, following: null, sharing: false, conflict: null, modalObj: null, pending: [], pullT: null, refreshT: null, lastMeta: '', lastShare: '', applying: false };
   const fv = (id, dflt = '') => esc(ui.form[id] ?? dflt);
 
   const st = () => store.get();
@@ -4674,6 +4880,7 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
       renderEditor();
       restore(c);
     } finally { rendering = false; }
+    liveStart(); liveTrack(); liveShare();
   }
   store.subscribe(() => render());
 
@@ -4736,7 +4943,7 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
     const d = data();
     const n = d.outbox.length;
     const on = d.settings.sync.enabled && d.settings.sync.url;
-    const label = !on ? `💾 ${T('sync.local')}${n ? ` · ${n}` : ''}` : n ? `⏳ ${T('sync.queue', { n })}` : `☁ ${T('sync.ok')}${session?.cloud ? ` · ${esc(session.email)}` : ''}`;
+    const label = !navigator.onLine ? `📴 ${T('sync.offline')}${n ? ` · ${n}` : ''}` : !on ? `💾 ${T('sync.local')}${n ? ` · ${n}` : ''}` : n ? `⏳ ${T('sync.queue', { n })}` : `☁ ${T('sync.ok')}${session?.cloud ? ` · ${esc(session.email)}` : ''}`;
     return `<span class="badge ${!on ? '' : n ? 'warn sync-pill queued' : 'good'} sync-pill hide-sm" title="${esc(ui.syncMsg || label)}">${label}</span>`;
   }
   function pageTitle() {
@@ -4757,6 +4964,7 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
         ${mg ? `<button class="btn ghost icon menu-btn" data-action="drawer" aria-label="Menu">☰</button>` : ''}
         <div class="brand">${logo()}<div class="grow">${brandName()}<div class="tagline" data-brand="tagline">${esc(L(co().tagline))}</div></div></div>
         <span class="badge role-badge hide-sm">${roleLabel}</span>
+        ${liveButton()}
         ${syncPill()}
         ${mg && C.pageAllowed(dept(), 'smart') ? (() => { const n = C.alertsForDept(C.alerts(co(), data(), today()), dept()).length; return `<a class="btn ghost icon bell" href="#/m/smart" data-testid="alert-bell" title="${esc(T('al.count', { n }))}" aria-label="${esc(T('al.count', { n }))}">🔔${n ? `<span class="bell-n">${n}</span>` : ''}</a>`; })() : ''}
         <button class="btn ghost icon hide-sm" data-action="share-summary" title="${T('ui.share')}" aria-label="${T('ui.share')}">⤴</button>
@@ -4770,7 +4978,9 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
         <nav>${pages.map(link).join('')}</nav>
         <div class="side-foot"><div><b>${esc(session.name)}</b> · ${esc(level())}</div>${dept() !== 'mgmt' ? `<div class="badge info" data-testid="dept-badge">${T('dept.only', { dept: T(`dept.${dept()}`) })}</div>` : ''}${level() === 'viewer' ? `<div class="badge warn">${T('ui.readonly')}</div>` : ''}</div></aside>
         <div class="drawer-scrim" data-action="drawer"></div>` : ''}
+      ${livePanel()}
       <main id="main">
+        ${liveBanner()}
         <div class="print-header" data-slot="print-header">${logo()}<div class="grow">${brandName()} <span data-brand="name-alt">· ${esc(altName())}</span>
           <div><b>${esc(pageTitle())}</b>${printPeriod()}</div><div class="small">${T('ui.generated', { at: new Date().toLocaleString(lang() === 'ar' ? 'ar-SA-u-nu-latn' : 'en-GB'), by: esc(mg ? session.name : me()?.empNo) })}</div></div></div>
         ${view}
@@ -5029,7 +5239,7 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
     </section>` : '';
     const cards = jobs.map((j) => {
       const open = isOpenJob(j);
-      const msgs = (j.thread || []).map((m) => `<div class="thread-msg"><div class="small"><b>${esc(m.by || '')}</b> <span class="muted">${esc(String(m.at || '').replace('T', ' ').slice(0, 16))}</span></div><div>${esc(m.text)}</div>
+      const msgs = (j.thread || []).map((m) => `<div class="thread-msg${m.kind === 'hse' ? ' hse' : ''}"><div class="small">${m.kind === 'hse' ? `<span class="badge bad">🚨 ${T('live.hseBadge')}</span> ` : ''}<b>${esc(m.by || '')}</b> <span class="muted">${esc(String(m.at || '').replace('T', ' ').slice(0, 16))}</span></div><div>${esc(m.text)}</div>
         ${(m.files || []).map((fl) => `<button class="btn sm ghost" data-file="${esc(fl.id)}" data-action="open-file">📎 ${esc(fl.name)}</button>`).join('')}</div>`).join('');
       return `<article class="card dispatch-card" data-job="${esc(j.id)}">
         <div class="card-head"><h2><span class="mono">WBS ${esc(j.wbs)}</span> · ${esc(siteName(j.site))}</h2><span class="badge ${open ? 'good' : ''}">${open ? T('dp.openBadge') : T('dp.closedBadge')}</span></div>
@@ -5037,7 +5247,7 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
         <ul class="crew-list" style="margin:10px 0">${(j.crew || []).map((cr) => { const e = C.empById(d, cr.emp); return `<li><span><span class="mono">${esc(e?.empNo)}</span> ${esc(empName(e))}</span><button class="btn sm wa" data-action="dp-wa" data-id="${esc(j.id)}" data-emp="${esc(cr.emp)}">🟢 WhatsApp</button></li>`; }).join('')}</ul>
         ${msgs ? `<div class="stack" style="gap:8px">${msgs}</div>` : ''}
         ${canEdit() && open ? `<div class="stack" style="gap:6px;margin-top:10px"><textarea data-thread="${esc(j.id)}" placeholder="${T('dp.msg')}" style="min-height:44px"></textarea>
-          <div class="row"><input type="file" data-thread-files="${esc(j.id)}" multiple class="grow"><button class="btn primary sm" data-action="thread-send" data-id="${esc(j.id)}">📤 ${T('dp.send')}</button></div></div>` : ''}
+          <div class="row"><input type="file" data-thread-files="${esc(j.id)}" multiple class="grow"><button class="btn primary sm" data-action="thread-send" data-id="${esc(j.id)}">📤 ${T('dp.send')}</button><button class="btn sm danger" data-action="thread-hse" data-id="${esc(j.id)}" data-testid="thread-hse">🚨 ${T('live.hse')}</button></div></div>` : ''}
         <div class="row" style="margin-top:8px">${canEdit() ? `<button class="btn sm" data-action="dp-toggle" data-id="${esc(j.id)}">${open ? T('dp.close') : T('dp.reopen')}</button>` : ''}<button class="btn sm" data-action="tbm-new" data-id="${esc(j.id)}">🦺 TBM${(j.tbm || []).length ? ` · ${j.tbm.length}` : ''}</button></div>
       </article>`;
     }).join('');
@@ -6719,6 +6929,9 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
     const c = capture();
     const body = { job: jobModal, emp: empModal, fleet: fleetModal, tbm: tbmModal, report: reportModal, asset: assetModal, cert: certModal, maint: maintModal, prep: prepModal, imp: importModal, leave: leaveModal, ccert: ccertModal, contract: contractModal, contact: contactModal, activity: activityModal, invoice: invoiceModal }[m.kind] || empModal;
     root.innerHTML = `<div class="modal-bg" data-action="modal-bg">${body(m)}</div>`;
+    if (Live.modalObj !== m) { Live.modalObj = m; Live.conflict = null; }
+    const note = liveEditNote();
+    if (note) (root.querySelector('.modal > .card-head') || root.querySelector('.modal'))?.insertAdjacentHTML(root.querySelector('.modal > .card-head') ? 'afterend' : 'afterbegin', note);
     restore(c);
   }
 
@@ -6737,7 +6950,7 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
       setSession({ role: 'tech', empId: e.id });
       ui.loginRole = null; ui.ci = { date: today(), draft: null, forDate: null }; ui.waT.dirty = false; location.hash = '#/t/home'; render();
     },
-    logout: () => { if (session?.cloud) Cloud.signOut(); ui.cloud = { memberships: null, busy: false, members: null, membersLoading: false, error: '' }; setSession(null); ui.modal = null; ui.editor = null; ui.sel = null; ui.coDraft = null; history.replaceState(null, '', location.pathname + location.search); render(); },
+    logout: () => { if (Live.sharing) Live.h?.broadcast('follow-end', { key: Live.key }); liveStop(); if (session?.cloud) Cloud.signOut(); ui.cloud = { memberships: null, busy: false, members: null, membersLoading: false, error: '' }; setSession(null); ui.modal = null; ui.editor = null; ui.sel = null; ui.coDraft = null; history.replaceState(null, '', location.pathname + location.search); render(); },
     'toggle-lang': () => { ui.wa.dirty = false; ui.waT.dirty = false; act('prefs/set', { lang: lang() === 'ar' ? 'en' : 'ar' }); },
     'toggle-theme': () => act('prefs/set', { theme: st().prefs.theme === 'dark' ? 'light' : 'dark' }),
     drawer: () => { ui.drawer = !ui.drawer; render(); },
@@ -7508,6 +7721,7 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
     if (!s.enabled || !s.url) { if (force) toast(T('sync.local')); return; }
     const r = await sync.flush({ force, online: navigator.onLine });
     if (r.reason === 'auth') { ui.syncMsg = T('cloud.reauth'); if (force) toast(T('cloud.reauth'), 'bad'); render(); return; }
+    if (r.ok) liveRooms(r.rooms);
     if (r.ok && r.rejected?.length) toast(`⚠ ${T('cloud.rejected', { n: r.rejected.length })}`, 'bad');
     if (r.ok && session?.cloud && r.role) {
       const want = r.role === 'tech' ? 'tech' : 'mgmt';
@@ -7522,6 +7736,206 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
   function queueSync() { clearTimeout(syncTimer); syncTimer = setTimeout(() => runSync(false), 1500); }
   setInterval(() => runSync(false), 30000);
   window.addEventListener('online', () => runSync(true));
+
+  // ---------------------------------------------------------------- live updates (PART A): signal → pull, presence, feed, follow-me, conflicts
+  // The channel carries signals only. After a signal this device pulls through ops-sync (cloud) or its own storage
+  // (local tabs), so it never shows anything its user may not read. Polling stays on as the fallback.
+  const MODAL_MODULE = { job: 'jobs', emp: 'employees', asset: 'assets', cert: 'certs', maint: 'maint', prep: 'preps', leave: 'leaves', ccert: 'crewCerts', contract: 'contracts', contact: 'contacts', activity: 'activities', invoice: 'invoices' };
+  const MODAL_OPEN = { job: 'job-open', emp: 'emp-open', asset: 'eq-open', cert: 'cert-open', maint: 'maint-open', prep: 'prep-open', leave: 'lv-open', ccert: 'cc-open', contract: 'ct-open', contact: 'ctc-open', activity: 'act-open', invoice: 'inv-open' };
+  const FOLLOW_KEYS = ['ts', 'wbsF', 'wbsView', 'eq', 'crew', 'cl', 'fin', 'peopleQ', 'peopleSkill', 'pobDate', 'tm'];
+  /** The record the open editor shows, as { module, id } (for conflict warnings and the "editing" presence hint). */
+  function editingRef() {
+    if (ui.modal && MODAL_MODULE[ui.modal.kind] && ui.modal.draft?.id && !ui.modal.isNew) return { module: MODAL_MODULE[ui.modal.kind], id: ui.modal.draft.id };
+    if (ui.modal?.kind === 'fleet' && ui.modal.site) return { module: 'fleet', id: ui.modal.site };
+    if (ui.editor?.emp) return { module: 'ts', id: `${ui.editor.emp}:${ui.editor.date}` };
+    return null;
+  }
+  const sameRef = (a, b) => !!a && !!b && a.module === b.module && a.id === b.id;
+  function liveCloud() { return !!(session?.cloud && Cloud.cfg() && data().settings.sync.enabled); }
+  function liveStart() {
+    const want = !session ? 'none' : liveCloud() ? 'cloud' : isMgmt() ? 'local' : 'none';
+    if (Live.mode === want && Live.h) return;
+    liveStop();
+    Live.mode = want;
+    const cb = { presenceKey: Live.key, onSignal: (sigs) => liveSignals(sigs), onPresence: (p) => { Live.people = p; liveRefresh(); }, onEvent: liveEvent, onStatus: (s) => { Live.status = s; liveRefresh(); } };
+    if (want === 'cloud') {
+      const c = Cloud.cfg();
+      Live.h = C.createLive({ url: c.url, apiKey: c.anonKey, token: () => Cloud.token(), ...cb });
+      if (Live.rooms?.length) Live.h.setRooms(Live.rooms);
+    } else if (want === 'local') {
+      try { Live.h = C.createLocalLive(cb); } catch { Live.h = null; }
+    }
+    liveTrack(true);
+  }
+  function liveStop() { try { Live.h?.close(); } catch { /* ignore */ } Live.h = null; Live.mode = 'none'; Live.people = []; Live.status = 'off'; Live.following = null; Live.sharing = false; }
+  /** Rooms come from the server's sync reply (it knows the member's role and department). */
+  function liveRooms(rooms) { if (!rooms) return; Live.rooms = rooms; if (Live.mode === 'cloud') Live.h?.setRooms(rooms); }
+  function liveMeta() {
+    if (!isMgmt()) return null;
+    const ed = editingRef();
+    return { name: String(session.name || session.email || '').slice(0, 60), role: level(), dept: dept(), page: route().page, edit: ed ? `${ed.module}:${ed.id}` : '', share: Live.sharing, at: new Date().toISOString() };
+  }
+  function liveTrack(force = false) {
+    if (!Live.h) return;
+    const m = liveMeta();
+    if (!m) return;
+    const k = JSON.stringify({ ...m, at: '' });
+    if (!force && k === Live.lastMeta) return;
+    Live.lastMeta = k;
+    Live.h.track(m);
+  }
+  /** Signals from the server (cloud) or another tab (local): pull, then compare to find important events. */
+  function liveSignals(sigs) {
+    const mine = sigs.filter((s) => s && s.dev !== deviceId);
+    if (!mine.length) return;
+    for (const s of mine) Live.pending.push({ sig: s, before: C.liveRecord(data(), s) });
+    clearTimeout(Live.pullT);
+    Live.pullT = setTimeout(livePull, 60);
+  }
+  async function livePull() {
+    const batch = Live.pending.splice(0);
+    if (!batch.length) return;
+    if (Live.mode === 'cloud') { const r = await sync.flush({ force: true, online: navigator.onLine }); if (r.ok) liveRooms(r.rooms); }
+    liveDigest(batch);
+    render();
+  }
+  function liveDigest(batch) {
+    const td = today();
+    const ed = editingRef();
+    for (const { sig, before } of batch) {
+      const after = C.liveRecord(data(), sig);
+      const ev = C.liveEvent(sig, before, after, td);
+      Live.feed.unshift({ sig, ev, area: C.liveArea(sig) });
+      if (ev && liveShows({ sig, ev, area: C.liveArea(sig) }, 'important')) toast(T(`live.ev.${ev.kind}`, { ref: ev.ref || '', by: sig.by || '', status: ev.status ? T(`lv.st.${ev.status}`) : '' }), ev.kind === 'hse' ? 'bad' : '');
+      if (ed && sameRef(ed, sig)) Live.conflict = { ...sig };
+    }
+    Live.feed.length = Math.min(Live.feed.length, 100);
+  }
+  /** Feed filter: everything I may see, my department, or the important events only. */
+  function liveShows(f, filter = Live.filter) {
+    if (filter === 'important') return !!f.ev;
+    if (filter === 'mine') return dept() === 'mgmt' || f.area === dept();
+    if (filter === 'all') return true;
+    return f.area === filter;
+  }
+  function liveEvent(e) {
+    if (e.event === 'follow-hello' && Live.sharing) { Live.lastShare = ''; liveShare(); return; }
+    if (e.event === 'follow' && Live.following && e.payload?.key === Live.following.key) liveApplyFollow(e.payload);
+    else if (e.event === 'follow-end' && Live.following && e.payload?.key === Live.following.key) { toast(T('live.ended', { name: Live.following.name })); Live.following = null; render(); }
+  }
+  // follow-me: the leader shares page, filters and the open record (ids only); followers mirror it until they stop
+  function liveFollowState() {
+    const f = {};
+    for (const k of FOLLOW_KEYS) f[k] = C.clone(ui[k]);
+    const sel = ui.modal && MODAL_OPEN[ui.modal.kind] && !ui.modal.isNew && ui.modal.draft?.id ? { kind: ui.modal.kind, id: ui.modal.draft.id } : null;
+    return { key: Live.key, name: String(session?.name || ''), hash: location.hash, f, sel };
+  }
+  function liveShare() {
+    if (!Live.sharing || !Live.h) return;
+    const s = liveFollowState(), k = JSON.stringify(s);
+    if (k === Live.lastShare) return;
+    Live.lastShare = k;
+    Live.h.broadcast('follow', s);
+  }
+  function liveApplyFollow(p) {
+    if (!p || typeof p !== 'object') return;
+    Live.applying = true;
+    try {
+      for (const k of FOLLOW_KEYS) if (p.f && k in p.f && p.f[k] != null && typeof p.f[k] === typeof ui[k]) ui[k] = p.f[k];
+      if (typeof p.hash === 'string' && /^#\/m\/[\w-]+$/.test(p.hash) && location.hash !== p.hash) { history.replaceState(null, '', p.hash); ui.editor = null; ui.sel = null; }
+      const curSel = ui.modal && !ui.modal.isNew ? `${ui.modal.kind}:${ui.modal.draft?.id}` : '';
+      const want = p.sel && MODAL_OPEN[p.sel.kind] ? `${p.sel.kind}:${p.sel.id}` : '';
+      if (want !== curSel) { ui.modal = null; if (want) H[MODAL_OPEN[p.sel.kind]]?.({ dataset: { id: String(p.sel.id) } }); }
+      render();
+    } finally { Live.applying = false; }
+  }
+  function liveRefresh() { clearTimeout(Live.refreshT); Live.refreshT = setTimeout(() => { if (!rendering) render(); }, 30); }
+  // views
+  function liveStatusText() {
+    if (!navigator.onLine) return T('live.st.offline', { n: data().outbox.length });
+    return T(`live.st.${Live.status in { live: 1, connecting: 1, down: 1 } ? Live.status : 'off'}`);
+  }
+  function liveButton() {
+    if (!isMgmt()) return '';
+    const others = Live.people.filter((p) => p.key !== Live.key).length;
+    const dot = !navigator.onLine ? 'off' : Live.status === 'live' ? 'on' : Live.status === 'off' ? '' : 'wait';
+    return `<button class="btn ghost live-btn" data-action="live-panel" data-testid="live-btn" aria-expanded="${Live.open}" aria-label="${esc(T('live.btn'))} · ${esc(liveStatusText())}" title="${esc(liveStatusText())}"><span class="live-dot ${dot}" aria-hidden="true"></span>👥 <span data-testid="live-count">${others}</span></button>`;
+  }
+  function livePanel() {
+    if (!isMgmt() || !Live.open) return '';
+    const people = Live.people.slice().sort((a, b) => (a.key === Live.key ? -1 : b.key === Live.key ? 1 : String(a.name).localeCompare(String(b.name))));
+    const others = people.filter((p) => p.key !== Live.key);
+    const row = (p) => `<li class="live-person" data-testid="live-person"><span class="live-dot on" aria-hidden="true"></span><span class="grow"><b>${esc(p.name || '—')}</b>${p.key === Live.key ? ` <span class="muted">(${T('live.you')})</span>` : ''}<span class="small muted"> · ${esc(p.dept && p.dept !== 'mgmt' ? T(`dept.${p.dept}`) : T('role.mgmt'))} · ${esc(T(`nav.${p.page}`))}</span>${p.share ? ` <span class="badge info">${T('live.sharingBadge')}</span>` : ''}</span>
+      ${p.key !== Live.key && p.share ? (Live.following?.key === p.key ? `<button class="btn sm" data-action="live-unfollow">${T('live.stop')}</button>` : `<button class="btn sm primary" data-action="live-follow" data-key="${esc(p.key)}" data-name="${esc(p.name || '')}" data-testid="live-follow">👁 ${T('live.follow')}</button>`) : ''}</li>`;
+    const feed = Live.feed.filter((f) => liveShows(f)).slice(0, 40);
+    const verb = (a) => (/\/(save|set|bulk|status|request|decide|pay|thread|tbm|add)$/.test(a) ? T('live.saved') : /\/(delete|remove)$/.test(a) ? T('live.deleted') : T('live.changed'));
+    const fl = (f) => `<li class="live-feed-item ${f.ev ? 'important' : ''}" data-testid="live-feed-item"><div>${f.ev ? `<b>${esc(T(`live.ev.${f.ev.kind}`, { ref: f.ev.ref || '', by: f.sig.by || '', status: f.ev.status ? T(`lv.st.${f.ev.status}`) : '' }))}</b>` : `<b>${esc(f.sig.by || '—')}</b> ${esc(verb(f.sig.action))} ${esc(T(`live.mod.${f.sig.module}`))}`}</div><div class="micro muted">${esc(String(f.sig.at || '').replace('T', ' ').slice(0, 16))} · ${esc(f.area === 'mgmt' ? T('role.mgmt') : T(`dept.${f.area}`))}</div></li>`;
+    const areas = ['ops', 'workshop', 'hse', 'hr', 'finance'].filter((a) => dept() === 'mgmt' || a === dept());
+    return `<aside class="live-panel card" role="complementary" aria-label="${esc(T('live.btn'))}" data-testid="live-panel">
+      <div class="card-head"><h2>👥 ${T('live.title')}</h2><button class="btn ghost icon" data-action="live-panel" aria-label="✕">✕</button></div>
+      <p class="small" data-testid="live-status"><span class="live-dot ${Live.status === 'live' && navigator.onLine ? 'on' : 'wait'}" aria-hidden="true"></span> ${esc(liveStatusText())}</p>
+      <h3>${T('live.online')} · ${others.length}</h3>
+      <ul class="live-people">${people.map(row).join('')}</ul>${others.length ? '' : `<p class="small muted">${T('live.none')}</p>`}
+      <label class="check"><input type="checkbox" id="live-share" ${Live.sharing ? 'checked' : ''} data-testid="live-share"> ${T('live.share')}</label>
+      <div class="row" style="margin-top:10px"><h3 class="grow">${T('live.feed')}</h3><select id="live-filter" aria-label="${esc(T('live.feed'))}" data-testid="live-filter">${opt('mine', T('live.f.mine'), Live.filter)}${opt('important', T('live.f.important'), Live.filter)}${dept() === 'mgmt' ? opt('all', T('live.f.all'), Live.filter) : ''}${areas.map((a) => opt(a, T(`dept.${a}`), Live.filter)).join('')}</select></div>
+      <ul class="live-feed">${feed.map(fl).join('') || `<li class="small muted">${T('live.feedNone')}</li>`}</ul>
+    </aside>`;
+  }
+  function liveBanner() {
+    if (!isMgmt()) return '';
+    const parts = [];
+    if (Live.following) parts.push(`<div class="live-banner" data-testid="follow-banner">👁 ${esc(T('live.following', { name: Live.following.name }))} <button class="btn sm" data-action="live-unfollow" data-testid="follow-stop">${T('live.stop')}</button></div>`);
+    if (Live.sharing) parts.push(`<div class="live-banner share" data-testid="share-banner">📡 ${T('live.sharing')} <button class="btn sm" data-action="live-share-stop">${T('live.shareStop')}</button></div>`);
+    if (!navigator.onLine) parts.push(`<div class="live-banner warn" data-testid="offline-banner">📴 ${esc(T('live.st.offline', { n: data().outbox.length }))}</div>`);
+    return parts.join('');
+  }
+  /** Inside an open editor: who else edits it, and whether someone changed it meanwhile. */
+  function liveEditNote() {
+    const ed = editingRef();
+    if (!ed) return '';
+    const key = `${ed.module}:${ed.id}`;
+    const others = Live.people.filter((p) => p.key !== Live.key && p.edit === key);
+    let h = others.length ? `<div class="live-note" data-testid="edit-also">👀 ${esc(T('live.editing', { name: others.map((p) => p.name).join(', ') }))}</div>` : '';
+    if (Live.conflict && sameRef(Live.conflict, ed)) h += `<div class="live-note bad" role="alert" data-testid="edit-conflict">⚠ ${esc(T('live.conflict', { name: Live.conflict.by || '—', at: String(Live.conflict.at || '').replace('T', ' ').slice(11, 16) }))} ${ui.modal ? `<button class="btn sm" data-action="live-reload-rec">${T('live.reloadRec')}</button>` : ''}</div>`;
+    return h;
+  }
+  Object.assign(H, {
+    'live-panel': () => { Live.open = !Live.open; render(); },
+    'live-follow': (el) => { Live.following = { key: el.dataset.key, name: el.dataset.name }; Live.open = false; Live.h?.broadcast('follow-hello', { key: Live.key }); render(); },
+    'live-unfollow': () => { Live.following = null; render(); },
+    'live-share-stop': () => { Live.sharing = false; Live.lastShare = ''; Live.h?.broadcast('follow-end', { key: Live.key }); liveTrack(true); render(); },
+    'live-reload-rec': () => {
+      const ed = editingRef(); Live.conflict = null;
+      if (ed && ui.modal) { const k = ui.modal.kind; ui.modal = null; H[MODAL_OPEN[k]]?.({ dataset: { id: ed.id } }); } else renderModal();
+    },
+    'thread-hse': async (el) => {
+      const id = el.dataset.id, ta = document.querySelector(`textarea[data-thread="${CSS.escape(id)}"]`);
+      const text = ta?.value.trim() || T('live.hseBadge');
+      act('job/thread', { jobId: id, msg: { id: C.uid('msg'), kind: 'hse', text, files: [] } });
+      render();
+    },
+  });
+  document.addEventListener('change', (e) => {
+    if (e.target.id === 'live-filter') { Live.filter = e.target.value; render(); }
+    if (e.target.id === 'live-share') { Live.sharing = e.target.checked; Live.lastShare = ''; if (!Live.sharing) Live.h?.broadcast('follow-end', { key: Live.key }); liveTrack(true); liveShare(); render(); }
+  });
+  // a manual navigation by the follower ends following
+  document.addEventListener('click', (e) => { if (Live.following && !Live.applying && e.target.closest('.sidebar a, .bottom-nav a')) Live.following = null; }, true);
+  // local tabs: the store channel delivers the signal with the reload
+  store.subscribe((_, meta) => {
+    if (meta?.reloaded && meta.sig && meta.before) {
+      const bd = meta.before.data?.[meta.before.activeId];
+      liveDigest([{ sig: meta.sig, before: C.liveRecord(bd, meta.sig) }]);
+      liveRefresh();
+    }
+  });
+  window.addEventListener('offline', () => render());
+  window.addEventListener('online', () => render());
+  window.addEventListener('pagehide', () => { if (Live.sharing) Live.h?.broadcast('follow-end', { key: Live.key }); Live.h?.close(); });
+  // fallback polling: faster while the live channel is down
+  setInterval(() => { if (liveCloud() && Live.status !== 'live') runSync(false); }, 10000);
+  setInterval(async () => { if (Live.mode === 'cloud' && Live.h) { try { Live.h.refreshToken(await Cloud.token()); } catch { /* signed out */ } } }, 600000);
+  window.__ops.live = Live;
 
   // ---------------------------------------------------------------- PWA (http/https only — skipped for file:// and works under WebView2 virtual hosts)
   if (/^https?:$/.test(location.protocol)) {
