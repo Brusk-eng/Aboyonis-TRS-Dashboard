@@ -385,6 +385,47 @@
       <ol>${steps.map(([k, n]) => `<li class="${n ? 'done' : ''}">${n ? '✓' : '○'} ${T(`setup.${k}`)}</li>`).join('')}</ol>
       ${isAdmin() ? `<a class="btn primary" href="#/m/settings" data-testid="setup-open">⚙ ${T('setup.open')}</a>` : `<p class="small muted">${T('setup.askAdmin')}</p>`}</section>`;
   }
+  /** Local mode warning: with no cloud link, the office and the technicians' phones each keep their own data. */
+  function localOnlyCard() {
+    if (!isAdmin() || Cloud.cfg() || (data().settings.sync?.enabled && data().settings.sync?.url)) return '';
+    return `<section class="card setup" data-testid="local-only" role="note"><p>📴 ${T('sync.localOnly')}</p><a class="btn primary sm" href="#/m/io" data-testid="local-only-connect">☁ ${T('sync.connect')}</a></section>`;
+  }
+  const readsCol = (col) => { const r = C.DEPT_DEF[C.deptOf({ dept: dept() })]?.read; return r === '*' || (r || []).includes(col); };
+  const FU_ICON = { progress: '📈', delay: '⏳', hse: '🦺', help: '🙋' };
+  function fuText(u) {
+    if (u.kind === 'progress') return T('fu.joints', { n: u.joints });
+    if (u.kind === 'delay') return `${T(`fu.dr.${u.reason}`)} · ${T('fu.min', { h: Math.floor(u.minutes / 60), m: u.minutes % 60 })}`;
+    if (u.kind === 'hse') return `${T(`fu.ht.${u.type}`)}${u.hasPhoto ? ' 📷' : ''}`;
+    return `${T(`fu.need.${u.need}`)} — ${T(`fu.it.${u.item}`)}`;
+  }
+  /** Field updates (progress, delay, safety, help) as a list; help requests get a "Done" button for the office. */
+  function fuList(ups, withJob = true) {
+    return `<ul class="crew-list fu-list">${ups.map((u) => {
+      const help = u.kind === 'help', done = u.status === 'Done';
+      return `<li data-fu="${esc(u.id)}" data-kind="${esc(u.kind)}"><span>${FU_ICON[u.kind]} ${withJob ? `<span class="mono">${esc(u.wbs || '')}</span> · ` : ''}<b>${esc(T(`fu.k.${u.kind}`))}</b>: ${esc(fuText(u))}<br><span class="small muted">${esc(empName(C.empById(data(), u.emp)) || u.emp)} · <bdi dir="ltr">${esc(String(u.at || '').slice(11, 16))}</bdi>${u.date !== today() ? ` · ${esc(fmtDate(u.date))}` : ''}</span></span>
+        ${help ? (done ? `<span class="badge good">✓ ${T('fu.done')}</span>` : can('jobu/save', u) ? `<button class="btn sm primary" data-action="fu-done" data-id="${esc(u.id)}" data-testid="fu-done">✓ ${T('fu.markDone')}</button>` : `<span class="badge warn">${T('fu.open')}</span>`) : ''}</li>`;
+    }).join('')}</ul>`;
+  }
+  function fieldTodayCard() {
+    if (!readsCol('jobUpdates')) return '';
+    const t = today(), ups = (data().jobUpdates || []).filter((u) => u.date === t).sort((a, b) => String(b.at).localeCompare(String(a.at)));
+    const open = ups.filter((u) => u.kind === 'help' && u.status !== 'Done').length;
+    return `<section class="card" data-testid="field-updates"><div class="card-head"><h2>📲 ${T('fu.today')}</h2>${open ? `<span class="badge warn">🙋 ${open}</span>` : ''}</div>
+      ${ups.length ? fuList(ups.slice(0, 15)) : `<p class="muted small">${T('fu.none')}</p>`}</section>`;
+  }
+  function jobUpdatesHtml(jobId) {
+    if (!readsCol('jobUpdates')) return '';
+    const ups = (data().jobUpdates || []).filter((u) => u.jobId === jobId).sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 10);
+    return ups.length ? `<div class="stack" data-testid="job-updates" style="gap:6px;margin-top:10px"><h3 class="small">📲 ${T('fu.title')}</h3>${fuList(ups, false)}</div>` : '';
+  }
+  function hseReportsCard() {
+    if (!readsCol('hseReports')) return '';
+    const list = (data().hseReports || []).filter((r) => r.status === 'Open' || C.D.diff(String(r.reviewedAt || r.at).slice(0, 10), today()) <= 7).sort((a, b) => String(b.at).localeCompare(String(a.at)));
+    const tone = { Open: 'bad', Reviewed: 'good', Closed: '' };
+    return `<section class="card" data-testid="hse-reports"><h2>📲 ${T('fu.hse')}</h2>${list.length ? `<ul class="crew-list">${list.map((r) => `<li data-hsr="${esc(r.id)}"><span>🦺 <span class="mono">${esc(r.wbs)}</span> · <b>${esc(T(`fu.ht.${r.type}`))}</b><br><span class="small muted">${esc(empName(C.empById(data(), r.emp)) || r.emp)} · <bdi dir="ltr">${esc(String(r.at || '').replace('T', ' ').slice(0, 16))}</bdi></span></span>
+      ${r.photo ? `<img src="${esc(r.photo)}" alt="${esc(T('fu.photo'))}" class="hsr-photo" style="max-width:96px;max-height:96px;border-radius:8px" data-testid="hsr-photo">` : ''}
+      <span class="badge ${tone[r.status] || ''}">${esc(T(`fu.st.${r.status}`))}</span>${r.status === 'Open' && can('hsr/save') ? `<button class="btn sm primary" data-action="hsr-review" data-id="${esc(r.id)}" data-testid="hsr-review">${T('fu.review')}</button>` : ''}</li>`).join('')}</ul>` : `<p class="muted small">${T('fu.hseNone')}</p>`}</section>`;
+  }
   function viewDashboard() {
     const c = co(), d = data(), t = today();
     const days = dashDays();
@@ -395,7 +436,7 @@
     for (const e of d.employees) { const tt = C.totals(c, d, e.id, days); alIn += tt.country.AL?.IN || 0; alOut += tt.country.AL?.OUT || 0; ulIn += tt.country.UL?.IN || 0; ulOut += tt.country.UL?.OUT || 0; }
     const g = p.groups;
     const scope = `<select id="dash-scope" aria-label="${T('ui.period')}">${opt('today', T('ui.today'), ui.dash.scope)}${opt('period', `${T('ui.period')} · ${T(`p.${c.lists.periods.default}`)}`, ui.dash.scope)}${opt('prev', `← ${T(`p.${c.lists.periods.default}`)}`, ui.dash.scope)}${opt('month', T('p.monthly'), ui.dash.scope)}</select>`;
-    return `${setupCard()}${pageHead(T('nav.dashboard'), `${esc(fmtDate(days[0]))} → ${esc(fmtDate(days[days.length - 1]))}`, `${scope}<button class="btn primary" data-action="report-open">📝 ${T('rep.open')}</button><button class="btn" data-action="share-summary">⤴ ${T('ui.share')}</button><button class="btn" data-action="pdf" title="${T('pdf.title')}">📄 ${T('pdf.btn')}</button><button class="btn" data-action="print">🖨 ${T('ui.print')}</button>`)}
+    return `${localOnlyCard()}${setupCard()}${pageHead(T('nav.dashboard'), `${esc(fmtDate(days[0]))} → ${esc(fmtDate(days[days.length - 1]))}`, `${scope}<button class="btn primary" data-action="report-open">📝 ${T('rep.open')}</button><button class="btn" data-action="share-summary">⤴ ${T('ui.share')}</button><button class="btn" data-action="pdf" title="${T('pdf.title')}">📄 ${T('pdf.btn')}</button><button class="btn" data-action="print">🖨 ${T('ui.print')}</button>`)}
       <section class="kpis">
         ${kpi('activeJobs', T('k.activeJobs'), k.activeJobs, `${k.jobs} · ${T('ui.period')}`)}
         ${kpi('pob', T('k.pobToday'), p.total, `${T('k.inCountry')} ${p.inCountry} · ${T('k.outCountry')} ${p.outCountry}`)}
@@ -409,7 +450,7 @@
         ${kpi('jph', T('k.jph'), n1(k.jph), `${k.joints} ${T('f.joints')}`)}
         ${kpi('revenue', T('k.revenue'), money(k.revenue))}
       </section>
-      <section class="grid-cards">${alertsCard(C.alertsForDept(C.alerts(c, d, t), dept()), 5)}</section>
+      <section class="grid-cards">${alertsCard(C.alertsForDept(C.alerts(c, d, t), dept()), 5)}${fieldTodayCard()}</section>
       ${dashCrewFleet()}
       <section class="grid-cards">
         <div class="card"><div class="card-head"><h2>${T('k.byClient')}</h2></div>${bars(k.byClient, money)}</div>
@@ -597,6 +638,7 @@
         <div class="small muted">⏰ ${esc(String(j.schedule || j.start || '').replace('T', ' '))} · 📏 <bdi dir="ltr">${esc((j.sizes || []).join(', ') || '—')}</bdi> · ${j.jobCode ? chip(C.parseCompanyCode(c, j.jobCode)) : ''}${j.revenue ? ` · ${money(j.revenue)}` : ''}</div>
         <ul class="crew-list" style="margin:10px 0">${(j.crew || []).map((cr) => { const e = C.empById(d, cr.emp); return `<li><span><span class="mono">${esc(e?.empNo)}</span> ${esc(empName(e))}</span><button class="btn sm wa" data-action="dp-wa" data-id="${esc(j.id)}" data-emp="${esc(cr.emp)}">🟢 WhatsApp</button></li>`; }).join('')}</ul>
         ${msgs ? `<div class="stack" style="gap:8px">${msgs}</div>` : ''}
+        ${jobUpdatesHtml(j.id)}
         ${canEdit() && open ? `<div class="stack" style="gap:6px;margin-top:10px"><textarea data-thread="${esc(j.id)}" placeholder="${T('dp.msg')}" style="min-height:44px"></textarea>
           <div class="row"><input type="file" data-thread-files="${esc(j.id)}" multiple class="grow"><button class="btn primary sm" data-action="thread-send" data-id="${esc(j.id)}">📤 ${T('dp.send')}</button><button class="btn sm danger" data-action="thread-hse" data-id="${esc(j.id)}" data-testid="thread-hse">🚨 ${T('live.hse')}</button></div></div>` : ''}
         <div class="row" style="margin-top:8px">${canEdit() ? `<button class="btn sm" data-action="dp-toggle" data-id="${esc(j.id)}">${open ? T('dp.close') : T('dp.reopen')}</button>` : ''}<button class="btn sm" data-action="tbm-new" data-id="${esc(j.id)}">🦺 TBM${(j.tbm || []).length ? ` · ${j.tbm.length}` : ''}</button></div>
@@ -654,6 +696,7 @@
       <div class="grid2"><label class="field"><span>${T('ui.notes')}</span><textarea data-m="notes" ${ro ? 'disabled' : ''}>${esc(j.notes)}</textarea></label>
         <label class="field"><span>${T('f.safety')}</span><textarea data-m="safety" ${ro ? 'disabled' : ''}>${esc(j.safety)}</textarea></label></div>
       <div class="grid4">${['revenue', 'hours', 'npt', 'joints'].map((k) => `<label class="field"><span>${T(`f.${k}`)}</span><input type="number" step="any" data-m="${k}" data-num value="${esc(j[k] ?? '')}" ${ro ? 'disabled' : ''}></label>`).join('')}</div>
+      ${m.isNew ? '' : jobUpdatesHtml(j.id)}
       ${ro ? '' : `<div class="row" style="justify-content:space-between">${m.isNew ? '<span></span>' : `<div class="row"><button class="btn danger" data-action="job-delete">${T('ui.delete')}</button><button class="btn" data-action="tbm-new" data-id="${esc(m.draft.id)}">🦺 TBM${(m.draft.tbm || []).length ? ` · ${m.draft.tbm.length}` : ''}</button></div>`}<div class="row"><button class="btn" data-action="modal-close">${T('ui.cancel')}</button><button class="btn primary" data-action="job-save">${T('ui.save')}</button></div></div>`}
     </div>`;
   }
@@ -952,7 +995,7 @@
       body = leaveTable(list);
     } else if (s.tab === 'certs') {
       const rank = { expired: 0, d7: 1, d30: 2, d60: 3, ok: 4, none: 5 };
-      const list = d.employees.filter((e) => e.active !== false && match(e.id)).flatMap((e) => C.crewCertsOf(d, e.id)).filter((x) => !s.status || C.ccertState(x, today()) === s.status).sort((a, b) => rank[C.ccertState(a, today())] - rank[C.ccertState(b, today())] || String(a.expires || '9').localeCompare(String(b.expires || '9')));
+      const list = d.employees.filter((e) => e.active !== false && match(e.id)).flatMap((e) => { const cur = C.crewCertsOf(d, e.id); return [...cur, ...(d.crewCerts || []).filter((x) => x.emp === e.id && x.submitted?.photo && !x.submitted.checked && !cur.includes(x))]; }).filter((x) => !s.status || C.ccertState(x, today()) === s.status).sort((a, b) => rank[C.ccertState(a, today())] - rank[C.ccertState(b, today())] || String(a.expires || '9').localeCompare(String(b.expires || '9')));
       tools = `<select id="crew-status" aria-label="${T('lv.status')}">${opt('', T('lv.all'), s.status)}${['expired', 'd7', 'd30', 'd60', 'ok', 'none'].map((x) => opt(x, T(`cc.st.${x}`), s.status)).join('')}</select>${canC('ccert/import') ? `<button class="btn" data-action="imp-open" data-what="ccert" data-testid="cc-import">📥 ${T('cc.import')}</button>` : ''}${canC('ccert/save') ? `<button class="btn primary" data-action="cc-new" data-testid="cc-new">＋ ${T('cc.new')}</button>` : ''}`;
       body = ccTable(list);
     } else {
@@ -2172,6 +2215,7 @@
       <div class="kpis">${kpi('expired', T('ws.cs.expired'), rows.filter((x) => x.st === 'expired').length)}${kpi('soon', T('ws.cs.soon'), rows.filter((x) => x.st === 'soon').length)}${kpi('out', T('hse.out'), out.length)}</div>
       <section class="card flush"><div class="card-head" style="padding:12px 16px"><h2>📜 ${T('ws.certs')}</h2></div>${rows.length ? `<div class="table-wrap"><table data-testid="hse-certs"><thead><tr><th>${T('ws.assetNo')}</th><th>${T('ws.type')}</th><th>${T('ws.kind')}</th><th>${T('ws.number')}</th><th>${T('ws.expires')}</th><th>${T('ws.status')}</th><th>${T('ws.files')}</th><th></th></tr></thead><tbody>
         ${rows.map(({ a, c, st }) => `<tr data-hse-cert="${esc(c.id)}"><td class="mono">${esc(a.assetNo)}</td><td>${esc(a.type || '')}</td><td>${esc(T(`ws.ck.${c.kind}`))}</td><td class="mono">${esc(c.number || '')}</td><td class="mono">${esc(c.expires)}</td><td><span class="badge ${CS_TONE[st]}">${T(`ws.cs.${st}`)}</span></td><td>${filesLinks(c.files)}</td><td>${canCert ? `<button class="btn sm" data-action="cert-renew" data-id="${esc(c.id)}">↻ ${T('ws.addCert')}</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : `<p class="muted small" style="padding:0 16px 16px">${T('al.none')}</p>`}</section>
+      ${hseReportsCard()}
       <section class="card"><h2>⛔ ${T('hse.out')}</h2>${out.length ? `<ul class="crew-list">${out.map((a) => `<li><span class="mono">${esc(a.assetNo)}</span><span>${esc(a.type || '')}</span>${stBadge(a.status)}</li>`).join('')}</ul>` : `<p class="muted small">${T('ui.none')}</p>`}</section>
       <section class="card"><h2>🦺 ${T('hse.tbm')}</h2>${open.length ? `<ul class="crew-list">${open.map((j) => `<li><span class="mono">${esc(j.wbs)}</span><span>${esc(siteName(j.site))}</span><button class="btn sm" data-action="tbm-new" data-id="${esc(j.id)}">🦺 TBM${(j.tbm || []).length ? ` · ${j.tbm.length}` : ''}</button></li>`).join('')}</ul>` : `<p class="muted small">${T('ui.none')}</p>`}</section>`;
   }
@@ -2542,6 +2586,8 @@
       const l = C.WA.link(e.mobile || '', crewBrief(j, e));
       window.open(l.missing ? `https://wa.me/?text=${encodeURIComponent(crewBrief(j, e))}` : l.url, '_blank', 'noopener');
     },
+    'fu-done': (el) => { const u = (data().jobUpdates || []).find((x) => x.id === el.dataset.id); if (u) act('jobu/save', { ...u, status: 'Done' }); },
+    'hsr-review': (el) => act('hsr/save', { id: el.dataset.id, status: 'Reviewed' }),
     'dp-toggle': (el) => { const j = data().jobs.find((x) => x.id === el.dataset.id); if (j) act('job/save', { ...j, status: isOpenJob(j) ? 'Completed' : 'In Progress', end: isOpenJob(j) ? today() : '' }); },
     'rig-add': () => { rigDraft().push({ id: C.uid('st'), code: '', name: { en: '', ar: '' }, kind: 'Rig', group: 'Rig', country: co().homeCountry || 'SA', client: '', wbs: '' }); render(); },
     'rigs-save': () => {

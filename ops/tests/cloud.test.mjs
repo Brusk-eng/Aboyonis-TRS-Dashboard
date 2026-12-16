@@ -449,11 +449,11 @@ describe('Finance, payroll and CRM — server rules (ERP stage 3)', () => {
     assert.equal(fin.employees[0].iban, 'SA00DEMO'); assert.equal(fin.invoices.length, 1); assert.equal(fin.contracts[0].value, 900000);
     assert.deepEqual(viewSnapshot({ role: 'supervisor' }, snap), snap);
   });
-  test('a technician receives only his own line of approved or paid payroll runs, and his own pay fields', () => {
+  test('a technician receives only his own line of approved or paid payroll runs — no salary, bank, IBAN or job revenue, not even his own', () => {
     const me = { role: 'tech', emp_id: 'e1' };
     const v = viewSnapshot(me, snap).data;
     assert.deepEqual(v.payroll.map((r) => [r.id, r.lines.map((l) => l.emp)]), [['r1', ['e1']]]);
-    assert.equal(v.employees.find((e) => e.id === 'e1').salary, 8000);
+    for (const k of ['salary', 'dayRate', 'fixedAllow', 'bank', 'iban']) assert.ok(!(k in v.employees.find((e) => e.id === 'e1')), k);
     assert.ok(!('salary' in v.employees.find((e) => e.id === 'e2')));
     assert.deepEqual(v.invoices, []); assert.deepEqual(v.contracts, []); assert.deepEqual(v.contacts, []);
     const st = viewAction(me, act('payroll/status', { id: 'r2', status: 'Approved', run: run('Draft') }));
@@ -461,7 +461,9 @@ describe('Finance, payroll and CRM — server rules (ERP stage 3)', () => {
     assert.equal(viewAction(me, act('payroll/status', { id: 'r3', status: 'Paid', run: run('Approved', [{ emp: 'e2', net: 5 }]) })), null);
     assert.deepEqual(viewAction(me, act('payroll/status', { id: 'r2', status: 'Draft', run: run('Approved') })).payload, { id: 'r2', status: 'Draft' });
     for (const t of ['payroll/save', 'payroll/delete', 'invoice/save', 'contract/save', 'activity/save']) assert.equal(viewAction(me, act(t, { id: 'x', lines: [{ emp: 'e1' }] })), null, t);
-    assert.deepEqual(viewAction(me, act('pay/import', { items: [{ emp: 'e1', salary: 1 }, { emp: 'e2', salary: 2 }] })).payload.items, [{ emp: 'e1', salary: 1 }]);
+    assert.equal(viewAction(me, act('pay/import', { items: [{ emp: 'e1', salary: 1 }, { emp: 'e2', salary: 2 }] })), null);
+    assert.ok(!('salary' in viewAction(me, act('emp/save', emp('e1'))).payload));
+    assert.ok(!('revenue' in viewAction(me, act('job/save', { id: 'j1', wbs: 'W1', revenue: 5000, crew: [{ emp: 'e1' }] })).payload));
   });
   test('logged actions: pay fields stripped for ops, payroll and invoices hidden, contract prices hidden', () => {
     const ops = sup('ops');
@@ -480,6 +482,41 @@ describe('Finance, payroll and CRM — server rules (ERP stage 3)', () => {
     assert.equal(viewAction(sup('hr'), act('pay/import', { items: [] })).type, 'pay/import');
     assert.equal(viewAction(sup('hr'), act('invoice/save', { id: 'i1' })), null);
     assert.equal(viewAction(sup('finance'), act('invoice/save', { id: 'i1' })).payload.id, 'i1');
+  });
+});
+
+describe('Field job updates (progress, delay, safety, help) — server rules', () => {
+  const PNG = `data:image/jpeg;base64,${'A'.repeat(400)}`;
+  const up = (extra = {}) => ({ id: 'ju1', jobId: 'j1', wbs: 'W1', emp: 'e1', date: TODAY, kind: 'delay', reason: 'weather', minutes: 60, ...extra });
+  const tech = { role: 'tech', emp_id: 'e1' };
+  const sup = (dept) => ({ role: 'supervisor', dept });
+  test('a technician may send updates only for himself and may not close them', () => {
+    assert.equal(authorizeAction(tech, act('jobu/save', up()), { today: TODAY }).ok, true);
+    assert.equal(authorizeAction(tech, act('jobu/save', up({ emp: 'e2' })), { today: TODAY }).reason, 'forbidden');
+    assert.equal(authorizeAction(tech, act('jobu/save', up({ status: 'Done' })), { today: TODAY }).reason, 'forbidden');
+    assert.equal(authorizeAction(tech, act('hsr/save', { id: 'hsr_ju1', status: 'Reviewed' }), { today: TODAY }).reason, 'forbidden');
+    for (const bad of [up({ minutes: 5 }), up({ reason: 'lunch' }), up({ kind: 'progress', joints: -1 }), up({ kind: 'help', need: 'tool', item: 'medic' }), up({ kind: 'hse', type: 'fire' })]) assert.notEqual(authorizeAction(tech, act('jobu/save', bad), { today: TODAY }).ok, true, JSON.stringify(bad));
+  });
+  test('who may close a help request or review a safety report', () => {
+    assert.equal(authorizeAction(sup('ops'), act('jobu/save', up({ kind: 'help', need: 'tool', item: 'tongs', status: 'Done' })), { today: TODAY }).ok, true);
+    assert.equal(authorizeAction(sup('hse'), act('hsr/save', { id: 'hsr_ju1', status: 'Reviewed' }), { today: TODAY }).ok, true);
+    assert.equal(authorizeAction(sup('ops'), act('hsr/save', { id: 'hsr_ju1', status: 'Reviewed' }), { today: TODAY }).reason, 'forbidden');
+    assert.equal(authorizeAction(sup('finance'), act('jobu/save', up()), { today: TODAY }).reason, 'forbidden');
+  });
+  test('what each member receives: own updates for technicians, no safety photo for the workshop, nothing for finance', () => {
+    const hse = act('jobu/save', up({ kind: 'hse', type: 'nearMiss', photo: PNG }));
+    assert.ok(viewAction(tech, hse));
+    assert.equal(viewAction({ role: 'tech', emp_id: 'e2' }, hse), null);
+    assert.equal(viewAction(sup('workshop'), hse).payload.photo, null);
+    assert.equal(viewAction(sup('hse'), hse).payload.photo, PNG);
+    assert.equal(viewAction(sup('ops'), hse).payload.photo, PNG);
+    assert.equal(viewAction(sup('finance'), hse), null);
+    assert.equal(viewAction(sup('hr'), hse), null);
+    const snap = { app: 'ops', company: { id: 'co' }, data: { employees: [], jobs: [], ts: {}, jobUpdates: [up(), up({ id: 'ju2', emp: 'e2' })], hseReports: [{ id: 'hsr_ju1', emp: 'e1', photo: PNG }] } };
+    assert.deepEqual(viewSnapshot(tech, snap).data.jobUpdates.map((u) => u.id), ['ju1']);
+    assert.deepEqual(viewSnapshot(tech, snap).data.hseReports, []);
+    assert.deepEqual(viewSnapshot(sup('finance'), snap).data.jobUpdates, []);
+    assert.equal(viewSnapshot(sup('hse'), snap).data.hseReports.length, 1);
   });
 });
 

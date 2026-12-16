@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased: field job updates and certificate sync fix
+
+### Job updates from the technician app
+- **My job** now has 4 big buttons on a job that runs today: **Today's progress** (joints, − / +), **Delay** (reason + length), **Safety** (incident / near miss / observation + optional photo) and **I need a tool or person**. One step per screen, then **Done ✓**.
+- New synced action `jobu/save` (collection `jobUpdates`): linked to the job, WBS, rig, technician and time. Works offline and syncs later.
+- Safety updates open an **HSE report** (`hseReports`, action `hsr/save`) with the photo, reviewed on the HSE page (**Reviewed ✓**).
+- Office: **Today from the field** card on the dashboard (help requests get **Mark done**), updates on the dispatch job card and in the WBS window, live toasts and activity feed (⏳ delay, 🦺 safety, 🙋 help), and a 📲 section in the morning report (progress per job, delays per reason, safety and help items).
+- Server rules: a technician may only send updates for himself and cannot close them; operations and workshop may close help requests; only HSE and management review safety reports; the workshop never receives safety photos; finance and HR receive no field updates.
+
+### Certificates did not reach the technician's phone
+- **Root cause:** the office PC and the phones were in local mode (no cloud members or actions in the cloud database), so each device kept its own data. The office dashboard now shows a **not connected** card with **Connect to cloud**, and the phone shows a note on **Help** and on an empty certificates screen.
+- Merge import now keeps crew certificates, leave, contracts, contacts, activities, invoices, payroll and field updates (they were dropped).
+- Two certificates of the same type: a renewal with no expiry date now wins over the older dated one, and an unchecked phone photo never hides a real certificate. The office certificates list also shows phone photos waiting to be checked.
+- A technician's phone no longer receives salary, bank, IBAN or job revenue, not even his own (his payslip, when enabled, is unchanged).
+- Tests: Playwright with the office and a phone together on the stand-in cloud: office → phone certificate in about 0.3 s, phone → office in about 0.3 s; each job update reaches the supervisor board in about 0.3 s, in Arabic and English.
+
 ## Unreleased: real-time office and technician app
 
 ### Real-time for the office and operation supervisors

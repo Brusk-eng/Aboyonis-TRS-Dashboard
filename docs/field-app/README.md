@@ -25,6 +25,14 @@ The technician app is a separate phone screen inside `ops/ops.html`. A technicia
 | Leave: from | ![](ar-9-leave-from.png) | ![](en-9-leave-from.png) |
 | Certificates | ![](ar-10-certificates.png) | ![](en-10-certificates.png) |
 | Help | ![](ar-11-help.png) | ![](en-11-help.png) |
+| My job: the 4 update buttons | ![](ar-12-job-updates.png) | ![](en-12-job-updates.png) |
+| Today's progress (− / +) | ![](ar-13-progress.png) | ![](en-13-progress.png) |
+| Delay: reason | ![](ar-14-delay-reason.png) | ![](en-14-delay-reason.png) |
+| Delay: how long | ![](ar-15-delay-time.png) | ![](en-15-delay-time.png) |
+| Safety: photo (optional) | ![](ar-16-safety.png) | ![](en-16-safety.png) |
+| I need a tool or person | ![](ar-17-help.png) | ![](en-17-help.png) |
+| Sent ✓ | ![](ar-18-sent.png) | ![](en-18-sent.png) |
+| Office dashboard: Today from the field | ![](ar-office-field-updates.png) | ![](en-office-field-updates.png) |
 
 The screenshots use the built-in demo data. The people, company and rigs are all fictional.
 
@@ -40,6 +48,12 @@ The screenshots use the built-in demo data. The people, company and rigs are all
   - shows the current or next job: WBS, rig, location and dates;
   - **Directions** opens the map when the site has coordinates;
   - **Start / بدأت** and **Finish / انتهيت** record the day on the timesheet, with start and finish times.
+- **Job updates (on a job that runs today), 4 big buttons, one step per screen:**
+  - **Today's progress / تقدم اليوم:** joints today with − / + (and ±10), then **Send**;
+  - **Delay / تأخير:** pick a reason (weather, rig not ready, equipment, client, waiting on materials, other), then the length in 15-minute steps;
+  - **Safety / سلامة:** incident, near miss or observation, then take a photo or send without one. It opens an **HSE report** for the safety team to review;
+  - **I need a tool or person / أحتاج أداة أو شخص:** tool or person, then which one. The office marks it done and the phone shows **Done ✓**.
+  - Each update is saved with the job, WBS, rig, technician and time. It works offline and is sent later. The office sees it live in the activity feed, on the dashboard (**Today from the field**), on the job card and the WBS window, and in the morning report (📲 section). Safety reports appear on the HSE page with the photo and a **Reviewed ✓** button.
 - **My days / أيامي:** a read-only colour calendar for each month (work, leave, sick, off, absent) with totals.
 - **Leave / إجازتي:**
   - a 3-step request: type (annual or sick), first day, last day, then **Send**;
@@ -62,6 +76,9 @@ Actions are saved on the phone. The header shows **Saved / تم الحفظ**. Wh
 ### Live updates
 Real-time updates run silently in the background. When the office decides a leave request or changes a job, the phone refreshes on its own.
 
+### Phones and the office must share the cloud
+A phone and the office PC see each other's changes (certificates, leave, job updates) only when the company is connected to the cloud (**Import / Export → Sync → Supabase**) and each technician has been invited from **Settings → Cloud users** with their employee linked. Without that, every device keeps its own separate copy. The office dashboard now says so (📴 card with **Connect to cloud**), and the phone shows a note on **Help** and on an empty **My certificates** screen.
+
 ## What a technician intentionally cannot do
 
 | Cannot | Why |
@@ -69,8 +86,9 @@ Real-time updates run silently in the background. When the office decides a leav
 | See or edit anyone else's timesheet, leave, certificates or payslip | The app and the server only accept the technician's own employee ID |
 | Change a day older than the company's edit window, or a locked period | The office closes periods for payroll |
 | Approve, reject or delete leave | Office decisions only |
+| Close a help request or review a safety report, or send an update for someone else | Office and HSE only; the server checks the employee ID |
 | Add, edit or delete certificate records (number, issuer, dates) | They can only **send a photo**; the office checks it and edits the record |
-| See salaries, allowances, bank or IBAN of anyone, or open payroll, invoices, contracts or clients | Privacy. Their own payslip is the only financial screen, and only if the company turns it on |
+| See salaries, allowances, bank or IBAN of anyone (their own included), job revenue, or open payroll, invoices, contracts or clients | Privacy. The server strips these from what a phone receives. Their own payslip is the only financial screen, and only if the company turns it on |
 | Open settings, branding, users, imports or exports | Office only |
 | See jobs, crews or rigs they are not assigned to | Only their own current or next job is shown |
 | Type free text (notes, comments) | It keeps the app simple and the data clean. The name search is the only text box |

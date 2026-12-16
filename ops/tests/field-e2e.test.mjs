@@ -227,6 +227,16 @@ describe('Technician app accessibility', () => {
       await go(page, '#/t/leave');
       await page.click('[data-testid=f-leave-new]');
       await check('leave step 1');
+      // job updates: the four buttons and each one-step screen (E1005 works today in the demo data)
+      await go(page, '#/t/job');
+      assert.ok(await page.$('[data-testid=f-up-progress]'), 'update buttons on an active job');
+      await check('job + updates');
+      for (const [k, ...picks] of [['progress'], ['delay', 'f-up-reason-rig'], ['hse', 'f-up-type-observation'], ['help', 'f-up-need-person']]) {
+        await page.click(`[data-testid=f-up-${k}]`);
+        await check(`update ${k}`);
+        for (const p of picks) { await page.click(`[data-testid=${p}]`); await check(`update ${k} → ${p}`); }
+        await page.click('[data-testid=f-up-cancel]');
+      }
       const bad = screens.filter((s) => s.res.length || s.small.length || s.unlabelled.length);
       assert.deepEqual(bad, []);
       await ctx.close();

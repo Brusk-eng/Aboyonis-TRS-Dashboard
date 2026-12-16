@@ -136,6 +136,7 @@ const OpsCore = (() => {
       'live.saved': 'saved', 'live.deleted': 'deleted', 'live.changed': 'changed',
       'live.follow': 'Follow', 'live.following': 'Following {name}', 'live.stop': 'Stop following', 'live.share': 'Follow me (share my screen)', 'live.sharing': 'Others can follow your screen', 'live.shareStop': 'Stop sharing', 'live.ended': '{name} stopped sharing', 'live.sharingBadge': 'sharing',
       'live.editing': '{name} is editing this record too', 'live.conflict': '{name} changed this record while you were editing it ({at}). Saving will replace their change.', 'live.reloadRec': 'Load their version',
+      'fu.title': "Field updates", 'fu.k.progress': "Progress", 'fu.k.delay': "Delay", 'fu.k.hse': "Safety", 'fu.k.help': "Help needed", 'fu.joints': "{n} joints", 'fu.min': "{h} h {m} min", 'fu.dr.weather': "Weather", 'fu.dr.rig': "Rig not ready", 'fu.dr.equipment': "Equipment problem", 'fu.dr.client': "Client decision", 'fu.dr.waiting': "Waiting on materials", 'fu.dr.other': "Other reason", 'fu.ht.incident': "Incident", 'fu.ht.nearMiss': "Near miss", 'fu.ht.observation': "Observation", 'fu.need.tool': "Tool", 'fu.need.person': "Person", 'fu.it.tongs': "Power tongs", 'fu.it.elevator': "Elevator", 'fu.it.slips': "Slips", 'fu.it.torque': "Torque gauge", 'fu.it.spares': "Spare parts", 'fu.it.other': "Something else", 'fu.it.supervisor': "Supervisor", 'fu.it.operator': "Operator", 'fu.it.mechanic': "Mechanic", 'fu.it.medic': "Medic", 'fu.open': "Open", 'fu.done': "Done", 'fu.markDone': "Mark done", 'fu.none': "No field updates today", 'fu.today': "Today from the field", 'fu.hse': "Safety reports from the field", 'fu.hseNone': "No open safety reports", 'fu.review': "Reviewed ✓", 'fu.st.Open': "Open", 'fu.st.Reviewed': "Reviewed", 'fu.st.Closed': "Closed", 'fu.photo': "Photo", 'live.ev.help': "🙋 Help needed · {ref} · {by}", 'live.mod.jobUpdates': "field update", 'live.mod.hseReports': "HSE report", 'rep.field': "Field updates (last 24 h)", 'rep.fieldNone': "No field updates", 'sync.localOnly': "This computer is not connected to the cloud: technicians on their own phones will not see changes made here, and you will not see theirs.", 'sync.connect': "Connect to cloud",
       'live.ev.hse': '🚨 HSE incident · {ref} · {by}', 'live.ev.crew': '👷 Crew change · {ref} · {by}', 'live.ev.delay': '⏳ Job delayed · {ref} · {by}', 'live.ev.cert': '🪪 Certificate expiring · {ref}', 'live.ev.leave': '🌴 Leave {status} · {by}',
       'live.hse': 'Report HSE incident', 'live.hseBadge': 'HSE incident',
       'live.mod.employees': 'person', 'live.mod.jobs': 'job', 'live.mod.ts': 'timesheet', 'live.mod.fleet': 'rig', 'live.mod.crewStatus': 'crew status', 'live.mod.locks': 'period lock', 'live.mod.assets': 'equipment', 'live.mod.certs': 'equipment certificate', 'live.mod.maint': 'maintenance', 'live.mod.preps': 'job preparation', 'live.mod.crewCerts': 'crew certificate', 'live.mod.leaves': 'leave', 'live.mod.contracts': 'contract', 'live.mod.contacts': 'contact', 'live.mod.activities': 'client activity', 'live.mod.invoices': 'invoice', 'live.mod.payroll': 'payroll', 'live.mod.import': 'import', 'live.mod.company': 'company settings',
@@ -287,6 +288,7 @@ const OpsCore = (() => {
       'live.saved': 'حفظ', 'live.deleted': 'حذف', 'live.changed': 'عدّل',
       'live.follow': 'متابعة', 'live.following': 'تتابع شاشة {name}', 'live.stop': 'إيقاف المتابعة', 'live.share': 'تابعني (مشاركة شاشتي)', 'live.sharing': 'يمكن للآخرين متابعة شاشتك', 'live.shareStop': 'إيقاف المشاركة', 'live.ended': 'أوقف {name} المشاركة', 'live.sharingBadge': 'يشارك',
       'live.editing': '{name} يعدّل هذا السجل أيضًا', 'live.conflict': 'عدّل {name} هذا السجل أثناء تعديلك له ({at}). الحفظ سيستبدل تعديله.', 'live.reloadRec': 'تحميل نسخته',
+      'fu.title': "تحديثات الموقع", 'fu.k.progress': "التقدم", 'fu.k.delay': "تأخير", 'fu.k.hse': "سلامة", 'fu.k.help': "طلب مساعدة", 'fu.joints': "{n} وصلة", 'fu.min': "{h} س {m} د", 'fu.dr.weather': "الطقس", 'fu.dr.rig': "الحفار غير جاهز", 'fu.dr.equipment': "مشكلة معدات", 'fu.dr.client': "قرار العميل", 'fu.dr.waiting': "انتظار مواد", 'fu.dr.other': "سبب آخر", 'fu.ht.incident': "حادثة", 'fu.ht.nearMiss': "شبه حادثة", 'fu.ht.observation': "ملاحظة", 'fu.need.tool': "أداة", 'fu.need.person': "شخص", 'fu.it.tongs': "مفتاح هيدروليكي", 'fu.it.elevator': "رافعة الأنابيب", 'fu.it.slips': "السلبس", 'fu.it.torque': "مقياس العزم", 'fu.it.spares': "قطع غيار", 'fu.it.other': "شيء آخر", 'fu.it.supervisor': "مشرف", 'fu.it.operator': "مشغّل", 'fu.it.mechanic': "ميكانيكي", 'fu.it.medic': "مسعف", 'fu.open': "مفتوح", 'fu.done': "تم", 'fu.markDone': "تم التنفيذ", 'fu.none': "لا توجد تحديثات من الموقع اليوم", 'fu.today': "اليوم من الموقع", 'fu.hse': "بلاغات السلامة من الموقع", 'fu.hseNone': "لا توجد بلاغات سلامة مفتوحة", 'fu.review': "تمت المراجعة ✓", 'fu.st.Open': "مفتوح", 'fu.st.Reviewed': "تمت المراجعة", 'fu.st.Closed': "مغلق", 'fu.photo': "صورة", 'live.ev.help': "🙋 طلب مساعدة · {ref} · {by}", 'live.mod.jobUpdates': "تحديث من الموقع", 'live.mod.hseReports': "بلاغ سلامة", 'rep.field': "تحديثات الموقع (آخر 24 ساعة)", 'rep.fieldNone': "لا توجد تحديثات", 'sync.localOnly': "هذا الجهاز غير متصل بالسحابة: الفنيون على هواتفهم لن يروا التغييرات التي تتم هنا، ولن ترى تغييراتهم.", 'sync.connect': "الاتصال بالسحابة",
       'live.ev.hse': '🚨 حادث سلامة · {ref} · {by}', 'live.ev.crew': '👷 تغيير طاقم · {ref} · {by}', 'live.ev.delay': '⏳ تأخير عمل · {ref} · {by}', 'live.ev.cert': '🪪 شهادة قاربت على الانتهاء · {ref}', 'live.ev.leave': '🌴 الإجازة {status} · {by}',
       'live.hse': 'إبلاغ عن حادث سلامة', 'live.hseBadge': 'حادث سلامة',
       'live.mod.employees': 'موظف', 'live.mod.jobs': 'عمل', 'live.mod.ts': 'سجل الدوام', 'live.mod.fleet': 'حفار', 'live.mod.crewStatus': 'حالة الطاقم', 'live.mod.locks': 'قفل فترة', 'live.mod.assets': 'معدة', 'live.mod.certs': 'شهادة معدة', 'live.mod.maint': 'صيانة', 'live.mod.preps': 'تجهيز عمل', 'live.mod.crewCerts': 'شهادة موظف', 'live.mod.leaves': 'إجازة', 'live.mod.contracts': 'عقد', 'live.mod.contacts': 'جهة اتصال', 'live.mod.activities': 'نشاط عميل', 'live.mod.invoices': 'فاتورة', 'live.mod.payroll': 'رواتب', 'live.mod.import': 'استيراد', 'live.mod.company': 'إعدادات الشركة',
@@ -507,7 +509,7 @@ const OpsCore = (() => {
   }
 
   function emptyData() {
-    return { employees: [], jobs: [], ts: {}, assets: [], certs: [], maint: [], preps: [], crewCerts: [], leaves: [], contracts: [], contacts: [], activities: [], invoices: [], payroll: [], fleet: {}, crewStatus: {}, locks: [], outbox: [], audit: [], settings: { sync: { enabled: false, target: 'rest', url: '', token: '' }, wa: { mgmt: '', crew: {} } }, lastSync: null, syncCursor: null, syncRejected: [], cloudUser: null };
+    return { employees: [], jobs: [], ts: {}, assets: [], certs: [], maint: [], preps: [], crewCerts: [], leaves: [], contracts: [], contacts: [], activities: [], invoices: [], payroll: [], jobUpdates: [], hseReports: [], fleet: {}, crewStatus: {}, locks: [], outbox: [], audit: [], settings: { sync: { enabled: false, target: 'rest', url: '', token: '' }, wa: { mgmt: '', crew: {} } }, lastSync: null, syncCursor: null, syncRejected: [], cloudUser: null };
   }
   const emptyDataWith = (employees) => ({ ...emptyData(), employees: clone(employees) });
   function initialState(company, data) {
@@ -883,6 +885,7 @@ const OpsCore = (() => {
     const attn = fr.filter((r) => ['OVERDUE', 'DUE_SOON'].includes(r.flag));
     const leave = data.employees.filter((e) => ['VACATION', 'SICK'].includes(crewStatusOf(co, data, e, today).status));
     const nm = (e) => `${L(e.name, lang)} (${iso2(e.empNo)})`;
+    const field = fieldReportLines(co, data, today, lang);
     return [
       `🏢 ${L(co.name, lang)}`, `*${tl('rep.title')}* · ${iso2(today)}`, '',
       `👷 ${tl('rep.pob')}: ${p.total} · ${tl('k.inCountry')} ${p.inCountry} · ${tl('k.outCountry')} ${p.outCountry}`,
@@ -894,7 +897,25 @@ const OpsCore = (() => {
       ...(moves.length ? ['', `⇄ *${tl('rep.moves')}*`, ...moves.map((e) => `• ${nm(e)}: ${wbsList(data.ts[e.id][today].wbs).map(iso2).join(' → ')}`)] : []),
       ...(tbms.length ? ['', `🦺 *${tl('rep.tbm')}*`, ...tbms.map(({ j, x }) => `• WBS ${iso2(j.wbs)}: ${x.topic} (${(x.attendees || []).length})`)] : []),
       ...(leave.length ? ['', `🏖 *${tl('rep.leave')}*`, ...leave.map((e) => `• ${nm(e)} — ${tl(`cs.${crewStatusOf(co, data, e, today).status}`)}`)] : []),
+      ...(field.length ? ['', `📲 *${tl('rep.field')}*`, ...field] : []),
     ].join('\n');
+  }
+  const fmtMin = (lang, n) => t(lang, 'fu.min', { h: Math.floor(n / 60), m: n % 60 });
+  /** One line per field update kind and job for the last 24 h (yesterday and today): progress summed, delays summed per reason. */
+  function fieldReportLines(co, data, today, lang = 'en') {
+    const tl = (k, v) => t(lang, k, v);
+    const ups = (data.jobUpdates || []).filter((u) => u.date >= D.add(today, -1) && u.date <= today).sort((a, b) => String(a.at).localeCompare(String(b.at)));
+    const who = (id) => { const e = (data.employees || []).find((x) => x.id === id); return e ? L(e.name, lang) : id; };
+    const out = [], ref = (u) => `WBS ${iso2(u.wbs || u.jobId)}`;
+    const groups = new Map();
+    for (const u of ups.filter((x) => x.kind === 'progress')) { const g = groups.get(u.jobId) || { u, emps: new Map() }; g.emps.set(u.emp, u.joints); groups.set(u.jobId, g); } // latest count per person
+    for (const { u, emps } of groups.values()) out.push(`📈 ${ref(u)}: ${tl('fu.joints', { n: [...emps.values()].reduce((a, b) => a + b, 0) })}`);
+    const delays = new Map();
+    for (const u of ups.filter((x) => x.kind === 'delay')) { const k = `${u.jobId}|${u.reason}`; const g = delays.get(k) || { u, min: 0 }; g.min += u.minutes; delays.set(k, g); }
+    for (const { u, min } of delays.values()) out.push(`⏳ ${ref(u)}: ${tl(`fu.dr.${u.reason}`)} · ${fmtMin(lang, min)}`);
+    for (const u of ups.filter((x) => x.kind === 'hse')) out.push(`🦺 ${ref(u)}: ${tl(`fu.ht.${u.type}`)} · ${who(u.emp)} · ${String(u.at).slice(11, 16)}`);
+    for (const u of ups.filter((x) => x.kind === 'help')) out.push(`🙋 ${ref(u)}: ${tl(`fu.need.${u.need}`)} — ${tl(`fu.it.${u.item}`)} · ${who(u.emp)} · ${tl(u.status === 'Done' ? 'fu.done' : 'fu.open')}`);
+    return out;
   }
   /** Excel date serial, dd/mm/yyyy or ISO → YYYY-MM-DD ('' if not a date). */
   function toIsoDate(v) {
@@ -1355,10 +1376,26 @@ const OpsCore = (() => {
   // ERP stage 3: contracts & invoicing, payroll, CRM
   const FIN_ACTIONS = ['contract/save', 'contract/delete', 'contract/import', 'invoice/save', 'invoice/delete', 'invoice/pay', 'invoice/import', 'payroll/save', 'payroll/status', 'payroll/delete', 'pay/import'];
   const CRM_ACTIONS = ['contact/save', 'contact/delete', 'contact/import', 'activity/save', 'activity/delete'];
+  // Field updates from the job (technician app → office): progress, delay, safety, help. Safety ones open an HSE report.
+  const FIELD_ACTIONS = ['jobu/save', 'hsr/save'];
+  const JOBU_KINDS = ['progress', 'delay', 'hse', 'help'];
+  const DELAY_REASONS = ['weather', 'rig', 'equipment', 'client', 'waiting', 'other'];
+  const HSE_TYPES = ['incident', 'nearMiss', 'observation'];
+  const HELP_ITEMS = { tool: ['tongs', 'elevator', 'slips', 'torque', 'spares', 'other'], person: ['supervisor', 'operator', 'mechanic', 'medic', 'other'] };
+  const HSR_STATUSES = ['Open', 'Reviewed', 'Closed'];
+  /** Same check as jobUpdateOk in supabase/functions/_shared/sync-logic.js. */
+  function jobUpdateOk(p) {
+    if (!p || typeof p.id !== 'string' || !p.id || typeof p.jobId !== 'string' || !p.jobId || typeof p.emp !== 'string' || !p.emp || !/^\d{4}-\d{2}-\d{2}$/.test(p.date || '') || !JOBU_KINDS.includes(p.kind)) return false;
+    if (p.status !== undefined && !['Open', 'Done'].includes(p.status)) return false;
+    if (p.kind === 'progress') return Number.isInteger(p.joints) && p.joints >= 0 && p.joints <= 9999;
+    if (p.kind === 'delay') return DELAY_REASONS.includes(p.reason) && Number.isInteger(p.minutes) && p.minutes >= 15 && p.minutes <= 1440;
+    if (p.kind === 'hse') return HSE_TYPES.includes(p.type) && (p.photo === undefined || p.photo === null || certPhotoOk(p.photo));
+    return Object.hasOwn(HELP_ITEMS, p.need) && HELP_ITEMS[p.need].includes(p.item);
+  }
   const DEPT_DEF = {
-    ops: { pages: ['dashboard', 'smart', 'wbs', 'pob', 'timesheet', 'summary', 'analytics', 'whatsapp', 'io', 'crew', 'clients', 'settings'], readOnly: ['crew'], write: ['job/save', 'job/delete', 'job/thread', 'job/tbm', 'fleet/set', 'crew/status', 'ts/set', 'ts/bulk', 'lock/add', 'lock/remove', 'import/apply', 'wa/save', ...CRM_ACTIONS], read: ['employees', 'jobs', 'ts', 'fleet', 'crewStatus', 'locks', 'preps', 'crewCerts', 'leaves', 'contracts', 'contacts', 'activities'], limited: { crewCerts: ['id', 'emp', 'kind', 'expires'], leaves: ['id', 'emp', 'type', 'from', 'to', 'status'], contracts: ['id', 'client', 'code', 'name', 'start', 'end', 'status'] }, alerts: ['fleet', 'rotation', 'missing', 'ccert', 'leave', 'contract', 'crm'] },
-    workshop: { pages: ['equipment', 'workshop', 'smart', 'settings'], readOnly: [], write: WS_ACTIONS, read: ['employees', 'jobs', 'locks', 'assets', 'certs', 'maint', 'preps'], alerts: ['cert', 'maint'] },
-    hse: { pages: ['hse', 'equipment', 'crew', 'smart', 'settings'], readOnly: ['equipment'], write: ['cert/save', 'cert/delete', 'job/tbm', 'ccert/save', 'ccert/import'], read: ['employees', 'jobs', 'locks', 'assets', 'certs', 'maint', 'preps', 'crewCerts'], alerts: ['cert', 'ccert'] },
+    ops: { pages: ['dashboard', 'smart', 'wbs', 'pob', 'timesheet', 'summary', 'analytics', 'whatsapp', 'io', 'crew', 'clients', 'settings'], readOnly: ['crew'], write: ['job/save', 'job/delete', 'job/thread', 'job/tbm', 'fleet/set', 'crew/status', 'ts/set', 'ts/bulk', 'lock/add', 'lock/remove', 'import/apply', 'wa/save', ...CRM_ACTIONS, 'jobu/save'], read: ['employees', 'jobs', 'ts', 'fleet', 'crewStatus', 'locks', 'preps', 'crewCerts', 'leaves', 'contracts', 'contacts', 'activities', 'jobUpdates', 'hseReports'], limited: { crewCerts: ['id', 'emp', 'kind', 'expires'], leaves: ['id', 'emp', 'type', 'from', 'to', 'status'], contracts: ['id', 'client', 'code', 'name', 'start', 'end', 'status'] }, alerts: ['fleet', 'rotation', 'missing', 'ccert', 'leave', 'contract', 'crm'] },
+    workshop: { pages: ['equipment', 'workshop', 'smart', 'settings'], readOnly: [], write: [...WS_ACTIONS, 'jobu/save'], read: ['employees', 'jobs', 'locks', 'assets', 'certs', 'maint', 'preps', 'jobUpdates'], alerts: ['cert', 'maint'] },
+    hse: { pages: ['hse', 'equipment', 'crew', 'smart', 'settings'], readOnly: ['equipment'], write: ['cert/save', 'cert/delete', 'job/tbm', 'ccert/save', 'ccert/import', 'hsr/save'], read: ['employees', 'jobs', 'locks', 'assets', 'certs', 'maint', 'preps', 'crewCerts', 'jobUpdates', 'hseReports'], alerts: ['cert', 'ccert'] },
     hr: { pages: ['people', 'crew', 'payroll', 'timesheet', 'summary', 'settings'], readOnly: ['timesheet', 'summary'], write: ['emp/save', 'emp/delete', 'crew/status', 'import/apply', ...CREW_ACTIONS, 'payroll/save', 'payroll/delete', 'pay/import'], read: ['employees', 'jobs', 'ts', 'crewStatus', 'locks', 'crewCerts', 'leaves', 'payroll'], alerts: ['ccert', 'leave'] },
     finance: { pages: ['finance', 'clients', 'payroll', 'summary', 'analytics', 'timesheet', 'settings'], readOnly: ['summary', 'analytics'], write: ['lock/add', 'lock/remove', ...FIN_ACTIONS, ...CRM_ACTIONS], read: ['employees', 'jobs', 'ts', 'locks', 'contracts', 'invoices', 'payroll', 'contacts', 'activities'], alerts: ['invoice', 'contract', 'crm'] },
     mgmt: { pages: '*', readOnly: [], write: '*', read: '*', alerts: '*' },
@@ -1376,12 +1413,12 @@ const OpsCore = (() => {
     if (actor.level === 'admin') return null;
     if (actor.level !== 'supervisor') return [];
     const w = deptDef(deptOf(actor)).write;
-    return w === '*' ? [...MGMT_WRITE.supervisor, ...WS_ACTIONS, ...CREW_ACTIONS, ...FIN_ACTIONS, ...CRM_ACTIONS] : w;
+    return w === '*' ? [...MGMT_WRITE.supervisor, ...WS_ACTIONS, ...CREW_ACTIONS, ...FIN_ACTIONS, ...CRM_ACTIONS, ...FIELD_ACTIONS] : w;
   }
   /** An import carries employees, jobs and day entries; each part needs its own right. */
   const importAllowed = (list, p = {}) => (!(p.employees || []).length || list.includes('emp/save')) && (!(p.jobs || []).length || list.includes('job/save')) && (!(p.entries || []).length || list.includes('ts/set') || list.includes('ts/bulk'));
   const canDo = (actor, type, payload) => {
-    if (actor?.role === 'tech') return ['ts/set', 'leave/request'].includes(type) && (!payload || payload.emp === actor.empId);
+    if (actor?.role === 'tech') return ['ts/set', 'leave/request', 'ccert/submit', 'jobu/save'].includes(type) && (!payload || payload.emp === actor.empId);
     const list = writeList(actor);
     if (list === null) return true;
     return list.includes(type) && (type !== 'import/apply' || !payload || importAllowed(list, payload));
@@ -1492,6 +1529,7 @@ const OpsCore = (() => {
     if (actor.role === 'tech') {
       if (action.type === 'leave/request') return action.payload?.emp === actor.empId && (!action.payload.status || action.payload.status === 'Pending') ? { ok: true } : { ok: false, error: 'forbidden' };
       if (action.type === 'ccert/submit') return action.payload?.emp === actor.empId ? { ok: true } : { ok: false, error: 'forbidden' };
+      if (action.type === 'jobu/save') return action.payload?.emp === actor.empId && (!action.payload.status || action.payload.status === 'Open') ? { ok: true } : { ok: false, error: 'forbidden' };
       if (action.type !== 'ts/set' || action.payload.emp !== actor.empId) return { ok: false, error: 'forbidden' };
       const co = state.companies[state.activeId];
       const back = D.diff(action.payload.date, today);
@@ -1635,6 +1673,25 @@ const OpsCore = (() => {
         return { ok: true };
       }
       case 'ccert/delete': data.crewCerts = (data.crewCerts || []).filter((c) => c.id !== p.id); return { ok: true };
+      case 'jobu/save': { // a field update; the office may only change its status (Open → Done)
+        if (!jobUpdateOk(p)) return { ok: false, error: 'invalid' };
+        const list = (data.jobUpdates ??= []), old = list.find((u) => u.id === p.id);
+        if (old && old.emp !== p.emp) return { ok: false, error: 'forbidden' };
+        const { photo, ...rest } = p;
+        const u = old ? { ...old, status: p.status || old.status, doneBy: p.status === 'Done' ? action.by : old.doneBy, doneAt: p.status === 'Done' ? at : old.doneAt, updatedAt: at }
+          : { ...rest, hasPhoto: !!photo, status: p.status || 'Open', at: p.at || at, by: action.by, updatedAt: at };
+        upsert(list, u);
+        if (!old && p.kind === 'hse' && !(data.hseReports ??= []).some((r) => r.upd === p.id)) {
+          data.hseReports.push({ id: `hsr_${p.id}`, upd: p.id, jobId: p.jobId, wbs: p.wbs || '', site: p.site || '', emp: p.emp, type: p.type, photo: photo || null, at: u.at, by: action.by, status: 'Open', updatedAt: at });
+        }
+        return { ok: true };
+      }
+      case 'hsr/save': { // HSE review of a report from the field
+        const r = (data.hseReports || []).find((x) => x.id === p.id);
+        if (!r || !HSR_STATUSES.includes(p.status)) return { ok: false, error: 'invalid' };
+        Object.assign(r, { status: p.status, note: String(p.note ?? r.note ?? '').slice(0, 500), reviewedBy: action.by, reviewedAt: at, updatedAt: at });
+        return { ok: true };
+      }
       case 'ccert/import': {
         const cs = p.certs || [];
         for (const c of cs) if (!c || !c.id || !c.emp || !String(c.kind || '').trim()) return { ok: false, error: 'invalid' };
@@ -1815,7 +1872,7 @@ const OpsCore = (() => {
   // ---------------------------------------------------------------- store (localStorage-compatible + broadcast)
   const KEY_GLOBAL = 'ops:v1:global';
   const keyCo = (id) => `ops:v1:co:${id}`;
-  const SYNCED = new Set(['emp/save', 'emp/delete', 'job/save', 'job/delete', 'job/thread', 'fleet/set', 'crew/status', 'job/tbm', 'ts/set', 'ts/bulk', 'lock/add', 'lock/remove', 'import/apply', 'company/save', ...WS_ACTIONS, ...CREW_ACTIONS, ...FIN_ACTIONS, ...CRM_ACTIONS]);
+  const SYNCED = new Set(['emp/save', 'emp/delete', 'job/save', 'job/delete', 'job/thread', 'fleet/set', 'crew/status', 'job/tbm', 'ts/set', 'ts/bulk', 'lock/add', 'lock/remove', 'import/apply', 'company/save', ...WS_ACTIONS, ...CREW_ACTIONS, ...FIN_ACTIONS, ...CRM_ACTIONS, ...FIELD_ACTIONS]);
 
   function readState(storage) {
     const g = storage.getItem(KEY_GLOBAL);
@@ -2830,7 +2887,8 @@ const OpsCore = (() => {
     const by = new Map();
     for (const c of (data.crewCerts || []).filter((x) => x.emp === empId)) {
       const cur = by.get(skillKey(c.kind));
-      if (!cur || (c.expires || c.issued || '') > (cur.expires || cur.issued || '')) by.set(skillKey(c.kind), c);
+      const rank = (x) => (!x.expires && !x.issued && x.submitted && !x.submitted.checked ? '0' : `${x.expires || '9999-12-31'}|${x.issued || ''}|${x.updatedAt || ''}`); // no expiry = never expires; an unchecked phone photo never hides a real certificate
+      if (!cur || rank(c) > rank(cur)) by.set(skillKey(c.kind), c);
     }
     return [...by.values()].sort((a, b) => String(a.kind).localeCompare(String(b.kind)));
   }
@@ -3661,7 +3719,8 @@ const OpsCore = (() => {
         for (const [d, e] of Object.entries(row)) if (!r[d] || (e.at || '') > (r[d].at || '')) r[d] = e;
       }
       for (const l of incoming.locks) if (!cur.locks.some((x) => x.from === l.from && x.to === l.to)) cur.locks.push(l);
-      for (const k of ['assets', 'certs', 'maint', 'preps']) cur[k] = mergeArr(cur[k] || [], incoming[k] || []);
+      for (const k of ['assets', 'certs', 'maint', 'preps', 'crewCerts', 'leaves', 'contracts', 'contacts', 'activities', 'invoices', 'payroll', 'jobUpdates', 'hseReports']) cur[k] = mergeArr(cur[k] || [], incoming[k] || []);
+      for (const k of ['fleet', 'crewStatus']) cur[k] = { ...(incoming[k] || {}), ...(cur[k] || {}) };
     }
     s.activeId = id;
     return migrate(s);
@@ -3972,8 +4031,8 @@ const OpsCore = (() => {
   // The channel carries signals only: { module, id, action, by, at, dev, seq }. After a signal a device pulls through
   // ops-sync (cloud) or reloads its own storage (local), so each person still receives only what they may read and pay,
   // bank and IBAN never travel over the channel. Presence and follow-me use the office room (non-technicians only).
-  const LIVE_COLLECTION = { emp: 'employees', job: 'jobs', ts: 'ts', fleet: 'fleet', crew: 'crewStatus', lock: 'locks', eq: 'assets', cert: 'certs', maint: 'maint', prep: 'preps', ccert: 'crewCerts', leave: 'leaves', contract: 'contracts', contact: 'contacts', activity: 'activities', invoice: 'invoices', payroll: 'payroll' };
-  const LIVE_AREA = { employees: 'hr', jobs: 'ops', ts: 'ops', fleet: 'ops', crewStatus: 'ops', locks: 'hr', assets: 'workshop', certs: 'workshop', maint: 'workshop', preps: 'workshop', crewCerts: 'hse', leaves: 'hr', contracts: 'finance', contacts: 'ops', activities: 'ops', invoices: 'finance', payroll: 'hr' };
+  const LIVE_COLLECTION = { jobu: 'jobUpdates', hsr: 'hseReports', emp: 'employees', job: 'jobs', ts: 'ts', fleet: 'fleet', crew: 'crewStatus', lock: 'locks', eq: 'assets', cert: 'certs', maint: 'maint', prep: 'preps', ccert: 'crewCerts', leave: 'leaves', contract: 'contracts', contact: 'contacts', activity: 'activities', invoice: 'invoices', payroll: 'payroll' };
+  const LIVE_AREA = { jobUpdates: 'ops', hseReports: 'hse', employees: 'hr', jobs: 'ops', ts: 'ops', fleet: 'ops', crewStatus: 'ops', locks: 'hr', assets: 'workshop', certs: 'workshop', maint: 'workshop', preps: 'workshop', crewCerts: 'hse', leaves: 'hr', contracts: 'finance', contacts: 'ops', activities: 'ops', invoices: 'finance', payroll: 'hr' };
   /** The signal for a local action (same shape the server sends; no payload). */
   function liveSignal(a, dev = '') {
     const p = a.payload || {}, head = String(a.type).split('/')[0];
@@ -4003,6 +4062,13 @@ const OpsCore = (() => {
       return m ? { kind: 'hse', ref: after.wbs || after.id, text: m.text } : null;
     }
     if (sig.action === 'crew/status') return { kind: 'crew', ref: sig.id };
+    if (sig.action === 'jobu/save') { // a new field update (a status change is not news)
+      if (before) return null;
+      if (after.kind === 'delay') return { kind: 'delay', ref: after.wbs || after.jobId, text: after.reason, minutes: after.minutes };
+      if (after.kind === 'hse') return { kind: 'hse', ref: after.wbs || after.jobId, text: after.type };
+      if (after.kind === 'help') return { kind: 'help', ref: after.wbs || after.jobId, text: `${after.need}:${after.item}` };
+      return null;
+    }
     if (sig.action === 'job/save') {
       const crew = (j) => (j?.crew || []).map((c) => c.emp).sort().join(',');
       if (before && crew(before) !== crew(after)) return { kind: 'crew', ref: after.wbs || after.id };
@@ -4153,6 +4219,7 @@ const OpsCore = (() => {
     invoiceTotals, invoiceState, nextInvoiceNo, uninvoicedJobs, invoiceDraft, receivables, dayCost, jobProfit, payLine, payCalc, payrollLines, payrollTotals, runsOverlap, followUps, erpAlerts,
     CONTRACT_COLUMNS, CONTACT_COLUMNS, INVOICE_COLUMNS, PAY_COLUMNS, unitOf, importContracts, importContacts, importInvoices, importPay, erpTemplate,
     liveSignal, liveArea, liveRecord, liveEvent, createLive, createLocalLive, certPhotoOk, CERT_PHOTO_MAX,
+    FIELD_ACTIONS, JOBU_KINDS, DELAY_REASONS, HSE_TYPES, HELP_ITEMS, HSR_STATUSES, jobUpdateOk, fieldReportLines,
   };
 })();
 if (typeof window !== 'undefined') window.OpsCore = OpsCore;

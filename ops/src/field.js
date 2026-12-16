@@ -4,7 +4,7 @@
   const FT = /*@FIELD_I18N*/;
   const F = (k, v) => { const s = (FT[lang()] || FT.en)[k] ?? FT.en[k] ?? k; return v ? s.replace(/\{(\w+)\}/g, (_, x) => (v[x] ?? '')) : s; };
   const FPAGES = ['home', 'job', 'days', 'leave', 'certs', 'help', 'pay'];
-  ui.f = { done: null, q: '', pinEmp: '', pin: '', keep: false, wrong: false, leave: null, days: '', certKind: null, busy: false };
+  ui.f = { done: null, q: '', pinEmp: '', pin: '', keep: false, wrong: false, leave: null, days: '', certKind: null, busy: false, up: null };
   const KEEP = 'ops:keep';
   const fDate = (d, withDay = false) => { if (!d) return '—'; try { return new Intl.DateTimeFormat(lang() === 'ar' ? 'ar-EG-u-nu-latn-ca-gregory' : 'en-GB', { day: 'numeric', month: 'short', ...(withDay ? { weekday: 'short' } : {}), timeZone: 'UTC' }).format(C.D.parse(d)); } catch { return d; } };
   const fMonth = (m) => { try { return new Intl.DateTimeFormat(lang() === 'ar' ? 'ar-EG-u-nu-latn-ca-gregory' : 'en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(C.D.parse(`${m}-01`)); } catch { return m; } };
@@ -141,6 +141,7 @@
     const x = fieldJobOf();
     if (!x) return `<section class="f-card f-center"><p class="f-big-text">📭 ${F('job.none')}</p><p class="f-sub">${F('job.noneHelp')}</p><a class="f-btn f-wide" href="#/t/help">❓ ${F('home.help')}</a></section>`;
     const { job: j, active } = x, c = co(), site = C.siteOf(c, j.site), map = mapLink(site);
+    if (active && ui.f.up) return fieldUpdate(j);
     const en = data().ts[me().id]?.[today()];
     const client = c.lists.clients.find((k) => k.code === j.client);
     let act = '';
@@ -154,7 +155,48 @@
       <dl class="f-kv"><dt>${F('job.rig')}</dt><dd>${esc(L(site?.name) || j.site || '—')}</dd>${client ? `<dt>${F('job.client')}</dt><dd>${esc(L(client.name))}</dd>` : ''}
         <dt>${F('job.dates')}</dt><dd>${esc(fDate(j.start, true))} – ${esc(j.end ? fDate(j.end, true) : '…')}</dd><dt>${F('job.status')}</dt><dd>${esc(F(`st.${j.status}`))}</dd></dl>
       ${map ? `<a class="f-btn f-wide" href="${esc(map)}" target="_blank" rel="noopener" aria-label="${esc(F('job.mapLabel'))}" data-testid="f-map">🧭 ${F('job.map')}</a>` : ''}
-      ${act}</section>`;
+      ${act}</section>
+      ${active ? fieldUpdButtons(j) : ''}`;
+  }
+  // ---------------------------------------------------------------- during the job: progress, delay, safety, help (one step per screen)
+  const UP_ICON = { progress: '📈', delay: '⏳', hse: '🦺', help: '🙋' };
+  const myUpdates = (j) => (data().jobUpdates || []).filter((u) => u.jobId === j.id && u.emp === me().id && u.date === today()).sort((a, b) => String(b.at).localeCompare(String(a.at)));
+  const durText = (n) => F('up.dur', { h: Math.floor(n / 60), m: n % 60 });
+  function upLine(u) {
+    if (u.kind === 'progress') return F('up.jointsN', { n: u.joints });
+    if (u.kind === 'delay') return `${F(`up.dr.${u.reason}`)} · ${durText(u.minutes)}`;
+    if (u.kind === 'hse') return `${F(`up.ht.${u.type}`)}${u.hasPhoto ? ' 📷' : ''}`;
+    return `${F(`up.it.${u.item}`)} · ${F(u.status === 'Done' ? 'up.st.Done' : 'up.st.Open')}`;
+  }
+  function fieldUpdButtons(j) {
+    const b = (k, cls = '') => `<button class="f-btn f-big f-up ${cls}" data-action="f-up" data-kind="${k}" data-testid="f-up-${k}"><span aria-hidden="true">${UP_ICON[k]}</span> ${F(`up.${k}`)}</button>`;
+    const mine = myUpdates(j).slice(0, 6);
+    return `<h2 class="f-h2">${F('up.title')}</h2><div class="f-up-grid" data-testid="f-updates">${b('progress')}${b('delay')}${b('hse', 'f-stop')}${b('help')}</div>
+      ${mine.length ? `<h2 class="f-h2">${F('up.mine')}</h2><ul class="f-list" data-testid="f-up-mine">${mine.map((u) => `<li class="f-row" data-up="${esc(u.id)}"><span aria-hidden="true">${UP_ICON[u.kind]}</span><span class="grow">${esc(upLine(u))}</span><span class="f-sub" dir="ltr">${esc(String(u.at || '').slice(11, 16))}</span></li>`).join('')}</ul>` : ''}`;
+  }
+  function fieldUpdate(j) {
+    const u = ui.f.up, cancel = `<button class="f-btn f-wide" data-action="f-up-cancel" data-testid="f-up-cancel">${F('up.cancel')}</button>`;
+    const head = (q) => `<p class="f-kicker" dir="ltr">${esc(j.wbs)}</p><h2 class="f-h2">${UP_ICON[u.kind]} ${q}</h2>`;
+    const stepper = (val, label, minus, plus) => `<div class="f-stepper" role="group" aria-label="${esc(label)}"><button class="f-key f-step" data-action="f-up-step" data-d="${minus}" aria-label="${esc(F('up.minus'))}" data-testid="f-up-minus">−</button>
+      <output class="f-big-num" aria-live="polite" data-testid="f-up-value">${esc(val)}</output><button class="f-key f-step" data-action="f-up-step" data-d="${plus}" aria-label="${esc(F('up.plus'))}" data-testid="f-up-plus">＋</button></div>`;
+    const send = `<button class="f-btn f-primary f-big" data-action="f-up-send" data-testid="f-up-send">📤 ${F('up.send')}</button>`;
+    const pick = (list, key, attr) => `<div class="f-stack">${list.map((x) => `<button class="f-btn f-big" data-action="f-up-pick" data-${attr}="${x}" data-testid="f-up-${attr}-${x}">${F(`${key}.${x}`)}</button>`).join('')}</div>`;
+    if (u.kind === 'progress') return `${head(F('up.jointsQ'))}${stepper(u.joints, F('up.jointsQ'), -1, 1)}<div class="f-row f-quick">${[-10, 10].map((d) => `<button class="f-btn" data-action="f-up-step" data-d="${d}">${d > 0 ? '+' : '−'}10</button>`).join('')}</div>${send}${cancel}`;
+    if (u.kind === 'delay') return u.reason ? `${head(F('up.howLong'))}<p class="f-sub">${esc(F(`up.dr.${u.reason}`))}</p>${stepper(durText(u.minutes), F('up.howLong'), -15, 15)}${send}${cancel}` : `${head(F('up.why'))}${pick(C.DELAY_REASONS, 'up.dr', 'reason')}${cancel}`;
+    if (u.kind === 'hse') {
+      if (!u.type) return `${head(F('up.whatHse'))}${pick(C.HSE_TYPES, 'up.ht', 'type')}${cancel}`;
+      return `${head(F(`up.ht.${u.type}`))}<p class="f-sub">${F('up.photoQ')}</p>${ui.f.busy === 'hse' ? `<p class="f-note">${F('certs.busy')}</p>` : `<label class="f-btn f-wide f-photo" data-testid="f-up-photo"><input type="file" accept="image/*" capture="environment" data-f-hse="1" class="sr" aria-label="${esc(F('up.photo'))}">📷 ${F('up.photo')}</label>
+        <button class="f-btn f-primary f-big" data-action="f-up-send" data-testid="f-up-send">📤 ${F('up.noPhoto')}</button>`}${cancel}`;
+    }
+    if (!u.need) return `${head(F('up.needQ'))}${pick(Object.keys(C.HELP_ITEMS), 'up.need', 'need')}${cancel}`;
+    return `${head(F(u.need === 'tool' ? 'up.whichTool' : 'up.whichPerson'))}${pick(C.HELP_ITEMS[u.need], 'up.it', 'item')}${cancel}`;
+  }
+  function fieldUpSend(extra = {}) {
+    const x = fieldJobOf(), u = ui.f.up, e = me();
+    if (!x?.active || !u) return;
+    const base = { id: C.uid('ju'), jobId: x.job.id, wbs: x.job.wbs, site: x.job.site || '', emp: e.id, date: today(), at: new Date().toISOString(), kind: u.kind };
+    const p = u.kind === 'progress' ? { joints: u.joints } : u.kind === 'delay' ? { reason: u.reason, minutes: u.minutes } : u.kind === 'hse' ? { type: u.type, ...(extra.photo ? { photo: extra.photo } : {}) } : { need: u.need, item: extra.item };
+    if (fAct('jobu/save', { ...base, ...p }, `up.ok.${u.kind}`, u.kind === 'hse' ? F('up.sub.hse') : u.kind === 'help' ? F('up.sub.help') : '')) ui.f.up = null;
   }
   function fieldStartFinish(which) {
     const x = fieldJobOf(), e = me(), td = today();
@@ -247,6 +289,7 @@
     if (ui.f.certKind) return `<h2 class="f-h2">🪪 ${esc(ui.f.certKind)}</h2>${ui.f.busy ? `<p class="f-note">${F('certs.busy')}</p>` : photo(C.uid('cc'), ui.f.certKind)}`;
     return `<ul class="f-list" data-testid="f-certs">${list.map((x) => { const s = C.ccertState(x, td); return `<li class="f-card f-cert" data-cert="${esc(x.id)}"><div class="f-row"><span class="grow"><b>${esc(x.kind)}</b><br><span class="f-sub">${x.expires ? esc(F('certs.expires', { date: fDate(x.expires) })) : F('certs.noDate')}</span></span><span class="f-pill ${cls[s]}">${esc(F(`certs.st.${s}`))}</span></div>
         ${x.submitted ? `<p class="f-note good">📷 ${F('certs.sent')}</p>` : ''}${ui.f.busy === x.id ? `<p class="f-note">${F('certs.busy')}</p>` : photo(x.id, x.kind)}</li>`; }).join('') || `<li class="f-muted">${F('certs.none')}</li>`}</ul>
+      ${Cloud.cfg() || list.length ? '' : `<p class="f-note" data-testid="f-not-linked">ℹ ${F('link.none')}</p>`}
       <button class="f-btn f-wide" data-action="f-cert-new" data-testid="f-cert-new">＋ ${F('certs.new')}</button>`;
   }
 
@@ -260,7 +303,7 @@
   }
   function fieldHelp() {
     const num = String(st().prefs.waMgmt || data().settings.wa?.mgmt || '').replace(/[^\d+]/g, '');
-    return `<ul class="f-tips"><li>▶ ${F('help.tip1')}</li><li>■ ${F('help.tip2')}</li><li>📴 ${F('help.tip3')}</li></ul>
+    return `${Cloud.cfg() ? '' : `<p class="f-note" data-testid="f-not-linked">ℹ ${F('link.none')}</p>`}<ul class="f-tips"><li>▶ ${F('help.tip1')}</li><li>■ ${F('help.tip2')}</li><li>📴 ${F('help.tip3')}</li></ul>
       <div class="f-stack">${num ? `<a class="f-btn f-wide" href="tel:${esc(num)}" data-testid="f-call">📞 ${F('help.call')}</a><a class="f-btn f-wide f-wa" href="https://wa.me/${esc(num.replace(/^\+/, ''))}" target="_blank" rel="noopener" data-testid="f-wa">🟢 ${F('help.wa')}</a>` : ''}
         <button class="f-btn f-wide" data-action="f-lang">🌐 ${F('lang.switch')}</button>
         <button class="f-btn f-wide f-out" data-action="logout" data-testid="f-logout">🚪 ${F('help.out')}</button></div>`;
@@ -280,7 +323,7 @@
       render(); $(`.f-key[data-key="${k}"]`)?.focus();
     },
     'f-keep': () => { ui.f.keep = !ui.f.keep; render(); $('[data-testid=f-keep]')?.focus(); },
-    'f-done-ok': () => { ui.f.done = null; ui.f.leave = null; ui.f.certKind = null; location.hash = '#/t/home'; render(); },
+    'f-done-ok': () => { ui.f.done = null; ui.f.leave = null; ui.f.certKind = null; ui.f.up = null; location.hash = '#/t/home'; render(); },
     'f-seen': (el) => { try { const s = JSON.parse(storage.getItem('ops:fseen') || '[]'); s.push(el.dataset.seen); storage.setItem('ops:fseen', JSON.stringify(s.slice(-100))); } catch { /* ignore */ } render(); },
     'f-start': () => fieldStartFinish('start'),
     'f-finish': () => fieldStartFinish('finish'),
@@ -298,14 +341,43 @@
       if (!lv?.from || !lv.to) return;
       fAct('leave/request', { id: C.uid('lv'), emp: e.id, type: lv.type, from: lv.from, to: lv.to, note: '' }, 'leave.sentOk', F('leave.sentSub'));
     },
+    'f-up': (el) => {
+      const k = el.dataset.kind, x = fieldJobOf();
+      const last = x ? myUpdates(x.job).find((u) => u.kind === 'progress') : null;
+      ui.f.up = { kind: k, joints: last?.joints || 0, minutes: 60, reason: '', type: '', need: '' };
+      render(); setTimeout(() => $('.field-main .f-btn, .field-main .f-key')?.focus(), 0);
+    },
+    'f-up-cancel': () => { ui.f.up = null; render(); },
+    'f-up-step': (el) => {
+      const u = ui.f.up, d = Number(el.dataset.d);
+      if (u.kind === 'progress') u.joints = Math.max(0, Math.min(9999, u.joints + d)); else u.minutes = Math.max(15, Math.min(1440, u.minutes + d));
+      render(); $(`[data-action=f-up-step][data-d="${d}"]`)?.focus();
+    },
+    'f-up-pick': (el) => {
+      const u = ui.f.up, ds = el.dataset;
+      if (ds.item) return fieldUpSend({ item: ds.item });
+      if (ds.reason) u.reason = ds.reason; else if (ds.type) u.type = ds.type; else if (ds.need) u.need = ds.need;
+      render(); setTimeout(() => $('.field-main .f-btn, .field-main .f-key')?.focus(), 0);
+    },
+    'f-up-send': () => fieldUpSend(),
     'f-cert-new': () => { ui.f.certKind = 'pick'; render(); },
     'f-cert-kind': (el) => { ui.f.certKind = el.dataset.kind; render(); },
   });
-  window.addEventListener('hashchange', () => { ui.f.leave = null; ui.f.certKind = null; ui.f.done = null; });
+  window.addEventListener('hashchange', () => { ui.f.leave = null; ui.f.certKind = null; ui.f.done = null; ui.f.up = null; });
   // typing in the name search and the photo picker
   document.addEventListener('input', (e) => { if (e.target.id === 'f-q') { ui.f.q = e.target.value; render(); } });
   document.addEventListener('change', async (e) => {
     const el = e.target;
+    if (el.dataset?.fHse !== undefined && session?.role === 'tech' && ui.f.up?.kind === 'hse') { // safety photo
+      const file = el.files?.[0];
+      if (!file) return;
+      ui.f.busy = 'hse'; render();
+      let photo = null;
+      try { photo = await compressPhoto(file); } catch { photo = null; }
+      ui.f.busy = false;
+      if (!photo) { toast(F('certs.bad'), 'bad'); render(); return; }
+      return fieldUpSend({ photo });
+    }
     if (el.dataset?.fPhoto === undefined || session?.role !== 'tech') return;
     const file = el.files?.[0];
     if (!file) return;
