@@ -2,7 +2,7 @@
 // Run: npm run test:ops
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { authorizeAction, planBatch, isLocked, DEPTS, DEPT_WRITE, DEPT_READ, DEPT_LIMITED, WS_ACTIONS, CREW_ACTIONS, FIN_ACTIONS, CRM_ACTIONS, PAY_FIELDS, COLLECTIONS, SYNCABLE, viewAction, viewSnapshot, isFullReader } from '../../supabase/functions/_shared/sync-logic.js';
+import { authorizeAction, planBatch, isLocked, DEPTS, DEPT_WRITE, DEPT_READ, DEPT_LIMITED, WS_ACTIONS, CREW_ACTIONS, FIN_ACTIONS, CRM_ACTIONS, PAY_FIELDS, COLLECTIONS, SYNCABLE, viewAction, viewSnapshot, isFullReader, rtCanJoin, rtRoomsOf, rtRoomsFor, rtMessages, signalOf, rtParse } from '../../supabase/functions/_shared/sync-logic.js';
 import { loadCore } from './load-core.mjs';
 import { handleSync, handleAdmin } from '../../supabase/functions/_shared/handler.js';
 import { memoryAdapter } from './memory-adapter.mjs';
@@ -480,5 +480,71 @@ describe('Finance, payroll and CRM — server rules (ERP stage 3)', () => {
     assert.equal(viewAction(sup('hr'), act('pay/import', { items: [] })).type, 'pay/import');
     assert.equal(viewAction(sup('hr'), act('invoice/save', { id: 'i1' })), null);
     assert.equal(viewAction(sup('finance'), act('invoice/save', { id: 'i1' })).payload.id, 'i1');
+  });
+});
+
+describe('Real-time signals and rooms (PART A)', () => {
+  const m = (role, extra = {}) => ({ company_id: 'co_a', role, ...extra });
+  test('topics parse strictly', () => {
+    assert.deepEqual(rtParse('ops:co_a:dept:hr'), { cid: 'co_a', kind: 'dept', arg: 'hr' });
+    for (const bad of ['ops:co_a:dept', 'ops:co_a:all:x', 'ops:co_a:emp', 'other:co_a:all', 'ops:co_a:secret', '']) assert.equal(rtParse(bad), null, bad);
+  });
+  test('who may join which room; only the office room takes messages from devices', () => {
+    const admin = m('admin'), mgmt = m('viewer', { dept: 'mgmt' }), ws = m('supervisor', { dept: 'workshop' }), tech = m('tech', { emp_id: 'e1' });
+    assert.equal(rtCanJoin(admin, 'ops:co_a:all'), true);
+    assert.equal(rtCanJoin(mgmt, 'ops:co_a:all'), true);
+    assert.equal(rtCanJoin(ws, 'ops:co_a:all'), false);
+    assert.equal(rtCanJoin(ws, 'ops:co_a:dept:workshop'), true);
+    assert.equal(rtCanJoin(ws, 'ops:co_a:dept:hr'), false);
+    assert.equal(rtCanJoin(tech, 'ops:co_a:emp:e1'), true);
+    assert.equal(rtCanJoin(tech, 'ops:co_a:emp:e2'), false);
+    assert.equal(rtCanJoin(tech, 'ops:co_a:office'), false);
+    assert.equal(rtCanJoin(ws, 'ops:co_a:office', true), true);
+    assert.equal(rtCanJoin(admin, 'ops:co_a:all', true), false, 'change signals come from the server only');
+    assert.equal(rtCanJoin(admin, 'ops:co_b:all'), false, 'other company');
+    assert.deepEqual(rtRoomsOf(tech), ['ops:co_a:emp:e1']);
+    assert.deepEqual(rtRoomsOf(ws), ['ops:co_a:dept:workshop', 'ops:co_a:office']);
+    assert.deepEqual(rtRoomsOf(admin), ['ops:co_a:all', 'ops:co_a:office']);
+    for (const mem of [admin, mgmt, ws, tech]) for (const t of rtRoomsOf(mem)) assert.equal(rtCanJoin(mem, t), true, t);
+  });
+  test('a signal carries no record data: no pay, bank or IBAN', () => {
+    const a = act('emp/save', { id: 'emp_1', name: 'Test', salary: 12345, bank: 'Bank X', iban: 'EG000011112222' });
+    const sig = signalOf(a, 7);
+    assert.deepEqual(Object.keys(sig).sort(), ['action', 'at', 'by', 'dev', 'id', 'module', 'seq']);
+    assert.deepEqual([sig.module, sig.id, sig.action], ['employees', 'emp_1', 'emp/save']);
+    const wire = JSON.stringify(rtMessages('co_a', [a]));
+    for (const secret of ['12345', 'Bank X', 'EG000011112222', 'salary', 'iban']) assert.ok(!wire.includes(secret), secret);
+  });
+  test('rooms follow read rules: payroll never reaches ops or workshop; a technician hears only his own', () => {
+    const run = act('payroll/save', { id: 'pr1', status: 'Draft', lines: [], run: { lines: [{ emp: 'e1', net: 9000 }] } });
+    const rooms = rtRoomsFor('co_a', run);
+    assert.ok(rooms.includes('ops:co_a:all'));
+    assert.ok(!rooms.includes('ops:co_a:dept:ops') && !rooms.includes('ops:co_a:dept:workshop') && !rooms.includes('ops:co_a:dept:hse'), rooms.join());
+    assert.ok(!rooms.includes('ops:co_a:emp:e1'), 'draft payroll is not the technician\'s yet');
+    const own = rtRoomsFor('co_a', ts('e1', TODAY));
+    assert.ok(own.includes('ops:co_a:emp:e1') && !own.some((r) => r === 'ops:co_a:emp:e2'));
+    assert.ok(!rtRoomsFor('co_a', ts('e2', TODAY)).includes('ops:co_a:emp:e1'));
+    const ws = rtRoomsFor('co_a', ts('e1', TODAY));
+    assert.ok(!ws.includes('ops:co_a:dept:workshop'), 'workshop does not read timesheets');
+  });
+  test('ops-sync signals every accepted change once per room, and a realtime failure never fails the save', async () => {
+    const { db, admin, call } = await setup();
+    const a1 = ts('emp_E1001', TODAY, 'SL');
+    const r = await call('ops-sync', admin.token, { companyId: 'co_demo', deviceId: 'devA', since: 0, actions: [a1] });
+    assert.equal(r.status, 200);
+    assert.deepEqual(r.body.rooms, ['ops:co_demo:all', 'ops:co_demo:office']);
+    const all = db.broadcasts.find((b) => b.topic === 'ops:co_demo:all');
+    assert.ok(all && all.private === true && all.event === 'sig');
+    assert.equal(all.payload.signals[0].action, 'ts/set');
+    assert.equal(all.payload.signals[0].id, `emp_E1001:${TODAY}`);
+    assert.equal(all.payload.signals[0].dev, 'devA');
+    assert.ok(db.broadcasts.some((b) => b.topic === 'ops:co_demo:emp:emp_E1001'));
+    const before = db.broadcasts.length;
+    await call('ops-sync', admin.token, { companyId: 'co_demo', deviceId: 'devA', since: r.body.cursor, actions: [] });
+    assert.equal(db.broadcasts.length, before, 'a pull alone sends nothing');
+    db.failBroadcast();
+    const r2 = await call('ops-sync', admin.token, { companyId: 'co_demo', deviceId: 'devA', since: r.body.cursor, actions: [ts('emp_E1002', TODAY)] });
+    assert.equal(r2.status, 200);
+    assert.equal(r2.body.accepted.length, 1);
   });
 });

@@ -11,6 +11,9 @@ export function memoryAdapter() {
   const actions = []; // {seq,...}
   const snapshots = new Map();
   let seq = 0;
+  const broadcasts = []; // realtime messages the server sent (signals only)
+  let broadcastFails = false;
+  const broadcastListeners = [];
 
   const issue = (u) => { const token = `tok_${randomUUID()}`; const rt = `ref_${randomUUID()}`; tokens.set(token, u.id); refresh.set(rt, u.id); return { id: u.id, email: u.email, token, refresh: rt }; };
   const addUser = (email, password) => { const u = { id: randomUUID(), email: email.toLowerCase(), password }; users.set(u.id, u); return issue(u); };
@@ -24,6 +27,9 @@ export function memoryAdapter() {
     revoke(token) { tokens.delete(token); },
     actionCount: (cid) => actions.filter((a) => a.company_id === cid).length,
     company: (cid) => companies.get(cid),
+    broadcasts,
+    failBroadcast(v = true) { broadcastFails = v; },
+    onBroadcast(fn) { broadcastListeners.push(fn); },
     // --- adapter interface
     async getUser(jwt) { const id = tokens.get(jwt); const u = id && users.get(id); return u ? { id: u.id, email: u.email } : null; },
     async getMember(cid, uid) { return members.find((m) => m.company_id === cid && m.user_id === uid) || null; },
@@ -41,6 +47,7 @@ export function memoryAdapter() {
     async listActions(cid, after, limit) { return actions.filter((a) => a.company_id === cid && a.seq > after).sort((a, b) => a.seq - b.seq).slice(0, limit).map((a) => structuredClone(a)); },
     async maxSeq(cid) { return actions.filter((a) => a.company_id === cid).reduce((m, a) => Math.max(m, a.seq), 0); },
     async getSnapshot(cid) { return snapshots.get(cid) || null; },
+    async broadcast(messages) { if (broadcastFails) throw new Error('realtime down'); broadcasts.push(...structuredClone(messages)); for (const fn of broadcastListeners) fn(structuredClone(messages)); },
     async putSnapshot(cid, s, snapshot, uid) { snapshots.set(cid, { seq: s, snapshot: structuredClone(snapshot), updated_by: uid }); },
   };
 }

@@ -37,5 +37,12 @@ export function pgAdapter(env = Deno.env) {
     },
     getSnapshot: async (cid) => must(await sb.from('ops_snapshots').select('seq,snapshot').eq('company_id', cid).maybeSingle()),
     putSnapshot: async (cid, seq, snapshot, uid) => must(await sb.from('ops_snapshots').upsert({ company_id: cid, seq, snapshot, updated_by: uid, updated_at: new Date().toISOString() })),
+    /** Supabase Realtime REST broadcast to private topics (server key; clients may only read these topics, see ops_rt_can). */
+    async broadcast(messages) {
+      if (!messages?.length) return;
+      const key = env.get('SUPABASE_SERVICE_ROLE_KEY');
+      const res = await fetch(`${String(env.get('SUPABASE_URL')).replace(/\/+$/, '')}/realtime/v1/api/broadcast`, { method: 'POST', headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ messages }) });
+      if (!res.ok) throw new Error(`realtime ${res.status}`);
+    },
   };
 }

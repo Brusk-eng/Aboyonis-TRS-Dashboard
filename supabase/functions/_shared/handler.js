@@ -5,7 +5,8 @@
 //          upsertMember(m) · listMembers(cid) · removeMember(cid, uid) · findOrCreateUser(email, password)
 //          getLocks(cid) · setLocks(cid, locks) · insertActions(cid, rows) · listActions(cid, afterSeq, limit) · maxSeq(cid)
 //          getSnapshot(cid) · putSnapshot(cid, seq, snapshot, uid)
-import { planBatch, ROLES, MAX_BATCH, DEPTS, deptOf, viewAction, viewSnapshot } from './sync-logic.js';
+//          broadcast(messages) (optional: Supabase Realtime REST; failures never fail a sync)
+import { planBatch, ROLES, MAX_BATCH, DEPTS, deptOf, viewAction, viewSnapshot, rtMessages, rtRoomsOf } from './sync-logic.js';
 
 export const CORS = {
   'Access-Control-Allow-Origin': '*', // ops.html runs from file://, WebView2 virtual hosts and any intranet origin
@@ -66,6 +67,10 @@ export async function handleSync(db, req, { now = () => new Date() } = {}) {
     await db.setLocks(cid, plan.locks);
     const cs = plan.accepted.filter((a) => a.type === 'company/save').pop();
     if (cs) await db.updateCompany(cid, { name: cs.payload.name, settings: { ...(company.settings || {}), techWindowDays: cs.payload.techWindowDays ?? company.settings?.techWindowDays ?? 2 } });
+    // real-time: tell the rooms allowed to see each change that something changed (signals only, no data)
+    if (db.broadcast) {
+      try { await db.broadcast(rtMessages(cid, plan.accepted.map((a) => ({ ...a, by: String(a.by || user.email || ''), deviceId: String(body.deviceId || a.deviceId || '') })))); } catch { /* polling still delivers the change */ }
+    }
   }
 
   let after = Number.isFinite(body.since) ? Number(body.since) : null;
@@ -80,7 +85,7 @@ export async function handleSync(db, req, { now = () => new Date() } = {}) {
   const out = rows.filter((r) => fresh || r.device_id !== String(body.deviceId || ''))
     .map((r) => { const v = viewAction(member, { id: r.id, type: r.type, payload: r.payload }); return v ? { ...r, payload: v.payload } : null; }).filter(Boolean);
   return json(200, {
-    ok: true, role: member.role, dept: member.role === 'tech' ? null : deptOf(member), empId: member.emp_id || null,
+    ok: true, role: member.role, dept: member.role === 'tech' ? null : deptOf(member), empId: member.emp_id || null, rooms: rtRoomsOf({ ...member, company_id: cid }),
     accepted: plan.accepted.map((a) => a.id), rejected: plan.rejected,
     snapshot, actions: out.map((r) => ({ id: r.id, type: r.type, payload: r.payload, at: r.at, by: r.by_name, deviceId: r.device_id, seq: r.seq })),
     cursor: rows.length ? rows[rows.length - 1].seq : after, hasMore: rows.length === limit, serverTime: now().toISOString(),

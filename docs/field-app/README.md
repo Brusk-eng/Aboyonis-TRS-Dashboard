@@ -1,0 +1,100 @@
+# Technician app
+
+The technician app is a separate phone screen inside `ops/ops.html`. A technician who signs in, either with a PIN on a shared device or with a cloud account, sees only this app. It has no sidebar, settings or tables.
+
+- **Languages:** Arabic (right to left) and English. The first screen asks for a language, and the choice is remembered. One tap at the top switches it at any time.
+- **Text:** every label is 2–4 words and uses Western digits. All texts live in one file, `ops/src/field-i18n.json`, with `ar` and `en` keys that match.
+- **Size and contrast:** text is at least 18 px and buttons at least 56 px tall. Contrast is high, and every colour is paired with a word.
+- **Flow:**
+  - one step per screen, with a back arrow;
+  - a big **تم ✓ / Done ✓** screen after each action;
+  - no free typing apart from the name search.
+
+## Screens
+
+| | Arabic | English |
+|---|---|---|
+| Language (first time) | ![](ar-1-language.png) | ![](en-1-language.png) |
+| Find your name | ![](ar-2-find-name.png) | ![](en-2-find-name.png) |
+| 4-digit PIN | ![](ar-3-pin.png) | ![](en-3-pin.png) |
+| Home | ![](ar-4-home.png) | ![](en-4-home.png) |
+| My job | ![](ar-5-my-job.png) | ![](en-5-my-job.png) |
+| Done ✓ | ![](ar-6-done.png) | ![](en-6-done.png) |
+| My days | ![](ar-7-my-days.png) | ![](en-7-my-days.png) |
+| Leave: type | ![](ar-8-leave-type.png) | ![](en-8-leave-type.png) |
+| Leave: from | ![](ar-9-leave-from.png) | ![](en-9-leave-from.png) |
+| Certificates | ![](ar-10-certificates.png) | ![](en-10-certificates.png) |
+| Help | ![](ar-11-help.png) | ![](en-11-help.png) |
+
+The screenshots use the built-in demo data. The people, company and rigs are all fictional.
+
+## What a technician can do
+
+### Sign in
+- On a shared device: search the name list or type an employee number, then enter a 4-digit PIN on a large keypad.
+- On a phone connected to the cloud: sign in with their own account.
+- Tick **Keep me signed in** to stay signed in on that device.
+
+### Use the app
+- **My job / وظيفتي:**
+  - shows the current or next job: WBS, rig, location and dates;
+  - **Directions** opens the map when the site has coordinates;
+  - **Start / بدأت** and **Finish / انتهيت** record the day on the timesheet, with start and finish times.
+- **My days / أيامي:** a read-only colour calendar for each month (work, leave, sick, off, absent) with totals.
+- **Leave / إجازتي:**
+  - a 3-step request: type (annual or sick), first day, last day, then **Send**;
+  - each request shows its status (waiting, approved, rejected).
+- **My certificates / شهاداتي:**
+  - expiry shown in colour and in words;
+  - **Take photo of certificate** opens the camera. The photo is shrunk on the phone (JPEG, about 330 KB at most) and sent to the office to check.
+- **Alerts on Home:**
+  - a certificate is expiring or has expired;
+  - a leave request was approved or rejected.
+- **Payslip:** shows the technician's own payslips. This button appears only when the company turns it on in **Settings → Technician app → payslip button**.
+- **Help / مساعدة:**
+  - call or WhatsApp the office;
+  - switch language;
+  - sign out.
+
+### Offline
+Actions are saved on the phone. The header shows **Saved / تم الحفظ**. When there is no internet, the app says "No internet. We will send it later. / لا يوجد إنترنت، سنرسل لاحقًا". Saved actions are sent automatically when the phone is back online.
+
+### Live updates
+Real-time updates run silently in the background. When the office decides a leave request or changes a job, the phone refreshes on its own.
+
+## What a technician intentionally cannot do
+
+| Cannot | Why |
+|---|---|
+| See or edit anyone else's timesheet, leave, certificates or payslip | The app and the server only accept the technician's own employee ID |
+| Change a day older than the company's edit window, or a locked period | The office closes periods for payroll |
+| Approve, reject or delete leave | Office decisions only |
+| Add, edit or delete certificate records (number, issuer, dates) | They can only **send a photo**; the office checks it and edits the record |
+| See salaries, allowances, bank or IBAN of anyone, or open payroll, invoices, contracts or clients | Privacy. Their own payslip is the only financial screen, and only if the company turns it on |
+| Open settings, branding, users, imports or exports | Office only |
+| See jobs, crews or rigs they are not assigned to | Only their own current or next job is shown |
+| Type free text (notes, comments) | It keeps the app simple and the data clean. The name search is the only text box |
+| Receive any sensitive data through the real-time channel | The channel carries only `{module, id, action, by, at}`. The phone then pulls its own permitted view from the server |
+
+## Tests
+
+`ops/tests/field-e2e.test.mjs` runs as part of `npm run test:ops`.
+
+**Setup**
+- A 390 px phone on a slow network (150 ms latency, about 200 KB/s down).
+- Each flow runs in both Arabic and English.
+
+**Flows checked**
+- PIN sign-in from the name list. A wrong PIN is refused. **Keep me signed in** survives a reload. The language is remembered, and the one-tap switch works.
+- Against a stand-in cloud that runs the real server code:
+  1. Start and Finish the job.
+  2. Request leave in 3 steps.
+  3. Send a certificate photo (taken from a real image).
+  4. Go offline, request leave, and check that the plain-language message appears and the action is kept.
+  5. Go back online and check that it is sent.
+- The office sees the photo, marks it **checked**, and the "new photo" badge disappears.
+
+**Accessibility, on every screen in both languages**
+- axe-core finds no WCAG 2.1 A/AA violations, which includes 4.5:1 contrast.
+- Every touch target is at least 48 × 48 px.
+- Every button, link and input has a label.

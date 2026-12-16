@@ -6,6 +6,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { PGlite } from '@electric-sql/pglite';
+import { rtCanJoin } from '../../supabase/functions/_shared/sync-logic.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const migrations = readdirSync(path.join(root, 'supabase/migrations')).filter((f) => f.endsWith('.sql')).sort();
@@ -94,6 +95,45 @@ describe('ops cloud sync SQL', () => {
         assert.equal(rows(await db.query("select count(*)::int as n from ops_snapshots where company_id = 'co_a'"))[0].n, n ? 1 : 0, `${label}: snapshot`);
         assert.deepEqual(rows(await db.query('select id from ops_companies')).map((r) => r.id), ['co_a'], `${label}: still sees its company`);
       }
+    } finally { await db.exec('reset role;'); }
+  });
+  test('realtime rooms: ops_rt_can equals the server rule (rtCanJoin) for every member and topic', async () => {
+    const members = { [U1]: { company_id: 'co_a', role: 'admin' }, [U2]: { company_id: 'co_b', role: 'admin' }, [U3]: { company_id: 'co_a', role: 'supervisor', dept: 'workshop' }, [U4]: { company_id: 'co_a', role: 'tech', emp_id: 'e1' } };
+    const topics = ['ops:co_a:all', 'ops:co_a:office', 'ops:co_a:dept:workshop', 'ops:co_a:dept:hr', 'ops:co_a:emp:e1', 'ops:co_a:emp:e2', 'ops:co_b:all', 'ops:co_a:secret', "ops:co_a:all' or 1=1"];
+    await db.exec('set role authenticated;');
+    try {
+      for (const [u, mem] of Object.entries(members)) {
+        await db.exec(`select set_config('request.jwt.claim.sub', '${u}', false);`);
+        for (const t of topics) for (const w of [false, true]) {
+          const got = rows(await db.query('select ops_rt_can($1, $2) as ok', [t, w]))[0].ok;
+          assert.equal(got, rtCanJoin(mem, t, w), `${mem.company_id} ${mem.role} ${w ? 'send' : 'read'} ${t}`);
+        }
+      }
+    } finally { await db.exec('reset role;'); }
+  });
+  test('realtime policies are installed on realtime.messages where that schema exists', async () => {
+    await db.exec(`
+      create schema if not exists realtime;
+      create table if not exists realtime.messages (id bigserial primary key, topic text, extension text, payload jsonb);
+      create or replace function realtime.topic() returns text language sql stable as $$ select current_setting('realtime.topic', true) $$;
+      grant usage on schema realtime to authenticated; grant select, insert on realtime.messages to authenticated;
+      grant usage on all sequences in schema realtime to authenticated; grant execute on function realtime.topic() to authenticated;
+      alter table realtime.messages enable row level security;
+      insert into realtime.messages (topic, extension, payload) values ('ops:co_a:all', 'broadcast', '{}');
+    `);
+    await runMigrations();
+    const pol = rows(await db.query("select policyname from pg_policies where schemaname = 'realtime' order by 1")).map((r) => r.policyname);
+    assert.deepEqual(pol, ['ops_rt_read', 'ops_rt_send']);
+    await db.exec('set role authenticated;');
+    try {
+      const see = async (u, topic) => { await db.exec(`select set_config('request.jwt.claim.sub', '${u}', false); select set_config('realtime.topic', '${topic}', false);`); return rows(await db.query('select count(*)::int as n from realtime.messages'))[0].n; };
+      assert.equal(await see(U1, 'ops:co_a:all'), 1, 'admin reads the all room');
+      assert.equal(await see(U3, 'ops:co_a:all'), 0, 'workshop supervisor cannot');
+      assert.equal(await see(U4, 'ops:co_a:all'), 0, 'technician cannot');
+      await db.exec(`select set_config('request.jwt.claim.sub', '${U4}', false); select set_config('realtime.topic', 'ops:co_a:office', false);`);
+      await assert.rejects(db.query("insert into realtime.messages (topic, extension, payload) values ('ops:co_a:office', 'broadcast', '{}')"), 'technician cannot send to the office');
+      await db.exec(`select set_config('request.jwt.claim.sub', '${U3}', false);`);
+      await db.query("insert into realtime.messages (topic, extension, payload) values ('ops:co_a:office', 'presence', '{}')");
     } finally { await db.exec('reset role;'); }
   });
 });

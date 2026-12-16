@@ -60,7 +60,7 @@ test('admin connects the company, invites a technician; phone signs in, check-in
   await admin.fill('#inv-email', 'tech2@example.test');
   await admin.fill('#inv-password', 'Tech-12345');
   await admin.selectOption('#inv-role', 'tech');
-  await admin.selectOption('#inv-emp', 'emp_E1003');
+  await admin.selectOption('#inv-emp', 'emp_E1001');
   await admin.click('[data-action=cloud-invite]');
   await admin.waitForFunction(() => document.querySelector('[data-testid=cloud-users]')?.textContent.includes('tech2@example.test'));
   await admin.fill('#co-name-en', 'Cloud Co');
@@ -86,35 +86,40 @@ test('admin connects the company, invites a technician; phone signs in, check-in
   await phone.waitForSelector('[role=alert]');
   await phone.fill('#cloud-password', 'Tech-12345');
   await phone.click('[data-action=cloud-login]');
+  await phone.waitForSelector('[data-testid=f-lang]');
+  await phone.click('[data-action=f-pick-lang][data-lang=en]');
   await phone.waitForSelector('.app[data-view=tech]');
-  assert.match(await phone.textContent('.topbar [data-brand=name]'), /شركة السحابة|Cloud Co/);
-  assert.match(await phone.textContent('main'), /E1003/);
+  assert.match(await phone.textContent('.field-top [data-brand=name]'), /شركة السحابة|Cloud Co/);
+  assert.equal(await phone.$('[data-testid=f-tile-pay]'), null);
 
-  await go(phone, '#/t/checkin');
-  await phone.click('[data-code=SL]');
-  await phone.click('[data-action=checkin-save]');
   const today = await phone.evaluate(() => OpsCore.D.today());
+  await phone.evaluate(([d]) => window.__ops.store.dispatch({ type: 'ts/set', payload: { emp: 'emp_E1001', date: d, entry: null } }, { role: 'mgmt', level: 'admin' }), [today]).catch(() => {});
+  await go(phone, '#/t/job');
+  await phone.click('[data-testid=f-start]');
+  await phone.waitForSelector('[data-testid=f-done]');
   await phone.waitForFunction(() => window.__ops.store.data().outbox.length === 0, null, { timeout: 8000 });
   const rows = await sb.db.listActions('co_demo', 0, 1000);
-  assert.ok(rows.some((r) => r.type === 'ts/set' && r.payload.emp === 'emp_E1003' && r.payload.entry.c === 'SL'), 'check-in stored in cloud');
+  assert.ok(rows.some((r) => r.type === 'ts/set' && r.payload.emp === 'emp_E1001' && r.payload.entry?.c === 'P' && /^\d\d:\d\d$/.test(r.payload.entry.start)), 'Start stored in cloud');
 
   // a tampered client (bypassing the UI) cannot edit someone else's timesheet: the server refuses it
   const tampered = await phone.evaluate(async (d) => {
-    window.__ops.store.dispatch({ type: 'ts/set', payload: { emp: 'emp_E1001', date: d, entry: { c: 'AB' } } });
+    window.__ops.store.dispatch({ type: 'ts/set', payload: { emp: 'emp_E1002', date: d, entry: { c: 'AB' } } });
     return window.__ops.sync.flush({ force: true });
   }, today);
   assert.equal(tampered.ok, true);
   assert.deepEqual(tampered.rejected.map((r) => r.reason), ['forbidden']);
-  assert.equal((await sb.db.listActions('co_demo', 0, 1000)).some((r) => r.payload.emp === 'emp_E1001' && r.payload.entry?.c === 'AB'), false);
+  assert.equal((await sb.db.listActions('co_demo', 0, 1000)).some((r) => r.payload.emp === 'emp_E1002' && r.payload.entry?.c === 'AB'), false);
 
   // ---------- back on the admin device: pull shows the technician's check-in
   await admin.click('[data-action=sync-now]');
   await go(admin, '#/m/timesheet');
-  await admin.waitForFunction(([d]) => /SL/.test(document.querySelector(`td[data-emp="emp_E1003"][data-date="${d}"]`)?.textContent || ''), [today], { timeout: 5000 });
-  assert.doesNotMatch(await admin.textContent(`td[data-emp="emp_E1001"][data-date="${today}"]`), /AB/);
+  await admin.waitForFunction(([d]) => !!window.__ops.store.data().ts.emp_E1001?.[d]?.start, [today], { timeout: 5000 });
+  assert.doesNotMatch(await admin.textContent(`td[data-emp="emp_E1002"][data-date="${today}"]`), /AB/);
 
   // sign-out keeps the device in cloud mode; the session needs the server account again
-  await phone.click('[data-action=logout]');
+  await phone.click('[data-testid=f-done-ok]');
+  await go(phone, '#/t/help');
+  await phone.click('[data-testid=f-logout]');
   await phone.waitForSelector('[data-testid=cloud-login]');
   assert.deepEqual(adminErrors, []);
   assert.deepEqual(phoneErrors, []);

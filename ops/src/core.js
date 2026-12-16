@@ -113,7 +113,7 @@ const OpsCore = (() => {
       'al.k.fleet': 'Rigs', 'al.k.missing': 'Timesheets', 'al.k.rotation': 'Rotation', 'al.fill': 'Fill in', 'al.open': 'Open', 'al.count': '{n} alerts',
       'cp.title': 'Crew planning', 'cp.hint': 'Ready crew ranked for each rig that needs one: longest rest first, a fair share of field days, then experience on that rig and size.', 'cp.none': 'No rig is waiting for a crew. Set a target date or next size in WBS → Fleet.',
       'cp.rest': 'rested {n} days', 'cp.restNone': 'no recent field days', 'cp.field': '{n} field days in {days}', 'cp.site': '{n} days on this rig before', 'cp.size': '{n} days on {size}', 'cp.short': 'only {n} days rest (min {min})',
-      'nav.crew': 'Certificates & leave', 'al.k.ccert': 'Crew certificate', 'al.k.leave': 'Leave', 'al.ccertExpired': '{name}: {kind} expired on {date}', 'al.ccertSoon': '{name}: {kind} expires in {n} days ({date})', 'al.leavePending': '{name}: leave request {from} → {to} ({n} days) waits for a decision', 'al.leaveClash': '{name}: leave {from} → {to} clashes with job {wbs}', 'cp.certExpired': '{kind} expired {date}', 'lv.title': 'Leave', 'lv.new': 'New leave', 'lv.request': 'Request leave', 'lv.type': 'Leave type', 'lv.from': 'From', 'lv.to': 'To', 'lv.days': 'Days', 'lv.note': 'Note', 'lv.status': 'Status', 'lv.st.Pending': 'Pending', 'lv.st.Approved': 'Approved', 'lv.st.Rejected': 'Rejected', 'lv.st.Cancelled': 'Cancelled', 'lv.approve': 'Approve', 'lv.reject': 'Reject', 'lv.cancel': 'Cancel leave', 'lv.decided': '{status} by {by} · {at}', 'lv.requested': 'Requested by {by} · {at}', 'lv.balance': 'Leave balance', 'lv.year': 'Year', 'lv.entitlement': 'Days per year', 'lv.taken': 'Taken', 'lv.pending': 'Pending', 'lv.remaining': 'Remaining', 'lv.other': 'Other leave', 'lv.clash': 'Clashes with job {wbs}', 'lv.none': 'No leave', 'lv.onLeave': 'On leave', 'lv.sent': 'Leave request sent', 'lv.mine': 'My leave', 'lv.types': 'Leave types — KEY | Name EN | Name AR | timesheet code | counts against the balance (yes / no)', 'lv.daysDefault': 'Leave days per year (default)', 'lv.daysEmp': 'Leave days per year (this person; empty = company default)', 'lv.badDates': 'Check the dates', 'lv.all': 'All', 'lv.decisionNote': 'Decision note', 'cc.title': 'Crew certificates', 'cc.new': 'Add certificate', 'cc.kind': 'Certificate type', 'cc.number': 'Certificate no.', 'cc.issued': 'Issued', 'cc.expires': 'Expires', 'cc.issuer': 'Issued by', 'cc.files': 'File / photo', 'cc.st.expired': 'Expired', 'cc.st.d7': '≤ 7 days', 'cc.st.d30': '≤ 30 days', 'cc.st.d60': '≤ 60 days', 'cc.st.ok': 'Valid', 'cc.st.none': 'No expiry', 'cc.kinds': 'Crew certificate types', 'cc.kindsHelp': 'Your own list, one per line — for example first aid, H2S, working at height, medical fitness.', 'cc.import': 'Import crew certificates', 'cc.importHelp': 'Excel (.xlsx / .xls) or CSV, one row per certificate. Each row finds its person by employee no., or by name when the name is unique. Type, number, issue and expiry dates; the same person + type + number updates a certificate.', 'cc.none': 'No certificates', 'cc.newKinds': 'New certificate types: {list}', 'cc.mine': 'My certificates', 'cc.status': 'Certificates', 'cc.person': 'Person', 'dp.issues': 'Check before dispatch', 'dp.iss.leave': '{name}: on leave {from} → {to}', 'dp.iss.leave-pending': '{name}: leave request {from} → {to}', 'dp.iss.ccert-expired': '{name}: {kind} expired {date}', 'dp.iss.ccert-during': '{name}: {kind} expires {date}, during the job', 'dp.confirm': 'Dispatch anyway?', 'pob.onLeave': 'On approved leave',
+      'nav.crew': 'Certificates & leave', 'al.k.ccert': 'Crew certificate', 'al.k.leave': 'Leave', 'al.ccertExpired': '{name}: {kind} expired on {date}', 'al.ccertSoon': '{name}: {kind} expires in {n} days ({date})', 'al.leavePending': '{name}: leave request {from} → {to} ({n} days) waits for a decision', 'al.leaveClash': '{name}: leave {from} → {to} clashes with job {wbs}', 'cp.certExpired': '{kind} expired {date}', 'lv.title': 'Leave', 'lv.new': 'New leave', 'lv.request': 'Request leave', 'lv.type': 'Leave type', 'lv.from': 'From', 'lv.to': 'To', 'lv.days': 'Days', 'lv.note': 'Note', 'lv.status': 'Status', 'lv.st.Pending': 'Pending', 'lv.st.Approved': 'Approved', 'lv.st.Rejected': 'Rejected', 'lv.st.Cancelled': 'Cancelled', 'lv.approve': 'Approve', 'lv.reject': 'Reject', 'lv.cancel': 'Cancel leave', 'lv.decided': '{status} by {by} · {at}', 'lv.requested': 'Requested by {by} · {at}', 'lv.balance': 'Leave balance', 'lv.year': 'Year', 'lv.entitlement': 'Days per year', 'lv.taken': 'Taken', 'lv.pending': 'Pending', 'lv.remaining': 'Remaining', 'lv.other': 'Other leave', 'lv.clash': 'Clashes with job {wbs}', 'lv.none': 'No leave', 'lv.onLeave': 'On leave', 'lv.sent': 'Leave request sent', 'lv.mine': 'My leave', 'lv.types': 'Leave types — KEY | Name EN | Name AR | timesheet code | counts against the balance (yes / no)', 'lv.daysDefault': 'Leave days per year (default)', 'lv.daysEmp': 'Leave days per year (this person; empty = company default)', 'lv.badDates': 'Check the dates', 'lv.all': 'All', 'lv.decisionNote': 'Decision note', 'cc.title': 'Crew certificates', 'cc.new': 'Add certificate', 'cc.kind': 'Certificate type', 'cc.number': 'Certificate no.', 'cc.issued': 'Issued', 'cc.expires': 'Expires', 'cc.issuer': 'Issued by', 'cc.files': 'File / photo', 'cc.st.expired': 'Expired', 'cc.st.d7': '≤ 7 days', 'cc.st.d30': '≤ 30 days', 'cc.st.d60': '≤ 60 days', 'cc.st.ok': 'Valid', 'cc.st.none': 'No expiry', 'cc.kinds': 'Crew certificate types', 'cc.kindsHelp': 'Your own list, one per line — for example first aid, H2S, working at height, medical fitness.', 'cc.import': 'Import crew certificates', 'cc.importHelp': 'Excel (.xlsx / .xls) or CSV, one row per certificate. Each row finds its person by employee no., or by name when the name is unique. Type, number, issue and expiry dates; the same person + type + number updates a certificate.', 'cc.none': 'No certificates', 'cc.newKinds': 'New certificate types: {list}', 'cc.mine': 'My certificates', 'cc.status': 'Certificates', 'cc.person': 'Person', 'cc.photoNew': 'New photo from the technician', 'cc.photoSent': 'Photo sent by {by} · {at}', 'cc.photoCheck': 'Photo checked ✓', 'cc.photoChecked': 'Checked', 'dp.issues': 'Check before dispatch', 'dp.iss.leave': '{name}: on leave {from} → {to}', 'dp.iss.leave-pending': '{name}: leave request {from} → {to}', 'dp.iss.ccert-expired': '{name}: {kind} expired {date}', 'dp.iss.ccert-during': '{name}: {kind} expires {date}, during the job', 'dp.confirm': 'Dispatch anyway?', 'pob.onLeave': 'On approved leave',
       'cp.skill': '{skill}: {level}', 'sk.title': 'Job skills', 'sk.skill': 'Skill', 'sk.level': 'Level', 'sk.note': 'Note', 'sk.lv.Trainee': 'Trainee', 'sk.lv.Competent': 'Competent', 'sk.lv.Expert': 'Expert', 'sk.lv.': 'Not assessed', 'sk.add': '+ Skill', 'sk.none': 'No skills recorded', 'sk.needed': 'Skills needed', 'sk.any': 'Any skill', 'sk.has': 'Has the skill', 'sk.list': 'Job skills (company list)', 'sk.listHelp': 'Your own list, one per line — for example tong operator, CRT operator, torque-turn operator, stabber, supervisor, helper. Used in People, crew planning and Dispatch.',
       'pi.title': 'Import people', 'pi.help': 'Excel (.xlsx / .xls) or CSV. Only a name is needed: people without an employee ID get a new ID. Skill / Level / Note columns (also "Skill 2", "Level 2"), or one "Skills" column like "Tong operator: Expert; Helper: Trainee", fill the assessment. Levels: Trainee / Competent / Expert (or 1 / 2 / 3).', 'pi.template': 'Empty template', 'pi.newId': 'new ID', 'pi.newSkills': 'New skills: {list}', 'pi.addSkills': 'They will be added to the company list.', 'pi.keepSkills': 'Only an admin adds them to the company list; they are kept on each person.', 'pi.col': 'Column for', 'pi.none': '— not in the sheet —',
       'ei.title': 'Import equipment', 'ei.help': 'Excel (.xlsx / .xls) or CSV with your equipment list. Columns are matched by header (Arabic or English). Rows update the asset with the same asset no., else the same serial. Certificate type / number / dates add or update certificates.', 'ei.certs': 'Certificates', 'imp.warn': 'Warnings', 'imp.file': 'Choose file', 'ws.name': 'Name',
@@ -130,6 +130,15 @@ const OpsCore = (() => {
       'io.apply': 'Apply import', 'io.replace': 'Replace all', 'io.merge': 'Merge (newest wins)', 'io.done': 'Import applied: {n} records',
       'sync.title': 'Sync', 'sync.enabled': 'Enable sync', 'sync.target': 'Target', 'sync.url': 'Endpoint URL', 'sync.token': 'Bearer token',
       'sync.now': 'Sync now', 'sync.queue': '{n} changes queued', 'sync.ok': 'Synced', 'sync.fail': 'Sync failed — retry in {s}s', 'sync.offline': 'Offline — queued',
+      'live.title': 'Live', 'live.btn': 'Online now and activity', 'live.online': 'Online now', 'live.none': 'Nobody else is online', 'live.you': 'you',
+      'live.st.live': 'Live', 'live.st.connecting': 'Connecting…', 'live.st.down': 'Live updates paused — checking every 10 s', 'live.st.off': 'Live updates off', 'live.st.offline': 'Offline — {n} changes saved on this device, will send when back online',
+      'live.feed': 'Activity', 'live.feedNone': 'No activity yet', 'live.f.all': 'All departments', 'live.f.mine': 'My department', 'live.f.important': 'Important only',
+      'live.saved': 'saved', 'live.deleted': 'deleted', 'live.changed': 'changed',
+      'live.follow': 'Follow', 'live.following': 'Following {name}', 'live.stop': 'Stop following', 'live.share': 'Follow me (share my screen)', 'live.sharing': 'Others can follow your screen', 'live.shareStop': 'Stop sharing', 'live.ended': '{name} stopped sharing', 'live.sharingBadge': 'sharing',
+      'live.editing': '{name} is editing this record too', 'live.conflict': '{name} changed this record while you were editing it ({at}). Saving will replace their change.', 'live.reloadRec': 'Load their version',
+      'live.ev.hse': '🚨 HSE incident · {ref} · {by}', 'live.ev.crew': '👷 Crew change · {ref} · {by}', 'live.ev.delay': '⏳ Job delayed · {ref} · {by}', 'live.ev.cert': '🪪 Certificate expiring · {ref}', 'live.ev.leave': '🌴 Leave {status} · {by}',
+      'live.hse': 'Report HSE incident', 'live.hseBadge': 'HSE incident',
+      'live.mod.employees': 'person', 'live.mod.jobs': 'job', 'live.mod.ts': 'timesheet', 'live.mod.fleet': 'rig', 'live.mod.crewStatus': 'crew status', 'live.mod.locks': 'period lock', 'live.mod.assets': 'equipment', 'live.mod.certs': 'equipment certificate', 'live.mod.maint': 'maintenance', 'live.mod.preps': 'job preparation', 'live.mod.crewCerts': 'crew certificate', 'live.mod.leaves': 'leave', 'live.mod.contracts': 'contract', 'live.mod.contacts': 'contact', 'live.mod.activities': 'client activity', 'live.mod.invoices': 'invoice', 'live.mod.payroll': 'payroll', 'live.mod.import': 'import', 'live.mod.company': 'company settings',
       'sync.local': 'Local only', 'sync.note': 'Without an endpoint, data is shared on this device (and by snapshot). Roles are enforced by the server, not this file.',
       'set.company': 'Company & brand', 'set.profiles': 'Company profiles', 'set.newProfile': 'New company', 'set.activate': 'Activate',
       'set.nameEn': 'Company name (English)', 'set.nameAr': 'Company name (Arabic)', 'set.taglineEn': 'Tagline (English)', 'set.taglineAr': 'Tagline (Arabic)',
@@ -137,7 +146,7 @@ const OpsCore = (() => {
       'set.primary': 'Primary color', 'set.accent': 'Accent color', 'set.reset': 'Reset colors', 'set.contrast': 'Low contrast — text stays readable, but the brand color may be hard to see',
       'set.lists': 'Lists', 'set.clients': 'Clients / contracts', 'set.sites': 'Sites / rigs / locations', 'set.roles': 'Roles', 'set.types': 'Employment types',
       'set.sizes': 'Pipe / item sizes', 'set.codes': 'Attendance codes', 'set.bonus': 'Allowance codes', 'set.periods': 'Pay / billing periods',
-      'set.periodFor': 'Period for {type}', 'set.homeCountry': 'Home country (ISO)', 'set.users': 'Management users', 'set.techWindow': 'Technician edit window (days back)',
+      'set.periodFor': 'Period for {type}', 'set.homeCountry': 'Home country (ISO)', 'set.users': 'Management users', 'set.techWindow': 'Technician edit window (days back)', 'set.siteMap': 'Map link or lat,lng (directions for technicians)', 'set.fieldPayslip': 'Technician app: show “My payslip”',
       'set.wbsPattern': 'WBS code pattern', 'set.onePerLine': 'One per line', 'set.storage': 'Storage used: {kb} KB',
       'p.daily': 'Daily', 'p.weekly': 'Weekly', 'p.semi-monthly-16-15': 'Semi-monthly (16th–15th)', 'p.semi-monthly-1-15': 'Semi-monthly (1–15 / 16–end)',
       'p.monthly': 'Monthly', 'p.custom': 'Custom',
@@ -255,7 +264,7 @@ const OpsCore = (() => {
       'al.k.fleet': 'الحفارات', 'al.k.missing': 'سجل الدوام', 'al.k.rotation': 'الروتيشن', 'al.fill': 'تسجيل', 'al.open': 'فتح', 'al.count': '{n} تنبيهات',
       'cp.title': 'تخطيط الطاقم', 'cp.hint': 'الطاقم الجاهز مرتب لكل حفار يحتاج طاقمًا: الأطول راحة أولًا، ثم توزيع عادل لأيام الحقل، ثم الخبرة على نفس الحفار والمقاس.', 'cp.none': 'لا يوجد حفار ينتظر طاقمًا. حدد موعدًا مستهدفًا أو المقاس التالي في هيكل العمل ← الأسطول.',
       'cp.rest': 'راحة {n} يوم', 'cp.restNone': 'لا أيام حقل مؤخرًا', 'cp.field': '{n} يوم حقل خلال {days}', 'cp.site': '{n} يوم سابق على هذا الحفار', 'cp.size': '{n} يوم على {size}', 'cp.short': 'راحة {n} يوم فقط (الحد الأدنى {min})',
-      'nav.crew': 'الشهادات والإجازات', 'al.k.ccert': 'شهادة طاقم', 'al.k.leave': 'إجازة', 'al.ccertExpired': '{name}: انتهت شهادة {kind} في {date}', 'al.ccertSoon': '{name}: تنتهي شهادة {kind} خلال {n} يوم ({date})', 'al.leavePending': '{name}: طلب إجازة {from} ← {to} ({n} يوم) بانتظار القرار', 'al.leaveClash': '{name}: الإجازة {from} ← {to} تتعارض مع العمل {wbs}', 'cp.certExpired': 'انتهت {kind} في {date}', 'lv.title': 'الإجازات', 'lv.new': 'إجازة جديدة', 'lv.request': 'طلب إجازة', 'lv.type': 'نوع الإجازة', 'lv.from': 'من', 'lv.to': 'إلى', 'lv.days': 'الأيام', 'lv.note': 'ملاحظة', 'lv.status': 'الحالة', 'lv.st.Pending': 'قيد الانتظار', 'lv.st.Approved': 'موافق عليها', 'lv.st.Rejected': 'مرفوضة', 'lv.st.Cancelled': 'ملغاة', 'lv.approve': 'موافقة', 'lv.reject': 'رفض', 'lv.cancel': 'إلغاء الإجازة', 'lv.decided': '{status} بواسطة {by} · {at}', 'lv.requested': 'طلبها {by} · {at}', 'lv.balance': 'رصيد الإجازات', 'lv.year': 'السنة', 'lv.entitlement': 'أيام في السنة', 'lv.taken': 'المأخوذ', 'lv.pending': 'قيد الانتظار', 'lv.remaining': 'المتبقي', 'lv.other': 'إجازات أخرى', 'lv.clash': 'تتعارض مع العمل {wbs}', 'lv.none': 'لا توجد إجازات', 'lv.onLeave': 'في إجازة', 'lv.sent': 'تم إرسال طلب الإجازة', 'lv.mine': 'إجازاتي', 'lv.types': 'أنواع الإجازات — المفتاح | الاسم EN | الاسم AR | رمز الدوام | تُخصم من الرصيد (yes / no)', 'lv.daysDefault': 'أيام الإجازة في السنة (افتراضي)', 'lv.daysEmp': 'أيام الإجازة في السنة (لهذا الشخص؛ فارغ = افتراضي الشركة)', 'lv.badDates': 'تحقق من التواريخ', 'lv.all': 'الكل', 'lv.decisionNote': 'ملاحظة القرار', 'cc.title': 'شهادات الطاقم', 'cc.new': 'إضافة شهادة', 'cc.kind': 'نوع الشهادة', 'cc.number': 'رقم الشهادة', 'cc.issued': 'تاريخ الإصدار', 'cc.expires': 'تاريخ الانتهاء', 'cc.issuer': 'الجهة المصدرة', 'cc.files': 'ملف / صورة', 'cc.st.expired': 'منتهية', 'cc.st.d7': '≤ 7 أيام', 'cc.st.d30': '≤ 30 يوم', 'cc.st.d60': '≤ 60 يوم', 'cc.st.ok': 'سارية', 'cc.st.none': 'بدون انتهاء', 'cc.kinds': 'أنواع شهادات الطاقم', 'cc.kindsHelp': 'قائمتكم الخاصة، نوع في كل سطر — مثل الإسعافات الأولية، H2S، العمل على ارتفاع، اللياقة الطبية.', 'cc.import': 'استيراد شهادات الطاقم', 'cc.importHelp': 'ملف Excel (.xlsx / .xls) أو CSV، صف لكل شهادة. يُعثر على الشخص برقم الموظف، أو بالاسم إذا كان فريدًا. النوع والرقم وتاريخا الإصدار والانتهاء؛ الشخص والنوع والرقم نفسه يحدّث الشهادة.', 'cc.none': 'لا توجد شهادات', 'cc.newKinds': 'أنواع شهادات جديدة: {list}', 'cc.mine': 'شهاداتي', 'cc.status': 'الشهادات', 'cc.person': 'الشخص', 'dp.issues': 'تحقق قبل الإرسال', 'dp.iss.leave': '{name}: في إجازة {from} ← {to}', 'dp.iss.leave-pending': '{name}: طلب إجازة {from} ← {to}', 'dp.iss.ccert-expired': '{name}: انتهت {kind} في {date}', 'dp.iss.ccert-during': '{name}: تنتهي {kind} في {date} أثناء العمل', 'dp.confirm': 'الإرسال على أي حال؟', 'pob.onLeave': 'في إجازة معتمدة',
+      'nav.crew': 'الشهادات والإجازات', 'al.k.ccert': 'شهادة طاقم', 'al.k.leave': 'إجازة', 'al.ccertExpired': '{name}: انتهت شهادة {kind} في {date}', 'al.ccertSoon': '{name}: تنتهي شهادة {kind} خلال {n} يوم ({date})', 'al.leavePending': '{name}: طلب إجازة {from} ← {to} ({n} يوم) بانتظار القرار', 'al.leaveClash': '{name}: الإجازة {from} ← {to} تتعارض مع العمل {wbs}', 'cp.certExpired': 'انتهت {kind} في {date}', 'lv.title': 'الإجازات', 'lv.new': 'إجازة جديدة', 'lv.request': 'طلب إجازة', 'lv.type': 'نوع الإجازة', 'lv.from': 'من', 'lv.to': 'إلى', 'lv.days': 'الأيام', 'lv.note': 'ملاحظة', 'lv.status': 'الحالة', 'lv.st.Pending': 'قيد الانتظار', 'lv.st.Approved': 'موافق عليها', 'lv.st.Rejected': 'مرفوضة', 'lv.st.Cancelled': 'ملغاة', 'lv.approve': 'موافقة', 'lv.reject': 'رفض', 'lv.cancel': 'إلغاء الإجازة', 'lv.decided': '{status} بواسطة {by} · {at}', 'lv.requested': 'طلبها {by} · {at}', 'lv.balance': 'رصيد الإجازات', 'lv.year': 'السنة', 'lv.entitlement': 'أيام في السنة', 'lv.taken': 'المأخوذ', 'lv.pending': 'قيد الانتظار', 'lv.remaining': 'المتبقي', 'lv.other': 'إجازات أخرى', 'lv.clash': 'تتعارض مع العمل {wbs}', 'lv.none': 'لا توجد إجازات', 'lv.onLeave': 'في إجازة', 'lv.sent': 'تم إرسال طلب الإجازة', 'lv.mine': 'إجازاتي', 'lv.types': 'أنواع الإجازات — المفتاح | الاسم EN | الاسم AR | رمز الدوام | تُخصم من الرصيد (yes / no)', 'lv.daysDefault': 'أيام الإجازة في السنة (افتراضي)', 'lv.daysEmp': 'أيام الإجازة في السنة (لهذا الشخص؛ فارغ = افتراضي الشركة)', 'lv.badDates': 'تحقق من التواريخ', 'lv.all': 'الكل', 'lv.decisionNote': 'ملاحظة القرار', 'cc.title': 'شهادات الطاقم', 'cc.new': 'إضافة شهادة', 'cc.kind': 'نوع الشهادة', 'cc.number': 'رقم الشهادة', 'cc.issued': 'تاريخ الإصدار', 'cc.expires': 'تاريخ الانتهاء', 'cc.issuer': 'الجهة المصدرة', 'cc.files': 'ملف / صورة', 'cc.st.expired': 'منتهية', 'cc.st.d7': '≤ 7 أيام', 'cc.st.d30': '≤ 30 يوم', 'cc.st.d60': '≤ 60 يوم', 'cc.st.ok': 'سارية', 'cc.st.none': 'بدون انتهاء', 'cc.kinds': 'أنواع شهادات الطاقم', 'cc.kindsHelp': 'قائمتكم الخاصة، نوع في كل سطر — مثل الإسعافات الأولية، H2S، العمل على ارتفاع، اللياقة الطبية.', 'cc.import': 'استيراد شهادات الطاقم', 'cc.importHelp': 'ملف Excel (.xlsx / .xls) أو CSV، صف لكل شهادة. يُعثر على الشخص برقم الموظف، أو بالاسم إذا كان فريدًا. النوع والرقم وتاريخا الإصدار والانتهاء؛ الشخص والنوع والرقم نفسه يحدّث الشهادة.', 'cc.none': 'لا توجد شهادات', 'cc.newKinds': 'أنواع شهادات جديدة: {list}', 'cc.mine': 'شهاداتي', 'cc.status': 'الشهادات', 'cc.person': 'الشخص', 'cc.photoNew': 'صورة جديدة من الفني', 'cc.photoSent': 'أرسل الصورة {by} · {at}', 'cc.photoCheck': 'تم فحص الصورة ✓', 'cc.photoChecked': 'تم الفحص', 'dp.issues': 'تحقق قبل الإرسال', 'dp.iss.leave': '{name}: في إجازة {from} ← {to}', 'dp.iss.leave-pending': '{name}: طلب إجازة {from} ← {to}', 'dp.iss.ccert-expired': '{name}: انتهت {kind} في {date}', 'dp.iss.ccert-during': '{name}: تنتهي {kind} في {date} أثناء العمل', 'dp.confirm': 'الإرسال على أي حال؟', 'pob.onLeave': 'في إجازة معتمدة',
       'cp.skill': '{skill}: {level}', 'sk.title': 'المهارات الوظيفية', 'sk.skill': 'المهارة', 'sk.level': 'المستوى', 'sk.note': 'ملاحظة', 'sk.lv.Trainee': 'متدرب', 'sk.lv.Competent': 'كفء', 'sk.lv.Expert': 'خبير', 'sk.lv.': 'غير مقيّم', 'sk.add': '+ مهارة', 'sk.none': 'لا توجد مهارات مسجلة', 'sk.needed': 'المهارات المطلوبة', 'sk.any': 'أي مهارة', 'sk.has': 'لديه المهارة', 'sk.list': 'المهارات الوظيفية (قائمة الشركة)', 'sk.listHelp': 'قائمتكم الخاصة، مهارة في كل سطر — مثل مشغل التونغ، مشغل CRT، مشغل عزم الدوران، الستابر، المشرف، المساعد. تُستخدم في الأفراد وتخطيط الطاقم والتوزيع.',
       'pi.title': 'استيراد الأفراد', 'pi.help': 'ملف Excel (.xlsx / .xls) أو CSV. يكفي الاسم: من ليس له رقم موظف يُنشأ له رقم جديد. أعمدة المهارة / المستوى / الملاحظة (وأيضًا "المهارة 2" و"المستوى 2")، أو عمود "المهارات" مثل "مشغل تونغ: خبير؛ مساعد: متدرب" تملأ التقييم. المستويات: متدرب / كفء / خبير (أو 1 / 2 / 3).', 'pi.template': 'قالب فارغ', 'pi.newId': 'رقم جديد', 'pi.newSkills': 'مهارات جديدة: {list}', 'pi.addSkills': 'ستُضاف إلى قائمة الشركة.', 'pi.keepSkills': 'يضيفها المدير فقط إلى قائمة الشركة؛ وتبقى محفوظة لكل شخص.', 'pi.col': 'العمود الخاص بـ', 'pi.none': '— غير موجود في الملف —',
       'ei.title': 'استيراد المعدات', 'ei.help': 'ملف Excel (.xlsx / .xls) أو CSV بقائمة معداتكم. تُطابق الأعمدة حسب العنوان (عربي أو إنجليزي). يُحدَّث الأصل ذو رقم الأصل نفسه، وإلا ذو الرقم التسلسلي نفسه. نوع الشهادة ورقمها وتواريخها تضيف الشهادات أو تحدّثها.', 'ei.certs': 'الشهادات', 'imp.warn': 'تنبيهات', 'imp.file': 'اختر ملفًا', 'ws.name': 'الاسم',
@@ -272,6 +281,15 @@ const OpsCore = (() => {
       'io.apply': 'تطبيق الاستيراد', 'io.replace': 'استبدال الكل', 'io.merge': 'دمج (الأحدث يفوز)', 'io.done': 'تم الاستيراد: {n} سجل',
       'sync.title': 'المزامنة', 'sync.enabled': 'تفعيل المزامنة', 'sync.target': 'الوجهة', 'sync.url': 'رابط الخدمة', 'sync.token': 'رمز الدخول',
       'sync.now': 'مزامنة الآن', 'sync.queue': '{n} تغييرات بالانتظار', 'sync.ok': 'تمت المزامنة', 'sync.fail': 'فشلت المزامنة — إعادة المحاولة بعد {s} ث', 'sync.offline': 'غير متصل — بالانتظار',
+      'live.title': 'مباشر', 'live.btn': 'المتصلون الآن والنشاط', 'live.online': 'متصل الآن', 'live.none': 'لا يوجد غيرك متصل', 'live.you': 'أنت',
+      'live.st.live': 'مباشر', 'live.st.connecting': 'جارٍ الاتصال…', 'live.st.down': 'التحديث المباشر متوقف — نتحقق كل 10 ث', 'live.st.off': 'التحديث المباشر غير مفعّل', 'live.st.offline': 'غير متصل — {n} تغييرات محفوظة على الجهاز وستُرسل عند عودة الإنترنت',
+      'live.feed': 'النشاط', 'live.feedNone': 'لا يوجد نشاط بعد', 'live.f.all': 'كل الأقسام', 'live.f.mine': 'قسمي', 'live.f.important': 'المهم فقط',
+      'live.saved': 'حفظ', 'live.deleted': 'حذف', 'live.changed': 'عدّل',
+      'live.follow': 'متابعة', 'live.following': 'تتابع شاشة {name}', 'live.stop': 'إيقاف المتابعة', 'live.share': 'تابعني (مشاركة شاشتي)', 'live.sharing': 'يمكن للآخرين متابعة شاشتك', 'live.shareStop': 'إيقاف المشاركة', 'live.ended': 'أوقف {name} المشاركة', 'live.sharingBadge': 'يشارك',
+      'live.editing': '{name} يعدّل هذا السجل أيضًا', 'live.conflict': 'عدّل {name} هذا السجل أثناء تعديلك له ({at}). الحفظ سيستبدل تعديله.', 'live.reloadRec': 'تحميل نسخته',
+      'live.ev.hse': '🚨 حادث سلامة · {ref} · {by}', 'live.ev.crew': '👷 تغيير طاقم · {ref} · {by}', 'live.ev.delay': '⏳ تأخير عمل · {ref} · {by}', 'live.ev.cert': '🪪 شهادة قاربت على الانتهاء · {ref}', 'live.ev.leave': '🌴 الإجازة {status} · {by}',
+      'live.hse': 'إبلاغ عن حادث سلامة', 'live.hseBadge': 'حادث سلامة',
+      'live.mod.employees': 'موظف', 'live.mod.jobs': 'عمل', 'live.mod.ts': 'سجل الدوام', 'live.mod.fleet': 'حفار', 'live.mod.crewStatus': 'حالة الطاقم', 'live.mod.locks': 'قفل فترة', 'live.mod.assets': 'معدة', 'live.mod.certs': 'شهادة معدة', 'live.mod.maint': 'صيانة', 'live.mod.preps': 'تجهيز عمل', 'live.mod.crewCerts': 'شهادة موظف', 'live.mod.leaves': 'إجازة', 'live.mod.contracts': 'عقد', 'live.mod.contacts': 'جهة اتصال', 'live.mod.activities': 'نشاط عميل', 'live.mod.invoices': 'فاتورة', 'live.mod.payroll': 'رواتب', 'live.mod.import': 'استيراد', 'live.mod.company': 'إعدادات الشركة',
       'sync.local': 'محلي فقط', 'sync.note': 'بدون خادم، تتم مشاركة البيانات على هذا الجهاز (وعبر النسخ). الصلاحيات يفرضها الخادم وليس هذا الملف.',
       'set.company': 'الشركة والهوية', 'set.profiles': 'ملفات الشركات', 'set.newProfile': 'شركة جديدة', 'set.activate': 'تفعيل',
       'set.nameEn': 'اسم الشركة (إنجليزي)', 'set.nameAr': 'اسم الشركة (عربي)', 'set.taglineEn': 'الشعار النصي (إنجليزي)', 'set.taglineAr': 'الشعار النصي (عربي)',
@@ -279,7 +297,7 @@ const OpsCore = (() => {
       'set.primary': 'اللون الأساسي', 'set.accent': 'اللون الثانوي', 'set.reset': 'استعادة الألوان', 'set.contrast': 'تباين منخفض — النص يبقى مقروءاً لكن لون الهوية قد لا يظهر بوضوح',
       'set.lists': 'القوائم', 'set.clients': 'العملاء / العقود', 'set.sites': 'المواقع / الحفارات', 'set.roles': 'الأدوار', 'set.types': 'أنواع التوظيف',
       'set.sizes': 'مقاسات الأنابيب / المواد', 'set.codes': 'رموز الحضور', 'set.bonus': 'رموز البدلات', 'set.periods': 'فترات الرواتب / الفوترة',
-      'set.periodFor': 'الفترة لـ {type}', 'set.homeCountry': 'الدولة الأساسية (ISO)', 'set.users': 'مستخدمو الإدارة', 'set.techWindow': 'أيام التعديل المسموحة للفني',
+      'set.periodFor': 'الفترة لـ {type}', 'set.homeCountry': 'الدولة الأساسية (ISO)', 'set.users': 'مستخدمو الإدارة', 'set.techWindow': 'أيام التعديل المسموحة للفني', 'set.siteMap': 'رابط الخريطة أو خط العرض,خط الطول (اتجاهات للفنيين)', 'set.fieldPayslip': 'تطبيق الفنيين: إظهار «قسيمة راتبي»',
       'set.wbsPattern': 'نمط رمز هيكل العمل', 'set.onePerLine': 'عنصر في كل سطر', 'set.storage': 'المساحة المستخدمة: {kb} ك.ب',
       'p.daily': 'يومي', 'p.weekly': 'أسبوعي', 'p.semi-monthly-16-15': 'نصف شهري (16 إلى 15)', 'p.semi-monthly-1-15': 'نصف شهري (1–15 / 16–نهاية الشهر)',
       'p.monthly': 'شهري', 'p.custom': 'مخصص',
@@ -1333,7 +1351,7 @@ const OpsCore = (() => {
   const DEPTS = ['ops', 'workshop', 'hse', 'hr', 'finance', 'mgmt'];
   const WS_ACTIONS = ['eq/save', 'eq/import', 'eq/delete', 'cert/save', 'cert/delete', 'maint/save', 'maint/delete', 'prep/save', 'prep/delete'];
   // ERP stage 2: crew certificates and leave (HR writes both; HSE adds / edits certificates; a technician requests his own leave)
-  const CREW_ACTIONS = ['ccert/save', 'ccert/delete', 'ccert/import', 'leave/request', 'leave/save', 'leave/decide', 'leave/delete'];
+  const CREW_ACTIONS = ['ccert/save', 'ccert/delete', 'ccert/import', 'ccert/submit', 'leave/request', 'leave/save', 'leave/decide', 'leave/delete'];
   // ERP stage 3: contracts & invoicing, payroll, CRM
   const FIN_ACTIONS = ['contract/save', 'contract/delete', 'contract/import', 'invoice/save', 'invoice/delete', 'invoice/pay', 'invoice/import', 'payroll/save', 'payroll/status', 'payroll/delete', 'pay/import'];
   const CRM_ACTIONS = ['contact/save', 'contact/delete', 'contact/import', 'activity/save', 'activity/delete'];
@@ -1473,6 +1491,7 @@ const OpsCore = (() => {
     if (actor.role === 'mgmt') return canDo(actor, action.type, action.payload) ? { ok: true } : { ok: false, error: 'forbidden' };
     if (actor.role === 'tech') {
       if (action.type === 'leave/request') return action.payload?.emp === actor.empId && (!action.payload.status || action.payload.status === 'Pending') ? { ok: true } : { ok: false, error: 'forbidden' };
+      if (action.type === 'ccert/submit') return action.payload?.emp === actor.empId ? { ok: true } : { ok: false, error: 'forbidden' };
       if (action.type !== 'ts/set' || action.payload.emp !== actor.empId) return { ok: false, error: 'forbidden' };
       const co = state.companies[state.activeId];
       const back = D.diff(action.payload.date, today);
@@ -1542,7 +1561,7 @@ const OpsCore = (() => {
         const j = data.jobs.find((x) => x.id === p.jobId);
         if (!j || !p.msg?.id) return { ok: false, error: 'missing' };
         j.thread ??= [];
-        if (!j.thread.some((m) => m.id === p.msg.id)) j.thread.push({ id: p.msg.id, text: String(p.msg.text || ''), files: (p.msg.files || []).map(({ id, name, type, size }) => ({ id, name, type, size })), at, by: action.by });
+        if (!j.thread.some((m) => m.id === p.msg.id)) j.thread.push({ id: p.msg.id, text: String(p.msg.text || ''), ...(p.msg.kind === 'hse' ? { kind: 'hse' } : {}), files: (p.msg.files || []).map(({ id, name, type, size }) => ({ id, name, type, size })), at, by: action.by });
         return { ok: true };
       }
       case 'ts/set': {
@@ -1606,6 +1625,14 @@ const OpsCore = (() => {
         if (!p.id || !p.emp || !String(p.kind || '').trim()) return { ok: false, error: 'invalid' };
         if (p.expires && !D.valid(p.expires)) return { ok: false, error: 'invalid' };
         upsert((data.crewCerts ??= []), { files: [], ...p, kind: String(p.kind).trim(), updatedAt: at }); return { ok: true };
+      }
+      case 'ccert/submit': { // a technician's photo of his certificate; the office checks it (only the latest photo is kept)
+        if (!p.id || !p.emp || !String(p.kind || '').trim() || !certPhotoOk(p.photo)) return { ok: false, error: 'invalid' };
+        const list = (data.crewCerts ??= []), old = list.find((c) => c.id === p.id);
+        if (old && old.emp !== p.emp) return { ok: false, error: 'forbidden' };
+        const submitted = { at, by: action.by, photo: p.photo };
+        upsert(list, old ? { ...old, submitted, updatedAt: at } : { id: p.id, emp: p.emp, kind: String(p.kind).trim(), number: '', issuer: '', issued: '', expires: '', files: [], submitted, updatedAt: at });
+        return { ok: true };
       }
       case 'ccert/delete': data.crewCerts = (data.crewCerts || []).filter((c) => c.id !== p.id); return { ok: true };
       case 'ccert/import': {
@@ -1837,13 +1864,14 @@ const OpsCore = (() => {
 
   function createStore({ storage, channel, deviceId = uid('dev'), now = () => new Date(), initial = () => seed(now()) } = {}) {
     let state = (storage && readState(storage)) || initial();
+    const tab = uid('tab'); // tabs of one browser share the device id
     if (storage && !storage.getItem(KEY_GLOBAL)) writeState(storage, state);
     const subs = new Set();
     const notify = (meta) => subs.forEach((f) => f(state, meta));
-    const persist = (cid) => {
+    const persist = (cid, sig) => {
       if (!storage) return;
       try { writeState(storage, state, cid); } catch (e) { notify({ error: 'quota', detail: String(e) }); throw e; }
-      channel?.postMessage?.({ type: 'changed', deviceId });
+      channel?.postMessage?.({ type: 'changed', deviceId, tab, ...(sig ? { sig } : {}) });
     };
     function dispatch(action, actor) {
       const a = { id: action.id || uid('act'), at: action.at || now().toISOString(), by: action.by || actor?.name || actor?.empId || 'system', deviceId, ...action };
@@ -1860,7 +1888,7 @@ const OpsCore = (() => {
         next.data[cid].audit.length = Math.min(next.data[cid].audit.length, 1000);
       }
       state = next;
-      persist(a.type.startsWith('company/') || a.type === 'prefs/set' ? undefined : cid);
+      persist(a.type.startsWith('company/') || a.type === 'prefs/set' ? undefined : cid, SYNCED.has(a.type) ? liveSignal(a, deviceId) : null);
       notify({ action: a });
       return { ...res, ok: true, action: a };
     }
@@ -1894,8 +1922,8 @@ const OpsCore = (() => {
       if (storage) for (const id of gone) storage.removeItem(keyCo(id));
       replace(next);
     }
-    function reload() { if (storage) { const s = readState(storage); if (s) { state = s; notify({ reloaded: true }); } } }
-    if (channel) channel.onmessage = (ev) => { if (ev?.data?.type === 'changed' && ev.data.deviceId !== deviceId) reload(); };
+    function reload(sig) { if (storage) { const s = readState(storage); if (s) { const before = state; state = s; notify({ reloaded: true, sig, before }); } } }
+    if (channel) channel.onmessage = (ev) => { if (ev?.data?.type === 'changed' && (ev.data.tab ? ev.data.tab !== tab : ev.data.deviceId !== deviceId)) reload(ev.data.sig); };
     return {
       get: () => state, dispatch, applyRemote, replace, reset, reload, deviceId,
       subscribe: (f) => { subs.add(f); return () => subs.delete(f); },
@@ -1921,7 +1949,7 @@ const OpsCore = (() => {
       busy = true;
       let sent = 0, received = 0;
       const conflicts = [], rejected = [];
-      let role = null, dept = null;
+      let role = null, dept = null, rooms = null;
       try {
         let headers = { 'Content-Type': 'application/json' };
         if (sb) {
@@ -1949,11 +1977,11 @@ const OpsCore = (() => {
           const remote = (reply.actions || []).filter((a) => reply.snapshot || a.deviceId !== dev);
           if (remote.length) { const m = store.applyRemote(remote); received += m.applied; conflicts.push(...m.conflicts); }
           store.dispatch({ type: 'outbox/ack', payload: { ids: outbox.map((a) => a.id), cursor: sb ? reply.cursor : undefined, rejected: reply.rejected || [] } });
-          sent += outbox.length; rejected.push(...(reply.rejected || [])); role = reply.role || role; dept = reply.dept || dept;
+          sent += outbox.length; rejected.push(...(reply.rejected || [])); role = reply.role || role; dept = reply.dept || dept; rooms = reply.rooms || rooms;
           if (!(sb && reply.hasMore) && !(page === 0 && store.get().data[cid].outbox.length && outbox.length === 200)) break;
         }
         failures = 0; nextRetryMs = 0;
-        return (last = { ok: true, sent, received, conflicts, rejected, role, dept });
+        return (last = { ok: true, sent, received, conflicts, rejected, role, dept, rooms });
       } catch (e) {
         failures++;
         const delay = Math.min(5000 * 2 ** (failures - 1), 300000);
@@ -2787,6 +2815,9 @@ const OpsCore = (() => {
     return (data.jobs || []).filter((j) => !['Cancelled', 'Completed'].includes(j.status) && (j.crew || []).some((c) => (c.emp || c) === lv.emp) && (() => { const [s, e] = jobRange(j); return D.valid(s) && overlapDays(s, D.valid(e) ? e : s, lv.from, lv.to) > 0; })());
   }
   /** Certificate state on a date: none (no expiry), ok, d60 / d30 / d7 (expires within), expired. */
+  /** A certificate photo a technician may send: a compressed image as a data URL (about 300 KB at most). */
+  const CERT_PHOTO_MAX = 450000;
+  const certPhotoOk = (x) => typeof x === 'string' && x.length <= CERT_PHOTO_MAX && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(x);
   function ccertState(c, today) {
     if (!c?.expires || !D.valid(c.expires)) return 'none';
     const n = D.diff(today, c.expires);
@@ -3937,6 +3968,171 @@ const OpsCore = (() => {
     return st;
   }
 
+  // ---------------------------------------------------------------- live updates (PART A)
+  // The channel carries signals only: { module, id, action, by, at, dev, seq }. After a signal a device pulls through
+  // ops-sync (cloud) or reloads its own storage (local), so each person still receives only what they may read and pay,
+  // bank and IBAN never travel over the channel. Presence and follow-me use the office room (non-technicians only).
+  const LIVE_COLLECTION = { emp: 'employees', job: 'jobs', ts: 'ts', fleet: 'fleet', crew: 'crewStatus', lock: 'locks', eq: 'assets', cert: 'certs', maint: 'maint', prep: 'preps', ccert: 'crewCerts', leave: 'leaves', contract: 'contracts', contact: 'contacts', activity: 'activities', invoice: 'invoices', payroll: 'payroll' };
+  const LIVE_AREA = { employees: 'hr', jobs: 'ops', ts: 'ops', fleet: 'ops', crewStatus: 'ops', locks: 'hr', assets: 'workshop', certs: 'workshop', maint: 'workshop', preps: 'workshop', crewCerts: 'hse', leaves: 'hr', contracts: 'finance', contacts: 'ops', activities: 'ops', invoices: 'finance', payroll: 'hr' };
+  /** The signal for a local action (same shape the server sends; no payload). */
+  function liveSignal(a, dev = '') {
+    const p = a.payload || {}, head = String(a.type).split('/')[0];
+    const id = a.type === 'ts/set' ? `${p.emp || ''}:${p.date || ''}` : a.type === 'fleet/set' ? p.site || '' : a.type === 'crew/status' ? p.emp || ''
+      : a.type === 'job/tbm' || a.type === 'job/thread' ? p.jobId || '' : a.type.startsWith('lock/') ? `${p.from || ''}:${p.to || ''}` : typeof p.id === 'string' ? p.id : '';
+    return { module: LIVE_COLLECTION[head] || head, id, action: a.type, by: String(a.by || '').slice(0, 80), at: a.at || '', dev: String(dev || a.deviceId || '') };
+  }
+  /** The department a signal belongs to (feed filter). */
+  const liveArea = (sig) => (sig.action === 'job/thread' || sig.action === 'job/tbm' ? 'hse' : sig.action === 'leave/request' || sig.action === 'leave/decide' ? 'hr' : LIVE_AREA[sig.module] || 'mgmt');
+  /** The record a signal points at in a company's data (a copy), or null. */
+  function liveRecord(data, sig) {
+    if (!data || !sig) return null;
+    const pick = (x) => (x == null ? null : clone(x));
+    if (sig.module === 'ts') { const [emp, date] = String(sig.id).split(':'); return pick(data.ts?.[emp]?.[date]); }
+    if (sig.module === 'fleet') return pick(data.fleet?.[sig.id]);
+    if (sig.module === 'crewStatus') return pick(data.crewStatus?.[sig.id]);
+    const arr = data[sig.module];
+    return Array.isArray(arr) ? pick(arr.find((x) => x && x.id === sig.id)) : null;
+  }
+  /** Is this an important change (toast)? Compares the record before and after the pull.
+   *  → { kind: 'hse' | 'crew' | 'delay' | 'cert' | 'leave', ref } or null. */
+  function liveEvent(sig, before, after, today) {
+    if (!sig || !after) return null;
+    if (sig.action === 'job/thread') {
+      const old = new Set((before?.thread || []).map((m) => m.id));
+      const m = (after.thread || []).find((x) => !old.has(x.id) && x.kind === 'hse');
+      return m ? { kind: 'hse', ref: after.wbs || after.id, text: m.text } : null;
+    }
+    if (sig.action === 'crew/status') return { kind: 'crew', ref: sig.id };
+    if (sig.action === 'job/save') {
+      const crew = (j) => (j?.crew || []).map((c) => c.emp).sort().join(',');
+      if (before && crew(before) !== crew(after)) return { kind: 'crew', ref: after.wbs || after.id };
+      if ((after.status === 'Standby' && before?.status !== 'Standby') || (before?.end && after.end && after.end > before.end) || (before?.start && after.start && after.start > before.start)) return { kind: 'delay', ref: after.wbs || after.id };
+      return null;
+    }
+    if (sig.action === 'ccert/save' || sig.action === 'cert/save') {
+      const stt = ccertState(after, today);
+      return stt === 'expired' || stt === 'd7' || stt === 'd30' ? { kind: 'cert', ref: after.number || after.kind || after.id, state: stt } : null;
+    }
+    if (sig.action === 'leave/decide' && before?.status !== after.status) return { kind: 'leave', ref: after.id, status: after.status };
+    return null;
+  }
+
+  /** Supabase Realtime client (Phoenix protocol v2, private channels). Works in the browser and in Node 22 (global WebSocket). */
+  function createLive({ url, apiKey, token, WebSocketImpl = globalThis.WebSocket, presenceKey = uid('p'), onSignal, onPresence, onEvent, onStatus, heartbeatMs = 25000, retryMaxMs = 30000 }) {
+    let ws = null, ref = 0, rooms = [], status = 'off', hb = null, retry = 0, retryT = null, closed = false, meta = null;
+    const joined = new Map(); // topic -> { ref, ok }
+    const presence = new Map(); // key -> meta
+    const officeOf = () => rooms.find((t) => t.endsWith(':office'));
+    const setStatus = (v) => { if (v !== status) { status = v; onStatus?.(v); } };
+    const emitPresence = () => onPresence?.([...presence].map(([key, m]) => ({ key, ...m })));
+    const push = (joinRef, topic, event, payload, r = String(++ref)) => {
+      if (!ws || ws.readyState !== 1) return false;
+      ws.send(JSON.stringify([joinRef, r, `realtime:${topic}`, event, payload]));
+      return true;
+    };
+    const join = (topic, tok) => {
+      const r = String(++ref);
+      joined.set(topic, { ref: r, ok: false });
+      push(r, topic, 'phx_join', { config: { broadcast: { ack: false, self: false }, presence: { key: presenceKey, enabled: topic.endsWith(':office') }, postgres_changes: [], private: true }, access_token: tok || undefined }, r);
+    };
+    const trackNow = () => { const o = officeOf(), j = o && joined.get(o); if (meta && j?.ok) push(j.ref, o, 'presence', { type: 'presence', event: 'track', payload: meta }); };
+    const schedule = () => { if (closed) return; clearTimeout(retryT); retryT = setTimeout(open, Math.min(1000 * 2 ** retry++, retryMaxMs)); retryT.unref?.(); };
+    function handle(raw) {
+      let msg; try { msg = JSON.parse(raw); } catch { return; }
+      if (!Array.isArray(msg)) return;
+      const [, r, fullTopic, event, payload] = msg;
+      const topic = String(fullTopic || '').replace(/^realtime:/, '');
+      const j = joined.get(topic);
+      if (event === 'phx_reply' && j && r === j.ref) {
+        if (payload?.status === 'ok') { j.ok = true; if (topic === officeOf()) trackNow(); if ([...joined.values()].every((x) => x.ok)) setStatus('live'); }
+        else { joined.delete(topic); onEvent?.({ event: 'denied', topic }); if (!joined.size) setStatus('down'); else if ([...joined.values()].every((x) => x.ok)) setStatus('live'); }
+        return;
+      }
+      if (event === 'broadcast' && payload) {
+        if (payload.event === 'sig') onSignal?.(payload.payload?.signals || [], topic, !!payload.payload?.more);
+        else onEvent?.({ event: payload.event, payload: payload.payload, topic });
+        return;
+      }
+      if (event === 'presence_state' && topic === officeOf()) {
+        presence.clear();
+        for (const [key, v] of Object.entries(payload || {})) { const m = (v?.metas || []).slice(-1)[0]; if (m) presence.set(key, m); }
+        emitPresence(); return;
+      }
+      if (event === 'presence_diff' && topic === officeOf()) {
+        for (const key of Object.keys(payload?.leaves || {})) if (!payload?.joins?.[key]) presence.delete(key);
+        for (const [key, v] of Object.entries(payload?.joins || {})) { const m = (v?.metas || []).slice(-1)[0]; if (m) presence.set(key, m); }
+        emitPresence(); return;
+      }
+      if ((event === 'phx_error' || event === 'phx_close') && j) { j.ok = false; setTimeout(async () => { if (!closed && ws?.readyState === 1) join(topic, await Promise.resolve(token?.()).catch(() => null)); }, 1000); }
+    }
+    async function open() {
+      if (closed || !rooms.length || !WebSocketImpl) return;
+      setStatus('connecting');
+      let tok = null; try { tok = await token?.(); } catch { tok = null; }
+      if (closed) return;
+      const wsUrl = `${String(url).replace(/\/+$/, '').replace(/^http/, 'ws')}/realtime/v1/websocket?apikey=${encodeURIComponent(apiKey || '')}&vsn=2.0.0`;
+      let sock;
+      try { sock = new WebSocketImpl(wsUrl); } catch { setStatus('down'); schedule(); return; }
+      ws = sock;
+      sock.onopen = () => { retry = 0; for (const t of rooms) join(t, tok); clearInterval(hb); hb = setInterval(() => push(null, 'phoenix', 'heartbeat', {}), heartbeatMs); hb.unref?.(); };
+      sock.onmessage = (ev) => { if (ws === sock) handle(typeof ev.data === 'string' ? ev.data : String(ev.data)); };
+      sock.onclose = () => {
+        if (ws !== sock) return;
+        clearInterval(hb); joined.clear(); ws = null;
+        if (presence.size) { presence.clear(); emitPresence(); }
+        if (!closed) { setStatus('down'); schedule(); }
+      };
+      sock.onerror = () => { try { sock.close(); } catch { /* ignore */ } };
+    }
+    return {
+      /** Listen to these rooms (reconnects when the set changes). */
+      setRooms(list) {
+        const next = [...new Set(list || [])].sort();
+        if (next.join() === rooms.join() && (ws || retryT)) return;
+        rooms = next; closed = false;
+        const old = ws; ws = null; clearInterval(hb); joined.clear();
+        try { old?.close(); } catch { /* ignore */ }
+        if (!rooms.length) { setStatus('off'); return; }
+        retry = 0; open();
+      },
+      track(m) { meta = m; trackNow(); },
+      /** Send to the office room (presence helpers, follow-me). */
+      broadcast(event, payload) { const o = officeOf(), j = o && joined.get(o); return !!(j?.ok && push(j.ref, o, 'broadcast', { type: 'broadcast', event, payload })); },
+      refreshToken(tok) { for (const [t, j] of joined) push(j.ref, t, 'access_token', { access_token: tok }); },
+      close() { closed = true; clearTimeout(retryT); clearInterval(hb); const old = ws; ws = null; joined.clear(); presence.clear(); try { old?.close(); } catch { /* ignore */ } setStatus('off'); },
+      status: () => status, rooms: () => [...rooms], presence: () => [...presence].map(([key, m]) => ({ key, ...m })),
+    };
+  }
+  /** The same interface between tabs of one device (no cloud): BroadcastChannel 'ops-live'. */
+  function createLocalLive({ BroadcastChannelImpl = globalThis.BroadcastChannel, name = 'ops-live', presenceKey = uid('p'), onSignal, onPresence, onEvent, onStatus, ttlMs = 25000, beatMs = 8000 }) {
+    if (!BroadcastChannelImpl) return null;
+    const bc = new BroadcastChannelImpl(name);
+    const peers = new Map(); // key -> { meta, seen }
+    let meta = null, timer = null;
+    const emit = () => onPresence?.([...peers].map(([key, p]) => ({ key, ...p.meta })).concat(meta ? [{ key: presenceKey, ...meta }] : []));
+    const hello = () => meta && bc.postMessage({ t: 'hello', key: presenceKey, meta });
+    const prune = () => { const now = Date.now(); let ch = false; for (const [k, p] of peers) if (now - p.seen > ttlMs) { peers.delete(k); ch = true; } if (ch) emit(); };
+    bc.onmessage = (ev) => {
+      const m = ev?.data || {};
+      if (m.key === presenceKey) return;
+      if (m.t === 'hello') { const fresh = !peers.has(m.key); peers.set(m.key, { meta: m.meta, seen: Date.now() }); if (fresh) hello(); emit(); }
+      else if (m.t === 'bye') { if (peers.delete(m.key)) emit(); }
+      else if (m.t === 'sig') onSignal?.(m.signals || [], 'local', false);
+      else if (m.t === 'ev') onEvent?.({ event: m.event, payload: m.payload, topic: 'local' });
+    };
+    timer = setInterval(() => { hello(); prune(); }, beatMs);
+    onStatus?.('live');
+    return {
+      setRooms() {}, refreshToken() {},
+      track(m) { meta = m; hello(); emit(); },
+      untrack() { meta = null; bc.postMessage({ t: 'bye', key: presenceKey }); emit(); },
+      broadcast(event, payload) { bc.postMessage({ t: 'ev', key: presenceKey, event, payload }); return true; },
+      signal(sig) { bc.postMessage({ t: 'sig', key: presenceKey, signals: [sig] }); },
+      close() { clearInterval(timer); try { bc.postMessage({ t: 'bye', key: presenceKey }); bc.close(); } catch { /* ignore */ } onStatus?.('off'); },
+      status: () => 'live', rooms: () => ['local'], presence: () => [...peers].map(([key, p]) => ({ key, ...p.meta })),
+    };
+  }
+
   return {
     SCHEMA, D, I18N, t, L, clone, uid, JOB_STATUSES, SIZES, DEFAULT_COLORS,
     defaultCompany, emptyData, emptyDataWith, initialState, emptyState, siteOf, empById, codeDef,
@@ -3956,6 +4152,7 @@ const OpsCore = (() => {
     FIN_ACTIONS, CRM_ACTIONS, CONTRACT_STATUSES, RATE_UNITS, ACTIVITY_KINDS, INVOICE_STATUSES, PAYROLL_STATUSES, PAY_FIELDS, DEFAULT_FINANCE, finCfg, money, clientOf, jobDays, contractFor, contractState, contractUsage, unitQty, jobCharges,
     invoiceTotals, invoiceState, nextInvoiceNo, uninvoicedJobs, invoiceDraft, receivables, dayCost, jobProfit, payLine, payCalc, payrollLines, payrollTotals, runsOverlap, followUps, erpAlerts,
     CONTRACT_COLUMNS, CONTACT_COLUMNS, INVOICE_COLUMNS, PAY_COLUMNS, unitOf, importContracts, importContacts, importInvoices, importPay, erpTemplate,
+    liveSignal, liveArea, liveRecord, liveEvent, createLive, createLocalLive, certPhotoOk, CERT_PHOTO_MAX,
   };
 })();
 if (typeof window !== 'undefined') window.OpsCore = OpsCore;

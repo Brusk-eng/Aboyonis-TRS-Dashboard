@@ -3,13 +3,15 @@
 
 export const WS_ACTIONS = ['eq/save', 'eq/import', 'eq/delete', 'cert/save', 'cert/delete', 'maint/save', 'maint/delete', 'prep/save', 'prep/delete'];
 // ERP stage 2: crew certificates and leave (same list as OpsCore.CREW_ACTIONS)
-export const CREW_ACTIONS = ['ccert/save', 'ccert/delete', 'ccert/import', 'leave/request', 'leave/save', 'leave/decide', 'leave/delete'];
+export const CREW_ACTIONS = ['ccert/save', 'ccert/delete', 'ccert/import', 'ccert/submit', 'leave/request', 'leave/save', 'leave/decide', 'leave/delete'];
 // ERP stage 3: finance & invoicing, payroll, clients / contracts / CRM (same lists as OpsCore.FIN_ACTIONS / CRM_ACTIONS)
 export const FIN_ACTIONS = ['contract/save', 'contract/delete', 'contract/import', 'invoice/save', 'invoice/delete', 'invoice/pay', 'invoice/import', 'payroll/save', 'payroll/status', 'payroll/delete', 'pay/import'];
 export const CRM_ACTIONS = ['contact/save', 'contact/delete', 'contact/import', 'activity/save', 'activity/delete'];
 export const SYNCABLE = new Set(['emp/save', 'emp/delete', 'job/save', 'job/delete', 'job/thread', 'fleet/set', 'crew/status', 'job/tbm', 'ts/set', 'ts/bulk', 'lock/add', 'lock/remove', 'import/apply', 'company/save', ...WS_ACTIONS, ...CREW_ACTIONS, ...FIN_ACTIONS, ...CRM_ACTIONS]);
 const SUPERVISOR = ['emp/save', 'emp/delete', 'job/save', 'job/delete', 'job/thread', 'fleet/set', 'crew/status', 'job/tbm', 'ts/set', 'ts/bulk', 'lock/add', 'lock/remove', 'import/apply', ...WS_ACTIONS, ...CREW_ACTIONS, ...FIN_ACTIONS, ...CRM_ACTIONS];
 // Pay fields on an employee record: only payroll readers (HR, finance, management, admins) and the person himself receive them.
+/** A technician's certificate photo: a compressed image as a data URL (same check as OpsCore.certPhotoOk). */
+export const certPhotoOk = (x) => typeof x === 'string' && x.length <= 450000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(x);
 export const PAY_FIELDS = ['salary', 'dayRate', 'fixedAllow', 'bank', 'iban'];
 export const ROLES = ['admin', 'supervisor', 'viewer', 'tech'];
 
@@ -61,6 +63,7 @@ export function authorizeAction(member, a, { today, techWindowDays = 2 } = {}) {
   if (a.type === 'payroll/status' && !['Draft', 'Approved', 'Paid'].includes(a.payload.status)) return { ok: false, reason: 'invalid' };
   if (a.type === 'invoice/pay' && !(Number(a.payload.payment?.amount) > 0)) return { ok: false, reason: 'invalid' };
   if (a.type === 'pay/import' && !Array.isArray(a.payload.items)) return { ok: false, reason: 'invalid' };
+  if (a.type === 'ccert/submit' && (!a.payload.id || !a.payload.emp || !String(a.payload.kind || '').trim() || !certPhotoOk(a.payload.photo))) return { ok: false, reason: 'invalid' };
   if ((a.type === 'leave/request' || a.type === 'leave/save') && (!a.payload.emp || !ISO.test(a.payload.from || '') || !ISO.test(a.payload.to || '') || a.payload.from > a.payload.to)) return { ok: false, reason: 'invalid' };
   switch (member?.role) {
     case 'admin': return { ok: true };
@@ -73,6 +76,8 @@ export function authorizeAction(member, a, { today, techWindowDays = 2 } = {}) {
     case 'tech': {
       // a technician may request leave for himself only, always as a request (no status, no decision)
       if (a.type === 'leave/request') return member.emp_id && a.payload.emp === member.emp_id && (!a.payload.status || a.payload.status === 'Pending') ? { ok: true } : { ok: false, reason: 'forbidden' };
+      // ... and send a photo of his own certificate (the office checks it)
+      if (a.type === 'ccert/submit') return member.emp_id && a.payload.emp === member.emp_id ? { ok: true } : { ok: false, reason: 'forbidden' };
       if (a.type !== 'ts/set' || !member.emp_id || a.payload.emp !== member.emp_id) return { ok: false, reason: 'forbidden' };
       const back = dayDiff(a.payload.date, today);
       // one day ahead tolerated: device local date may be ahead of server UTC date
@@ -126,7 +131,7 @@ export function viewAction(member, a) {
       case 'job/save': return onCrew(p, me) ? a : null;
       case 'job/delete': case 'emp/delete': case 'lock/add': case 'lock/remove': return a;
       case 'emp/save': return p.id === me ? a : { ...a, payload: pick(p, EMP_PUBLIC) };
-      case 'ccert/save': case 'leave/request': case 'leave/save': case 'leave/decide': case 'leave/delete': return p.emp === me ? a : null;
+      case 'ccert/save': case 'ccert/submit': case 'leave/request': case 'leave/save': case 'leave/decide': case 'leave/delete': return p.emp === me ? a : null;
       case 'ccert/import': { const certs = (p.certs || []).filter((c) => c && c.emp === me); return certs.length ? { ...a, payload: { ...p, certs } } : null; }
       case 'ccert/delete': return a;
       case 'payroll/status': {
@@ -193,4 +198,84 @@ export function viewSnapshot(member, snap) {
   if (!read.includes('payroll') && Array.isArray(data.employees)) data.employees = data.employees.map(noPay);
   if (deptOf(member) === 'ops') data.settings.wa = d.settings?.wa || data.settings.wa;
   return { ...snap, data };
+}
+
+// ---------------------------------------------------------------- real-time signals and rooms (Supabase Realtime)
+// The server broadcasts a SIGNAL after it stores a change: { module, id, action, by, at, seq } — never the record itself.
+// A device that receives a signal pulls through ops-sync, which applies that member's read rules (viewAction), so pay,
+// bank and IBAN data never travel over the channel. Rooms (topics) per company:
+//   ops:<cid>:all          full readers (admins, management)        — server signals for every change
+//   ops:<cid>:dept:<dept>  department supervisors / viewers          — signals for what that department may read
+//   ops:<cid>:emp:<empId>  one technician                            — signals for his own records and jobs
+//   ops:<cid>:office       every non-technician member               — presence ("online now") and follow-me
+// Clients only read the first three; only the office room accepts messages from clients. The same rule is in SQL
+// (supabase/migrations/*_ops_realtime.sql → public.ops_rt_can), which Supabase enforces when a device joins.
+export const RT_KINDS = ['all', 'dept', 'emp', 'office'];
+export const rtTopic = (cid, kind, arg) => `ops:${cid}:${kind}${arg ? `:${arg}` : ''}`;
+/** Parse a topic: { cid, kind, arg } or null. */
+export function rtParse(topic) {
+  const m = /^ops:([\w-]{2,64}):(all|office|dept|emp)(?::([\w.-]{1,80}))?$/.exec(String(topic || ''));
+  if (!m) return null;
+  const [, cid, kind, arg = ''] = m;
+  if ((kind === 'dept' || kind === 'emp') !== !!arg) return null;
+  return { cid, kind, arg };
+}
+/** May this member read (write = false) or send to (write = true) a topic of their company? */
+export function rtCanJoin(member, topic, write = false) {
+  const t = rtParse(topic);
+  if (!t || !member || member.company_id !== t.cid) return false;
+  if (t.kind === 'office') return member.role !== 'tech';
+  if (write) return false; // only the server sends change signals
+  if (t.kind === 'all') return isFullReader(member);
+  if (t.kind === 'dept') return (member.role === 'supervisor' || member.role === 'viewer') && deptOf(member) === t.arg;
+  if (t.kind === 'emp') return member.role === 'tech' && !!member.emp_id && member.emp_id === t.arg;
+  return false;
+}
+/** The rooms a member listens to. */
+export function rtRoomsOf(member) {
+  const cid = member?.company_id;
+  if (!cid) return [];
+  if (member.role === 'tech') return member.emp_id ? [rtTopic(cid, 'emp', member.emp_id)] : [];
+  if (isFullReader(member)) return [rtTopic(cid, 'all'), rtTopic(cid, 'office')];
+  return [rtTopic(cid, 'dept', deptOf(member)), rtTopic(cid, 'office')];
+}
+const recordIdOf = (a) => {
+  const p = a.payload || {};
+  if (a.type === 'ts/set') return `${p.emp || ''}:${p.date || ''}`;
+  if (a.type === 'fleet/set') return p.site || '';
+  if (a.type === 'crew/status') return p.emp || '';
+  if (a.type === 'job/tbm' || a.type === 'job/thread') return p.jobId || '';
+  if (a.type === 'lock/add' || a.type === 'lock/remove') return `${p.from || ''}:${p.to || ''}`;
+  return typeof p.id === 'string' ? p.id : '';
+};
+/** The signal for one stored action (no payload). dev lets the sending device skip its own signal. */
+export function signalOf(a, seq = null) {
+  const head = String(a.type).split('/')[0];
+  return { module: collectionOf(a.type) || head, id: recordIdOf(a), action: a.type, by: String(a.by || a.by_name || '').slice(0, 80), at: a.at || '', dev: String(a.deviceId || a.device_id || '').slice(0, 80), ...(seq != null ? { seq } : {}) };
+}
+/** Employees an action is about (candidates for their personal room). */
+function empsOf(a) {
+  const p = a.payload || {}, out = new Set();
+  const add = (x) => { if (typeof x === 'string' && x) out.add(x); };
+  add(p.emp);
+  if (a.type === 'emp/save') add(p.id);
+  for (const it of p.items || []) add(it?.emp);
+  for (const c of p.certs || []) add(c?.emp);
+  for (const c of p.crew || []) add(c?.emp || c);
+  for (const l of p.run?.lines || []) add(l?.emp);
+  for (const it of p.entries || []) add(it?.emp);
+  return [...out];
+}
+/** Topics a stored action is signalled to: each only if that audience may read some of it (viewAction). */
+export function rtRoomsFor(cid, a) {
+  const rooms = [rtTopic(cid, 'all')];
+  for (const d of DEPTS.filter((x) => x !== 'mgmt')) if (viewAction({ role: 'supervisor', dept: d }, a)) rooms.push(rtTopic(cid, 'dept', d));
+  if (a.type !== 'import/apply' && a.type !== 'company/save') for (const e of empsOf(a)) if (viewAction({ role: 'tech', emp_id: e }, a)) rooms.push(rtTopic(cid, 'emp', e));
+  return rooms;
+}
+/** Broadcast messages (Supabase Realtime REST shape) for a batch of stored actions: one message per room with its signals. */
+export function rtMessages(cid, stored) {
+  const byRoom = new Map();
+  for (const a of stored) for (const room of rtRoomsFor(cid, a)) { if (!byRoom.has(room)) byRoom.set(room, []); byRoom.get(room).push(signalOf(a, a.seq ?? null)); }
+  return [...byRoom].map(([topic, signals]) => ({ topic, event: 'sig', payload: { signals: signals.slice(0, 50), more: signals.length > 50 }, private: true }));
 }

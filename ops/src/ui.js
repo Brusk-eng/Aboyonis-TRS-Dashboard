@@ -17,7 +17,7 @@
   let channel = null;
   try { channel = new BroadcastChannel('ops'); } catch { channel = null; }
   const store = C.createStore({ storage, channel, deviceId });
-  window.addEventListener('storage', (e) => { if (e.key && e.key.startsWith('ops:v1')) store.reload(); });
+  window.addEventListener('storage', (e) => { if (!channel && e.key && e.key.startsWith('ops:v1')) store.reload(); }); // with BroadcastChannel the store reloads once per change, with its signal
   // ---------------------------------------------------------------- cloud (Supabase Auth + Edge Functions)
   const Cloud = {
     pending: null, // set during first-time setup, before the device is switched to cloud mode
@@ -93,6 +93,8 @@
     cloud: { memberships: null, busy: false, members: null, membersLoading: false, error: '' },
     form: {}, // controlled values for cloud / invite inputs so re-renders (e.g. live sync) never wipe typing
   };
+  // live layer state (PART A); see the 'live updates' section below
+  const Live = { h: null, mode: 'none', key: C.uid('p'), status: 'off', rooms: null, people: [], feed: [], filter: 'mine', open: false, following: null, sharing: false, conflict: null, modalObj: null, askT: null, pending: [], pullT: null, refreshT: null, lastMeta: '', lastShare: '', applying: false };
   const fv = (id, dflt = '') => esc(ui.form[id] ?? dflt);
 
   const st = () => store.get();
@@ -179,7 +181,7 @@
 
   // ---------------------------------------------------------------- routing
   const MGMT = [['dashboard', '📊'], ['smart', '✨'], ['wbs', '🗂'], ['pob', '👷'], ['timesheet', '🗓'], ['summary', '🧾'], ['analytics', '📈'], ['people', '👥'], ['crew', '🪪'], ['clients', '🤝'], ['finance', '💰'], ['payroll', '💵'], ['whatsapp', '💬'], ['io', '⇅'], ['equipment', '🧰'], ['workshop', '🛠'], ['hse', '🦺'], ['settings', '⚙']];
-  const TECH = [['home', '🔧'], ['checkin', '✅'], ['month', '📅'], ['history', '🗓'], ['report', '💬']];
+  const TECH = [['home'], ['job'], ['days'], ['leave'], ['certs'], ['help'], ['pay']]; // technician app pages (field.js)
   const myPages = () => MGMT.filter(([p]) => C.pageAllowed(dept(), p));
   const route = () => { const m = /^#\/(m|t)\/([\w-]+)/.exec(location.hash); return m ? { area: m[1], page: m[2] } : { area: '', page: '' }; };
   function guard() {
@@ -227,6 +229,7 @@
       renderEditor();
       restore(c);
     } finally { rendering = false; }
+    liveStart(); liveTrack(); liveShare();
   }
   store.subscribe(() => render());
 
@@ -253,6 +256,7 @@
   }
   function viewRole() {
     if (Cloud.cfg()) return viewCloudLogin();
+    if (ui.loginRole === 'tech' || location.hash === '#/field') return fieldLogin();
     const c = co();
     const techs = data().employees.filter((e) => e.active !== false);
     return `<div class="role-screen"><div class="role-wrap">
@@ -289,7 +293,7 @@
     const d = data();
     const n = d.outbox.length;
     const on = d.settings.sync.enabled && d.settings.sync.url;
-    const label = !on ? `💾 ${T('sync.local')}${n ? ` · ${n}` : ''}` : n ? `⏳ ${T('sync.queue', { n })}` : `☁ ${T('sync.ok')}${session?.cloud ? ` · ${esc(session.email)}` : ''}`;
+    const label = !navigator.onLine ? `📴 ${T('sync.offline')}${n ? ` · ${n}` : ''}` : !on ? `💾 ${T('sync.local')}${n ? ` · ${n}` : ''}` : n ? `⏳ ${T('sync.queue', { n })}` : `☁ ${T('sync.ok')}${session?.cloud ? ` · ${esc(session.email)}` : ''}`;
     return `<span class="badge ${!on ? '' : n ? 'warn sync-pill queued' : 'good'} sync-pill hide-sm" title="${esc(ui.syncMsg || label)}">${label}</span>`;
   }
   function pageTitle() {
@@ -297,6 +301,7 @@
     return T(`nav.${r.page}`);
   }
   function shell() {
+    if (!isMgmt()) return fieldShell();
     const r = route();
     const mg = isMgmt();
     const pages = mg ? myPages() : TECH;
@@ -310,6 +315,7 @@
         ${mg ? `<button class="btn ghost icon menu-btn" data-action="drawer" aria-label="Menu">☰</button>` : ''}
         <div class="brand">${logo()}<div class="grow">${brandName()}<div class="tagline" data-brand="tagline">${esc(L(co().tagline))}</div></div></div>
         <span class="badge role-badge hide-sm">${roleLabel}</span>
+        ${liveButton()}
         ${syncPill()}
         ${mg && C.pageAllowed(dept(), 'smart') ? (() => { const n = C.alertsForDept(C.alerts(co(), data(), today()), dept()).length; return `<a class="btn ghost icon bell" href="#/m/smart" data-testid="alert-bell" title="${esc(T('al.count', { n }))}" aria-label="${esc(T('al.count', { n }))}">🔔${n ? `<span class="bell-n">${n}</span>` : ''}</a>`; })() : ''}
         <button class="btn ghost icon hide-sm" data-action="share-summary" title="${T('ui.share')}" aria-label="${T('ui.share')}">⤴</button>
@@ -323,7 +329,9 @@
         <nav>${pages.map(link).join('')}</nav>
         <div class="side-foot"><div><b>${esc(session.name)}</b> · ${esc(level())}</div>${dept() !== 'mgmt' ? `<div class="badge info" data-testid="dept-badge">${T('dept.only', { dept: T(`dept.${dept()}`) })}</div>` : ''}${level() === 'viewer' ? `<div class="badge warn">${T('ui.readonly')}</div>` : ''}</div></aside>
         <div class="drawer-scrim" data-action="drawer"></div>` : ''}
+      ${livePanel()}
       <main id="main">
+        ${liveBanner()}
         <div class="print-header" data-slot="print-header">${logo()}<div class="grow">${brandName()} <span data-brand="name-alt">· ${esc(altName())}</span>
           <div><b>${esc(pageTitle())}</b>${printPeriod()}</div><div class="small">${T('ui.generated', { at: new Date().toLocaleString(lang() === 'ar' ? 'ar-SA-u-nu-latn' : 'en-GB'), by: esc(mg ? session.name : me()?.empNo) })}</div></div></div>
         ${view}
@@ -582,7 +590,7 @@
     </section>` : '';
     const cards = jobs.map((j) => {
       const open = isOpenJob(j);
-      const msgs = (j.thread || []).map((m) => `<div class="thread-msg"><div class="small"><b>${esc(m.by || '')}</b> <span class="muted">${esc(String(m.at || '').replace('T', ' ').slice(0, 16))}</span></div><div>${esc(m.text)}</div>
+      const msgs = (j.thread || []).map((m) => `<div class="thread-msg${m.kind === 'hse' ? ' hse' : ''}"><div class="small">${m.kind === 'hse' ? `<span class="badge bad">🚨 ${T('live.hseBadge')}</span> ` : ''}<b>${esc(m.by || '')}</b> <span class="muted">${esc(String(m.at || '').replace('T', ' ').slice(0, 16))}</span></div><div>${esc(m.text)}</div>
         ${(m.files || []).map((fl) => `<button class="btn sm ghost" data-file="${esc(fl.id)}" data-action="open-file">📎 ${esc(fl.name)}</button>`).join('')}</div>`).join('');
       return `<article class="card dispatch-card" data-job="${esc(j.id)}">
         <div class="card-head"><h2><span class="mono">WBS ${esc(j.wbs)}</span> · ${esc(siteName(j.site))}</h2><span class="badge ${open ? 'good' : ''}">${open ? T('dp.openBadge') : T('dp.closedBadge')}</span></div>
@@ -590,7 +598,7 @@
         <ul class="crew-list" style="margin:10px 0">${(j.crew || []).map((cr) => { const e = C.empById(d, cr.emp); return `<li><span><span class="mono">${esc(e?.empNo)}</span> ${esc(empName(e))}</span><button class="btn sm wa" data-action="dp-wa" data-id="${esc(j.id)}" data-emp="${esc(cr.emp)}">🟢 WhatsApp</button></li>`; }).join('')}</ul>
         ${msgs ? `<div class="stack" style="gap:8px">${msgs}</div>` : ''}
         ${canEdit() && open ? `<div class="stack" style="gap:6px;margin-top:10px"><textarea data-thread="${esc(j.id)}" placeholder="${T('dp.msg')}" style="min-height:44px"></textarea>
-          <div class="row"><input type="file" data-thread-files="${esc(j.id)}" multiple class="grow"><button class="btn primary sm" data-action="thread-send" data-id="${esc(j.id)}">📤 ${T('dp.send')}</button></div></div>` : ''}
+          <div class="row"><input type="file" data-thread-files="${esc(j.id)}" multiple class="grow"><button class="btn primary sm" data-action="thread-send" data-id="${esc(j.id)}">📤 ${T('dp.send')}</button><button class="btn sm danger" data-action="thread-hse" data-id="${esc(j.id)}" data-testid="thread-hse">🚨 ${T('live.hse')}</button></div></div>` : ''}
         <div class="row" style="margin-top:8px">${canEdit() ? `<button class="btn sm" data-action="dp-toggle" data-id="${esc(j.id)}">${open ? T('dp.close') : T('dp.reopen')}</button>` : ''}<button class="btn sm" data-action="tbm-new" data-id="${esc(j.id)}">🦺 TBM${(j.tbm || []).length ? ` · ${j.tbm.length}` : ''}</button></div>
       </article>`;
     }).join('');
@@ -927,7 +935,7 @@
     if (lim) return `<div class="table-wrap"><table data-testid="ccert-table" data-limited><thead><tr>${person ? `<th>${T('cc.person')}</th>` : ''}<th>${T('cc.kind')}</th><th>${T('cc.expires')}</th><th>${T('lv.status')}</th></tr></thead><tbody>
       ${list.map((x) => { const e = empOf(x.emp); return `<tr data-ccert="${esc(x.id)}">${person ? `<td><b>${esc(empName(e) || x.emp)}</b> <span class="mono small muted">${esc(e?.empNo || '')}</span></td>` : ''}<td>${esc(x.kind)}</td><td class="mono">${esc(x.expires || '')}</td><td>${ccBadge(x)}</td></tr>`; }).join('')}</tbody></table></div>`;
     return `<div class="table-wrap"><table data-testid="ccert-table"><thead><tr>${person ? `<th>${T('cc.person')}</th>` : ''}<th>${T('cc.kind')}</th><th>${T('cc.number')}</th><th>${T('cc.issuer')}</th><th>${T('cc.issued')}</th><th>${T('cc.expires')}</th><th>${T('lv.status')}</th><th>${T('cc.files')}</th></tr></thead><tbody>
-      ${list.map((x) => { const e = empOf(x.emp); return `<tr class="${edit ? 'click' : ''}" ${edit ? `data-action="cc-open" data-id="${esc(x.id)}"` : ''} data-ccert="${esc(x.id)}">${person ? `<td><b>${esc(empName(e) || x.emp)}</b> <span class="mono small muted">${esc(e?.empNo || '')}</span></td>` : ''}<td>${esc(x.kind)}</td><td class="mono">${esc(x.number || '')}</td><td>${esc(x.issuer || '')}</td><td class="mono">${esc(x.issued || '')}</td><td class="mono">${esc(x.expires || '')}</td><td>${ccBadge(x)}</td><td data-action="noop">${filesLinks(x.files)}</td></tr>`; }).join('')}</tbody></table></div>`;
+      ${list.map((x) => { const e = empOf(x.emp); return `<tr class="${edit ? 'click' : ''}" ${edit ? `data-action="cc-open" data-id="${esc(x.id)}"` : ''} data-ccert="${esc(x.id)}">${person ? `<td><b>${esc(empName(e) || x.emp)}</b> <span class="mono small muted">${esc(e?.empNo || '')}</span></td>` : ''}<td>${esc(x.kind)}</td><td class="mono">${esc(x.number || '')}</td><td>${esc(x.issuer || '')}</td><td class="mono">${esc(x.issued || '')}</td><td class="mono">${esc(x.expires || '')}</td><td>${ccBadge(x)}${x.submitted?.photo && !x.submitted.checked ? ` <span class="badge warn" data-testid="cc-photo-new">📷 ${T('cc.photoNew')}</span>` : ''}</td><td data-action="noop">${filesLinks(x.files)}</td></tr>`; }).join('')}</tbody></table></div>`;
   }
   function viewCrew() {
     const c = co(), d = data(), s = ui.crew;
@@ -986,6 +994,7 @@
         ${f('kind', T('cc.kind'), 'text', 'list="cc-kinds" required')}${f('number', T('cc.number'), 'text', 'class="mono"')}${f('issuer', T('cc.issuer'))}${f('issued', T('cc.issued'), 'date')}${f('expires', T('cc.expires'), 'date')}
         <label class="field span-all"><span>${T('cc.files')}</span><input type="file" id="cc-files" multiple accept=".pdf,image/*"></label></div>
       ${(x.files || []).length ? `<div class="row">${filesLinks(x.files)}</div>` : ''}
+      ${x.submitted?.photo ? `<figure class="cc-photo" data-testid="cc-photo"><img src="${esc(x.submitted.photo)}" alt="${esc(`${x.kind || ''} · ${empName(empOf(x.emp))}`)}"><figcaption class="small muted">${esc(T('cc.photoSent', { by: x.submitted.by || '', at: String(x.submitted.at || '').slice(0, 16).replace('T', ' ') }))}${x.submitted.checked ? ` · <span class="badge good">${T('cc.photoChecked')}</span>` : canC('ccert/save') ? ` <button class="btn sm" data-action="cc-photo-ok" data-testid="cc-photo-ok">${T('cc.photoCheck')}</button>` : ''}</figcaption></figure>` : ''}
       <div class="row" style="justify-content:space-between">${!m.isNew && canC('ccert/delete') ? `<button class="btn danger" data-action="cc-delete">${T('ui.delete')}</button>` : '<span></span>'}<div class="row"><button class="btn" data-action="modal-close">${T('ui.cancel')}</button><button class="btn primary" data-action="cc-save" data-testid="cc-save">${T('ui.save')}</button></div></div></div>`;
   }
   /** Employee card: certificates and leave of the person (read rules of the department apply). */
@@ -1206,11 +1215,6 @@
       <table>${row(`${T('pr.basic')} (${T(`pr.basis.${l.basis}`)} · ${l.paidDays} ${T('pr.paidDays')})`, l.basic)}${l.fixed ? row(T('pr.fixed'), l.fixed) : ''}${Object.entries(l.allowances || {}).map(([k, v]) => row(allowNames[k] || k, v)).join('')}${l.overtime ? row(T('pr.overtime'), l.overtime) : ''}${row(T('pr.gross'), l.gross, true)}
       ${l.unpaidDeduction ? row(`${T('pr.unpaidDeduction')} (${l.unpaidDays})`, -l.unpaidDeduction) : ''}${l.other ? row(T('pr.other'), -l.other) : ''}${row(T('pr.net'), l.net, true)}</table>
       ${e?.iban ? `<p class="muted">${esc(e.bank || '')} · ${esc(e.iban)}</p>` : ''}${l.note ? `<p>${esc(l.note)}</p>` : ''}<p class="muted">${T(`pr.st.${run.status}`)}</p></body></html>`;
-  }
-  /** Technician: own payslips of approved / paid runs. */
-  function myPayslips(e) {
-    const runs = (data().payroll || []).filter((r) => ['Approved', 'Paid'].includes(r.status) && r.lines.some((l) => l.emp === e.id)).sort((a, b) => String(b.from).localeCompare(String(a.from)));
-    return `<section class="card" data-testid="tm-pay"><h2>💵 ${T('pr.mine')}</h2>${runs.length ? `<ul class="plain">${runs.map((r) => { const l = r.lines.find((x) => x.emp === e.id); return `<li data-payslip="${esc(r.id)}"><b>${esc(r.label || r.from)}</b> · ${T('pr.net')} <b>${amt(l.net)}</b> ${prBadge(r)} <button class="btn sm" data-action="pr-slip" data-run="${esc(r.id)}" data-emp="${esc(e.id)}">📄 ${T('pr.payslip')}</button></li>`; }).join('')}</ul>` : `<p class="muted small">${T('pr.noneMine')}</p>`}</section>`;
   }
   const payFieldsHtml = (e) => (reads('payroll') || isAdmin() ? `<fieldset class="stack" data-testid="emp-pay"><legend>💵 ${T('emp.pay')}</legend><div class="grid3">
       ${[['salary', 'emp.salary'], ['dayRate', 'emp.dayRate'], ['fixedAllow', 'emp.fixedAllow']].map(([k, l]) => `<label class="field"><span>${T(l)}</span><input type="number" min="0" step="0.01" data-num data-m="${k}" id="emp-${k}" value="${esc(e[k] ?? '')}"></label>`).join('')}
@@ -1876,7 +1880,7 @@
   // ---------------- settings (white-label)
   function draft() { if (!ui.coDraft || ui.coDraft.id !== co().id) ui.coDraft = C.clone(co()); return ui.coDraft; }
   const clientsToText = (cls) => cls.map((x) => [x.code, x.name.en, x.name.ar, (x.contracts || []).map((k) => `${k.code}:${k.name}`).join(';')].join(' | ')).join('\n');
-  const sitesToText = (ss) => ss.map((x) => [x.code, x.name.en, x.name.ar, x.kind, x.group, x.country, x.client || '', x.wbs || ''].join(' | ')).join('\n');
+  const sitesToText = (ss) => ss.map((x) => [x.code, x.name.en, x.name.ar, x.kind, x.group, x.country, x.client || '', x.wbs || '', x.map || ''].join(' | ').replace(/( \| )+$/, '')).join('\n');
   function parseClients(text, prev) {
     return text.split('\n').map((l) => l.split('|').map((s) => s.trim())).filter((p) => p[0]).map(([code, en, ar, contracts]) => ({
       id: prev.find((x) => x.code === code)?.id || `cl_${code.toLowerCase().replace(/\W+/g, '')}`, code, name: { en: en || code, ar: ar || en || code },
@@ -1884,7 +1888,7 @@
     }));
   }
   function parseSites(text, prev) {
-    return text.split('\n').map((l) => l.split('|').map((s) => s.trim())).filter((p) => p[0]).map(([code, en, ar, kind, group, country, client, wbs]) => ({ client: client || '', wbs: wbs || '',
+    return text.split('\n').map((l) => l.split('|').map((s) => s.trim())).filter((p) => p[0]).map(([code, en, ar, kind, group, country, client, wbs, map]) => ({ client: client || '', wbs: wbs || '', ...(map ? { map } : {}),
       id: prev.find((x) => x.code === code)?.id || `st_${code.toLowerCase().replace(/\W+/g, '')}`, code, name: { en: en || code, ar: ar || en || code }, kind: kind || 'Site', group: group || kind || 'Site', country: (country || co().homeCountry || 'SA').toUpperCase(),
     }));
   }
@@ -1927,12 +1931,13 @@
           <label class="field"><span>${T('set.wbsPattern')}</span><input data-d="wbsPattern" class="mono" value="${esc(dr.wbsPattern)}" ${dis}></label>
           <label class="field"><span>${T('set.techWindow')}</span><input data-d="techWindowDays" data-num type="number" min="0" max="31" value="${esc(dr.techWindowDays)}" ${dis}></label>
         </div>
+        <label class="check"><input type="checkbox" id="set-field-payslip" data-testid="set-field-payslip" ${dr.fieldApp?.payslip ? 'checked' : ''} ${dis}> 💵 ${T('set.fieldPayslip')}</label>
       </section>
       ${financeSettings(dr, dis)}
       <section class="card stack"><h2>📋 ${T('set.lists')}</h2>
         <div class="grid2">
           <label class="field"><span>${T('set.clients')} — CODE | Name EN | Name AR | C01:Contract;C02:…</span><textarea data-list="clients" class="mono" ${dis}>${esc(clientsToText(dr.lists.clients))}</textarea></label>
-          <label class="field"><span>${T('set.sites')} — CODE | Name EN | Name AR | Kind (Rig/Base/Yard/Office) | POB group | Country</span><textarea data-list="sites" class="mono" ${dis}>${esc(sitesToText(dr.lists.sites))}</textarea></label>
+          <label class="field"><span>${T('set.sites')} — CODE | Name EN | Name AR | Kind (Rig/Base/Yard/Office) | POB group | Country | Client | WBS | ${T('set.siteMap')}</span><textarea data-list="sites" class="mono" ${dis}>${esc(sitesToText(dr.lists.sites))}</textarea></label>
           <label class="field"><span>${T('set.roles')} (${T('set.onePerLine')})</span><textarea data-list="roles" ${dis}>${esc(dr.lists.roles.join('\n'))}</textarea></label>
           <label class="field"><span>${T('set.types')} (${T('set.onePerLine')})</span><textarea data-list="employmentTypes" ${dis}>${esc(dr.lists.employmentTypes.join('\n'))}</textarea></label>
           <label class="field span-all"><span>${T('set.sizes')} (${T('set.onePerLine')})</span><textarea data-list="sizes" class="mono" ${dis}>${esc(dr.lists.sizes.join('\n'))}</textarea></label>
@@ -2012,24 +2017,6 @@
   const refreshLogoPreview = () => { const p = $('#co-logo-preview'); if (p) p.src = C.Brand.logoSrc(ui.coDraft, lang()); };
 
   // ================================================================= TECHNICIAN PAGES
-  function techPage(p) { return ({ home: viewTechHome, checkin: viewCheckin, month: viewTechMonth, history: viewHistory, report: viewReport }[p] || viewTechHome)(); }
-  function viewTechHome() {
-    const c = co(), d = data(), e = me(), t = today();
-    const j = C.activeJobFor(d, e.id, t);
-    const en = d.ts[e.id]?.[t];
-    const checks = st().prefs.checks?.[j?.id] || {};
-    const brief = j ? `<section class="card brief"><div class="brief-band"><span class="small">${T('brief.title')} · ${T(`status.${j.status}`)}</span><span class="wbs mono">${esc(j.wbs)}</span><span>${esc(j.client)} · ${esc(siteName(j.site))}</span></div>
-      <div class="brief-body">
-        <dl class="kv"><dt>${T('f.sizes')}</dt><dd>${(j.sizes || []).map((z) => `<span class="badge">${esc(z)}</span>`).join(' ')}</dd><dt>${T('wa.l.dates')}</dt><dd class="mono">${esc(j.start)} → ${esc(j.end || '…')}</dd><dt>${T('f.contract')}</dt><dd>${esc(j.contract || '—')}</dd>${j.notes ? `<dt>${T('ui.notes')}</dt><dd>${esc(j.notes)}</dd>` : ''}</dl>
-        ${j.safety ? `<div class="callout">⚠ ${esc(j.safety)}</div>` : ''}
-        <h3>👷 ${T('f.crew')}</h3><ul class="crew-list">${(j.crew || []).map((cr) => { const m = C.empById(d, cr.emp); return `<li><span>${esc(empName(m))} <span class="muted mono small">${esc(m?.empNo)}</span> · <span class="small">${esc(cr.role || m?.role)}</span></span>${m?.mobile ? `<a class="btn sm" href="tel:${esc(m.mobile)}">📞 ${T('brief.call')}</a>` : ''}</li>`; }).join('')}</ul>
-        <h3>🧰 ${T('brief.checklist')}</h3>${(j.equipment || []).map((x, i) => `<label class="row"><input type="checkbox" data-check="${esc(j.id)}:${i}" ${checks[i] ?? x.done ? 'checked' : ''}> ${esc(x.name || x)}</label>`).join('') || `<p class="muted">${T('ui.none')}</p>`}
-      </div></section>` : `<section class="card"><div class="empty">${T('brief.none')}</div></section>`;
-    return `${pageHead(`👋 ${esc(empName(e))}`, `${esc(e.empNo)} · ${esc(e.role)} · ${esc(e.type)} · ${esc(siteName(e.site))}`)}
-      <section class="card row" style="justify-content:space-between"><div><div class="small muted">${T('ui.today')} · ${esc(fmtDate(t))}</div><div style="margin-top:6px">${en ? `${chip(en)} ${esc(codeT(en.c))} ${dots(en)}` : `<span class="badge warn">${T('ts.blank')}</span>`}</div></div>
-        <div class="row"><a class="btn accent" href="#/t/checkin">✅ ${T('nav.checkin')}</a><a class="btn wa" href="#/t/report">💬 ${T('nav.report')}</a></div></section>
-      ${brief}`;
-  }
   function ciDraft() {
     const e = me(), en = data().ts[e.id]?.[ui.ci.date];
     if (!ui.ci.draft || ui.ci.forDate !== ui.ci.date) {
@@ -2039,42 +2026,7 @@
     }
     return ui.ci.draft;
   }
-  function viewCheckin() {
-    const c = co(), e = me(), dr = ciDraft();
-    const def = C.codeDef(c, dr.c);
-    const dates = Array.from({ length: (c.techWindowDays ?? 2) + 1 }, (_, i) => C.D.add(today(), -i));
-    const locked = C.isLocked(data(), ui.ci.date);
-    return `${pageHead(`✅ ${T('ci.title')}`, `${esc(empName(e))} · ${esc(e.empNo)}`)}
-      <section class="card stack">
-        <label class="field"><span>${T('f.date')}</span><select id="ci-date">${dates.map((x) => opt(x, `${fmtDate(x)}${x === today() ? ` · ${T('ui.today')}` : ''}`, ui.ci.date)).join('')}</select></label>
-        ${locked ? `<div class="lock-banner">🔒 ${T('ci.locked')}</div>` : ''}
-        <div class="checkin-codes" role="group" aria-label="${T('f.code')}">${c.lists.attendanceCodes.map((x) => `<button type="button" data-action="ci-code" data-code="${x.code}" aria-pressed="${dr.c === x.code}"><b>${esc(x.symbol || x.code)}</b><small>${esc(codeT(x.code))}</small></button>`).join('')}</div>
-        <div class="field"><span>📍 ${T('ci.where')}</span>
-          <div class="seg" role="group">${['IN', 'OUT'].map((v) => `<button type="button" data-action="ci-cty" data-cty="${v}" aria-pressed="${(dr.cty || C.entryCountry(c, dr)) === v}">${v === 'IN' ? '🏠' : '✈'} ${T(`cty.${v}`)}</button>`).join('')}</div>
-          ${!def || def.pob ? `<select id="ci-site">${c.lists.sites.map((s) => opt(s.id, L(s.name), dr.site || e.site)).join('')}</select>` : ''}</div>
-        ${!def || def.worked || def.pob ? `<label class="field"><span>🗂 ${T('tm.wbs')}</span><input id="ci-wbs" class="mono" list="ci-wbs-list" value="${esc(dr.wbs || '')}" autocomplete="off"><datalist id="ci-wbs-list">${[...new Set(data().jobs.filter((j) => (j.crew || []).some((x) => x.emp === e.id)).map((j) => j.wbs))].map((w) => `<option value="${esc(w)}">`).join('')}</datalist></label>` : ''}
-        <div class="field"><span>💰 ${T('f.bonus')}</span><div class="bonus-grid tech-bonus">${c.lists.bonusCodes.map((b) => { const ok = dr.c && C.bonusEligible(c, e, { ...dr, site: dr.site || e.site }, b.code).ok; return `<button type="button" data-action="ci-bonus" data-bonus="${b.code}" aria-pressed="${dr.b.includes(b.code)}" ${ok ? '' : 'disabled'} title="${esc(L(b.name))}">${allowLabel(b)}</button>`; }).join('')}</div></div>
-        ${codePreview(dr)}
-        <label class="field"><span>${T('ui.notes')}</span><textarea id="ci-note" style="min-height:60px">${esc(dr.note)}</textarea></label>
-        <button class="btn accent big-cta" data-action="checkin-save" ${dr.c && !locked ? '' : 'disabled'}>💾 ${T('ci.save')}</button>
-        <a class="btn wa big-cta" href="#/t/report">💬 ${T('wa.t.status')}</a>
-      </section>`;
-  }
   function histPeriod() { const e = me(); return e ? C.periodForEmployee(co(), e, ui.hist.anchor) : C.period('monthly', today()); }
-  function viewHistory() {
-    const c = co(), d = data(), e = me(), p = histPeriod(), tt = C.totals(c, d, e.id, p.days);
-    const lead = (C.D.dow(p.from) - (c.lists.periods.weekStart ?? 0) + 7) % 7;
-    const box = (k, label, v) => `<div class="t"><span class="small muted">${label}</span><b data-total="${k}">${v}</b></div>`;
-    return `${pageHead(`🗓 ${T('nav.history')}`, `${T(`p.${p.type}`)} · ${esc(p.from)} → ${esc(p.to)}`, `<button class="btn icon" data-action="hist-shift" data-dir="-1"><span class="flip">◀</span></button><button class="btn icon" data-action="hist-shift" data-dir="1"><span class="flip">▶</span></button><button class="btn" data-action="pdf" title="${T('pdf.title')}">📄</button><button class="btn" data-action="print">🖨</button>`)}
-      <section class="card"><div class="cal">${Array.from({ length: 7 }, (_, i) => `<div class="h">${esc(dowShort(C.D.add(p.from, i - lead)))}</div>`).join('')}${'<div></div>'.repeat(lead)}
-        ${p.days.map((x) => { const en = d.ts[e.id]?.[x]; return `<div class="d ${x === today() ? 'today' : ''}"><span class="muted">${x.slice(8)}</span>${chip(en)}${dots(en)}</div>`; }).join('')}</div></section>
-      <section class="card"><h2>${T('ui.total')}</h2><div class="totals" style="margin-top:12px">
-        ${C.symbolColumns(c).map((x) => box(x, esc(x), tt.symbols[x] || 0)).join('')}
-        ${box('AL_IN', `${esc(C.statusSym(c, 'AL'))} 🏠`, tt.country.AL?.IN ?? 0)}${box('AL_OUT', `${esc(C.statusSym(c, 'AL'))} ✈`, tt.country.AL?.OUT ?? 0)}${box('UL_IN', `${esc(C.statusSym(c, 'UL'))} 🏠`, tt.country.UL?.IN ?? 0)}${box('UL_OUT', `${esc(C.statusSym(c, 'UL'))} ✈`, tt.country.UL?.OUT ?? 0)}
-        ${box('worked', T('ts.worked'), tt.worked)}${box('paid', T('ts.paid'), tt.paid)}${box('unpaid', T('ts.unpaid'), tt.unpaid)}${box('blank', T('ts.blank'), tt.blank)}
-        ${c.lists.bonusCodes.map((b) => box(`allow:${b.code}`, `Σ ${esc(b.symbol)} · ${esc(L(b.name))}`, tt.bonus[b.code] || 0)).join('')}${box('rate', T('ts.rate'), pct(tt.attendanceRate))}
-      </div></section>`;
-  }
   const TECH_TEMPLATES = ['status', 'issue', 'request'];
   function waTechText() {
     const c = co(), d = data(), e = me(), w = ui.waT;
@@ -2083,25 +2035,6 @@
     if (w.template === 'issue') return C.WA.tech.issue({ ...args, hours: w.hours || 0, reason: w.reason });
     if (w.template === 'request') return C.WA.tech.request({ ...args, kind: w.kind, details: w.details });
     return C.WA.tech.status(args);
-  }
-  function viewReport() {
-    const c = co(), d = data(), w = ui.waT;
-    if (!w.dirty) w.text = waTechText();
-    const to = st().prefs.waMgmt || d.settings.wa.mgmt || '';
-    const dates = Array.from({ length: (c.techWindowDays ?? 2) + 1 }, (_, i) => C.D.add(today(), -i));
-    return `${pageHead(`💬 ${T('wa.toMgmt')}`, T('wa.hub'))}
-      <section class="card stack">
-        <div class="grid2">
-          <label class="field"><span>${T('wa.template')}</span><select id="wa-template">${TECH_TEMPLATES.map((x) => opt(x, T(`wa.t.${x}`), w.template)).join('')}</select></label>
-          <label class="field"><span>${T('f.date')}</span><select id="wa-date">${dates.map((x) => opt(x, x, w.date)).join('')}</select></label>
-          ${w.template === 'issue' ? `<label class="field"><span>${T('wa.hours')}</span><input id="wa-hours" type="number" step="0.5" min="0" value="${esc(w.hours)}"></label><label class="field"><span>${T('wa.reason')}</span><input id="wa-reason" value="${esc(w.reason)}"></label>` : ''}
-          ${w.template === 'request' ? `<label class="field"><span>${T('wa.l.kind')}</span><select id="wa-kind">${['Support', 'Equipment', 'Leave'].map((k) => opt(k, T(`wa.kind.${k}`), w.kind)).join('')}</select></label><label class="field"><span>${T('wa.l.details')}</span><input id="wa-details" value="${esc(w.details)}"></label>` : ''}
-          <label class="field span2"><span>${T('wa.mgmtNumber')}</span><div class="row"><input id="wa-to" class="mono grow" value="${esc(to)}" placeholder="+9665XXXXXXXX"><button class="btn" data-action="wa-tech-number">💾</button></div></label>
-        </div>
-        <label class="field"><span>${T('wa.preview')}</span><textarea id="wa-text" class="wa-preview" dir="auto">${esc(w.text)}</textarea></label>
-        <button class="btn wa big-cta" data-action="wa-send">🟢 ${T('wa.send')}</button>
-        <div class="row"><button class="btn grow" data-action="wa-copy">📋 ${T('ui.copy')}</button>${w.dirty ? `<button class="btn ghost" data-action="wa-reset">↻</button>` : ''}</div>
-      </section>`;
   }
 
   // ================================================================= ERP STAGE 1: EQUIPMENT, WORKSHOP, HSE
@@ -2244,25 +2177,6 @@
   }
 
   // ---------------- technician: my month
-  function viewTechMonth() {
-    const c = co(), d = data(), e = me(), mo = ui.tm.month, m = C.techMonth(c, d, e.id, mo), tt = m.totals;
-    const lead = (C.D.dow(m.from) - (c.lists.periods.weekStart ?? 0) + 7) % 7;
-    const box = (k, label, v) => `<div class="t"><span class="small muted">${label}</span><b data-total="${k}">${v}</b></div>`;
-    const title = new Intl.DateTimeFormat(lang() === 'ar' ? 'ar-SA-u-ca-gregory-nu-latn' : 'en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(C.D.parse(m.from));
-    return `${pageHead(`📅 ${T('tm.title')}`, `${esc(empName(e))} · ${esc(e.empNo)} · ${esc(title)}`, `<button class="btn icon" data-action="tm-shift" data-dir="-1" aria-label="previous"><span class="flip">◀</span></button><button class="btn icon" data-action="tm-shift" data-dir="1" aria-label="next"><span class="flip">▶</span></button><a class="btn accent" href="#/t/checkin">✅ ${T('tm.log')}</a><button class="btn" data-action="pdf" title="${T('pdf.title')}">📄</button>`)}
-      <section class="card"><h2>${T('tm.totals')}</h2><div class="totals" style="margin-top:12px" data-testid="tm-totals">
-        ${box('worked', T('ts.worked'), tt.worked)}${box('jobs', T('tm.jobs'), m.jobs.length)}${box('paid', T('ts.paid'), tt.paid)}${box('unpaid', T('ts.unpaid'), tt.unpaid)}${box('blank', T('ts.blank'), tt.blank)}
-        ${C.symbolColumns(c).map((x) => box(x, esc(x), tt.symbols[x] || 0)).join('')}</div></section>
-      <section class="card"><h2>🗂 ${T('tm.jobs')}</h2>${m.jobs.length ? `<div class="table-wrap"><table data-testid="tm-jobs"><thead><tr><th>${T('tm.wbs')}</th><th>${T('f.site')}</th><th>${T('f.client')}</th><th>${T('f.start')}</th><th>${T('f.end')}</th><th>${T('tm.days')}</th></tr></thead><tbody>
-        ${m.jobs.map((g) => `<tr data-tm-job="${esc(g.wbs || g.site)}"><td class="mono"><b>${esc(g.wbs || '—')}</b>${g.logged && g.logged !== g.wbs ? `<div class="small muted">${esc(g.logged)}</div>` : ''}</td><td>${esc(siteName(g.site))}</td><td>${esc(g.client || '—')}</td><td class="mono">${esc(g.from)}</td><td class="mono">${esc(g.to)}</td><td class="num">${g.days}</td></tr>`).join('')}</tbody></table></div>` : `<p class="muted small">${T('tm.noJobs')}</p>`}</section>
-      <section class="card"><h2>🗓 ${T('tm.days')}</h2><div class="cal tm-cal" data-testid="tm-cal">${Array.from({ length: 7 }, (_, i) => `<div class="h">${esc(dowShort(C.D.add(m.from, i - lead)))}</div>`).join('')}${'<div></div>'.repeat(lead)}
-        ${m.days.map((x) => `<div class="d ${x.date === today() ? 'today' : ''} ${C.leaveOn(d, e.id, x.date) ? 'on-leave' : ''}" data-day="${x.date}" ${C.leaveOn(d, e.id, x.date) ? `title="🌴 ${esc(lvType(C.leaveOn(d, e.id, x.date).type))}"` : ''}><span class="muted">${x.date.slice(8)}</span>${chip(x.entry)}${x.worked && (x.site || x.wbs) ? `<span class="tm-where small">${x.site ? esc(siteName(x.site)) : ''}${x.wbs ? `<bdi class="mono" dir="ltr">${esc(x.wbs)}</bdi>` : ''}</span>` : ''}</div>`).join('')}</div></section>
-      <section class="card" data-testid="tm-ccerts"><h2>🪪 ${T('cc.mine')}</h2>${(() => { const list = C.crewCertsOf(d, e.id); return list.length ? `<ul class="plain">${list.map((x) => `<li data-ccert="${esc(x.id)}"><b>${esc(x.kind)}</b> <span class="mono small">${esc(x.number || '')}</span> · ${T('cc.expires')} <bdi class="mono" dir="ltr">${esc(x.expires || '—')}</bdi> ${ccBadge(x)}</li>`).join('')}</ul>` : `<p class="muted small">${T('cc.none')}</p>`; })()}</section>
-      <section class="card" data-testid="tm-leave"><div class="card-head"><h2>🌴 ${T('lv.mine')}</h2><button class="btn primary sm" data-action="lv-new-me" data-testid="lv-request">＋ ${T('lv.request')}</button></div>
-        ${(() => { const b = C.leaveBalance(c, d, e, Number(mo.slice(0, 4))); return `<p class="small">${T('lv.balance')} ${b.year}: ${T('lv.remaining')} <b data-testid="lv-remaining">${b.remaining}</b> / ${b.entitlement}${b.pending ? ` · ${T('lv.pending')} ${b.pending}` : ''}</p>`; })()}
-        ${leaveTable((d.leaves || []).filter((l) => l.emp === e.id).sort((a, b) => String(b.from).localeCompare(String(a.from))), { person: false, actions: false })}</section>
-      ${myPayslips(e)}`;
-  }
 
   // ================================================================= MODALS
   function renderModal() {
@@ -2272,6 +2186,9 @@
     const c = capture();
     const body = { job: jobModal, emp: empModal, fleet: fleetModal, tbm: tbmModal, report: reportModal, asset: assetModal, cert: certModal, maint: maintModal, prep: prepModal, imp: importModal, leave: leaveModal, ccert: ccertModal, contract: contractModal, contact: contactModal, activity: activityModal, invoice: invoiceModal }[m.kind] || empModal;
     root.innerHTML = `<div class="modal-bg" data-action="modal-bg">${body(m)}</div>`;
+    if (Live.modalObj !== m) { Live.modalObj = m; Live.conflict = null; }
+    const note = liveEditNote();
+    if (note) (root.querySelector('.modal > .card-head') || root.querySelector('.modal'))?.insertAdjacentHTML(root.querySelector('.modal > .card-head') ? 'afterend' : 'afterbegin', note);
     restore(c);
   }
 
@@ -2290,7 +2207,7 @@
       setSession({ role: 'tech', empId: e.id });
       ui.loginRole = null; ui.ci = { date: today(), draft: null, forDate: null }; ui.waT.dirty = false; location.hash = '#/t/home'; render();
     },
-    logout: () => { if (session?.cloud) Cloud.signOut(); ui.cloud = { memberships: null, busy: false, members: null, membersLoading: false, error: '' }; setSession(null); ui.modal = null; ui.editor = null; ui.sel = null; ui.coDraft = null; history.replaceState(null, '', location.pathname + location.search); render(); },
+    logout: () => { keepSession(null); ui.f.done = null; if (Live.sharing) Live.h?.broadcast('follow-end', { key: Live.key }); liveStop(); if (session?.cloud) Cloud.signOut(); ui.cloud = { memberships: null, busy: false, members: null, membersLoading: false, error: '' }; setSession(null); ui.modal = null; ui.editor = null; ui.sel = null; ui.coDraft = null; history.replaceState(null, '', location.pathname + location.search); render(); },
     'toggle-lang': () => { ui.wa.dirty = false; ui.waT.dirty = false; act('prefs/set', { lang: lang() === 'ar' ? 'en' : 'ar' }); },
     'toggle-theme': () => act('prefs/set', { theme: st().prefs.theme === 'dark' ? 'light' : 'dark' }),
     drawer: () => { ui.drawer = !ui.drawer; render(); },
@@ -2469,6 +2386,7 @@
       const files = await saveFiles($('#cc-files')?.files);
       if (act('ccert/save', { ...x, kind: String(x.kind).trim(), files: [...(x.files || []), ...files] }).ok) { toast(T('ui.saved')); crewBack(m); }
     },
+    'cc-photo-ok': () => { const m = ui.modal; m.draft = { ...m.draft, submitted: { ...m.draft.submitted, checked: new Date().toISOString(), checkedBy: session?.name || session?.email || '' } }; render(); },
     'cc-delete': () => { const m = ui.modal; if (confirm(`${T('ui.delete')}?`) && act('ccert/delete', { id: m.draft.id, emp: m.draft.emp }).ok) crewBack(m); },
     'sk-add': () => { const e = ui.modal.draft; e.skills = [...(e.skills || []), { skill: '', level: '', note: '' }]; renderModal(); $('#modal-root .sk-row:last-of-type input')?.focus(); },
     'sk-del': (el) => { const e = ui.modal.draft; e.skills = (e.skills || []).filter((_, i) => i !== Number(el.dataset.i)); renderModal(); },
@@ -2866,6 +2784,7 @@
     if (el.dataset.crewRole !== undefined && ui.modal) { ui.modal.draft.crew[Number(el.dataset.crewRole)].role = v; return; }
     if (el.dataset.move && !live) { const j = data().jobs.find((x) => x.id === el.dataset.move); if (j) act('job/save', { ...j, status: v }); return; }
     // settings draft binding
+    if (id === 'set-field-payslip') { const dr = draft(); dr.fieldApp = { ...(dr.fieldApp || {}), payslip: !!v }; return; }
     if (el.dataset.d) { setPath(draft(), el.dataset.d, el.dataset.num !== undefined ? Number(v) : el.dataset.d === 'homeCountry' || el.dataset.d === 'currency' ? v.toUpperCase() : v); return; }
     if (el.dataset.list && !live) { const dr = draft(); dr.lists[el.dataset.list] = el.dataset.list === 'clients' ? parseClients(v, dr.lists.clients) : el.dataset.list === 'sites' ? parseSites(v, dr.lists.sites) : v.split('\n').map((s) => s.trim()).filter(Boolean); return; }
     if (el.dataset.period && !live) { const dr = draft(); if (el.dataset.period === '__default') dr.lists.periods.default = v; else dr.lists.periods.byType[el.dataset.period] = v; return; }
@@ -3012,6 +2931,7 @@
     ui.cloud = { memberships: null, busy: false, members: null, membersLoading: false, error: '' };
     delete ui.form['cloud-password'];
     setSession(sessionFor(m, user));
+    if (m.role === 'tech') keepSession(session); // a technician's phone stays signed in (the server account is kept on it anyway)
     location.hash = m.role === 'tech' ? '#/t/home' : `#/m/${myPages()[0][0]}`;
     render();
   }
@@ -3055,12 +2975,16 @@
     } catch (e) { Cloud.pending = null; Cloud.signOut(); toast(`⚠ ${e.message}`, 'bad'); }
   }
 
+  // technician app (ops/src/field.js, inlined by ops/build.mjs)
+/*@FIELD*/
+
   // ---------------------------------------------------------------- sync loop
   async function runSync(force = false) {
     const s = data().settings.sync;
     if (!s.enabled || !s.url) { if (force) toast(T('sync.local')); return; }
     const r = await sync.flush({ force, online: navigator.onLine });
     if (r.reason === 'auth') { ui.syncMsg = T('cloud.reauth'); if (force) toast(T('cloud.reauth'), 'bad'); render(); return; }
+    if (r.ok) liveRooms(r.rooms);
     if (r.ok && r.rejected?.length) toast(`⚠ ${T('cloud.rejected', { n: r.rejected.length })}`, 'bad');
     if (r.ok && session?.cloud && r.role) {
       const want = r.role === 'tech' ? 'tech' : 'mgmt';
@@ -3072,9 +2996,214 @@
     render();
   }
   let syncTimer = null;
-  function queueSync() { clearTimeout(syncTimer); syncTimer = setTimeout(() => runSync(false), 1500); }
+  function queueSync() { clearTimeout(syncTimer); syncTimer = setTimeout(() => runSync(false), Live.status === 'live' ? 200 : 1500); } // quick send while live, so others see it within a second
   setInterval(() => runSync(false), 30000);
   window.addEventListener('online', () => runSync(true));
+
+  // ---------------------------------------------------------------- live updates (PART A): signal → pull, presence, feed, follow-me, conflicts
+  // The channel carries signals only. After a signal this device pulls through ops-sync (cloud) or its own storage
+  // (local tabs), so it never shows anything its user may not read. Polling stays on as the fallback.
+  const MODAL_MODULE = { job: 'jobs', emp: 'employees', asset: 'assets', cert: 'certs', maint: 'maint', prep: 'preps', leave: 'leaves', ccert: 'crewCerts', contract: 'contracts', contact: 'contacts', activity: 'activities', invoice: 'invoices' };
+  const MODAL_OPEN = { job: 'job-open', emp: 'emp-open', asset: 'eq-open', cert: 'cert-open', maint: 'maint-open', prep: 'prep-open', leave: 'lv-open', ccert: 'cc-open', contract: 'ct-open', contact: 'ctc-open', activity: 'act-open', invoice: 'inv-open' };
+  const FOLLOW_KEYS = ['ts', 'wbsF', 'wbsView', 'eq', 'crew', 'cl', 'fin', 'peopleQ', 'peopleSkill', 'pobDate', 'tm'];
+  /** The record the open editor shows, as { module, id } (for conflict warnings and the "editing" presence hint). */
+  function editingRef() {
+    if (ui.modal && MODAL_MODULE[ui.modal.kind] && ui.modal.draft?.id && !ui.modal.isNew) return { module: MODAL_MODULE[ui.modal.kind], id: ui.modal.draft.id };
+    if (ui.modal?.kind === 'fleet' && ui.modal.site) return { module: 'fleet', id: ui.modal.site };
+    if (ui.editor?.emp) return { module: 'ts', id: `${ui.editor.emp}:${ui.editor.date}` };
+    return null;
+  }
+  const sameRef = (a, b) => !!a && !!b && a.module === b.module && a.id === b.id;
+  function liveCloud() { return !!(session?.cloud && Cloud.cfg() && data().settings.sync.enabled); }
+  function liveStart() {
+    const want = !session ? 'none' : liveCloud() ? 'cloud' : isMgmt() ? 'local' : 'none';
+    if (Live.mode === want && Live.h) {
+      if (want === 'cloud' && !Live.rooms) { const rr = sync.status().last?.rooms; if (rr) liveRooms(rr); else if (!Live.askT) Live.askT = setTimeout(() => { Live.askT = null; runSync(false); }, 100); }
+      return;
+    }
+    liveStop();
+    Live.mode = want;
+    const cb = { presenceKey: Live.key, onSignal: (sigs) => liveSignals(sigs), onPresence: (p) => { Live.people = p; liveRefresh(); }, onEvent: liveEvent, onStatus: (s) => { Live.status = s; liveRefresh(); } };
+    if (want === 'cloud') {
+      const c = Cloud.cfg();
+      Live.h = C.createLive({ url: c.url, apiKey: c.anonKey, token: () => Cloud.token(), ...cb });
+      Live.rooms = Live.rooms || sync.status().last?.rooms || null;
+      if (Live.rooms?.length) Live.h.setRooms(Live.rooms); else setTimeout(() => runSync(false), 100);
+    } else if (want === 'local') {
+      try { Live.h = C.createLocalLive(cb); } catch { Live.h = null; }
+    }
+    liveTrack(true);
+  }
+  function liveStop() { try { Live.h?.close(); } catch { /* ignore */ } Live.h = null; Live.rooms = null; Live.mode = 'none'; Live.people = []; Live.status = 'off'; Live.following = null; Live.sharing = false; }
+  /** Rooms come from the server's sync reply (it knows the member's role and department). */
+  function liveRooms(rooms) { if (!rooms) return; Live.rooms = rooms; if (Live.mode === 'cloud') Live.h?.setRooms(rooms); }
+  function liveMeta() {
+    if (!isMgmt()) return null;
+    const ed = editingRef();
+    return { name: String(session.name || session.email || '').slice(0, 60), role: level(), dept: dept(), page: route().page, edit: ed ? `${ed.module}:${ed.id}` : '', share: Live.sharing, at: new Date().toISOString() };
+  }
+  function liveTrack(force = false) {
+    if (!Live.h) return;
+    const m = liveMeta();
+    if (!m) return;
+    const k = JSON.stringify({ ...m, at: '' });
+    if (!force && k === Live.lastMeta) return;
+    Live.lastMeta = k;
+    Live.h.track(m);
+  }
+  /** Signals from the server (cloud) or another tab (local): pull, then compare to find important events. */
+  function liveSignals(sigs) {
+    const mine = sigs.filter((s) => s && s.dev !== deviceId);
+    if (!mine.length) return;
+    for (const s of mine) Live.pending.push({ sig: s, before: C.liveRecord(data(), s) });
+    clearTimeout(Live.pullT);
+    Live.pullT = setTimeout(livePull, 60);
+  }
+  async function livePull() {
+    const batch = Live.pending.splice(0);
+    if (!batch.length) return;
+    if (Live.mode === 'cloud') { const r = await sync.flush({ force: true, online: navigator.onLine }); if (r.ok) liveRooms(r.rooms); }
+    liveDigest(batch);
+    render();
+  }
+  function liveDigest(batch) {
+    const td = today();
+    const ed = editingRef();
+    for (const { sig, before } of batch) {
+      const after = C.liveRecord(data(), sig);
+      const ev = C.liveEvent(sig, before, after, td);
+      Live.feed.unshift({ sig, ev, area: C.liveArea(sig) });
+      if (ev && !isMgmt()) { if (ev.kind === 'leave' && ['Approved', 'Rejected'].includes(ev.status)) toast(F(`alert.leave.${ev.status}`), ev.status === 'Approved' ? '' : 'bad'); else if (ev.kind === 'cert') toast(F(ev.state === 'expired' ? 'alert.cert.expired' : 'alert.cert.soon', { kind: after?.kind || '', date: after?.expires || '' }), 'bad'); }
+      else if (ev && liveShows({ sig, ev, area: C.liveArea(sig) }, 'important')) toast(T(`live.ev.${ev.kind}`, { ref: ev.ref || '', by: sig.by || '', status: ev.status ? T(`lv.st.${ev.status}`) : '' }), ev.kind === 'hse' ? 'bad' : '');
+      if (ed && sameRef(ed, sig)) Live.conflict = { ...sig };
+    }
+    Live.feed.length = Math.min(Live.feed.length, 100);
+  }
+  /** Feed filter: everything I may see, my department, or the important events only. */
+  function liveShows(f, filter = Live.filter) {
+    if (filter === 'important') return !!f.ev;
+    if (filter === 'mine') return dept() === 'mgmt' || f.area === dept();
+    if (filter === 'all') return true;
+    return f.area === filter;
+  }
+  function liveEvent(e) {
+    if (e.event === 'follow-hello' && Live.sharing) { Live.lastShare = ''; liveShare(); return; }
+    if (e.event === 'follow' && Live.following && e.payload?.key === Live.following.key) liveApplyFollow(e.payload);
+    else if (e.event === 'follow-end' && Live.following && e.payload?.key === Live.following.key) { toast(T('live.ended', { name: Live.following.name })); Live.following = null; render(); }
+  }
+  // follow-me: the leader shares page, filters and the open record (ids only); followers mirror it until they stop
+  function liveFollowState() {
+    const f = {};
+    for (const k of FOLLOW_KEYS) f[k] = C.clone(ui[k]);
+    const sel = ui.modal && MODAL_OPEN[ui.modal.kind] && !ui.modal.isNew && ui.modal.draft?.id ? { kind: ui.modal.kind, id: ui.modal.draft.id } : null;
+    return { key: Live.key, name: String(session?.name || ''), hash: location.hash, f, sel };
+  }
+  function liveShare() {
+    if (!Live.sharing || !Live.h) return;
+    const s = liveFollowState(), k = JSON.stringify(s);
+    if (k === Live.lastShare) return;
+    Live.lastShare = k;
+    Live.h.broadcast('follow', s);
+  }
+  function liveApplyFollow(p) {
+    if (!p || typeof p !== 'object') return;
+    Live.applying = true;
+    try {
+      for (const k of FOLLOW_KEYS) if (p.f && k in p.f && p.f[k] != null && typeof p.f[k] === typeof ui[k]) ui[k] = p.f[k];
+      if (typeof p.hash === 'string' && /^#\/m\/[\w-]+$/.test(p.hash) && location.hash !== p.hash) { history.replaceState(null, '', p.hash); ui.editor = null; ui.sel = null; }
+      const curSel = ui.modal && !ui.modal.isNew ? `${ui.modal.kind}:${ui.modal.draft?.id}` : '';
+      const want = p.sel && MODAL_OPEN[p.sel.kind] ? `${p.sel.kind}:${p.sel.id}` : '';
+      if (want !== curSel) { ui.modal = null; if (want) H[MODAL_OPEN[p.sel.kind]]?.({ dataset: { id: String(p.sel.id) } }); }
+      render();
+    } finally { Live.applying = false; }
+  }
+  function liveRefresh() { clearTimeout(Live.refreshT); Live.refreshT = setTimeout(() => { if (!rendering) render(); }, 30); }
+  // views
+  function liveStatusText() {
+    if (!navigator.onLine) return T('live.st.offline', { n: data().outbox.length });
+    return T(`live.st.${Live.status in { live: 1, connecting: 1, down: 1 } ? Live.status : 'off'}`);
+  }
+  function liveButton() {
+    if (!isMgmt()) return '';
+    const others = Live.people.filter((p) => p.key !== Live.key).length;
+    const dot = !navigator.onLine ? 'off' : Live.status === 'live' ? 'on' : Live.status === 'off' ? '' : 'wait';
+    return `<button class="btn ghost live-btn" data-action="live-panel" data-testid="live-btn" aria-expanded="${Live.open}" aria-label="${esc(T('live.btn'))} · ${esc(liveStatusText())}" title="${esc(liveStatusText())}"><span class="live-dot ${dot}" aria-hidden="true"></span>👥 <span data-testid="live-count">${others}</span></button>`;
+  }
+  function livePanel() {
+    if (!isMgmt() || !Live.open) return '';
+    const people = Live.people.slice().sort((a, b) => (a.key === Live.key ? -1 : b.key === Live.key ? 1 : String(a.name).localeCompare(String(b.name))));
+    const others = people.filter((p) => p.key !== Live.key);
+    const row = (p) => `<li class="live-person" data-testid="live-person"><span class="live-dot on" aria-hidden="true"></span><span class="grow"><b>${esc(p.name || '—')}</b>${p.key === Live.key ? ` <span class="muted">(${T('live.you')})</span>` : ''}<span class="small muted"> · ${esc(p.dept && p.dept !== 'mgmt' ? T(`dept.${p.dept}`) : T('role.mgmt'))} · ${esc(T(`nav.${p.page}`))}</span>${p.share ? ` <span class="badge info">${T('live.sharingBadge')}</span>` : ''}</span>
+      ${p.key !== Live.key && p.share ? (Live.following?.key === p.key ? `<button class="btn sm" data-action="live-unfollow">${T('live.stop')}</button>` : `<button class="btn sm primary" data-action="live-follow" data-key="${esc(p.key)}" data-name="${esc(p.name || '')}" data-testid="live-follow">👁 ${T('live.follow')}</button>`) : ''}</li>`;
+    const feed = Live.feed.filter((f) => liveShows(f)).slice(0, 40);
+    const verb = (a) => (/\/(save|set|bulk|status|request|decide|pay|thread|tbm|add)$/.test(a) ? T('live.saved') : /\/(delete|remove)$/.test(a) ? T('live.deleted') : T('live.changed'));
+    const fl = (f) => `<li class="live-feed-item ${f.ev ? 'important' : ''}" data-testid="live-feed-item"><div>${f.ev ? `<b>${esc(T(`live.ev.${f.ev.kind}`, { ref: f.ev.ref || '', by: f.sig.by || '', status: f.ev.status ? T(`lv.st.${f.ev.status}`) : '' }))}</b>` : `<b>${esc(f.sig.by || '—')}</b> ${esc(verb(f.sig.action))} ${esc(T(`live.mod.${f.sig.module}`))}`}</div><div class="micro muted">${esc(String(f.sig.at || '').replace('T', ' ').slice(0, 16))} · ${esc(f.area === 'mgmt' ? T('role.mgmt') : T(`dept.${f.area}`))}</div></li>`;
+    const areas = ['ops', 'workshop', 'hse', 'hr', 'finance'].filter((a) => dept() === 'mgmt' || a === dept());
+    return `<aside class="live-panel card" role="complementary" aria-label="${esc(T('live.btn'))}" data-testid="live-panel">
+      <div class="card-head"><h2>👥 ${T('live.title')}</h2><button class="btn ghost icon" data-action="live-panel" aria-label="✕">✕</button></div>
+      <p class="small" data-testid="live-status"><span class="live-dot ${Live.status === 'live' && navigator.onLine ? 'on' : 'wait'}" aria-hidden="true"></span> ${esc(liveStatusText())}</p>
+      <h3>${T('live.online')} · ${others.length}</h3>
+      <ul class="live-people">${people.map(row).join('')}</ul>${others.length ? '' : `<p class="small muted">${T('live.none')}</p>`}
+      <label class="check"><input type="checkbox" id="live-share" ${Live.sharing ? 'checked' : ''} data-testid="live-share"> ${T('live.share')}</label>
+      <div class="row" style="margin-top:10px"><h3 class="grow">${T('live.feed')}</h3><select id="live-filter" aria-label="${esc(T('live.feed'))}" data-testid="live-filter">${opt('mine', T('live.f.mine'), Live.filter)}${opt('important', T('live.f.important'), Live.filter)}${dept() === 'mgmt' ? opt('all', T('live.f.all'), Live.filter) : ''}${areas.map((a) => opt(a, T(`dept.${a}`), Live.filter)).join('')}</select></div>
+      <ul class="live-feed">${feed.map(fl).join('') || `<li class="small muted">${T('live.feedNone')}</li>`}</ul>
+    </aside>`;
+  }
+  function liveBanner() {
+    if (!isMgmt()) return '';
+    const parts = [];
+    if (Live.following) parts.push(`<div class="live-banner" data-testid="follow-banner">👁 ${esc(T('live.following', { name: Live.following.name }))} <button class="btn sm" data-action="live-unfollow" data-testid="follow-stop">${T('live.stop')}</button></div>`);
+    if (Live.sharing) parts.push(`<div class="live-banner share" data-testid="share-banner">📡 ${T('live.sharing')} <button class="btn sm" data-action="live-share-stop">${T('live.shareStop')}</button></div>`);
+    if (!navigator.onLine) parts.push(`<div class="live-banner warn" data-testid="offline-banner">📴 ${esc(T('live.st.offline', { n: data().outbox.length }))}</div>`);
+    return parts.join('');
+  }
+  /** Inside an open editor: who else edits it, and whether someone changed it meanwhile. */
+  function liveEditNote() {
+    const ed = editingRef();
+    if (!ed) return '';
+    const key = `${ed.module}:${ed.id}`;
+    const others = Live.people.filter((p) => p.key !== Live.key && p.edit === key);
+    let h = others.length ? `<div class="live-note" data-testid="edit-also">👀 ${esc(T('live.editing', { name: others.map((p) => p.name).join(', ') }))}</div>` : '';
+    if (Live.conflict && sameRef(Live.conflict, ed)) h += `<div class="live-note bad" role="alert" data-testid="edit-conflict">⚠ ${esc(T('live.conflict', { name: Live.conflict.by || '—', at: String(Live.conflict.at || '').replace('T', ' ').slice(11, 16) }))} ${ui.modal ? `<button class="btn sm" data-action="live-reload-rec">${T('live.reloadRec')}</button>` : ''}</div>`;
+    return h;
+  }
+  Object.assign(H, {
+    'live-panel': () => { Live.open = !Live.open; render(); },
+    'live-follow': (el) => { Live.following = { key: el.dataset.key, name: el.dataset.name }; Live.open = false; Live.h?.broadcast('follow-hello', { key: Live.key }); render(); },
+    'live-unfollow': () => { Live.following = null; render(); },
+    'live-share-stop': () => { Live.sharing = false; Live.lastShare = ''; Live.h?.broadcast('follow-end', { key: Live.key }); liveTrack(true); render(); },
+    'live-reload-rec': () => {
+      const ed = editingRef(); Live.conflict = null;
+      if (ed && ui.modal) { const k = ui.modal.kind; ui.modal = null; H[MODAL_OPEN[k]]?.({ dataset: { id: ed.id } }); } else renderModal();
+    },
+    'thread-hse': async (el) => {
+      const id = el.dataset.id, ta = document.querySelector(`textarea[data-thread="${CSS.escape(id)}"]`);
+      const text = ta?.value.trim() || T('live.hseBadge');
+      act('job/thread', { jobId: id, msg: { id: C.uid('msg'), kind: 'hse', text, files: [] } });
+      render();
+    },
+  });
+  document.addEventListener('change', (e) => {
+    if (e.target.id === 'live-filter') { Live.filter = e.target.value; render(); }
+    if (e.target.id === 'live-share') { Live.sharing = e.target.checked; Live.lastShare = ''; if (!Live.sharing) Live.h?.broadcast('follow-end', { key: Live.key }); liveTrack(true); liveShare(); render(); }
+  });
+  // a manual navigation by the follower ends following
+  document.addEventListener('click', (e) => { if (Live.following && !Live.applying && e.target.closest('.sidebar a, .bottom-nav a')) Live.following = null; }, true);
+  // local tabs: the store channel delivers the signal with the reload
+  store.subscribe((_, meta) => {
+    if (meta?.reloaded && meta.sig && meta.before) {
+      const bd = meta.before.data?.[meta.before.activeId];
+      liveDigest([{ sig: meta.sig, before: C.liveRecord(bd, meta.sig) }]);
+      liveRefresh();
+    }
+  });
+  window.addEventListener('offline', () => render());
+  window.addEventListener('online', () => render());
+  window.addEventListener('pagehide', () => { if (Live.sharing) Live.h?.broadcast('follow-end', { key: Live.key }); Live.h?.close(); });
+  // fallback polling: faster while the live channel is down
+  setInterval(() => { if (liveCloud() && Live.status !== 'live') runSync(false); }, 10000);
+  setInterval(async () => { if (Live.mode === 'cloud' && Live.h) { try { Live.h.refreshToken(await Cloud.token()); } catch { /* signed out */ } } }, 600000);
+  window.__ops.live = Live;
 
   // ---------------------------------------------------------------- PWA (http/https only — skipped for file:// and works under WebView2 virtual hosts)
   if (/^https?:$/.test(location.protocol)) {
