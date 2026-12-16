@@ -494,6 +494,110 @@ ul.plain { list-style: none; padding: 0; margin: 6px 0; display: grid; gap: 4px;
 .live-note.bad { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 10%, transparent); }
 .thread-msg.hse { border-inline-start: 4px solid var(--bad); padding-inline-start: 8px; }
 @media print { .live-panel, .live-banner, .live-btn { display: none !important; } }
+
+/* ---------------------------------------------------------------- technician app (PART B): big, simple, high contrast */
+.field-app { --f-gap: 14px; display: block; min-height: 100vh; font-size: 18px; line-height: 1.45; color: var(--text-primary); background: var(--surface-bg); }
+.app.field-app { display: block; }
+.field-app .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.field-top { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: var(--brand-primary); color: var(--brand-primary-ink); min-height: 64px; }
+.field-top .f-title { flex: 1; min-width: 0; font-weight: 700; font-size: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.field-top h1 { margin: 0; font-size: 22px; color: inherit; }
+.field-top .brand-logo, .field-top img, .field-top svg { width: 40px; height: 40px; border-radius: 10px; }
+.f-brand { display: inline-flex; align-items: center; gap: 8px; }
+.f-icon, .f-lang { min-width: 56px; min-height: 56px; border-radius: 14px; border: 2px solid currentColor; background: transparent; color: inherit; font: 700 22px/1 var(--font-sans, system-ui); display: inline-flex; align-items: center; justify-content: center; text-decoration: none; cursor: pointer; padding: 0 12px; }
+.f-lang { font-size: 18px; }
+.f-icon:disabled { opacity: .35; }
+.f-saved { font-size: 16px; font-weight: 700; padding: 6px 10px; border-radius: 999px; background: rgb(255 255 255 / .16); white-space: nowrap; }
+.f-saved.ok { background: #E3F4EA; color: #0B5A31; }
+.f-saved.warn { background: #FFF1D6; color: #6B4000; }
+.field-main { width: min(560px, 100%); margin: 0 auto; padding: 18px 16px 40px; display: grid; gap: var(--f-gap); animation: none; }
+.f-center { text-align: center; justify-items: center; }
+.field-app.f-center { display: grid; align-content: center; gap: 24px; padding: 24px 16px; }
+.f-h1 { font-size: 26px; margin: 4px 0; }
+.f-h2 { font-size: 22px; margin: 6px 0 0; }
+.f-sub { font-size: 18px; color: var(--text-secondary); margin: 0; }
+.f-kicker { font-size: 18px; font-weight: 700; color: var(--text-secondary); margin: 0; }
+.f-muted { color: var(--text-secondary); padding: 12px 0; }
+.f-stack { display: grid; gap: 12px; width: 100%; }
+.f-btn { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 60px; padding: 12px 18px; border-radius: 16px; border: 2px solid var(--brand-primary-on-surface); background: var(--surface-card); color: var(--text-primary); font: 700 20px/1.25 var(--font-sans, system-ui); text-decoration: none; cursor: pointer; width: 100%; }
+.f-btn:focus-visible, .f-icon:focus-visible, .f-lang:focus-visible, .f-tile:focus-visible, .f-key:focus-visible, .f-day:focus-visible { outline: 4px solid var(--focus-ring); outline-offset: 2px; }
+.f-big { min-height: 76px; font-size: 24px; }
+.f-small { min-height: 48px; width: auto; font-size: 18px; padding: 8px 14px; }
+.f-wide { width: 100%; }
+.f-primary { background: var(--brand-primary); border-color: var(--brand-primary); color: var(--brand-primary-ink); }
+.f-go { background: #0B6B3A; border-color: #0B6B3A; color: #fff; }
+.f-stop { background: #B3261E; border-color: #B3261E; color: #fff; }
+.f-wa { background: #0B6B3A; border-color: #0B6B3A; color: #fff; }
+.f-out { border-color: #B3261E; color: #B3261E; }
+:root[data-theme="dark"] .f-out { border-color: #FF8A80; color: #FF8A80; }
+.f-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.f-tile { display: grid; place-items: center; gap: 6px; min-height: 132px; padding: 14px 8px; border-radius: 20px; border: 2px solid var(--brand-primary-on-surface); background: var(--surface-card); color: var(--text-primary); text-decoration: none; font-weight: 800; font-size: 21px; text-align: center; }
+.f-tile-ico { font-size: 42px; line-height: 1; }
+.f-help { justify-self: center; display: inline-flex; align-items: center; min-height: 48px; padding: 8px 16px; font-size: 18px; font-weight: 700; color: var(--brand-primary-on-surface); }
+.f-alerts { display: grid; gap: 8px; }
+.f-alert { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 14px; font-weight: 700; border: 2px solid; }
+.f-alert.bad { background: var(--bad-bg); color: var(--bad); }
+.f-alert.warn { background: var(--warn-bg); color: var(--warn); }
+.f-alert.good { background: var(--good-bg); color: var(--good); }
+.f-alert .grow, .f-row .grow { flex: 1; min-width: 0; }
+.f-card { background: var(--surface-card); border: 1px solid var(--border); border-radius: 18px; padding: 16px; display: grid; gap: 12px; }
+.f-card h2 { margin: 0; font-size: 20px; }
+.f-wbs { font: 800 26px/1.2 var(--font-mono, monospace); margin: 0; word-break: break-all; }
+.f-kv { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0; }
+.f-kv dt { color: var(--text-secondary); font-weight: 700; }
+.f-kv dd { margin: 0; font-weight: 700; }
+.f-note { margin: 0; padding: 12px 14px; border-radius: 14px; background: var(--info-bg); color: var(--info); font-weight: 700; }
+.f-note.good { background: var(--good-bg); color: var(--good); }
+.f-big-text { font-size: 22px; font-weight: 800; margin: 0; }
+.f-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.f-row { display: flex; align-items: center; gap: 10px; }
+.f-person { justify-content: space-between; }
+.f-mono { font-family: var(--font-mono, monospace); color: var(--text-secondary); }
+.f-pill { padding: 6px 12px; border-radius: 999px; font-weight: 800; font-size: 16px; border: 2px solid currentColor; white-space: nowrap; }
+.f-pill.good { background: var(--good-bg); color: var(--good); }
+.f-pill.warn { background: var(--warn-bg); color: var(--warn); }
+.f-pill.bad { background: var(--bad-bg); color: var(--bad); }
+.f-search input { width: 100%; min-height: 60px; font-size: 20px; border-radius: 14px; padding: 0 16px; border: 2px solid var(--border-strong, var(--border)); }
+.f-dots { display: flex; gap: 16px; justify-content: center; }
+.f-dot { width: 22px; height: 22px; border-radius: 50%; border: 3px solid var(--text-primary); }
+.f-dot.on { background: var(--text-primary); }
+.f-error { color: var(--bad); font-weight: 800; margin: 0; }
+.f-pad { display: grid; grid-template-columns: repeat(3, minmax(72px, 96px)); gap: 12px; justify-content: center; direction: ltr; }
+.f-key { min-height: 72px; border-radius: 18px; border: 2px solid var(--brand-primary-on-surface); background: var(--surface-card); color: var(--text-primary); font: 800 30px/1 var(--font-sans, system-ui); cursor: pointer; }
+.f-key:active { background: var(--brand-primary-soft); }
+.f-toggle { width: auto; justify-self: center; font-size: 19px; }
+.f-toggle[aria-pressed="true"] { background: var(--good-bg); border-color: var(--good); color: var(--good); }
+.f-check { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; border: 2px solid currentColor; font-size: 20px; }
+.f-done { display: grid; justify-items: center; gap: 14px; text-align: center; padding: 28px 8px; }
+.f-done-mark { width: 120px; height: 120px; border-radius: 50%; display: grid; place-items: center; font-size: 72px; font-weight: 900; background: #0B6B3A; color: #fff; }
+.f-done h1 { font-size: 34px; margin: 0; }
+.f-done-text { font-size: 22px; font-weight: 700; margin: 0; }
+.f-month { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.f-month h2 { margin: 0; font-size: 22px; text-align: center; flex: 1; }
+.f-month .f-icon { border-color: var(--brand-primary-on-surface); color: var(--brand-primary-on-surface); }
+.f-cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.f-dow { text-align: center; font-weight: 800; color: var(--text-secondary); font-size: 16px; }
+.f-day { min-height: 52px; border-radius: 12px; border: 2px solid var(--border); display: grid; place-items: center; align-content: center; gap: 0; background: var(--surface-card); color: var(--text-primary); font-size: 18px; padding: 2px; }
+.f-day b { font-size: 18px; }
+.f-day span { font: 800 13px/1 var(--font-mono, monospace); }
+.f-day.today { outline: 3px solid var(--brand-accent); outline-offset: 1px; }
+.pick .f-day { cursor: pointer; min-height: 56px; }
+.pick .f-day:disabled { opacity: .35; cursor: not-allowed; }
+.pick .f-day.sel { background: var(--brand-primary); color: var(--brand-primary-ink); border-color: var(--brand-primary); }
+.k-work { background: #DCF2E3; border-color: #0B6B3A; color: #0B4F2B; }
+.k-leave { background: #DDEBFB; border-color: #1857A4; color: #0F3D78; }
+.k-sick { background: #F3E3FA; border-color: #7A2E9A; color: #5A1F73; }
+.k-off { background: #ECEEF1; border-color: #5B6472; color: #2F3540; }
+.k-absent { background: #FDE2DF; border-color: #B3261E; color: #8C1D17; }
+.f-totals { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.f-totals li { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 12px; border: 2px solid; font-weight: 700; }
+.f-totals li b { font-size: 22px; }
+.f-sw { width: 18px; height: 18px; border-radius: 4px; background: currentColor; }
+.f-tips { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; font-size: 19px; font-weight: 700; }
+.f-photo { position: relative; }
+.f-photo input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; clip: auto; }
+@media (max-width: 360px) { .f-tile { min-height: 116px; font-size: 19px; } .f-key { min-height: 64px; } }
+@media print { .field-top, .f-btn, .f-tiles { display: none !important; } }
 </style>
 </head>
 <body>
@@ -649,7 +753,7 @@ const OpsCore = (() => {
       'set.primary': 'Primary color', 'set.accent': 'Accent color', 'set.reset': 'Reset colors', 'set.contrast': 'Low contrast — text stays readable, but the brand color may be hard to see',
       'set.lists': 'Lists', 'set.clients': 'Clients / contracts', 'set.sites': 'Sites / rigs / locations', 'set.roles': 'Roles', 'set.types': 'Employment types',
       'set.sizes': 'Pipe / item sizes', 'set.codes': 'Attendance codes', 'set.bonus': 'Allowance codes', 'set.periods': 'Pay / billing periods',
-      'set.periodFor': 'Period for {type}', 'set.homeCountry': 'Home country (ISO)', 'set.users': 'Management users', 'set.techWindow': 'Technician edit window (days back)',
+      'set.periodFor': 'Period for {type}', 'set.homeCountry': 'Home country (ISO)', 'set.users': 'Management users', 'set.techWindow': 'Technician edit window (days back)', 'set.siteMap': 'Map link or lat,lng (directions for technicians)', 'set.fieldPayslip': 'Technician app: show “My payslip”',
       'set.wbsPattern': 'WBS code pattern', 'set.onePerLine': 'One per line', 'set.storage': 'Storage used: {kb} KB',
       'p.daily': 'Daily', 'p.weekly': 'Weekly', 'p.semi-monthly-16-15': 'Semi-monthly (16th–15th)', 'p.semi-monthly-1-15': 'Semi-monthly (1–15 / 16–end)',
       'p.monthly': 'Monthly', 'p.custom': 'Custom',
@@ -800,7 +904,7 @@ const OpsCore = (() => {
       'set.primary': 'اللون الأساسي', 'set.accent': 'اللون الثانوي', 'set.reset': 'استعادة الألوان', 'set.contrast': 'تباين منخفض — النص يبقى مقروءاً لكن لون الهوية قد لا يظهر بوضوح',
       'set.lists': 'القوائم', 'set.clients': 'العملاء / العقود', 'set.sites': 'المواقع / الحفارات', 'set.roles': 'الأدوار', 'set.types': 'أنواع التوظيف',
       'set.sizes': 'مقاسات الأنابيب / المواد', 'set.codes': 'رموز الحضور', 'set.bonus': 'رموز البدلات', 'set.periods': 'فترات الرواتب / الفوترة',
-      'set.periodFor': 'الفترة لـ {type}', 'set.homeCountry': 'الدولة الأساسية (ISO)', 'set.users': 'مستخدمو الإدارة', 'set.techWindow': 'أيام التعديل المسموحة للفني',
+      'set.periodFor': 'الفترة لـ {type}', 'set.homeCountry': 'الدولة الأساسية (ISO)', 'set.users': 'مستخدمو الإدارة', 'set.techWindow': 'أيام التعديل المسموحة للفني', 'set.siteMap': 'رابط الخريطة أو خط العرض,خط الطول (اتجاهات للفنيين)', 'set.fieldPayslip': 'تطبيق الفنيين: إظهار «قسيمة راتبي»',
       'set.wbsPattern': 'نمط رمز هيكل العمل', 'set.onePerLine': 'عنصر في كل سطر', 'set.storage': 'المساحة المستخدمة: {kb} ك.ب',
       'p.daily': 'يومي', 'p.weekly': 'أسبوعي', 'p.semi-monthly-16-15': 'نصف شهري (16 إلى 15)', 'p.semi-monthly-1-15': 'نصف شهري (1–15 / 16–نهاية الشهر)',
       'p.monthly': 'شهري', 'p.custom': 'مخصص',
@@ -1854,7 +1958,7 @@ const OpsCore = (() => {
   const DEPTS = ['ops', 'workshop', 'hse', 'hr', 'finance', 'mgmt'];
   const WS_ACTIONS = ['eq/save', 'eq/import', 'eq/delete', 'cert/save', 'cert/delete', 'maint/save', 'maint/delete', 'prep/save', 'prep/delete'];
   // ERP stage 2: crew certificates and leave (HR writes both; HSE adds / edits certificates; a technician requests his own leave)
-  const CREW_ACTIONS = ['ccert/save', 'ccert/delete', 'ccert/import', 'leave/request', 'leave/save', 'leave/decide', 'leave/delete'];
+  const CREW_ACTIONS = ['ccert/save', 'ccert/delete', 'ccert/import', 'ccert/submit', 'leave/request', 'leave/save', 'leave/decide', 'leave/delete'];
   // ERP stage 3: contracts & invoicing, payroll, CRM
   const FIN_ACTIONS = ['contract/save', 'contract/delete', 'contract/import', 'invoice/save', 'invoice/delete', 'invoice/pay', 'invoice/import', 'payroll/save', 'payroll/status', 'payroll/delete', 'pay/import'];
   const CRM_ACTIONS = ['contact/save', 'contact/delete', 'contact/import', 'activity/save', 'activity/delete'];
@@ -1994,6 +2098,7 @@ const OpsCore = (() => {
     if (actor.role === 'mgmt') return canDo(actor, action.type, action.payload) ? { ok: true } : { ok: false, error: 'forbidden' };
     if (actor.role === 'tech') {
       if (action.type === 'leave/request') return action.payload?.emp === actor.empId && (!action.payload.status || action.payload.status === 'Pending') ? { ok: true } : { ok: false, error: 'forbidden' };
+      if (action.type === 'ccert/submit') return action.payload?.emp === actor.empId ? { ok: true } : { ok: false, error: 'forbidden' };
       if (action.type !== 'ts/set' || action.payload.emp !== actor.empId) return { ok: false, error: 'forbidden' };
       const co = state.companies[state.activeId];
       const back = D.diff(action.payload.date, today);
@@ -2127,6 +2232,14 @@ const OpsCore = (() => {
         if (!p.id || !p.emp || !String(p.kind || '').trim()) return { ok: false, error: 'invalid' };
         if (p.expires && !D.valid(p.expires)) return { ok: false, error: 'invalid' };
         upsert((data.crewCerts ??= []), { files: [], ...p, kind: String(p.kind).trim(), updatedAt: at }); return { ok: true };
+      }
+      case 'ccert/submit': { // a technician's photo of his certificate; the office checks it (only the latest photo is kept)
+        if (!p.id || !p.emp || !String(p.kind || '').trim() || !certPhotoOk(p.photo)) return { ok: false, error: 'invalid' };
+        const list = (data.crewCerts ??= []), old = list.find((c) => c.id === p.id);
+        if (old && old.emp !== p.emp) return { ok: false, error: 'forbidden' };
+        const submitted = { at, by: action.by, photo: p.photo };
+        upsert(list, old ? { ...old, submitted, updatedAt: at } : { id: p.id, emp: p.emp, kind: String(p.kind).trim(), number: '', issuer: '', issued: '', expires: '', files: [], submitted, updatedAt: at });
+        return { ok: true };
       }
       case 'ccert/delete': data.crewCerts = (data.crewCerts || []).filter((c) => c.id !== p.id); return { ok: true };
       case 'ccert/import': {
@@ -3309,6 +3422,9 @@ const OpsCore = (() => {
     return (data.jobs || []).filter((j) => !['Cancelled', 'Completed'].includes(j.status) && (j.crew || []).some((c) => (c.emp || c) === lv.emp) && (() => { const [s, e] = jobRange(j); return D.valid(s) && overlapDays(s, D.valid(e) ? e : s, lv.from, lv.to) > 0; })());
   }
   /** Certificate state on a date: none (no expiry), ok, d60 / d30 / d7 (expires within), expired. */
+  /** A certificate photo a technician may send: a compressed image as a data URL (about 300 KB at most). */
+  const CERT_PHOTO_MAX = 450000;
+  const certPhotoOk = (x) => typeof x === 'string' && x.length <= CERT_PHOTO_MAX && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(x);
   function ccertState(c, today) {
     if (!c?.expires || !D.valid(c.expires)) return 'none';
     const n = D.diff(today, c.expires);
@@ -4643,7 +4759,7 @@ const OpsCore = (() => {
     FIN_ACTIONS, CRM_ACTIONS, CONTRACT_STATUSES, RATE_UNITS, ACTIVITY_KINDS, INVOICE_STATUSES, PAYROLL_STATUSES, PAY_FIELDS, DEFAULT_FINANCE, finCfg, money, clientOf, jobDays, contractFor, contractState, contractUsage, unitQty, jobCharges,
     invoiceTotals, invoiceState, nextInvoiceNo, uninvoicedJobs, invoiceDraft, receivables, dayCost, jobProfit, payLine, payCalc, payrollLines, payrollTotals, runsOverlap, followUps, erpAlerts,
     CONTRACT_COLUMNS, CONTACT_COLUMNS, INVOICE_COLUMNS, PAY_COLUMNS, unitOf, importContracts, importContacts, importInvoices, importPay, erpTemplate,
-    liveSignal, liveArea, liveRecord, liveEvent, createLive, createLocalLive,
+    liveSignal, liveArea, liveRecord, liveEvent, createLive, createLocalLive, certPhotoOk, CERT_PHOTO_MAX,
   };
 })();
 if (typeof window !== 'undefined') window.OpsCore = OpsCore;
@@ -4832,7 +4948,7 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
 
   // ---------------------------------------------------------------- routing
   const MGMT = [['dashboard', '📊'], ['smart', '✨'], ['wbs', '🗂'], ['pob', '👷'], ['timesheet', '🗓'], ['summary', '🧾'], ['analytics', '📈'], ['people', '👥'], ['crew', '🪪'], ['clients', '🤝'], ['finance', '💰'], ['payroll', '💵'], ['whatsapp', '💬'], ['io', '⇅'], ['equipment', '🧰'], ['workshop', '🛠'], ['hse', '🦺'], ['settings', '⚙']];
-  const TECH = [['home', '🔧'], ['checkin', '✅'], ['month', '📅'], ['history', '🗓'], ['report', '💬']];
+  const TECH = [['home'], ['job'], ['days'], ['leave'], ['certs'], ['help'], ['pay']]; // technician app pages (field.js)
   const myPages = () => MGMT.filter(([p]) => C.pageAllowed(dept(), p));
   const route = () => { const m = /^#\/(m|t)\/([\w-]+)/.exec(location.hash); return m ? { area: m[1], page: m[2] } : { area: '', page: '' }; };
   function guard() {
@@ -4907,6 +5023,7 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
   }
   function viewRole() {
     if (Cloud.cfg()) return viewCloudLogin();
+    if (ui.loginRole === 'tech' || location.hash === '#/field') return fieldLogin();
     const c = co();
     const techs = data().employees.filter((e) => e.active !== false);
     return `<div class="role-screen"><div class="role-wrap">
@@ -4951,6 +5068,7 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
     return T(`nav.${r.page}`);
   }
   function shell() {
+    if (!isMgmt()) return fieldShell();
     const r = route();
     const mg = isMgmt();
     const pages = mg ? myPages() : TECH;
@@ -6533,7 +6651,7 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
   // ---------------- settings (white-label)
   function draft() { if (!ui.coDraft || ui.coDraft.id !== co().id) ui.coDraft = C.clone(co()); return ui.coDraft; }
   const clientsToText = (cls) => cls.map((x) => [x.code, x.name.en, x.name.ar, (x.contracts || []).map((k) => `${k.code}:${k.name}`).join(';')].join(' | ')).join('\n');
-  const sitesToText = (ss) => ss.map((x) => [x.code, x.name.en, x.name.ar, x.kind, x.group, x.country, x.client || '', x.wbs || ''].join(' | ')).join('\n');
+  const sitesToText = (ss) => ss.map((x) => [x.code, x.name.en, x.name.ar, x.kind, x.group, x.country, x.client || '', x.wbs || '', x.map || ''].join(' | ').replace(/( \| )+$/, '')).join('\n');
   function parseClients(text, prev) {
     return text.split('\n').map((l) => l.split('|').map((s) => s.trim())).filter((p) => p[0]).map(([code, en, ar, contracts]) => ({
       id: prev.find((x) => x.code === code)?.id || `cl_${code.toLowerCase().replace(/\W+/g, '')}`, code, name: { en: en || code, ar: ar || en || code },
@@ -6541,7 +6659,7 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
     }));
   }
   function parseSites(text, prev) {
-    return text.split('\n').map((l) => l.split('|').map((s) => s.trim())).filter((p) => p[0]).map(([code, en, ar, kind, group, country, client, wbs]) => ({ client: client || '', wbs: wbs || '',
+    return text.split('\n').map((l) => l.split('|').map((s) => s.trim())).filter((p) => p[0]).map(([code, en, ar, kind, group, country, client, wbs, map]) => ({ client: client || '', wbs: wbs || '', ...(map ? { map } : {}),
       id: prev.find((x) => x.code === code)?.id || `st_${code.toLowerCase().replace(/\W+/g, '')}`, code, name: { en: en || code, ar: ar || en || code }, kind: kind || 'Site', group: group || kind || 'Site', country: (country || co().homeCountry || 'SA').toUpperCase(),
     }));
   }
@@ -6584,12 +6702,13 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
           <label class="field"><span>${T('set.wbsPattern')}</span><input data-d="wbsPattern" class="mono" value="${esc(dr.wbsPattern)}" ${dis}></label>
           <label class="field"><span>${T('set.techWindow')}</span><input data-d="techWindowDays" data-num type="number" min="0" max="31" value="${esc(dr.techWindowDays)}" ${dis}></label>
         </div>
+        <label class="check"><input type="checkbox" id="set-field-payslip" data-testid="set-field-payslip" ${dr.fieldApp?.payslip ? 'checked' : ''} ${dis}> 💵 ${T('set.fieldPayslip')}</label>
       </section>
       ${financeSettings(dr, dis)}
       <section class="card stack"><h2>📋 ${T('set.lists')}</h2>
         <div class="grid2">
           <label class="field"><span>${T('set.clients')} — CODE | Name EN | Name AR | C01:Contract;C02:…</span><textarea data-list="clients" class="mono" ${dis}>${esc(clientsToText(dr.lists.clients))}</textarea></label>
-          <label class="field"><span>${T('set.sites')} — CODE | Name EN | Name AR | Kind (Rig/Base/Yard/Office) | POB group | Country</span><textarea data-list="sites" class="mono" ${dis}>${esc(sitesToText(dr.lists.sites))}</textarea></label>
+          <label class="field"><span>${T('set.sites')} — CODE | Name EN | Name AR | Kind (Rig/Base/Yard/Office) | POB group | Country | Client | WBS | ${T('set.siteMap')}</span><textarea data-list="sites" class="mono" ${dis}>${esc(sitesToText(dr.lists.sites))}</textarea></label>
           <label class="field"><span>${T('set.roles')} (${T('set.onePerLine')})</span><textarea data-list="roles" ${dis}>${esc(dr.lists.roles.join('\n'))}</textarea></label>
           <label class="field"><span>${T('set.types')} (${T('set.onePerLine')})</span><textarea data-list="employmentTypes" ${dis}>${esc(dr.lists.employmentTypes.join('\n'))}</textarea></label>
           <label class="field span-all"><span>${T('set.sizes')} (${T('set.onePerLine')})</span><textarea data-list="sizes" class="mono" ${dis}>${esc(dr.lists.sizes.join('\n'))}</textarea></label>
@@ -6669,7 +6788,6 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
   const refreshLogoPreview = () => { const p = $('#co-logo-preview'); if (p) p.src = C.Brand.logoSrc(ui.coDraft, lang()); };
 
   // ================================================================= TECHNICIAN PAGES
-  function techPage(p) { return ({ home: viewTechHome, checkin: viewCheckin, month: viewTechMonth, history: viewHistory, report: viewReport }[p] || viewTechHome)(); }
   function viewTechHome() {
     const c = co(), d = data(), e = me(), t = today();
     const j = C.activeJobFor(d, e.id, t);
@@ -6950,7 +7068,7 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
       setSession({ role: 'tech', empId: e.id });
       ui.loginRole = null; ui.ci = { date: today(), draft: null, forDate: null }; ui.waT.dirty = false; location.hash = '#/t/home'; render();
     },
-    logout: () => { if (Live.sharing) Live.h?.broadcast('follow-end', { key: Live.key }); liveStop(); if (session?.cloud) Cloud.signOut(); ui.cloud = { memberships: null, busy: false, members: null, membersLoading: false, error: '' }; setSession(null); ui.modal = null; ui.editor = null; ui.sel = null; ui.coDraft = null; history.replaceState(null, '', location.pathname + location.search); render(); },
+    logout: () => { keepSession(null); ui.f.done = null; if (Live.sharing) Live.h?.broadcast('follow-end', { key: Live.key }); liveStop(); if (session?.cloud) Cloud.signOut(); ui.cloud = { memberships: null, busy: false, members: null, membersLoading: false, error: '' }; setSession(null); ui.modal = null; ui.editor = null; ui.sel = null; ui.coDraft = null; history.replaceState(null, '', location.pathname + location.search); render(); },
     'toggle-lang': () => { ui.wa.dirty = false; ui.waT.dirty = false; act('prefs/set', { lang: lang() === 'ar' ? 'en' : 'ar' }); },
     'toggle-theme': () => act('prefs/set', { theme: st().prefs.theme === 'dark' ? 'light' : 'dark' }),
     drawer: () => { ui.drawer = !ui.drawer; render(); },
@@ -7526,6 +7644,7 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
     if (el.dataset.crewRole !== undefined && ui.modal) { ui.modal.draft.crew[Number(el.dataset.crewRole)].role = v; return; }
     if (el.dataset.move && !live) { const j = data().jobs.find((x) => x.id === el.dataset.move); if (j) act('job/save', { ...j, status: v }); return; }
     // settings draft binding
+    if (id === 'set-field-payslip') { const dr = draft(); dr.fieldApp = { ...(dr.fieldApp || {}), payslip: !!v }; return; }
     if (el.dataset.d) { setPath(draft(), el.dataset.d, el.dataset.num !== undefined ? Number(v) : el.dataset.d === 'homeCountry' || el.dataset.d === 'currency' ? v.toUpperCase() : v); return; }
     if (el.dataset.list && !live) { const dr = draft(); dr.lists[el.dataset.list] = el.dataset.list === 'clients' ? parseClients(v, dr.lists.clients) : el.dataset.list === 'sites' ? parseSites(v, dr.lists.sites) : v.split('\n').map((s) => s.trim()).filter(Boolean); return; }
     if (el.dataset.period && !live) { const dr = draft(); if (el.dataset.period === '__default') dr.lists.periods.default = v; else dr.lists.periods.byType[el.dataset.period] = v; return; }
@@ -7672,6 +7791,7 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
     ui.cloud = { memberships: null, busy: false, members: null, membersLoading: false, error: '' };
     delete ui.form['cloud-password'];
     setSession(sessionFor(m, user));
+    if (m.role === 'tech') keepSession(session); // a technician's phone stays signed in (the server account is kept on it anyway)
     location.hash = m.role === 'tech' ? '#/t/home' : `#/m/${myPages()[0][0]}`;
     render();
   }
@@ -7714,6 +7834,327 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
       render();
     } catch (e) { Cloud.pending = null; Cloud.signOut(); toast(`⚠ ${e.message}`, 'bad'); }
   }
+
+  // technician app (ops/src/field.js, inlined by ops/build.mjs)
+  // ================================================================= FIELD APP (technicians) — PART B
+  // A separate, very simple phone app for technicians: no sidebar, settings or tables. One step per screen, big buttons,
+  // short texts (ar/en from ops/src/field-i18n.json), Western digits, a big "Done ✓" after each action, offline-first.
+  const FT = {"ar":{"lang.title":"اختر اللغة","lang.switch":"English","lang.switchLabel":"تغيير اللغة إلى الإنجليزية","login.who":"من أنت؟","login.search":"ابحث بالاسم أو الرقم","login.none":"لا يوجد أحد بهذا الاسم","login.pin":"أدخل الرقم السري","login.keep":"ابقَ مسجّلًا","login.wrong":"رقم خاطئ. حاول مرة أخرى","login.office":"دخول المكتب","login.del":"مسح رقم","login.digit":"رقم {d}","login.dots":"{n} من 4 أرقام","back":"رجوع","hello":"أهلًا {name}","home.job":"وظيفتي","home.days":"أيامي","home.leave":"إجازتي","home.certs":"شهاداتي","home.pay":"قسيمة راتبي","home.help":"مساعدة","saved":"تم الحفظ","saved.label":"تم الحفظ على الهاتف. سنرسل لاحقًا","sent":"تم الإرسال","sent.label":"كل شيء أُرسل","offline":"لا يوجد إنترنت","offline.later":"لا يوجد إنترنت، سنرسل لاحقًا","done":"تم ✓","done.ok":"حسنًا","job.title":"وظيفتي","job.none":"لا يوجد عمل لك الآن","job.noneHelp":"اسأل المكتب","job.next":"عملك القادم","job.today":"عملك اليوم","job.rig":"الموقع","job.client":"العميل","job.dates":"التاريخ","job.status":"الحالة","job.map":"الاتجاهات","job.mapLabel":"افتح الاتجاهات في الخرائط","job.start":"بدأت","job.finish":"انتهيت","job.startsOn":"يبدأ {date}","job.started":"بدأت الساعة {t}","job.dayDone":"انتهى يومك {a} – {b}","job.startOk":"سُجّل البدء","job.finishOk":"سُجّل الانتهاء","st.Planned":"مخطط","st.Mobilizing":"تجهيز","st.In Progress":"جارٍ","st.Standby":"انتظار","st.Completed":"انتهى","st.Cancelled":"ملغى","days.title":"أيامي","days.prev":"الشهر السابق","days.next":"الشهر التالي","days.total":"المجموع","days.work":"أيام عمل","days.leave":"إجازة","days.sick":"مرضي","days.off":"راحة","days.absent":"غياب","days.empty":"بدون تسجيل","days.legend":"دليل الألوان","leave.title":"إجازتي","leave.new":"طلب إجازة","leave.mine":"طلباتي","leave.none":"لا توجد طلبات","leave.step":"خطوة {n} من 3","leave.type":"أي إجازة؟","leave.Annual":"سنوية","leave.Sick":"مرضية","leave.from":"من أي يوم؟","leave.to":"إلى أي يوم؟","leave.check":"راجع وأرسل","leave.days":"{n} أيام","leave.left":"رصيدك: {n} يوم","leave.send":"إرسال","leave.sentOk":"أُرسل الطلب","leave.sentSub":"سيرد المكتب عليك","leave.st.Pending":"بانتظار الرد","leave.st.Approved":"موافق عليها","leave.st.Rejected":"مرفوضة","leave.st.Cancelled":"ملغاة","cal.prev":"الشهر السابق","cal.next":"الشهر التالي","certs.title":"شهاداتي","certs.none":"لا توجد شهادات","certs.photo":"صوّر الشهادة","certs.photoLabel":"التقط صورة لشهادة {kind}","certs.new":"شهادة جديدة","certs.pick":"أي شهادة؟","certs.expires":"تنتهي {date}","certs.noDate":"بدون تاريخ","certs.st.expired":"منتهية","certs.st.d7":"تنتهي قريبًا جدًا","certs.st.d30":"تنتهي قريبًا","certs.st.d60":"تنتهي خلال شهرين","certs.st.ok":"سارية","certs.st.none":"بدون تاريخ","certs.sent":"أُرسلت الصورة، سيراجعها المكتب","certs.sentOk":"أُرسلت الصورة","certs.busy":"جارٍ التجهيز…","certs.bad":"تعذّر قراءة الصورة. جرّب مرة أخرى","pay.title":"قسيمة راتبي","pay.none":"لا توجد قسيمة بعد","pay.net":"الصافي","pay.open":"افتح القسيمة","help.title":"مساعدة","help.call":"اتصل بالمكتب","help.wa":"واتساب المكتب","help.out":"تسجيل الخروج","help.tip1":"اضغط «بدأت» عند بداية العمل","help.tip2":"اضغط «انتهيت» في نهاية اليوم","help.tip3":"بدون إنترنت؟ نحفظ ونرسل لاحقًا","alert.cert.expired":"شهادة {kind} منتهية","alert.cert.soon":"شهادة {kind} تنتهي {date}","alert.leave.Approved":"تمت الموافقة على إجازتك","alert.leave.Rejected":"لم تتم الموافقة على إجازتك","alert.ok":"فهمت","err.closed":"هذا اليوم مغلق. اسأل المكتب","err.notAllowed":"غير مسموح. اسأل المكتب","err.generic":"حدث خطأ. حاول مرة أخرى"},"en":{"lang.title":"Choose language","lang.switch":"العربية","lang.switchLabel":"Switch language to Arabic","login.who":"Who are you?","login.search":"Search name or number","login.none":"Nobody with that name","login.pin":"Enter your PIN","login.keep":"Keep me signed in","login.wrong":"Wrong PIN. Try again","login.office":"Office sign-in","login.del":"Delete digit","login.digit":"Digit {d}","login.dots":"{n} of 4 digits","back":"Back","hello":"Hello {name}","home.job":"My job","home.days":"My days","home.leave":"Leave","home.certs":"My certificates","home.pay":"My payslip","home.help":"Help","saved":"Saved","saved.label":"Saved on the phone. We will send it later","sent":"Sent","sent.label":"Everything is sent","offline":"No internet","offline.later":"No internet. We will send it later.","done":"Done ✓","done.ok":"OK","job.title":"My job","job.none":"No job for you now","job.noneHelp":"Ask the office","job.next":"Your next job","job.today":"Your job today","job.rig":"Rig","job.client":"Client","job.dates":"Dates","job.status":"Status","job.map":"Directions","job.mapLabel":"Open directions in maps","job.start":"Start","job.finish":"Finish","job.startsOn":"Starts {date}","job.started":"Started at {t}","job.dayDone":"Day done {a} – {b}","job.startOk":"Start saved","job.finishOk":"Finish saved","st.Planned":"Planned","st.Mobilizing":"Getting ready","st.In Progress":"In progress","st.Standby":"Waiting","st.Completed":"Finished","st.Cancelled":"Cancelled","days.title":"My days","days.prev":"Previous month","days.next":"Next month","days.total":"Total","days.work":"Work days","days.leave":"Leave","days.sick":"Sick","days.off":"Off","days.absent":"Absent","days.empty":"Not logged","days.legend":"Colour guide","leave.title":"Leave","leave.new":"Ask for leave","leave.mine":"My requests","leave.none":"No requests","leave.step":"Step {n} of 3","leave.type":"Which leave?","leave.Annual":"Annual","leave.Sick":"Sick","leave.from":"From which day?","leave.to":"Until which day?","leave.check":"Check and send","leave.days":"{n} days","leave.left":"Left: {n} days","leave.send":"Send","leave.sentOk":"Request sent","leave.sentSub":"The office will answer","leave.st.Pending":"Waiting","leave.st.Approved":"Approved","leave.st.Rejected":"Not approved","leave.st.Cancelled":"Cancelled","cal.prev":"Previous month","cal.next":"Next month","certs.title":"My certificates","certs.none":"No certificates","certs.photo":"Take photo","certs.photoLabel":"Take a photo of the {kind} certificate","certs.new":"New certificate","certs.pick":"Which certificate?","certs.expires":"Ends {date}","certs.noDate":"No date","certs.st.expired":"Expired","certs.st.d7":"Ends very soon","certs.st.d30":"Ends soon","certs.st.d60":"Ends in 2 months","certs.st.ok":"Valid","certs.st.none":"No date","certs.sent":"Photo sent. Office will check","certs.sentOk":"Photo sent","certs.busy":"Preparing…","certs.bad":"Could not read the photo. Try again","pay.title":"My payslip","pay.none":"No payslip yet","pay.net":"Net","pay.open":"Open payslip","help.title":"Help","help.call":"Call the office","help.wa":"WhatsApp the office","help.out":"Sign out","help.tip1":"Press “Start” when work begins","help.tip2":"Press “Finish” at day end","help.tip3":"No internet? We save and send later","alert.cert.expired":"{kind} certificate expired","alert.cert.soon":"{kind} certificate ends {date}","alert.leave.Approved":"Your leave is approved","alert.leave.Rejected":"Your leave is not approved","alert.ok":"OK","err.closed":"This day is closed. Ask the office","err.notAllowed":"Not allowed. Ask the office","err.generic":"Something went wrong. Try again"}};
+  const F = (k, v) => { const s = (FT[lang()] || FT.en)[k] ?? FT.en[k] ?? k; return v ? s.replace(/\{(\w+)\}/g, (_, x) => (v[x] ?? '')) : s; };
+  const FPAGES = ['home', 'job', 'days', 'leave', 'certs', 'help', 'pay'];
+  ui.f = { done: null, q: '', pinEmp: '', pin: '', keep: false, wrong: false, leave: null, days: '', certKind: null, busy: false };
+  const KEEP = 'ops:keep';
+  const fDate = (d, withDay = false) => { if (!d) return '—'; try { return new Intl.DateTimeFormat(lang() === 'ar' ? 'ar-EG-u-nu-latn-ca-gregory' : 'en-GB', { day: 'numeric', month: 'short', ...(withDay ? { weekday: 'short' } : {}), timeZone: 'UTC' }).format(C.D.parse(d)); } catch { return d; } };
+  const fMonth = (m) => { try { return new Intl.DateTimeFormat(lang() === 'ar' ? 'ar-EG-u-nu-latn-ca-gregory' : 'en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(C.D.parse(`${m}-01`)); } catch { return m; } };
+  const hhmm = () => { const n = new Date(); return `${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}`; };
+  const firstName = (e) => String(empName(e) || e?.empNo || '').split(/\s+/).slice(0, 2).join(' ');
+  const fieldPayslip = () => !!co().fieldApp?.payslip;
+  const backArrow = () => (lang() === 'ar' ? '→' : '←');
+  /** Keep me signed in: the technician's session survives closing the browser on this phone. */
+  function keepSession(s) { try { if (s) storage.setItem(KEEP, JSON.stringify({ ...s, co: st().activeId })); else storage.removeItem(KEEP); } catch { /* storage off */ } }
+  (() => { // restore a kept technician session
+    if (session) return;
+    try {
+      const k = JSON.parse(storage.getItem(KEEP) || 'null');
+      if (k?.role === 'tech' && k.co === st().activeId && C.empById(data(), k.empId) && (!Cloud.cfg() || (k.cloud && Cloud.auth()))) { const { co: _, ...s } = k; setSession(s); }
+    } catch { /* ignore */ }
+  })();
+
+  /** Plain-language result of a technician action. */
+  function fAct(type, payload, doneKey, sub = '') {
+    let r;
+    try { r = store.dispatch({ type, payload }, actor()); } catch { r = { ok: false, error: 'storage' }; }
+    if (!r.ok) { toast(F(r.error === 'window' || r.error === 'locked' ? 'err.closed' : r.error === 'forbidden' ? 'err.notAllowed' : 'err.generic'), 'bad'); return false; }
+    queueSync();
+    ui.f.done = { text: F(doneKey), sub: !navigator.onLine ? F('offline.later') : sub, hash: location.hash };
+    render();
+    setTimeout(() => $('[data-testid=f-done-ok]')?.focus(), 0);
+    return true;
+  }
+
+  // ---------------------------------------------------------------- sign-in (local devices): language → person → PIN
+  function fieldLangScreen() {
+    return `<div class="field-app f-center" data-testid="f-lang"><h1 class="f-h1">🌐 ${FT.ar['lang.title']} · ${FT.en['lang.title']}</h1>
+      <div class="f-stack"><button class="f-btn f-big" data-action="f-pick-lang" data-lang="ar" lang="ar" dir="rtl">العربية</button><button class="f-btn f-big" data-action="f-pick-lang" data-lang="en" lang="en" dir="ltr">English</button></div></div>`;
+  }
+  function fieldLogin() {
+    if (!st().prefs.langChosen) return fieldLangScreen();
+    const f = ui.f, c = co();
+    const top = `<header class="field-top"><button class="f-icon" data-action="${f.pinEmp ? 'f-login-back' : 'f-office'}" aria-label="${esc(f.pinEmp ? F('back') : F('login.office'))}">${backArrow()}</button><div class="f-title"><span class="f-brand">${logo()}<span data-brand="name">${esc(L(c.name))}</span></span></div>${langBtn()}</header>`;
+    if (!f.pinEmp) {
+      const q = f.q.trim().toLowerCase();
+      const people = data().employees.filter((e) => e.active !== false).filter((e) => !q || String(e.empNo).toLowerCase().includes(q) || String(e.name?.en || '').toLowerCase().includes(q) || String(e.name?.ar || '').includes(f.q.trim()));
+      return `<div class="field-app" data-testid="f-login">${top}<main class="field-main"><h1 class="f-h1">${F('login.who')}</h1>
+        <label class="f-search"><span class="sr">${F('login.search')}</span><input id="f-q" type="search" inputmode="search" autocomplete="off" placeholder="🔎 ${esc(F('login.search'))}" value="${esc(f.q)}"></label>
+        <ul class="f-list">${people.map((e) => `<li><button class="f-btn f-person" data-action="f-emp" data-f-emp="${esc(e.id)}"><b>${esc(empName(e))}</b><span class="f-mono">${esc(e.empNo)}</span></button></li>`).join('') || `<li class="f-muted">${F('login.none')}</li>`}</ul></main></div>`;
+    }
+    const e = C.empById(data(), f.pinEmp);
+    const dots = Array.from({ length: 4 }, (_, i) => `<span class="f-dot ${i < f.pin.length ? 'on' : ''}"></span>`).join('');
+    const key = (d) => `<button class="f-key" data-action="f-key" data-key="${d}" aria-label="${esc(F('login.digit', { d }))}">${d}</button>`;
+    return `<div class="field-app" data-testid="f-pin">${top}<main class="field-main f-center"><h1 class="f-h1">${esc(empName(e))}</h1><p class="f-sub">${F('login.pin')}</p>
+      <div class="f-dots" role="status" aria-live="polite" aria-label="${esc(F('login.dots', { n: f.pin.length }))}">${dots}</div>
+      ${f.wrong ? `<p class="f-error" role="alert">❌ ${F('login.wrong')}</p>` : ''}
+      <div class="f-pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(key).join('')}<button class="f-key f-key-del" data-action="f-key" data-key="del" aria-label="${esc(F('login.del'))}">⌫</button>${key(0)}<span></span></div>
+      <button class="f-btn f-toggle" data-action="f-keep" aria-pressed="${f.keep}" data-testid="f-keep"><span class="f-check" aria-hidden="true">${f.keep ? '✓' : ''}</span>${F('login.keep')}</button></main></div>`;
+  }
+  function fieldLoginTry() {
+    const f = ui.f, e = C.empById(data(), f.pinEmp);
+    if (!e) return;
+    if (e.pin && String(e.pin) !== f.pin) { f.wrong = true; f.pin = ''; render(); return; }
+    const s = { role: 'tech', empId: e.id };
+    setSession(s);
+    if (f.keep) keepSession(s);
+    ui.f = { ...ui.f, pinEmp: '', pin: '', wrong: false, q: '', done: null };
+    ui.loginRole = null;
+    location.hash = '#/t/home';
+    render();
+  }
+  const langBtn = () => `<button class="f-lang" data-action="f-lang" lang="${lang() === 'ar' ? 'en' : 'ar'}" aria-label="${esc(F('lang.switchLabel'))}" data-testid="f-lang-switch">${F('lang.switch')}</button>`;
+
+  // ---------------------------------------------------------------- shell
+  function fieldSaved() {
+    const n = data().outbox.length, cloud = data().settings.sync.enabled && data().settings.sync.url;
+    if (!navigator.onLine) return `<span class="f-saved warn" role="status" aria-label="${esc(F('offline.later'))}" data-testid="f-saved">📴 ${F('saved')}</span>`;
+    if (n || !cloud) return `<span class="f-saved" role="status" aria-label="${esc(F('saved.label'))}" data-testid="f-saved">💾 ${F('saved')}</span>`;
+    return `<span class="f-saved ok" role="status" aria-label="${esc(F('sent.label'))}" data-testid="f-saved">✓ ${F('sent')}</span>`;
+  }
+  function fieldShell() {
+    const r = route(), page = FPAGES.includes(r.page) ? r.page : 'home';
+    if (!st().prefs.langChosen) return fieldLangScreen();
+    const titles = { home: '', job: F('job.title'), days: F('days.title'), leave: F('leave.title'), certs: F('certs.title'), help: F('help.title'), pay: F('pay.title') };
+    if (ui.f.done && ui.f.done.hash !== location.hash) ui.f.done = null;
+    const body = ui.f.done ? fieldDone() : ({ home: fieldHome, job: fieldJob, days: fieldDays, leave: fieldLeave, certs: fieldCerts, help: fieldHelp, pay: fieldPay }[page])();
+    return `<div class="app field-app" data-view="tech">
+      <header class="field-top">${page === 'home' || ui.f.done ? `<span class="f-brand">${logo()}</span>` : `<a class="f-icon" href="#/t/home" aria-label="${esc(F('back'))}">${backArrow()}</a>`}
+        <div class="f-title">${page === 'home' || ui.f.done ? `<span data-brand="name">${esc(L(co().name))}</span>` : `<h1>${esc(titles[page])}</h1>`}</div>
+        ${fieldSaved()}${langBtn()}</header>
+      <main id="main" class="field-main">${body}</main></div>`;
+  }
+  function fieldDone() {
+    const d = ui.f.done;
+    return `<section class="f-done" role="alert" data-testid="f-done"><div class="f-done-mark" aria-hidden="true">✓</div><h1>${esc(F('done'))}</h1><p class="f-done-text">${esc(d.text)}</p>${d.sub ? `<p class="f-sub">${esc(d.sub)}</p>` : ''}
+      <button class="f-btn f-primary f-big" data-action="f-done-ok" data-testid="f-done-ok">${F('done.ok')}</button></section>`;
+  }
+
+  // ---------------------------------------------------------------- home
+  function fieldAlerts() {
+    const e = me(), d = data(), td = today(), out = [];
+    const seen = (() => { try { return JSON.parse(storage.getItem('ops:fseen') || '[]'); } catch { return []; } })();
+    for (const c of C.crewCertsOf(d, e.id)) {
+      const s = C.ccertState(c, td);
+      if (s === 'expired') out.push({ kind: 'bad', text: F('alert.cert.expired', { kind: c.kind }), href: '#/t/certs' });
+      else if (s === 'd7' || s === 'd30') out.push({ kind: 'warn', text: F('alert.cert.soon', { kind: c.kind, date: fDate(c.expires) }), href: '#/t/certs' });
+    }
+    for (const l of (d.leaves || []).filter((x) => x.emp === e.id && ['Approved', 'Rejected'].includes(x.status) && x.decidedAt && !seen.includes(`${x.id}:${x.status}`) && C.D.diff(String(x.decidedAt).slice(0, 10), td) <= 30)) {
+      out.push({ kind: l.status === 'Approved' ? 'good' : 'bad', text: `${F(`alert.leave.${l.status}`)} · ${fDate(l.from)} – ${fDate(l.to)}`, seen: `${l.id}:${l.status}` });
+    }
+    return out;
+  }
+  function fieldHome() {
+    const e = me();
+    const alerts = fieldAlerts().map((a) => `<div class="f-alert ${a.kind}" role="status"><span class="grow">${esc(a.text)}</span>${a.seen ? `<button class="f-btn f-small" data-action="f-seen" data-seen="${esc(a.seen)}">${F('alert.ok')}</button>` : a.href ? `<a class="f-btn f-small" href="${a.href}">${backArrow() === '→' ? '←' : '→'}</a>` : ''}</div>`).join('');
+    const tile = (p, ico, label) => `<a class="f-tile" href="#/t/${p}" data-testid="f-tile-${p}"><span class="f-tile-ico" aria-hidden="true">${ico}</span><span>${label}</span></a>`;
+    return `<h1 class="f-h1">👋 ${esc(F('hello', { name: firstName(e) }))}</h1>
+      ${alerts ? `<div class="f-alerts" data-testid="f-alerts">${alerts}</div>` : ''}
+      <nav class="f-tiles" aria-label="${esc(L(co().name))}">${tile('job', '🛠', F('home.job'))}${tile('days', '📅', F('home.days'))}${tile('leave', '🌴', F('home.leave'))}${tile('certs', '🪪', F('home.certs'))}</nav>
+      ${fieldPayslip() ? `<a class="f-btn f-wide" href="#/t/pay" data-testid="f-tile-pay">💵 ${F('home.pay')}</a>` : ''}
+      <a class="f-help" href="#/t/help" data-testid="f-help">❓ ${F('home.help')}</a>`;
+  }
+
+  // ---------------------------------------------------------------- my job: start / finish
+  function fieldJobOf() {
+    const d = data(), e = me(), td = today();
+    const now = C.activeJobFor(d, e.id, td);
+    if (now && now.status !== 'Cancelled' && now.status !== 'Completed') return { job: now, active: td >= now.start && td <= (now.end || '9999') };
+    const next = d.jobs.filter((j) => !['Cancelled', 'Completed'].includes(j.status) && (j.crew || []).some((x) => x.emp === e.id) && j.start > td).sort((a, b) => a.start.localeCompare(b.start))[0];
+    return next ? { job: next, active: false } : null;
+  }
+  function mapLink(site) {
+    const m = String(site?.map || '').trim();
+    if (/^-?\d{1,2}(\.\d+)?\s*,\s*-?\d{1,3}(\.\d+)?$/.test(m)) return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(m.replace(/\s+/g, ''))}`;
+    if (/^https:\/\//.test(m)) return m;
+    return '';
+  }
+  function fieldJob() {
+    const x = fieldJobOf();
+    if (!x) return `<section class="f-card f-center"><p class="f-big-text">📭 ${F('job.none')}</p><p class="f-sub">${F('job.noneHelp')}</p><a class="f-btn f-wide" href="#/t/help">❓ ${F('home.help')}</a></section>`;
+    const { job: j, active } = x, c = co(), site = C.siteOf(c, j.site), map = mapLink(site);
+    const en = data().ts[me().id]?.[today()];
+    const client = c.lists.clients.find((k) => k.code === j.client);
+    let act = '';
+    if (!active) act = `<p class="f-note" data-testid="f-job-starts">📆 ${esc(F('job.startsOn', { date: fDate(j.start, true) }))}</p>`;
+    else if (!en?.start) act = `<button class="f-btn f-go f-big" data-action="f-start" data-testid="f-start">▶ ${F('job.start')}</button>`;
+    else if (!en.end) act = `<p class="f-note good" data-testid="f-started">🟢 ${esc(F('job.started', { t: en.start }))}</p><button class="f-btn f-stop f-big" data-action="f-finish" data-testid="f-finish">■ ${F('job.finish')}</button>`;
+    else act = `<p class="f-note good" data-testid="f-day-done">✓ ${esc(F('job.dayDone', { a: en.start, b: en.end }))}</p>`;
+    return `<section class="f-card" data-testid="f-job" data-wbs="${esc(j.wbs)}">
+      <p class="f-kicker">${active ? F('job.today') : F('job.next')}</p>
+      <h2 class="f-wbs" dir="ltr">${esc(j.wbs)}</h2>
+      <dl class="f-kv"><dt>${F('job.rig')}</dt><dd>${esc(L(site?.name) || j.site || '—')}</dd>${client ? `<dt>${F('job.client')}</dt><dd>${esc(L(client.name))}</dd>` : ''}
+        <dt>${F('job.dates')}</dt><dd>${esc(fDate(j.start, true))} – ${esc(j.end ? fDate(j.end, true) : '…')}</dd><dt>${F('job.status')}</dt><dd>${esc(F(`st.${j.status}`))}</dd></dl>
+      ${map ? `<a class="f-btn f-wide" href="${esc(map)}" target="_blank" rel="noopener" aria-label="${esc(F('job.mapLabel'))}" data-testid="f-map">🧭 ${F('job.map')}</a>` : ''}
+      ${act}</section>`;
+  }
+  function fieldStartFinish(which) {
+    const x = fieldJobOf(), e = me(), td = today();
+    if (!x?.active) return;
+    const en = data().ts[e.id]?.[td] || null;
+    const keep = en && C.codeDef(co(), en.c)?.worked ? en : null;
+    const entry = which === 'start'
+      ? { ...(keep || {}), c: keep?.c || 'P', b: keep?.b || [], wbs: x.job.wbs, site: x.job.site, start: hhmm() }
+      : { ...(en || { c: 'P', b: [], wbs: x.job.wbs, site: x.job.site }), end: hhmm() };
+    fAct('ts/set', { emp: e.id, date: td, entry }, which === 'start' ? 'job.startOk' : 'job.finishOk');
+  }
+
+  // ---------------------------------------------------------------- my days: colour calendar (read only)
+  const DAY_KIND = { P: 'work', AL: 'leave', UL: 'leave', SL: 'sick', OFF: 'off', AB: 'absent' };
+  function dayKind(c, en) { if (!en) return 'empty'; const def = C.codeDef(c, en.c); return DAY_KIND[en.c] || (def?.worked ? 'work' : def?.paid ? 'leave' : 'off'); }
+  function fieldDays() {
+    const c = co(), e = me(), m = ui.f.days || today().slice(0, 7);
+    const tm = C.techMonth(c, data(), e.id, m);
+    const weekStart = c.lists.periods?.weekStart ?? 0;
+    const lead = (C.D.dow(tm.from) - weekStart + 7) % 7;
+    const count = { work: 0, leave: 0, sick: 0, off: 0, absent: 0 };
+    for (const r of tm.days) { const k = dayKind(c, r.entry); if (k in count) count[k]++; }
+    const label = { work: F('days.work'), leave: F('days.leave'), sick: F('days.sick'), off: F('days.off'), absent: F('days.absent'), empty: F('days.empty') };
+    const cell = (r) => { const k = dayKind(c, r.entry); return `<div class="f-day k-${k} ${r.date === today() ? 'today' : ''}" data-day="${r.date}" role="gridcell" aria-label="${esc(`${fDate(r.date, true)}: ${label[k]}${r.wbs ? ` · ${r.wbs}` : ''}`)}"><b>${Number(r.date.slice(8))}</b><span>${k === 'empty' ? '' : esc(r.entry?.c || '')}</span></div>`; };
+    const dows = Array.from({ length: 7 }, (_, i) => `<div class="f-dow" role="columnheader">${esc(new Intl.DateTimeFormat(lang() === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { weekday: 'narrow', timeZone: 'UTC' }).format(C.D.parse(C.D.add(tm.from, i - lead))))}</div>`).join('');
+    const shift = (n) => { const [y, mo] = m.split('-').map(Number); const dt = new Date(Date.UTC(y, mo - 1 + n, 1)); return dt.toISOString().slice(0, 7); };
+    return `<div class="f-month"><button class="f-icon" data-action="f-days" data-m="${shift(-1)}" aria-label="${esc(F('days.prev'))}">${lang() === 'ar' ? '→' : '←'}</button><h2 data-testid="f-month">${esc(fMonth(m))}</h2><button class="f-icon" data-action="f-days" data-m="${shift(1)}" aria-label="${esc(F('days.next'))}">${lang() === 'ar' ? '←' : '→'}</button></div>
+      <div class="f-cal" role="grid" data-testid="f-days">${dows}${'<div></div>'.repeat(lead)}${tm.days.map(cell).join('')}</div>
+      <section class="f-card"><h2>${F('days.total')}</h2><ul class="f-totals" data-testid="f-totals">${Object.keys(count).map((k) => `<li class="k-${k}" data-total="${k}"><span class="f-sw" aria-hidden="true"></span><span class="grow">${label[k]}</span><b>${count[k]}</b></li>`).join('')}</ul></section>`;
+  }
+
+  // ---------------------------------------------------------------- leave: type → from → to → send
+  function fieldPicker(min, sel, step) {
+    const lv = ui.f.leave, m = lv.mon || (sel || min).slice(0, 7);
+    const from = `${m}-01`, days = [];
+    for (let d = from; d.slice(0, 7) === m; d = C.D.add(d, 1)) days.push(d);
+    const lead = (C.D.dow(from) - (co().lists.periods?.weekStart ?? 0) + 7) % 7;
+    const shift = (n) => { const [y, mo] = m.split('-').map(Number); return new Date(Date.UTC(y, mo - 1 + n, 1)).toISOString().slice(0, 7); };
+    return `<div class="f-month"><button class="f-icon" data-action="f-lv-mon" data-m="${shift(-1)}" aria-label="${esc(F('cal.prev'))}" ${shift(-1) < min.slice(0, 7) ? 'disabled' : ''}>${lang() === 'ar' ? '→' : '←'}</button><h2>${esc(fMonth(m))}</h2><button class="f-icon" data-action="f-lv-mon" data-m="${shift(1)}" aria-label="${esc(F('cal.next'))}">${lang() === 'ar' ? '←' : '→'}</button></div>
+      <div class="f-cal pick" role="group">${'<div></div>'.repeat(lead)}${days.map((d) => `<button class="f-day ${d === sel ? 'sel' : ''}" data-action="f-lv-day" data-step="${step}" data-day="${d}" ${d < min ? 'disabled' : ''} aria-pressed="${d === sel}" aria-label="${esc(fDate(d, true))}"><b>${Number(d.slice(8))}</b></button>`).join('')}</div>`;
+  }
+  function fieldLeave() {
+    const e = me(), lv = ui.f.leave, c = co();
+    if (!lv) {
+      const mine = (data().leaves || []).filter((l) => l.emp === e.id).sort((a, b) => String(b.from).localeCompare(String(a.from))).slice(0, 12);
+      const cls = { Pending: 'warn', Approved: 'good', Rejected: 'bad', Cancelled: '' };
+      return `<button class="f-btn f-primary f-big" data-action="f-lv-new" data-testid="f-leave-new">＋ ${F('leave.new')}</button>
+        <h2 class="f-h2">${F('leave.mine')}</h2>
+        <ul class="f-list" data-testid="f-leave-list">${mine.map((l) => `<li class="f-row" data-leave="${esc(l.id)}"><span class="grow"><b>${esc(L(C.leaveTypeOf(c, l.type)?.name) || l.type)}</b><br><span class="f-sub">${esc(fDate(l.from))} – ${esc(fDate(l.to))}</span></span><span class="f-pill ${cls[l.status] || ''}">${esc(F(`leave.st.${l.status || 'Pending'}`))}</span></li>`).join('') || `<li class="f-muted">${F('leave.none')}</li>`}</ul>`;
+    }
+    const head = (n, q) => `<p class="f-kicker">${F('leave.step', { n })}</p><h2 class="f-h2">${q}</h2>`;
+    if (lv.step === 1) return `${head(1, F('leave.type'))}<div class="f-stack">${['Annual', 'Sick'].filter((k) => C.leaveTypeOf(c, k)).map((k) => `<button class="f-btn f-big" data-action="f-lv-type" data-type="${k}" data-testid="f-lv-${k}">${k === 'Annual' ? '🌴' : '🤒'} ${F(`leave.${k}`)}</button>`).join('')}</div>`;
+    const minFrom = lv.type === 'Sick' ? C.D.add(today(), -7) : today();
+    if (lv.step === 2) return `${head(2, F('leave.from'))}${fieldPicker(minFrom, lv.from, 2)}`;
+    if (lv.step === 3) return `${head(3, F('leave.to'))}${fieldPicker(lv.from, lv.to, 3)}`;
+    const n = C.D.diff(lv.from, lv.to) + 1;
+    const bal = lv.type === 'Annual' ? C.leaveBalance(c, data(), e.id, Number(today().slice(0, 4))) : null;
+    return `<h2 class="f-h2">${F('leave.check')}</h2><section class="f-card" data-testid="f-lv-review"><p class="f-big-text">${lv.type === 'Annual' ? '🌴' : '🤒'} ${F(`leave.${lv.type}`)}</p>
+      <p class="f-big-text" dir="auto">${esc(fDate(lv.from, true))} – ${esc(fDate(lv.to, true))}</p><p class="f-sub">${F('leave.days', { n })}${bal && Number.isFinite(bal.remaining) ? ` · ${F('leave.left', { n: bal.remaining })}` : ''}</p></section>
+      <button class="f-btn f-primary f-big" data-action="f-lv-send" data-testid="f-lv-send">📤 ${F('leave.send')}</button>`;
+  }
+
+  // ---------------------------------------------------------------- certificates: list + photo
+  async function compressPhoto(file) {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+      for (const [max, q] of [[1280, 0.7], [1024, 0.6], [800, 0.5], [640, 0.45]]) {
+        const k = Math.min(1, max / Math.max(img.naturalWidth || img.width, img.naturalHeight || img.height));
+        const cv = document.createElement('canvas');
+        cv.width = Math.max(1, Math.round((img.naturalWidth || img.width) * k)); cv.height = Math.max(1, Math.round((img.naturalHeight || img.height) * k));
+        cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+        const out = cv.toDataURL('image/jpeg', q);
+        if (C.certPhotoOk(out)) return out;
+      }
+      return null;
+    } finally { URL.revokeObjectURL(url); }
+  }
+  function fieldCerts() {
+    const e = me(), c = co(), td = today();
+    const mine = (data().crewCerts || []).filter((x) => x.emp === e.id);
+    const cur = C.crewCertsOf(data(), e.id);
+    const list = [...cur, ...mine.filter((x) => !cur.some((y) => y.id === x.id) && x.submitted)];
+    const cls = { expired: 'bad', d7: 'bad', d30: 'warn', d60: 'warn', ok: 'good', none: '' };
+    const photo = (id, kind) => `<label class="f-btn f-wide f-photo" data-testid="f-photo"><input type="file" accept="image/*" capture="environment" data-f-photo="${esc(id)}" data-kind="${esc(kind)}" class="sr" aria-label="${esc(F('certs.photoLabel', { kind }))}">📷 ${F('certs.photo')}</label>`;
+    if (ui.f.certKind === 'pick') {
+      const kinds = [...new Set([...(c.lists.crewCertKinds || []), ...cur.map((x) => x.kind)])];
+      return `<h2 class="f-h2">${F('certs.pick')}</h2><div class="f-stack">${kinds.map((k) => `<button class="f-btn" data-action="f-cert-kind" data-kind="${esc(k)}">🪪 ${esc(k)}</button>`).join('')}</div>`;
+    }
+    if (ui.f.certKind) return `<h2 class="f-h2">🪪 ${esc(ui.f.certKind)}</h2>${ui.f.busy ? `<p class="f-note">${F('certs.busy')}</p>` : photo(C.uid('cc'), ui.f.certKind)}`;
+    return `<ul class="f-list" data-testid="f-certs">${list.map((x) => { const s = C.ccertState(x, td); return `<li class="f-card f-cert" data-cert="${esc(x.id)}"><div class="f-row"><span class="grow"><b>${esc(x.kind)}</b><br><span class="f-sub">${x.expires ? esc(F('certs.expires', { date: fDate(x.expires) })) : F('certs.noDate')}</span></span><span class="f-pill ${cls[s]}">${esc(F(`certs.st.${s}`))}</span></div>
+        ${x.submitted ? `<p class="f-note good">📷 ${F('certs.sent')}</p>` : ''}${ui.f.busy === x.id ? `<p class="f-note">${F('certs.busy')}</p>` : photo(x.id, x.kind)}</li>`; }).join('') || `<li class="f-muted">${F('certs.none')}</li>`}</ul>
+      <button class="f-btn f-wide" data-action="f-cert-new" data-testid="f-cert-new">＋ ${F('certs.new')}</button>`;
+  }
+
+  // ---------------------------------------------------------------- payslip (only when the company turns it on) and help
+  function fieldPay() {
+    if (!fieldPayslip()) return `<p class="f-muted">${F('pay.none')}</p>`;
+    const e = me();
+    const runs = (data().payroll || []).filter((r) => ['Approved', 'Paid'].includes(r.status) && r.lines?.some((l) => l.emp === e.id)).sort((a, b) => String(b.from).localeCompare(String(a.from)));
+    return `<ul class="f-list" data-testid="f-pay">${runs.map((r) => { const l = r.lines.find((x) => x.emp === e.id); return `<li class="f-card"><div class="f-row"><span class="grow"><b>${esc(fDate(r.from))} – ${esc(fDate(r.to))}</b><br><span class="f-sub">${F('pay.net')}: <b dir="ltr">${Math.round(l.net || 0).toLocaleString('en-US')} ${esc(currency())}</b></span></span></div>
+      <button class="f-btn f-wide" data-action="pr-slip" data-run="${esc(r.id)}" data-emp="${esc(e.id)}">📄 ${F('pay.open')}</button></li>`; }).join('') || `<li class="f-muted">${F('pay.none')}</li>`}</ul>`;
+  }
+  function fieldHelp() {
+    const num = String(st().prefs.waMgmt || data().settings.wa?.mgmt || '').replace(/[^\d+]/g, '');
+    return `<ul class="f-tips"><li>▶ ${F('help.tip1')}</li><li>■ ${F('help.tip2')}</li><li>📴 ${F('help.tip3')}</li></ul>
+      <div class="f-stack">${num ? `<a class="f-btn f-wide" href="tel:${esc(num)}" data-testid="f-call">📞 ${F('help.call')}</a><a class="f-btn f-wide f-wa" href="https://wa.me/${esc(num.replace(/^\+/, ''))}" target="_blank" rel="noopener" data-testid="f-wa">🟢 ${F('help.wa')}</a>` : ''}
+        <button class="f-btn f-wide" data-action="f-lang">🌐 ${F('lang.switch')}</button>
+        <button class="f-btn f-wide f-out" data-action="logout" data-testid="f-logout">🚪 ${F('help.out')}</button></div>`;
+  }
+
+  // ---------------------------------------------------------------- actions
+  Object.assign(H, {
+    'f-pick-lang': (el) => { store.dispatch({ type: 'prefs/set', payload: { lang: el.dataset.lang, langChosen: true } }); render(); },
+    'f-lang': () => { store.dispatch({ type: 'prefs/set', payload: { lang: lang() === 'ar' ? 'en' : 'ar', langChosen: true } }); render(); },
+    'f-office': () => { ui.loginRole = null; render(); },
+    'f-emp': (el) => { ui.f.pinEmp = el.dataset.fEmp; ui.f.pin = ''; ui.f.wrong = false; const e = C.empById(data(), ui.f.pinEmp); if (e && !e.pin) fieldLoginTry(); else { render(); setTimeout(() => $('.f-key')?.focus(), 0); } },
+    'f-login-back': () => { ui.f.pinEmp = ''; ui.f.pin = ''; ui.f.wrong = false; render(); },
+    'f-key': (el) => {
+      const k = el.dataset.key, f = ui.f;
+      if (k === 'del') f.pin = f.pin.slice(0, -1); else if (f.pin.length < 4) { f.pin += k; f.wrong = false; }
+      if (f.pin.length === 4) return fieldLoginTry();
+      render(); $(`.f-key[data-key="${k}"]`)?.focus();
+    },
+    'f-keep': () => { ui.f.keep = !ui.f.keep; render(); $('[data-testid=f-keep]')?.focus(); },
+    'f-done-ok': () => { ui.f.done = null; ui.f.leave = null; ui.f.certKind = null; location.hash = '#/t/home'; render(); },
+    'f-seen': (el) => { try { const s = JSON.parse(storage.getItem('ops:fseen') || '[]'); s.push(el.dataset.seen); storage.setItem('ops:fseen', JSON.stringify(s.slice(-100))); } catch { /* ignore */ } render(); },
+    'f-start': () => fieldStartFinish('start'),
+    'f-finish': () => fieldStartFinish('finish'),
+    'f-days': (el) => { ui.f.days = el.dataset.m; render(); },
+    'f-lv-new': () => { ui.f.leave = { step: 1, type: '', from: '', to: '', mon: '' }; render(); },
+    'f-lv-type': (el) => { ui.f.leave = { ...ui.f.leave, type: el.dataset.type, step: 2, mon: '' }; render(); },
+    'f-lv-mon': (el) => { ui.f.leave.mon = el.dataset.m; render(); },
+    'f-lv-day': (el) => {
+      const lv = ui.f.leave, d = el.dataset.day;
+      if (el.dataset.step === '2') { lv.from = d; lv.to = lv.to && lv.to >= d ? lv.to : ''; lv.step = 3; lv.mon = d.slice(0, 7); } else { lv.to = d; lv.step = 4; }
+      render();
+    },
+    'f-lv-send': () => {
+      const lv = ui.f.leave, e = me();
+      if (!lv?.from || !lv.to) return;
+      fAct('leave/request', { id: C.uid('lv'), emp: e.id, type: lv.type, from: lv.from, to: lv.to, note: '' }, 'leave.sentOk', F('leave.sentSub'));
+    },
+    'f-cert-new': () => { ui.f.certKind = 'pick'; render(); },
+    'f-cert-kind': (el) => { ui.f.certKind = el.dataset.kind; render(); },
+  });
+  window.addEventListener('hashchange', () => { ui.f.leave = null; ui.f.certKind = null; ui.f.done = null; });
+  // typing in the name search and the photo picker
+  document.addEventListener('input', (e) => { if (e.target.id === 'f-q') { ui.f.q = e.target.value; render(); } });
+  document.addEventListener('change', async (e) => {
+    const el = e.target;
+    if (el.dataset?.fPhoto === undefined || session?.role !== 'tech') return;
+    const file = el.files?.[0];
+    if (!file) return;
+    ui.f.busy = el.dataset.fPhoto; render();
+    let photo = null;
+    try { photo = await compressPhoto(file); } catch { photo = null; }
+    ui.f.busy = false;
+    if (!photo) { toast(F('certs.bad'), 'bad'); render(); return; }
+    fAct('ccert/submit', { id: el.dataset.fPhoto, emp: me().id, kind: el.dataset.kind, photo }, 'certs.sentOk', F('certs.sent'));
+  });
+
 
   // ---------------------------------------------------------------- sync loop
   async function runSync(force = false) {
@@ -7810,7 +8251,8 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
       const after = C.liveRecord(data(), sig);
       const ev = C.liveEvent(sig, before, after, td);
       Live.feed.unshift({ sig, ev, area: C.liveArea(sig) });
-      if (ev && liveShows({ sig, ev, area: C.liveArea(sig) }, 'important')) toast(T(`live.ev.${ev.kind}`, { ref: ev.ref || '', by: sig.by || '', status: ev.status ? T(`lv.st.${ev.status}`) : '' }), ev.kind === 'hse' ? 'bad' : '');
+      if (ev && !isMgmt()) { if (ev.kind === 'leave' && ['Approved', 'Rejected'].includes(ev.status)) toast(F(`alert.leave.${ev.status}`), ev.status === 'Approved' ? '' : 'bad'); else if (ev.kind === 'cert') toast(F(ev.state === 'expired' ? 'alert.cert.expired' : 'alert.cert.soon', { kind: after?.kind || '', date: after?.expires || '' }), 'bad'); }
+      else if (ev && liveShows({ sig, ev, area: C.liveArea(sig) }, 'important')) toast(T(`live.ev.${ev.kind}`, { ref: ev.ref || '', by: sig.by || '', status: ev.status ? T(`lv.st.${ev.status}`) : '' }), ev.kind === 'hse' ? 'bad' : '');
       if (ed && sameRef(ed, sig)) Live.conflict = { ...sig };
     }
     Live.feed.length = Math.min(Live.feed.length, 100);

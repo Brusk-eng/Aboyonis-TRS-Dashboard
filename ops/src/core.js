@@ -146,7 +146,7 @@ const OpsCore = (() => {
       'set.primary': 'Primary color', 'set.accent': 'Accent color', 'set.reset': 'Reset colors', 'set.contrast': 'Low contrast — text stays readable, but the brand color may be hard to see',
       'set.lists': 'Lists', 'set.clients': 'Clients / contracts', 'set.sites': 'Sites / rigs / locations', 'set.roles': 'Roles', 'set.types': 'Employment types',
       'set.sizes': 'Pipe / item sizes', 'set.codes': 'Attendance codes', 'set.bonus': 'Allowance codes', 'set.periods': 'Pay / billing periods',
-      'set.periodFor': 'Period for {type}', 'set.homeCountry': 'Home country (ISO)', 'set.users': 'Management users', 'set.techWindow': 'Technician edit window (days back)',
+      'set.periodFor': 'Period for {type}', 'set.homeCountry': 'Home country (ISO)', 'set.users': 'Management users', 'set.techWindow': 'Technician edit window (days back)', 'set.siteMap': 'Map link or lat,lng (directions for technicians)', 'set.fieldPayslip': 'Technician app: show “My payslip”',
       'set.wbsPattern': 'WBS code pattern', 'set.onePerLine': 'One per line', 'set.storage': 'Storage used: {kb} KB',
       'p.daily': 'Daily', 'p.weekly': 'Weekly', 'p.semi-monthly-16-15': 'Semi-monthly (16th–15th)', 'p.semi-monthly-1-15': 'Semi-monthly (1–15 / 16–end)',
       'p.monthly': 'Monthly', 'p.custom': 'Custom',
@@ -297,7 +297,7 @@ const OpsCore = (() => {
       'set.primary': 'اللون الأساسي', 'set.accent': 'اللون الثانوي', 'set.reset': 'استعادة الألوان', 'set.contrast': 'تباين منخفض — النص يبقى مقروءاً لكن لون الهوية قد لا يظهر بوضوح',
       'set.lists': 'القوائم', 'set.clients': 'العملاء / العقود', 'set.sites': 'المواقع / الحفارات', 'set.roles': 'الأدوار', 'set.types': 'أنواع التوظيف',
       'set.sizes': 'مقاسات الأنابيب / المواد', 'set.codes': 'رموز الحضور', 'set.bonus': 'رموز البدلات', 'set.periods': 'فترات الرواتب / الفوترة',
-      'set.periodFor': 'الفترة لـ {type}', 'set.homeCountry': 'الدولة الأساسية (ISO)', 'set.users': 'مستخدمو الإدارة', 'set.techWindow': 'أيام التعديل المسموحة للفني',
+      'set.periodFor': 'الفترة لـ {type}', 'set.homeCountry': 'الدولة الأساسية (ISO)', 'set.users': 'مستخدمو الإدارة', 'set.techWindow': 'أيام التعديل المسموحة للفني', 'set.siteMap': 'رابط الخريطة أو خط العرض,خط الطول (اتجاهات للفنيين)', 'set.fieldPayslip': 'تطبيق الفنيين: إظهار «قسيمة راتبي»',
       'set.wbsPattern': 'نمط رمز هيكل العمل', 'set.onePerLine': 'عنصر في كل سطر', 'set.storage': 'المساحة المستخدمة: {kb} ك.ب',
       'p.daily': 'يومي', 'p.weekly': 'أسبوعي', 'p.semi-monthly-16-15': 'نصف شهري (16 إلى 15)', 'p.semi-monthly-1-15': 'نصف شهري (1–15 / 16–نهاية الشهر)',
       'p.monthly': 'شهري', 'p.custom': 'مخصص',
@@ -1351,7 +1351,7 @@ const OpsCore = (() => {
   const DEPTS = ['ops', 'workshop', 'hse', 'hr', 'finance', 'mgmt'];
   const WS_ACTIONS = ['eq/save', 'eq/import', 'eq/delete', 'cert/save', 'cert/delete', 'maint/save', 'maint/delete', 'prep/save', 'prep/delete'];
   // ERP stage 2: crew certificates and leave (HR writes both; HSE adds / edits certificates; a technician requests his own leave)
-  const CREW_ACTIONS = ['ccert/save', 'ccert/delete', 'ccert/import', 'leave/request', 'leave/save', 'leave/decide', 'leave/delete'];
+  const CREW_ACTIONS = ['ccert/save', 'ccert/delete', 'ccert/import', 'ccert/submit', 'leave/request', 'leave/save', 'leave/decide', 'leave/delete'];
   // ERP stage 3: contracts & invoicing, payroll, CRM
   const FIN_ACTIONS = ['contract/save', 'contract/delete', 'contract/import', 'invoice/save', 'invoice/delete', 'invoice/pay', 'invoice/import', 'payroll/save', 'payroll/status', 'payroll/delete', 'pay/import'];
   const CRM_ACTIONS = ['contact/save', 'contact/delete', 'contact/import', 'activity/save', 'activity/delete'];
@@ -1491,6 +1491,7 @@ const OpsCore = (() => {
     if (actor.role === 'mgmt') return canDo(actor, action.type, action.payload) ? { ok: true } : { ok: false, error: 'forbidden' };
     if (actor.role === 'tech') {
       if (action.type === 'leave/request') return action.payload?.emp === actor.empId && (!action.payload.status || action.payload.status === 'Pending') ? { ok: true } : { ok: false, error: 'forbidden' };
+      if (action.type === 'ccert/submit') return action.payload?.emp === actor.empId ? { ok: true } : { ok: false, error: 'forbidden' };
       if (action.type !== 'ts/set' || action.payload.emp !== actor.empId) return { ok: false, error: 'forbidden' };
       const co = state.companies[state.activeId];
       const back = D.diff(action.payload.date, today);
@@ -1624,6 +1625,14 @@ const OpsCore = (() => {
         if (!p.id || !p.emp || !String(p.kind || '').trim()) return { ok: false, error: 'invalid' };
         if (p.expires && !D.valid(p.expires)) return { ok: false, error: 'invalid' };
         upsert((data.crewCerts ??= []), { files: [], ...p, kind: String(p.kind).trim(), updatedAt: at }); return { ok: true };
+      }
+      case 'ccert/submit': { // a technician's photo of his certificate; the office checks it (only the latest photo is kept)
+        if (!p.id || !p.emp || !String(p.kind || '').trim() || !certPhotoOk(p.photo)) return { ok: false, error: 'invalid' };
+        const list = (data.crewCerts ??= []), old = list.find((c) => c.id === p.id);
+        if (old && old.emp !== p.emp) return { ok: false, error: 'forbidden' };
+        const submitted = { at, by: action.by, photo: p.photo };
+        upsert(list, old ? { ...old, submitted, updatedAt: at } : { id: p.id, emp: p.emp, kind: String(p.kind).trim(), number: '', issuer: '', issued: '', expires: '', files: [], submitted, updatedAt: at });
+        return { ok: true };
       }
       case 'ccert/delete': data.crewCerts = (data.crewCerts || []).filter((c) => c.id !== p.id); return { ok: true };
       case 'ccert/import': {
@@ -2806,6 +2815,9 @@ const OpsCore = (() => {
     return (data.jobs || []).filter((j) => !['Cancelled', 'Completed'].includes(j.status) && (j.crew || []).some((c) => (c.emp || c) === lv.emp) && (() => { const [s, e] = jobRange(j); return D.valid(s) && overlapDays(s, D.valid(e) ? e : s, lv.from, lv.to) > 0; })());
   }
   /** Certificate state on a date: none (no expiry), ok, d60 / d30 / d7 (expires within), expired. */
+  /** A certificate photo a technician may send: a compressed image as a data URL (about 300 KB at most). */
+  const CERT_PHOTO_MAX = 450000;
+  const certPhotoOk = (x) => typeof x === 'string' && x.length <= CERT_PHOTO_MAX && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(x);
   function ccertState(c, today) {
     if (!c?.expires || !D.valid(c.expires)) return 'none';
     const n = D.diff(today, c.expires);
@@ -4140,7 +4152,7 @@ const OpsCore = (() => {
     FIN_ACTIONS, CRM_ACTIONS, CONTRACT_STATUSES, RATE_UNITS, ACTIVITY_KINDS, INVOICE_STATUSES, PAYROLL_STATUSES, PAY_FIELDS, DEFAULT_FINANCE, finCfg, money, clientOf, jobDays, contractFor, contractState, contractUsage, unitQty, jobCharges,
     invoiceTotals, invoiceState, nextInvoiceNo, uninvoicedJobs, invoiceDraft, receivables, dayCost, jobProfit, payLine, payCalc, payrollLines, payrollTotals, runsOverlap, followUps, erpAlerts,
     CONTRACT_COLUMNS, CONTACT_COLUMNS, INVOICE_COLUMNS, PAY_COLUMNS, unitOf, importContracts, importContacts, importInvoices, importPay, erpTemplate,
-    liveSignal, liveArea, liveRecord, liveEvent, createLive, createLocalLive,
+    liveSignal, liveArea, liveRecord, liveEvent, createLive, createLocalLive, certPhotoOk, CERT_PHOTO_MAX,
   };
 })();
 if (typeof window !== 'undefined') window.OpsCore = OpsCore;

@@ -181,7 +181,7 @@
 
   // ---------------------------------------------------------------- routing
   const MGMT = [['dashboard', '📊'], ['smart', '✨'], ['wbs', '🗂'], ['pob', '👷'], ['timesheet', '🗓'], ['summary', '🧾'], ['analytics', '📈'], ['people', '👥'], ['crew', '🪪'], ['clients', '🤝'], ['finance', '💰'], ['payroll', '💵'], ['whatsapp', '💬'], ['io', '⇅'], ['equipment', '🧰'], ['workshop', '🛠'], ['hse', '🦺'], ['settings', '⚙']];
-  const TECH = [['home', '🔧'], ['checkin', '✅'], ['month', '📅'], ['history', '🗓'], ['report', '💬']];
+  const TECH = [['home'], ['job'], ['days'], ['leave'], ['certs'], ['help'], ['pay']]; // technician app pages (field.js)
   const myPages = () => MGMT.filter(([p]) => C.pageAllowed(dept(), p));
   const route = () => { const m = /^#\/(m|t)\/([\w-]+)/.exec(location.hash); return m ? { area: m[1], page: m[2] } : { area: '', page: '' }; };
   function guard() {
@@ -256,6 +256,7 @@
   }
   function viewRole() {
     if (Cloud.cfg()) return viewCloudLogin();
+    if (ui.loginRole === 'tech' || location.hash === '#/field') return fieldLogin();
     const c = co();
     const techs = data().employees.filter((e) => e.active !== false);
     return `<div class="role-screen"><div class="role-wrap">
@@ -300,6 +301,7 @@
     return T(`nav.${r.page}`);
   }
   function shell() {
+    if (!isMgmt()) return fieldShell();
     const r = route();
     const mg = isMgmt();
     const pages = mg ? myPages() : TECH;
@@ -1882,7 +1884,7 @@
   // ---------------- settings (white-label)
   function draft() { if (!ui.coDraft || ui.coDraft.id !== co().id) ui.coDraft = C.clone(co()); return ui.coDraft; }
   const clientsToText = (cls) => cls.map((x) => [x.code, x.name.en, x.name.ar, (x.contracts || []).map((k) => `${k.code}:${k.name}`).join(';')].join(' | ')).join('\n');
-  const sitesToText = (ss) => ss.map((x) => [x.code, x.name.en, x.name.ar, x.kind, x.group, x.country, x.client || '', x.wbs || ''].join(' | ')).join('\n');
+  const sitesToText = (ss) => ss.map((x) => [x.code, x.name.en, x.name.ar, x.kind, x.group, x.country, x.client || '', x.wbs || '', x.map || ''].join(' | ').replace(/( \| )+$/, '')).join('\n');
   function parseClients(text, prev) {
     return text.split('\n').map((l) => l.split('|').map((s) => s.trim())).filter((p) => p[0]).map(([code, en, ar, contracts]) => ({
       id: prev.find((x) => x.code === code)?.id || `cl_${code.toLowerCase().replace(/\W+/g, '')}`, code, name: { en: en || code, ar: ar || en || code },
@@ -1890,7 +1892,7 @@
     }));
   }
   function parseSites(text, prev) {
-    return text.split('\n').map((l) => l.split('|').map((s) => s.trim())).filter((p) => p[0]).map(([code, en, ar, kind, group, country, client, wbs]) => ({ client: client || '', wbs: wbs || '',
+    return text.split('\n').map((l) => l.split('|').map((s) => s.trim())).filter((p) => p[0]).map(([code, en, ar, kind, group, country, client, wbs, map]) => ({ client: client || '', wbs: wbs || '', ...(map ? { map } : {}),
       id: prev.find((x) => x.code === code)?.id || `st_${code.toLowerCase().replace(/\W+/g, '')}`, code, name: { en: en || code, ar: ar || en || code }, kind: kind || 'Site', group: group || kind || 'Site', country: (country || co().homeCountry || 'SA').toUpperCase(),
     }));
   }
@@ -1933,12 +1935,13 @@
           <label class="field"><span>${T('set.wbsPattern')}</span><input data-d="wbsPattern" class="mono" value="${esc(dr.wbsPattern)}" ${dis}></label>
           <label class="field"><span>${T('set.techWindow')}</span><input data-d="techWindowDays" data-num type="number" min="0" max="31" value="${esc(dr.techWindowDays)}" ${dis}></label>
         </div>
+        <label class="check"><input type="checkbox" id="set-field-payslip" data-testid="set-field-payslip" ${dr.fieldApp?.payslip ? 'checked' : ''} ${dis}> 💵 ${T('set.fieldPayslip')}</label>
       </section>
       ${financeSettings(dr, dis)}
       <section class="card stack"><h2>📋 ${T('set.lists')}</h2>
         <div class="grid2">
           <label class="field"><span>${T('set.clients')} — CODE | Name EN | Name AR | C01:Contract;C02:…</span><textarea data-list="clients" class="mono" ${dis}>${esc(clientsToText(dr.lists.clients))}</textarea></label>
-          <label class="field"><span>${T('set.sites')} — CODE | Name EN | Name AR | Kind (Rig/Base/Yard/Office) | POB group | Country</span><textarea data-list="sites" class="mono" ${dis}>${esc(sitesToText(dr.lists.sites))}</textarea></label>
+          <label class="field"><span>${T('set.sites')} — CODE | Name EN | Name AR | Kind (Rig/Base/Yard/Office) | POB group | Country | Client | WBS | ${T('set.siteMap')}</span><textarea data-list="sites" class="mono" ${dis}>${esc(sitesToText(dr.lists.sites))}</textarea></label>
           <label class="field"><span>${T('set.roles')} (${T('set.onePerLine')})</span><textarea data-list="roles" ${dis}>${esc(dr.lists.roles.join('\n'))}</textarea></label>
           <label class="field"><span>${T('set.types')} (${T('set.onePerLine')})</span><textarea data-list="employmentTypes" ${dis}>${esc(dr.lists.employmentTypes.join('\n'))}</textarea></label>
           <label class="field span-all"><span>${T('set.sizes')} (${T('set.onePerLine')})</span><textarea data-list="sizes" class="mono" ${dis}>${esc(dr.lists.sizes.join('\n'))}</textarea></label>
@@ -2018,7 +2021,6 @@
   const refreshLogoPreview = () => { const p = $('#co-logo-preview'); if (p) p.src = C.Brand.logoSrc(ui.coDraft, lang()); };
 
   // ================================================================= TECHNICIAN PAGES
-  function techPage(p) { return ({ home: viewTechHome, checkin: viewCheckin, month: viewTechMonth, history: viewHistory, report: viewReport }[p] || viewTechHome)(); }
   function viewTechHome() {
     const c = co(), d = data(), e = me(), t = today();
     const j = C.activeJobFor(d, e.id, t);
@@ -2299,7 +2301,7 @@
       setSession({ role: 'tech', empId: e.id });
       ui.loginRole = null; ui.ci = { date: today(), draft: null, forDate: null }; ui.waT.dirty = false; location.hash = '#/t/home'; render();
     },
-    logout: () => { if (Live.sharing) Live.h?.broadcast('follow-end', { key: Live.key }); liveStop(); if (session?.cloud) Cloud.signOut(); ui.cloud = { memberships: null, busy: false, members: null, membersLoading: false, error: '' }; setSession(null); ui.modal = null; ui.editor = null; ui.sel = null; ui.coDraft = null; history.replaceState(null, '', location.pathname + location.search); render(); },
+    logout: () => { keepSession(null); ui.f.done = null; if (Live.sharing) Live.h?.broadcast('follow-end', { key: Live.key }); liveStop(); if (session?.cloud) Cloud.signOut(); ui.cloud = { memberships: null, busy: false, members: null, membersLoading: false, error: '' }; setSession(null); ui.modal = null; ui.editor = null; ui.sel = null; ui.coDraft = null; history.replaceState(null, '', location.pathname + location.search); render(); },
     'toggle-lang': () => { ui.wa.dirty = false; ui.waT.dirty = false; act('prefs/set', { lang: lang() === 'ar' ? 'en' : 'ar' }); },
     'toggle-theme': () => act('prefs/set', { theme: st().prefs.theme === 'dark' ? 'light' : 'dark' }),
     drawer: () => { ui.drawer = !ui.drawer; render(); },
@@ -2875,6 +2877,7 @@
     if (el.dataset.crewRole !== undefined && ui.modal) { ui.modal.draft.crew[Number(el.dataset.crewRole)].role = v; return; }
     if (el.dataset.move && !live) { const j = data().jobs.find((x) => x.id === el.dataset.move); if (j) act('job/save', { ...j, status: v }); return; }
     // settings draft binding
+    if (id === 'set-field-payslip') { const dr = draft(); dr.fieldApp = { ...(dr.fieldApp || {}), payslip: !!v }; return; }
     if (el.dataset.d) { setPath(draft(), el.dataset.d, el.dataset.num !== undefined ? Number(v) : el.dataset.d === 'homeCountry' || el.dataset.d === 'currency' ? v.toUpperCase() : v); return; }
     if (el.dataset.list && !live) { const dr = draft(); dr.lists[el.dataset.list] = el.dataset.list === 'clients' ? parseClients(v, dr.lists.clients) : el.dataset.list === 'sites' ? parseSites(v, dr.lists.sites) : v.split('\n').map((s) => s.trim()).filter(Boolean); return; }
     if (el.dataset.period && !live) { const dr = draft(); if (el.dataset.period === '__default') dr.lists.periods.default = v; else dr.lists.periods.byType[el.dataset.period] = v; return; }
@@ -3021,6 +3024,7 @@
     ui.cloud = { memberships: null, busy: false, members: null, membersLoading: false, error: '' };
     delete ui.form['cloud-password'];
     setSession(sessionFor(m, user));
+    if (m.role === 'tech') keepSession(session); // a technician's phone stays signed in (the server account is kept on it anyway)
     location.hash = m.role === 'tech' ? '#/t/home' : `#/m/${myPages()[0][0]}`;
     render();
   }
@@ -3063,6 +3067,9 @@
       render();
     } catch (e) { Cloud.pending = null; Cloud.signOut(); toast(`⚠ ${e.message}`, 'bad'); }
   }
+
+  // technician app (ops/src/field.js, inlined by ops/build.mjs)
+/*@FIELD*/
 
   // ---------------------------------------------------------------- sync loop
   async function runSync(force = false) {
@@ -3159,7 +3166,8 @@
       const after = C.liveRecord(data(), sig);
       const ev = C.liveEvent(sig, before, after, td);
       Live.feed.unshift({ sig, ev, area: C.liveArea(sig) });
-      if (ev && liveShows({ sig, ev, area: C.liveArea(sig) }, 'important')) toast(T(`live.ev.${ev.kind}`, { ref: ev.ref || '', by: sig.by || '', status: ev.status ? T(`lv.st.${ev.status}`) : '' }), ev.kind === 'hse' ? 'bad' : '');
+      if (ev && !isMgmt()) { if (ev.kind === 'leave' && ['Approved', 'Rejected'].includes(ev.status)) toast(F(`alert.leave.${ev.status}`), ev.status === 'Approved' ? '' : 'bad'); else if (ev.kind === 'cert') toast(F(ev.state === 'expired' ? 'alert.cert.expired' : 'alert.cert.soon', { kind: after?.kind || '', date: after?.expires || '' }), 'bad'); }
+      else if (ev && liveShows({ sig, ev, area: C.liveArea(sig) }, 'important')) toast(T(`live.ev.${ev.kind}`, { ref: ev.ref || '', by: sig.by || '', status: ev.status ? T(`lv.st.${ev.status}`) : '' }), ev.kind === 'hse' ? 'bad' : '');
       if (ed && sameRef(ed, sig)) Live.conflict = { ...sig };
     }
     Live.feed.length = Math.min(Live.feed.length, 100);

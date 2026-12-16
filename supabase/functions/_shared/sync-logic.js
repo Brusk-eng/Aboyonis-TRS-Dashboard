@@ -3,13 +3,15 @@
 
 export const WS_ACTIONS = ['eq/save', 'eq/import', 'eq/delete', 'cert/save', 'cert/delete', 'maint/save', 'maint/delete', 'prep/save', 'prep/delete'];
 // ERP stage 2: crew certificates and leave (same list as OpsCore.CREW_ACTIONS)
-export const CREW_ACTIONS = ['ccert/save', 'ccert/delete', 'ccert/import', 'leave/request', 'leave/save', 'leave/decide', 'leave/delete'];
+export const CREW_ACTIONS = ['ccert/save', 'ccert/delete', 'ccert/import', 'ccert/submit', 'leave/request', 'leave/save', 'leave/decide', 'leave/delete'];
 // ERP stage 3: finance & invoicing, payroll, clients / contracts / CRM (same lists as OpsCore.FIN_ACTIONS / CRM_ACTIONS)
 export const FIN_ACTIONS = ['contract/save', 'contract/delete', 'contract/import', 'invoice/save', 'invoice/delete', 'invoice/pay', 'invoice/import', 'payroll/save', 'payroll/status', 'payroll/delete', 'pay/import'];
 export const CRM_ACTIONS = ['contact/save', 'contact/delete', 'contact/import', 'activity/save', 'activity/delete'];
 export const SYNCABLE = new Set(['emp/save', 'emp/delete', 'job/save', 'job/delete', 'job/thread', 'fleet/set', 'crew/status', 'job/tbm', 'ts/set', 'ts/bulk', 'lock/add', 'lock/remove', 'import/apply', 'company/save', ...WS_ACTIONS, ...CREW_ACTIONS, ...FIN_ACTIONS, ...CRM_ACTIONS]);
 const SUPERVISOR = ['emp/save', 'emp/delete', 'job/save', 'job/delete', 'job/thread', 'fleet/set', 'crew/status', 'job/tbm', 'ts/set', 'ts/bulk', 'lock/add', 'lock/remove', 'import/apply', ...WS_ACTIONS, ...CREW_ACTIONS, ...FIN_ACTIONS, ...CRM_ACTIONS];
 // Pay fields on an employee record: only payroll readers (HR, finance, management, admins) and the person himself receive them.
+/** A technician's certificate photo: a compressed image as a data URL (same check as OpsCore.certPhotoOk). */
+export const certPhotoOk = (x) => typeof x === 'string' && x.length <= 450000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(x);
 export const PAY_FIELDS = ['salary', 'dayRate', 'fixedAllow', 'bank', 'iban'];
 export const ROLES = ['admin', 'supervisor', 'viewer', 'tech'];
 
@@ -61,6 +63,7 @@ export function authorizeAction(member, a, { today, techWindowDays = 2 } = {}) {
   if (a.type === 'payroll/status' && !['Draft', 'Approved', 'Paid'].includes(a.payload.status)) return { ok: false, reason: 'invalid' };
   if (a.type === 'invoice/pay' && !(Number(a.payload.payment?.amount) > 0)) return { ok: false, reason: 'invalid' };
   if (a.type === 'pay/import' && !Array.isArray(a.payload.items)) return { ok: false, reason: 'invalid' };
+  if (a.type === 'ccert/submit' && (!a.payload.id || !a.payload.emp || !String(a.payload.kind || '').trim() || !certPhotoOk(a.payload.photo))) return { ok: false, reason: 'invalid' };
   if ((a.type === 'leave/request' || a.type === 'leave/save') && (!a.payload.emp || !ISO.test(a.payload.from || '') || !ISO.test(a.payload.to || '') || a.payload.from > a.payload.to)) return { ok: false, reason: 'invalid' };
   switch (member?.role) {
     case 'admin': return { ok: true };
@@ -73,6 +76,8 @@ export function authorizeAction(member, a, { today, techWindowDays = 2 } = {}) {
     case 'tech': {
       // a technician may request leave for himself only, always as a request (no status, no decision)
       if (a.type === 'leave/request') return member.emp_id && a.payload.emp === member.emp_id && (!a.payload.status || a.payload.status === 'Pending') ? { ok: true } : { ok: false, reason: 'forbidden' };
+      // ... and send a photo of his own certificate (the office checks it)
+      if (a.type === 'ccert/submit') return member.emp_id && a.payload.emp === member.emp_id ? { ok: true } : { ok: false, reason: 'forbidden' };
       if (a.type !== 'ts/set' || !member.emp_id || a.payload.emp !== member.emp_id) return { ok: false, reason: 'forbidden' };
       const back = dayDiff(a.payload.date, today);
       // one day ahead tolerated: device local date may be ahead of server UTC date
@@ -126,7 +131,7 @@ export function viewAction(member, a) {
       case 'job/save': return onCrew(p, me) ? a : null;
       case 'job/delete': case 'emp/delete': case 'lock/add': case 'lock/remove': return a;
       case 'emp/save': return p.id === me ? a : { ...a, payload: pick(p, EMP_PUBLIC) };
-      case 'ccert/save': case 'leave/request': case 'leave/save': case 'leave/decide': case 'leave/delete': return p.emp === me ? a : null;
+      case 'ccert/save': case 'ccert/submit': case 'leave/request': case 'leave/save': case 'leave/decide': case 'leave/delete': return p.emp === me ? a : null;
       case 'ccert/import': { const certs = (p.certs || []).filter((c) => c && c.emp === me); return certs.length ? { ...a, payload: { ...p, certs } } : null; }
       case 'ccert/delete': return a;
       case 'payroll/status': {

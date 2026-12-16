@@ -46,11 +46,13 @@ async function loginMgmt(page, pin = '1234', user = 'u_admin') {
   await page.click('[data-action=login-mgmt]');
   await page.waitForSelector('.app[data-view=mgmt]');
 }
-async function loginTech(page, empNo = 'E1003', pin = '0000') {
+// technician app sign-in: language (first time) → find yourself → 4-digit PIN on the numpad
+async function loginTech(page, empNo = 'E1003', pin = '0000', langPick = 'ar') {
   await page.click('[data-testid=role-tech]');
-  await page.selectOption('#login-emp', `emp_${empNo}`);
-  await page.fill('#login-tech-pin', pin);
-  await page.click('[data-action=login-tech]');
+  if (await page.$('[data-testid=f-lang]')) await page.click(`[data-action=f-pick-lang][data-lang=${langPick}]`);
+  await page.fill('#f-q', empNo);
+  await page.click(`[data-f-emp=emp_${empNo}]`);
+  if (await page.$('[data-testid=f-pin]')) for (const d of pin) await page.click(`.f-key[data-key="${d}"]`);
   await page.waitForSelector('.app[data-view=tech]');
 }
 const go = (page, hash) => page.evaluate((h) => { location.hash = h; }, hash).then(() => page.waitForTimeout(150));
@@ -110,8 +112,8 @@ describe('White-label branding (B1–B5)', () => {
     await page.click('[data-action=logout]');
     assert.match(await page.textContent('.role-brand'), /دلتا|Delta/);
     await loginTech(page);
-    assert.match(await page.textContent('.topbar [data-brand=name]'), /دلتا|Delta/);
-    assert.ok((await page.getAttribute('.topbar [data-brand=logo]', 'src')).startsWith('data:image/png'));
+    assert.match(await page.textContent('.field-top [data-brand=name]'), /دلتا|Delta/);
+    assert.ok((await page.getAttribute('.field-top [data-brand=logo]', 'src')).startsWith('data:image/png'));
     assert.deepEqual(errors, []);
     await ctx.close();
   });
@@ -177,24 +179,23 @@ describe('Roles & shared state (R1, S1, S2)', () => {
     await ctx.close();
   });
 
-  test('technician check-in appears in the management matrix and POB (same tab)', async () => {
+  test('technician presses Start on his job: the day shows in the management matrix (same tab)', async () => {
     const { ctx, page } = await open();
-    await loginTech(page, 'E1003');
-    const pobBefore = await page.evaluate(() => { const s = OpsCore; const st = JSON.parse(localStorage.getItem(s.KEY_GLOBAL)); return st.activeId; });
-    assert.ok(pobBefore);
-    await go(page, '#/t/checkin');
-    await page.click('[data-code=P]');
-    await page.click('[data-bonus=BONUS]');
-    await page.click('[data-bonus=FOOD]');
-    assert.equal((await page.textContent('[data-testid=code-preview]')).trim(), 'BF');
-    await page.click('[data-action=checkin-save]');
-    await page.waitForSelector('.toast');
-    await page.click('[data-action=logout]');
+    await loginTech(page, 'E1001');
+    const d = await today(page);
+    await page.evaluate(([x]) => window.__ops.store.dispatch({ type: 'ts/set', payload: { emp: 'emp_E1001', date: x, entry: null } }, { role: 'mgmt', level: 'admin' }), [d]);
+    await go(page, '#/t/job');
+    await page.click('[data-testid=f-start]');
+    await page.waitForSelector('[data-testid=f-done]');
+    await go(page, '#/t/help');
+    await page.click('[data-testid=f-logout]');
     await loginMgmt(page);
     await go(page, '#/m/timesheet');
-    const d = await today(page);
-    const cell = await page.textContent(`td[data-emp="emp_E1003"][data-date="${d}"]`);
-    assert.equal(cell.trim(), 'BF', 'P + bonus + food shows as the company code');
+    const cell = await page.textContent(`td[data-emp="emp_E1001"][data-date="${d}"]`);
+    assert.match(cell.trim(), /^(P|BF|B|F)/, 'present (company code)');
+    const en = await page.evaluate(([x]) => window.__ops.store.data().ts.emp_E1001[x], [d]);
+    assert.match(en.start, /^\d\d:\d\d$/);
+    assert.equal(en.wbs, 'CLA-C01-RIG101-001', 'the job is recorded with the day');
     await ctx.close();
   });
 
@@ -204,12 +205,12 @@ describe('Roles & shared state (R1, S1, S2)', () => {
     await go(mgmt, '#/m/timesheet');
     const tech = await ctx.newPage();
     await tech.goto(base);
-    await loginTech(tech, 'E1008');
-    await go(tech, '#/t/checkin');
-    await tech.click('[data-code=SL]');
-    await tech.click('[data-action=checkin-save]');
+    await loginTech(tech, 'E1004');
+    await go(tech, '#/t/job');
+    await tech.click('[data-testid=f-start]');
     const d = await today(mgmt);
-    await mgmt.waitForFunction(([d]) => /SL/.test(document.querySelector(`td[data-emp="emp_E1008"][data-date="${d}"]`)?.textContent || ''), [d], { timeout: 5000 });
+    await mgmt.waitForFunction(([d]) => !!window.__ops.store.data().ts.emp_E1004?.[d]?.start, [d], { timeout: 5000 });
+    await mgmt.waitForFunction(([d]) => /BF|P/.test(document.querySelector(`td[data-emp="emp_E1004"][data-date="${d}"]`)?.textContent || ''), [d], { timeout: 5000 });
     await ctx.close();
   });
 });
@@ -232,10 +233,12 @@ describe('Timesheet grid, summary & import (M7, X1, X3)', () => {
     const alOut = await page.textContent('tr[data-emp="emp_E1007"] [data-col="AL_OUT"]');
     const p = await page.textContent('tr[data-emp="emp_E1007"] [data-col="P"]');
     await page.click('[data-action=logout]');
+    assert.ok(Number(alOut) >= 1 && Number(p) >= 0);
     await loginTech(page, 'E1007');
-    await go(page, '#/t/history');
-    assert.equal(await page.textContent('[data-total="AL_OUT"]'), alOut);
-    assert.equal(await page.textContent('[data-total="P"]'), p);
+    await go(page, '#/t/days');
+    assert.match(await page.getAttribute(`[data-day="${d}"]`, 'class'), /k-leave/);
+    assert.match(await page.textContent(`[data-day="${d}"]`), /AL/);
+    assert.ok(Number(await page.textContent('[data-testid=f-totals] [data-total=leave] b')) >= 1);
     await ctx.close();
   });
 
@@ -935,16 +938,12 @@ describe('Two-way WhatsApp hub', () => {
     await ctx.close();
   });
 
-  test('technician → management status report includes ID, WBS and codes', async () => {
+  test('technician help: call and WhatsApp the office with one tap', async () => {
     const { ctx, page } = await open();
     await loginTech(page, 'E1001');
-    await go(page, '#/t/report');
-    await page.selectOption('#wa-template', 'status');
-    const text = await page.inputValue('#wa-text');
-    for (const s of ['E1001', 'CLA-C01-RIG101-001', 'BF']) assert.ok(text.includes(s), s);
-    await page.click('[data-action=wa-send]');
-    const opened = await page.evaluate(() => window.__opened);
-    assert.match(opened[0], /^https:\/\/wa\.me\/966500000000\?text=/);
+    await page.click('[data-testid=f-help]');
+    assert.equal(await page.getAttribute('[data-testid=f-call]', 'href'), 'tel:+966500000000');
+    assert.equal(await page.getAttribute('[data-testid=f-wa]', 'href'), 'https://wa.me/966500000000');
     await ctx.close();
   });
 });
@@ -953,12 +952,12 @@ describe('Responsive, i18n & print (U1, U3, U4)', () => {
   test('phone layout: no horizontal scroll, large touch targets in the technician view', async () => {
     const { ctx, page, errors } = await open({ ...devices['iPhone 13'] });
     await loginTech(page);
-    await go(page, '#/t/checkin');
     const ow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     assert.ok(ow <= 0, `overflow ${ow}`);
-    const h = await page.$eval('[data-code=P]', (b) => b.getBoundingClientRect().height);
+    const h = await page.$eval('[data-testid=f-tile-job]', (b) => b.getBoundingClientRect().height);
     assert.ok(h >= 56, `button height ${h}`);
-    await page.click('[data-action=logout]');
+    await go(page, '#/t/help');
+    await page.click('[data-testid=f-logout]');
     await loginMgmt(page);
     for (const r of ['#/m/dashboard', '#/m/wbs', '#/m/timesheet', '#/m/whatsapp', '#/m/settings']) {
       await go(page, r);
@@ -1209,24 +1208,35 @@ describe('ERP stage 1 — departments, equipment & workshop, technician month (U
     assert.deepEqual(errors, []);
     await ctx.close();
   });
-  test('technician: My month with days, jobs (WBS, rig, dates) and totals; logs a day with a WBS', async () => {
+  test('technician: My job (WBS, rig, dates), Start then Finish; My days shows the day and totals; a later job cannot be started yet', async () => {
     const { ctx, page, errors } = await open();
-    await loginTech(page, 'E1003');
-    await go(page, '#/t/checkin');
-    await page.click('[data-action=ci-code][data-code=P]');
-    await page.fill('#ci-wbs', 'CLA-C01-RIG101-001');
-    await page.click('[data-action=checkin-save]');
-    await page.waitForTimeout(100);
-    await go(page, '#/t/month');
-    await page.waitForSelector('[data-testid=tm-cal]');
+    await loginTech(page, 'E1001');
     const t = await today(page);
-    assert.match(await page.textContent(`[data-day="${t}"]`), /CLA-C01-RIG101-001/);
-    assert.ok(await page.$('[data-tm-job="CLA-C01-RIG101-001"]'));
-    const worked = Number(await page.textContent('[data-testid=tm-totals] [data-total=worked]'));
-    assert.ok(worked >= 1);
-    await page.click('[data-action=tm-shift][data-dir="-1"]');
-    await page.waitForTimeout(100);
-    assert.notEqual(await page.textContent('h1'), '');
+    await page.evaluate(([x]) => window.__ops.store.dispatch({ type: 'ts/set', payload: { emp: 'emp_E1001', date: x, entry: null } }, { role: 'mgmt', level: 'admin' }), [t]);
+    await page.click('[data-testid=f-tile-job]');
+    assert.equal(await page.getAttribute('[data-testid=f-job]', 'data-wbs'), 'CLA-C01-RIG101-001');
+    assert.match(await page.textContent('[data-testid=f-job]'), /101/);
+    await page.click('[data-testid=f-start]');
+    await page.waitForSelector('[data-testid=f-done]');
+    await page.click('[data-testid=f-done-ok]');
+    await go(page, '#/t/job');
+    await page.waitForSelector('[data-testid=f-started]');
+    await page.click('[data-testid=f-finish]');
+    await page.click('[data-testid=f-done-ok]');
+    await go(page, '#/t/job');
+    await page.waitForSelector('[data-testid=f-day-done]');
+    await go(page, '#/t/days');
+    assert.match(await page.getAttribute(`[data-day="${t}"]`, 'aria-label'), /CLA-C01-RIG101-001/);
+    assert.match(await page.getAttribute(`[data-day="${t}"]`, 'class'), /k-work/);
+    assert.ok(Number(await page.textContent('[data-testid=f-totals] [data-total=work] b')) >= 1);
+    await page.click('[data-action=f-days] >> nth=0');
+    assert.notEqual(await page.textContent('[data-testid=f-month]'), '');
+    await go(page, '#/t/help');
+    await page.click('[data-testid=f-logout]');
+    await loginTech(page, 'E1003');
+    await go(page, '#/t/job');
+    assert.ok(await page.$('[data-testid=f-job-starts]'), 'next job shown with its start day');
+    assert.equal(await page.$('[data-testid=f-start]'), null, 'no Start before the job begins');
     assert.deepEqual(errors, []);
     await ctx.close();
   });
@@ -1380,24 +1390,30 @@ describe('ERP stage 2 — crew certificates and leave (UI)', () => {
     assert.deepEqual(errors, []);
     await ctx.close();
   });
-  test('a technician sees his certificates and leave in My month and requests leave for himself', async () => {
+  test('a technician sees his certificates (expired one flagged on Home) and requests leave in 3 steps', async () => {
     const { ctx, page, errors } = await open();
     await loginTech(page, 'E1005');
-    await go(page, '#/t/month');
-    await page.waitForSelector('[data-testid=tm-ccerts]');
-    assert.match(await page.textContent('[data-testid=tm-ccerts]'), /H2S/);
-    const before = Number(await page.textContent('[data-testid=lv-remaining]'));
-    await page.click('[data-testid=lv-request]');
-    await page.waitForSelector('[data-testid=leave-modal]');
-    assert.equal(await page.$('#lv-emp'), null, 'no choice of person');
-    assert.equal(await page.$('#lv-status'), null, 'no status');
-    await page.fill('[data-m=note]', 'Wedding');
-    await page.click('[data-testid=lv-save]');
-    await page.waitForSelector('[data-testid=leave-modal]', { state: 'detached' });
-    const mine = await st(page, (d) => d.leaves.filter((l) => l.emp === 'emp_E1005').map((l) => l.status));
-    assert.deepEqual(mine, ['Pending']);
-    assert.match(await page.textContent('[data-testid=tm-leave]'), /Wedding/);
-    assert.equal(Number(await page.textContent('[data-testid=lv-remaining]')), before, 'pending leave does not use the balance');
+    assert.match(await page.textContent('[data-testid=f-alerts]'), /H2S/);
+    await page.click('[data-testid=f-tile-certs]');
+    assert.match(await page.textContent('[data-testid=f-certs]'), /H2S/);
+    assert.ok((await page.$$('[data-testid=f-certs] .f-pill.bad')).length >= 1, 'expired shown in red with text');
+    await go(page, '#/t/leave');
+    await page.click('[data-testid=f-leave-new]');
+    await page.click('[data-testid=f-lv-Annual]');
+    const t = await today(page);
+    const a = await page.evaluate((x) => OpsCore.D.add(x, 3), t), b = await page.evaluate((x) => OpsCore.D.add(x, 5), t);
+    for (const x of [a, b]) {
+      if (!(await page.$(`[data-action=f-lv-day][data-day="${x}"]`))) await page.click('[data-action=f-lv-mon] >> nth=1');
+      await page.click(`[data-action=f-lv-day][data-day="${x}"]`);
+    }
+    assert.match(await page.textContent('[data-testid=f-lv-review]'), /3/);
+    await page.click('[data-testid=f-lv-send]');
+    await page.waitForSelector('[data-testid=f-done]');
+    const mine = await st(page, (d) => d.leaves.filter((l) => l.emp === 'emp_E1005').map((l) => [l.status, l.from, l.to, l.type]));
+    assert.deepEqual(mine, [['Pending', a, b, 'Annual']]);
+    await page.click('[data-testid=f-done-ok]');
+    await go(page, '#/t/leave');
+    assert.ok(await page.$('[data-testid=f-leave-list] .f-pill.warn'), 'shown as waiting');
     assert.deepEqual(errors, []);
     await ctx.close();
   });
@@ -1548,9 +1564,13 @@ describe('ERP stage 3 — clients & contracts, finance & invoicing, payroll (UI)
     assert.match(b.suggestedFilename(), /_bank_transfer_.*\.xlsx$/);
     await page.click('[data-action=logout]');
     await loginTech(page);
-    await go(page, '#/t/month');
-    assert.ok((await page.$$('[data-testid=tm-pay] [data-payslip]')).length >= 1);
-    const [s] = await Promise.all([page.waitForEvent('download'), page.click('[data-testid=tm-pay] [data-action=pr-slip] >> nth=0')]);
+    assert.equal(await page.$('[data-testid=f-tile-pay]'), null, 'no payslip button until the company turns it on');
+    await page.evaluate(() => { const s = window.__ops.store; s.dispatch({ type: 'company/save', payload: { ...s.co(), fieldApp: { payslip: true } } }, { role: 'mgmt', level: 'admin' }); });
+    await go(page, '#/t/home');
+    await page.click('[data-testid=f-tile-pay]');
+    await page.waitForSelector('[data-testid=f-pay]');
+    assert.ok((await page.$$('[data-testid=f-pay] [data-action=pr-slip]')).length >= 1);
+    const [s] = await Promise.all([page.waitForEvent('download'), page.click('[data-testid=f-pay] [data-action=pr-slip] >> nth=0')]);
     assert.match(s.suggestedFilename(), /_payslip_E1003_/);
     assert.deepEqual(errors, []);
     await ctx.close();

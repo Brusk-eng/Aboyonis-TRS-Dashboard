@@ -1,0 +1,318 @@
+  // ================================================================= FIELD APP (technicians) — PART B
+  // A separate, very simple phone app for technicians: no sidebar, settings or tables. One step per screen, big buttons,
+  // short texts (ar/en from ops/src/field-i18n.json), Western digits, a big "Done ✓" after each action, offline-first.
+  const FT = /*@FIELD_I18N*/;
+  const F = (k, v) => { const s = (FT[lang()] || FT.en)[k] ?? FT.en[k] ?? k; return v ? s.replace(/\{(\w+)\}/g, (_, x) => (v[x] ?? '')) : s; };
+  const FPAGES = ['home', 'job', 'days', 'leave', 'certs', 'help', 'pay'];
+  ui.f = { done: null, q: '', pinEmp: '', pin: '', keep: false, wrong: false, leave: null, days: '', certKind: null, busy: false };
+  const KEEP = 'ops:keep';
+  const fDate = (d, withDay = false) => { if (!d) return '—'; try { return new Intl.DateTimeFormat(lang() === 'ar' ? 'ar-EG-u-nu-latn-ca-gregory' : 'en-GB', { day: 'numeric', month: 'short', ...(withDay ? { weekday: 'short' } : {}), timeZone: 'UTC' }).format(C.D.parse(d)); } catch { return d; } };
+  const fMonth = (m) => { try { return new Intl.DateTimeFormat(lang() === 'ar' ? 'ar-EG-u-nu-latn-ca-gregory' : 'en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(C.D.parse(`${m}-01`)); } catch { return m; } };
+  const hhmm = () => { const n = new Date(); return `${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}`; };
+  const firstName = (e) => String(empName(e) || e?.empNo || '').split(/\s+/).slice(0, 2).join(' ');
+  const fieldPayslip = () => !!co().fieldApp?.payslip;
+  const backArrow = () => (lang() === 'ar' ? '→' : '←');
+  /** Keep me signed in: the technician's session survives closing the browser on this phone. */
+  function keepSession(s) { try { if (s) storage.setItem(KEEP, JSON.stringify({ ...s, co: st().activeId })); else storage.removeItem(KEEP); } catch { /* storage off */ } }
+  (() => { // restore a kept technician session
+    if (session) return;
+    try {
+      const k = JSON.parse(storage.getItem(KEEP) || 'null');
+      if (k?.role === 'tech' && k.co === st().activeId && C.empById(data(), k.empId) && (!Cloud.cfg() || (k.cloud && Cloud.auth()))) { const { co: _, ...s } = k; setSession(s); }
+    } catch { /* ignore */ }
+  })();
+
+  /** Plain-language result of a technician action. */
+  function fAct(type, payload, doneKey, sub = '') {
+    let r;
+    try { r = store.dispatch({ type, payload }, actor()); } catch { r = { ok: false, error: 'storage' }; }
+    if (!r.ok) { toast(F(r.error === 'window' || r.error === 'locked' ? 'err.closed' : r.error === 'forbidden' ? 'err.notAllowed' : 'err.generic'), 'bad'); return false; }
+    queueSync();
+    ui.f.done = { text: F(doneKey), sub: !navigator.onLine ? F('offline.later') : sub, hash: location.hash };
+    render();
+    setTimeout(() => $('[data-testid=f-done-ok]')?.focus(), 0);
+    return true;
+  }
+
+  // ---------------------------------------------------------------- sign-in (local devices): language → person → PIN
+  function fieldLangScreen() {
+    return `<div class="field-app f-center" data-testid="f-lang"><h1 class="f-h1">🌐 ${FT.ar['lang.title']} · ${FT.en['lang.title']}</h1>
+      <div class="f-stack"><button class="f-btn f-big" data-action="f-pick-lang" data-lang="ar" lang="ar" dir="rtl">العربية</button><button class="f-btn f-big" data-action="f-pick-lang" data-lang="en" lang="en" dir="ltr">English</button></div></div>`;
+  }
+  function fieldLogin() {
+    if (!st().prefs.langChosen) return fieldLangScreen();
+    const f = ui.f, c = co();
+    const top = `<header class="field-top"><button class="f-icon" data-action="${f.pinEmp ? 'f-login-back' : 'f-office'}" aria-label="${esc(f.pinEmp ? F('back') : F('login.office'))}">${backArrow()}</button><div class="f-title"><span class="f-brand">${logo()}<span data-brand="name">${esc(L(c.name))}</span></span></div>${langBtn()}</header>`;
+    if (!f.pinEmp) {
+      const q = f.q.trim().toLowerCase();
+      const people = data().employees.filter((e) => e.active !== false).filter((e) => !q || String(e.empNo).toLowerCase().includes(q) || String(e.name?.en || '').toLowerCase().includes(q) || String(e.name?.ar || '').includes(f.q.trim()));
+      return `<div class="field-app" data-testid="f-login">${top}<main class="field-main"><h1 class="f-h1">${F('login.who')}</h1>
+        <label class="f-search"><span class="sr">${F('login.search')}</span><input id="f-q" type="search" inputmode="search" autocomplete="off" placeholder="🔎 ${esc(F('login.search'))}" value="${esc(f.q)}"></label>
+        <ul class="f-list">${people.map((e) => `<li><button class="f-btn f-person" data-action="f-emp" data-f-emp="${esc(e.id)}"><b>${esc(empName(e))}</b><span class="f-mono">${esc(e.empNo)}</span></button></li>`).join('') || `<li class="f-muted">${F('login.none')}</li>`}</ul></main></div>`;
+    }
+    const e = C.empById(data(), f.pinEmp);
+    const dots = Array.from({ length: 4 }, (_, i) => `<span class="f-dot ${i < f.pin.length ? 'on' : ''}"></span>`).join('');
+    const key = (d) => `<button class="f-key" data-action="f-key" data-key="${d}" aria-label="${esc(F('login.digit', { d }))}">${d}</button>`;
+    return `<div class="field-app" data-testid="f-pin">${top}<main class="field-main f-center"><h1 class="f-h1">${esc(empName(e))}</h1><p class="f-sub">${F('login.pin')}</p>
+      <div class="f-dots" role="status" aria-live="polite" aria-label="${esc(F('login.dots', { n: f.pin.length }))}">${dots}</div>
+      ${f.wrong ? `<p class="f-error" role="alert">❌ ${F('login.wrong')}</p>` : ''}
+      <div class="f-pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(key).join('')}<button class="f-key f-key-del" data-action="f-key" data-key="del" aria-label="${esc(F('login.del'))}">⌫</button>${key(0)}<span></span></div>
+      <button class="f-btn f-toggle" data-action="f-keep" aria-pressed="${f.keep}" data-testid="f-keep"><span class="f-check" aria-hidden="true">${f.keep ? '✓' : ''}</span>${F('login.keep')}</button></main></div>`;
+  }
+  function fieldLoginTry() {
+    const f = ui.f, e = C.empById(data(), f.pinEmp);
+    if (!e) return;
+    if (e.pin && String(e.pin) !== f.pin) { f.wrong = true; f.pin = ''; render(); return; }
+    const s = { role: 'tech', empId: e.id };
+    setSession(s);
+    if (f.keep) keepSession(s);
+    ui.f = { ...ui.f, pinEmp: '', pin: '', wrong: false, q: '', done: null };
+    ui.loginRole = null;
+    location.hash = '#/t/home';
+    render();
+  }
+  const langBtn = () => `<button class="f-lang" data-action="f-lang" lang="${lang() === 'ar' ? 'en' : 'ar'}" aria-label="${esc(F('lang.switchLabel'))}" data-testid="f-lang-switch">${F('lang.switch')}</button>`;
+
+  // ---------------------------------------------------------------- shell
+  function fieldSaved() {
+    const n = data().outbox.length, cloud = data().settings.sync.enabled && data().settings.sync.url;
+    if (!navigator.onLine) return `<span class="f-saved warn" role="status" aria-label="${esc(F('offline.later'))}" data-testid="f-saved">📴 ${F('saved')}</span>`;
+    if (n || !cloud) return `<span class="f-saved" role="status" aria-label="${esc(F('saved.label'))}" data-testid="f-saved">💾 ${F('saved')}</span>`;
+    return `<span class="f-saved ok" role="status" aria-label="${esc(F('sent.label'))}" data-testid="f-saved">✓ ${F('sent')}</span>`;
+  }
+  function fieldShell() {
+    const r = route(), page = FPAGES.includes(r.page) ? r.page : 'home';
+    if (!st().prefs.langChosen) return fieldLangScreen();
+    const titles = { home: '', job: F('job.title'), days: F('days.title'), leave: F('leave.title'), certs: F('certs.title'), help: F('help.title'), pay: F('pay.title') };
+    if (ui.f.done && ui.f.done.hash !== location.hash) ui.f.done = null;
+    const body = ui.f.done ? fieldDone() : ({ home: fieldHome, job: fieldJob, days: fieldDays, leave: fieldLeave, certs: fieldCerts, help: fieldHelp, pay: fieldPay }[page])();
+    return `<div class="app field-app" data-view="tech">
+      <header class="field-top">${page === 'home' || ui.f.done ? `<span class="f-brand">${logo()}</span>` : `<a class="f-icon" href="#/t/home" aria-label="${esc(F('back'))}">${backArrow()}</a>`}
+        <div class="f-title">${page === 'home' || ui.f.done ? `<span data-brand="name">${esc(L(co().name))}</span>` : `<h1>${esc(titles[page])}</h1>`}</div>
+        ${fieldSaved()}${langBtn()}</header>
+      <main id="main" class="field-main">${body}</main></div>`;
+  }
+  function fieldDone() {
+    const d = ui.f.done;
+    return `<section class="f-done" role="alert" data-testid="f-done"><div class="f-done-mark" aria-hidden="true">✓</div><h1>${esc(F('done'))}</h1><p class="f-done-text">${esc(d.text)}</p>${d.sub ? `<p class="f-sub">${esc(d.sub)}</p>` : ''}
+      <button class="f-btn f-primary f-big" data-action="f-done-ok" data-testid="f-done-ok">${F('done.ok')}</button></section>`;
+  }
+
+  // ---------------------------------------------------------------- home
+  function fieldAlerts() {
+    const e = me(), d = data(), td = today(), out = [];
+    const seen = (() => { try { return JSON.parse(storage.getItem('ops:fseen') || '[]'); } catch { return []; } })();
+    for (const c of C.crewCertsOf(d, e.id)) {
+      const s = C.ccertState(c, td);
+      if (s === 'expired') out.push({ kind: 'bad', text: F('alert.cert.expired', { kind: c.kind }), href: '#/t/certs' });
+      else if (s === 'd7' || s === 'd30') out.push({ kind: 'warn', text: F('alert.cert.soon', { kind: c.kind, date: fDate(c.expires) }), href: '#/t/certs' });
+    }
+    for (const l of (d.leaves || []).filter((x) => x.emp === e.id && ['Approved', 'Rejected'].includes(x.status) && x.decidedAt && !seen.includes(`${x.id}:${x.status}`) && C.D.diff(String(x.decidedAt).slice(0, 10), td) <= 30)) {
+      out.push({ kind: l.status === 'Approved' ? 'good' : 'bad', text: `${F(`alert.leave.${l.status}`)} · ${fDate(l.from)} – ${fDate(l.to)}`, seen: `${l.id}:${l.status}` });
+    }
+    return out;
+  }
+  function fieldHome() {
+    const e = me();
+    const alerts = fieldAlerts().map((a) => `<div class="f-alert ${a.kind}" role="status"><span class="grow">${esc(a.text)}</span>${a.seen ? `<button class="f-btn f-small" data-action="f-seen" data-seen="${esc(a.seen)}">${F('alert.ok')}</button>` : a.href ? `<a class="f-btn f-small" href="${a.href}">${backArrow() === '→' ? '←' : '→'}</a>` : ''}</div>`).join('');
+    const tile = (p, ico, label) => `<a class="f-tile" href="#/t/${p}" data-testid="f-tile-${p}"><span class="f-tile-ico" aria-hidden="true">${ico}</span><span>${label}</span></a>`;
+    return `<h1 class="f-h1">👋 ${esc(F('hello', { name: firstName(e) }))}</h1>
+      ${alerts ? `<div class="f-alerts" data-testid="f-alerts">${alerts}</div>` : ''}
+      <nav class="f-tiles" aria-label="${esc(L(co().name))}">${tile('job', '🛠', F('home.job'))}${tile('days', '📅', F('home.days'))}${tile('leave', '🌴', F('home.leave'))}${tile('certs', '🪪', F('home.certs'))}</nav>
+      ${fieldPayslip() ? `<a class="f-btn f-wide" href="#/t/pay" data-testid="f-tile-pay">💵 ${F('home.pay')}</a>` : ''}
+      <a class="f-help" href="#/t/help" data-testid="f-help">❓ ${F('home.help')}</a>`;
+  }
+
+  // ---------------------------------------------------------------- my job: start / finish
+  function fieldJobOf() {
+    const d = data(), e = me(), td = today();
+    const now = C.activeJobFor(d, e.id, td);
+    if (now && now.status !== 'Cancelled' && now.status !== 'Completed') return { job: now, active: td >= now.start && td <= (now.end || '9999') };
+    const next = d.jobs.filter((j) => !['Cancelled', 'Completed'].includes(j.status) && (j.crew || []).some((x) => x.emp === e.id) && j.start > td).sort((a, b) => a.start.localeCompare(b.start))[0];
+    return next ? { job: next, active: false } : null;
+  }
+  function mapLink(site) {
+    const m = String(site?.map || '').trim();
+    if (/^-?\d{1,2}(\.\d+)?\s*,\s*-?\d{1,3}(\.\d+)?$/.test(m)) return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(m.replace(/\s+/g, ''))}`;
+    if (/^https:\/\//.test(m)) return m;
+    return '';
+  }
+  function fieldJob() {
+    const x = fieldJobOf();
+    if (!x) return `<section class="f-card f-center"><p class="f-big-text">📭 ${F('job.none')}</p><p class="f-sub">${F('job.noneHelp')}</p><a class="f-btn f-wide" href="#/t/help">❓ ${F('home.help')}</a></section>`;
+    const { job: j, active } = x, c = co(), site = C.siteOf(c, j.site), map = mapLink(site);
+    const en = data().ts[me().id]?.[today()];
+    const client = c.lists.clients.find((k) => k.code === j.client);
+    let act = '';
+    if (!active) act = `<p class="f-note" data-testid="f-job-starts">📆 ${esc(F('job.startsOn', { date: fDate(j.start, true) }))}</p>`;
+    else if (!en?.start) act = `<button class="f-btn f-go f-big" data-action="f-start" data-testid="f-start">▶ ${F('job.start')}</button>`;
+    else if (!en.end) act = `<p class="f-note good" data-testid="f-started">🟢 ${esc(F('job.started', { t: en.start }))}</p><button class="f-btn f-stop f-big" data-action="f-finish" data-testid="f-finish">■ ${F('job.finish')}</button>`;
+    else act = `<p class="f-note good" data-testid="f-day-done">✓ ${esc(F('job.dayDone', { a: en.start, b: en.end }))}</p>`;
+    return `<section class="f-card" data-testid="f-job" data-wbs="${esc(j.wbs)}">
+      <p class="f-kicker">${active ? F('job.today') : F('job.next')}</p>
+      <h2 class="f-wbs" dir="ltr">${esc(j.wbs)}</h2>
+      <dl class="f-kv"><dt>${F('job.rig')}</dt><dd>${esc(L(site?.name) || j.site || '—')}</dd>${client ? `<dt>${F('job.client')}</dt><dd>${esc(L(client.name))}</dd>` : ''}
+        <dt>${F('job.dates')}</dt><dd>${esc(fDate(j.start, true))} – ${esc(j.end ? fDate(j.end, true) : '…')}</dd><dt>${F('job.status')}</dt><dd>${esc(F(`st.${j.status}`))}</dd></dl>
+      ${map ? `<a class="f-btn f-wide" href="${esc(map)}" target="_blank" rel="noopener" aria-label="${esc(F('job.mapLabel'))}" data-testid="f-map">🧭 ${F('job.map')}</a>` : ''}
+      ${act}</section>`;
+  }
+  function fieldStartFinish(which) {
+    const x = fieldJobOf(), e = me(), td = today();
+    if (!x?.active) return;
+    const en = data().ts[e.id]?.[td] || null;
+    const keep = en && C.codeDef(co(), en.c)?.worked ? en : null;
+    const entry = which === 'start'
+      ? { ...(keep || {}), c: keep?.c || 'P', b: keep?.b || [], wbs: x.job.wbs, site: x.job.site, start: hhmm() }
+      : { ...(en || { c: 'P', b: [], wbs: x.job.wbs, site: x.job.site }), end: hhmm() };
+    fAct('ts/set', { emp: e.id, date: td, entry }, which === 'start' ? 'job.startOk' : 'job.finishOk');
+  }
+
+  // ---------------------------------------------------------------- my days: colour calendar (read only)
+  const DAY_KIND = { P: 'work', AL: 'leave', UL: 'leave', SL: 'sick', OFF: 'off', AB: 'absent' };
+  function dayKind(c, en) { if (!en) return 'empty'; const def = C.codeDef(c, en.c); return DAY_KIND[en.c] || (def?.worked ? 'work' : def?.paid ? 'leave' : 'off'); }
+  function fieldDays() {
+    const c = co(), e = me(), m = ui.f.days || today().slice(0, 7);
+    const tm = C.techMonth(c, data(), e.id, m);
+    const weekStart = c.lists.periods?.weekStart ?? 0;
+    const lead = (C.D.dow(tm.from) - weekStart + 7) % 7;
+    const count = { work: 0, leave: 0, sick: 0, off: 0, absent: 0 };
+    for (const r of tm.days) { const k = dayKind(c, r.entry); if (k in count) count[k]++; }
+    const label = { work: F('days.work'), leave: F('days.leave'), sick: F('days.sick'), off: F('days.off'), absent: F('days.absent'), empty: F('days.empty') };
+    const cell = (r) => { const k = dayKind(c, r.entry); return `<div class="f-day k-${k} ${r.date === today() ? 'today' : ''}" data-day="${r.date}" role="gridcell" aria-label="${esc(`${fDate(r.date, true)}: ${label[k]}${r.wbs ? ` · ${r.wbs}` : ''}`)}"><b>${Number(r.date.slice(8))}</b><span>${k === 'empty' ? '' : esc(r.entry?.c || '')}</span></div>`; };
+    const dows = Array.from({ length: 7 }, (_, i) => `<div class="f-dow" role="columnheader">${esc(new Intl.DateTimeFormat(lang() === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { weekday: 'narrow', timeZone: 'UTC' }).format(C.D.parse(C.D.add(tm.from, i - lead))))}</div>`).join('');
+    const shift = (n) => { const [y, mo] = m.split('-').map(Number); const dt = new Date(Date.UTC(y, mo - 1 + n, 1)); return dt.toISOString().slice(0, 7); };
+    return `<div class="f-month"><button class="f-icon" data-action="f-days" data-m="${shift(-1)}" aria-label="${esc(F('days.prev'))}">${lang() === 'ar' ? '→' : '←'}</button><h2 data-testid="f-month">${esc(fMonth(m))}</h2><button class="f-icon" data-action="f-days" data-m="${shift(1)}" aria-label="${esc(F('days.next'))}">${lang() === 'ar' ? '←' : '→'}</button></div>
+      <div class="f-cal" role="grid" data-testid="f-days">${dows}${'<div></div>'.repeat(lead)}${tm.days.map(cell).join('')}</div>
+      <section class="f-card"><h2>${F('days.total')}</h2><ul class="f-totals" data-testid="f-totals">${Object.keys(count).map((k) => `<li class="k-${k}" data-total="${k}"><span class="f-sw" aria-hidden="true"></span><span class="grow">${label[k]}</span><b>${count[k]}</b></li>`).join('')}</ul></section>`;
+  }
+
+  // ---------------------------------------------------------------- leave: type → from → to → send
+  function fieldPicker(min, sel, step) {
+    const lv = ui.f.leave, m = lv.mon || (sel || min).slice(0, 7);
+    const from = `${m}-01`, days = [];
+    for (let d = from; d.slice(0, 7) === m; d = C.D.add(d, 1)) days.push(d);
+    const lead = (C.D.dow(from) - (co().lists.periods?.weekStart ?? 0) + 7) % 7;
+    const shift = (n) => { const [y, mo] = m.split('-').map(Number); return new Date(Date.UTC(y, mo - 1 + n, 1)).toISOString().slice(0, 7); };
+    return `<div class="f-month"><button class="f-icon" data-action="f-lv-mon" data-m="${shift(-1)}" aria-label="${esc(F('cal.prev'))}" ${shift(-1) < min.slice(0, 7) ? 'disabled' : ''}>${lang() === 'ar' ? '→' : '←'}</button><h2>${esc(fMonth(m))}</h2><button class="f-icon" data-action="f-lv-mon" data-m="${shift(1)}" aria-label="${esc(F('cal.next'))}">${lang() === 'ar' ? '←' : '→'}</button></div>
+      <div class="f-cal pick" role="group">${'<div></div>'.repeat(lead)}${days.map((d) => `<button class="f-day ${d === sel ? 'sel' : ''}" data-action="f-lv-day" data-step="${step}" data-day="${d}" ${d < min ? 'disabled' : ''} aria-pressed="${d === sel}" aria-label="${esc(fDate(d, true))}"><b>${Number(d.slice(8))}</b></button>`).join('')}</div>`;
+  }
+  function fieldLeave() {
+    const e = me(), lv = ui.f.leave, c = co();
+    if (!lv) {
+      const mine = (data().leaves || []).filter((l) => l.emp === e.id).sort((a, b) => String(b.from).localeCompare(String(a.from))).slice(0, 12);
+      const cls = { Pending: 'warn', Approved: 'good', Rejected: 'bad', Cancelled: '' };
+      return `<button class="f-btn f-primary f-big" data-action="f-lv-new" data-testid="f-leave-new">＋ ${F('leave.new')}</button>
+        <h2 class="f-h2">${F('leave.mine')}</h2>
+        <ul class="f-list" data-testid="f-leave-list">${mine.map((l) => `<li class="f-row" data-leave="${esc(l.id)}"><span class="grow"><b>${esc(L(C.leaveTypeOf(c, l.type)?.name) || l.type)}</b><br><span class="f-sub">${esc(fDate(l.from))} – ${esc(fDate(l.to))}</span></span><span class="f-pill ${cls[l.status] || ''}">${esc(F(`leave.st.${l.status || 'Pending'}`))}</span></li>`).join('') || `<li class="f-muted">${F('leave.none')}</li>`}</ul>`;
+    }
+    const head = (n, q) => `<p class="f-kicker">${F('leave.step', { n })}</p><h2 class="f-h2">${q}</h2>`;
+    if (lv.step === 1) return `${head(1, F('leave.type'))}<div class="f-stack">${['Annual', 'Sick'].filter((k) => C.leaveTypeOf(c, k)).map((k) => `<button class="f-btn f-big" data-action="f-lv-type" data-type="${k}" data-testid="f-lv-${k}">${k === 'Annual' ? '🌴' : '🤒'} ${F(`leave.${k}`)}</button>`).join('')}</div>`;
+    const minFrom = lv.type === 'Sick' ? C.D.add(today(), -7) : today();
+    if (lv.step === 2) return `${head(2, F('leave.from'))}${fieldPicker(minFrom, lv.from, 2)}`;
+    if (lv.step === 3) return `${head(3, F('leave.to'))}${fieldPicker(lv.from, lv.to, 3)}`;
+    const n = C.D.diff(lv.from, lv.to) + 1;
+    const bal = lv.type === 'Annual' ? C.leaveBalance(c, data(), e.id, Number(today().slice(0, 4))) : null;
+    return `<h2 class="f-h2">${F('leave.check')}</h2><section class="f-card" data-testid="f-lv-review"><p class="f-big-text">${lv.type === 'Annual' ? '🌴' : '🤒'} ${F(`leave.${lv.type}`)}</p>
+      <p class="f-big-text" dir="auto">${esc(fDate(lv.from, true))} – ${esc(fDate(lv.to, true))}</p><p class="f-sub">${F('leave.days', { n })}${bal && Number.isFinite(bal.remaining) ? ` · ${F('leave.left', { n: bal.remaining })}` : ''}</p></section>
+      <button class="f-btn f-primary f-big" data-action="f-lv-send" data-testid="f-lv-send">📤 ${F('leave.send')}</button>`;
+  }
+
+  // ---------------------------------------------------------------- certificates: list + photo
+  async function compressPhoto(file) {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+      for (const [max, q] of [[1280, 0.7], [1024, 0.6], [800, 0.5], [640, 0.45]]) {
+        const k = Math.min(1, max / Math.max(img.naturalWidth || img.width, img.naturalHeight || img.height));
+        const cv = document.createElement('canvas');
+        cv.width = Math.max(1, Math.round((img.naturalWidth || img.width) * k)); cv.height = Math.max(1, Math.round((img.naturalHeight || img.height) * k));
+        cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+        const out = cv.toDataURL('image/jpeg', q);
+        if (C.certPhotoOk(out)) return out;
+      }
+      return null;
+    } finally { URL.revokeObjectURL(url); }
+  }
+  function fieldCerts() {
+    const e = me(), c = co(), td = today();
+    const mine = (data().crewCerts || []).filter((x) => x.emp === e.id);
+    const cur = C.crewCertsOf(data(), e.id);
+    const list = [...cur, ...mine.filter((x) => !cur.some((y) => y.id === x.id) && x.submitted)];
+    const cls = { expired: 'bad', d7: 'bad', d30: 'warn', d60: 'warn', ok: 'good', none: '' };
+    const photo = (id, kind) => `<label class="f-btn f-wide f-photo" data-testid="f-photo"><input type="file" accept="image/*" capture="environment" data-f-photo="${esc(id)}" data-kind="${esc(kind)}" class="sr" aria-label="${esc(F('certs.photoLabel', { kind }))}">📷 ${F('certs.photo')}</label>`;
+    if (ui.f.certKind === 'pick') {
+      const kinds = [...new Set([...(c.lists.crewCertKinds || []), ...cur.map((x) => x.kind)])];
+      return `<h2 class="f-h2">${F('certs.pick')}</h2><div class="f-stack">${kinds.map((k) => `<button class="f-btn" data-action="f-cert-kind" data-kind="${esc(k)}">🪪 ${esc(k)}</button>`).join('')}</div>`;
+    }
+    if (ui.f.certKind) return `<h2 class="f-h2">🪪 ${esc(ui.f.certKind)}</h2>${ui.f.busy ? `<p class="f-note">${F('certs.busy')}</p>` : photo(C.uid('cc'), ui.f.certKind)}`;
+    return `<ul class="f-list" data-testid="f-certs">${list.map((x) => { const s = C.ccertState(x, td); return `<li class="f-card f-cert" data-cert="${esc(x.id)}"><div class="f-row"><span class="grow"><b>${esc(x.kind)}</b><br><span class="f-sub">${x.expires ? esc(F('certs.expires', { date: fDate(x.expires) })) : F('certs.noDate')}</span></span><span class="f-pill ${cls[s]}">${esc(F(`certs.st.${s}`))}</span></div>
+        ${x.submitted ? `<p class="f-note good">📷 ${F('certs.sent')}</p>` : ''}${ui.f.busy === x.id ? `<p class="f-note">${F('certs.busy')}</p>` : photo(x.id, x.kind)}</li>`; }).join('') || `<li class="f-muted">${F('certs.none')}</li>`}</ul>
+      <button class="f-btn f-wide" data-action="f-cert-new" data-testid="f-cert-new">＋ ${F('certs.new')}</button>`;
+  }
+
+  // ---------------------------------------------------------------- payslip (only when the company turns it on) and help
+  function fieldPay() {
+    if (!fieldPayslip()) return `<p class="f-muted">${F('pay.none')}</p>`;
+    const e = me();
+    const runs = (data().payroll || []).filter((r) => ['Approved', 'Paid'].includes(r.status) && r.lines?.some((l) => l.emp === e.id)).sort((a, b) => String(b.from).localeCompare(String(a.from)));
+    return `<ul class="f-list" data-testid="f-pay">${runs.map((r) => { const l = r.lines.find((x) => x.emp === e.id); return `<li class="f-card"><div class="f-row"><span class="grow"><b>${esc(fDate(r.from))} – ${esc(fDate(r.to))}</b><br><span class="f-sub">${F('pay.net')}: <b dir="ltr">${Math.round(l.net || 0).toLocaleString('en-US')} ${esc(currency())}</b></span></span></div>
+      <button class="f-btn f-wide" data-action="pr-slip" data-run="${esc(r.id)}" data-emp="${esc(e.id)}">📄 ${F('pay.open')}</button></li>`; }).join('') || `<li class="f-muted">${F('pay.none')}</li>`}</ul>`;
+  }
+  function fieldHelp() {
+    const num = String(st().prefs.waMgmt || data().settings.wa?.mgmt || '').replace(/[^\d+]/g, '');
+    return `<ul class="f-tips"><li>▶ ${F('help.tip1')}</li><li>■ ${F('help.tip2')}</li><li>📴 ${F('help.tip3')}</li></ul>
+      <div class="f-stack">${num ? `<a class="f-btn f-wide" href="tel:${esc(num)}" data-testid="f-call">📞 ${F('help.call')}</a><a class="f-btn f-wide f-wa" href="https://wa.me/${esc(num.replace(/^\+/, ''))}" target="_blank" rel="noopener" data-testid="f-wa">🟢 ${F('help.wa')}</a>` : ''}
+        <button class="f-btn f-wide" data-action="f-lang">🌐 ${F('lang.switch')}</button>
+        <button class="f-btn f-wide f-out" data-action="logout" data-testid="f-logout">🚪 ${F('help.out')}</button></div>`;
+  }
+
+  // ---------------------------------------------------------------- actions
+  Object.assign(H, {
+    'f-pick-lang': (el) => { store.dispatch({ type: 'prefs/set', payload: { lang: el.dataset.lang, langChosen: true } }); render(); },
+    'f-lang': () => { store.dispatch({ type: 'prefs/set', payload: { lang: lang() === 'ar' ? 'en' : 'ar', langChosen: true } }); render(); },
+    'f-office': () => { ui.loginRole = null; render(); },
+    'f-emp': (el) => { ui.f.pinEmp = el.dataset.fEmp; ui.f.pin = ''; ui.f.wrong = false; const e = C.empById(data(), ui.f.pinEmp); if (e && !e.pin) fieldLoginTry(); else { render(); setTimeout(() => $('.f-key')?.focus(), 0); } },
+    'f-login-back': () => { ui.f.pinEmp = ''; ui.f.pin = ''; ui.f.wrong = false; render(); },
+    'f-key': (el) => {
+      const k = el.dataset.key, f = ui.f;
+      if (k === 'del') f.pin = f.pin.slice(0, -1); else if (f.pin.length < 4) { f.pin += k; f.wrong = false; }
+      if (f.pin.length === 4) return fieldLoginTry();
+      render(); $(`.f-key[data-key="${k}"]`)?.focus();
+    },
+    'f-keep': () => { ui.f.keep = !ui.f.keep; render(); $('[data-testid=f-keep]')?.focus(); },
+    'f-done-ok': () => { ui.f.done = null; ui.f.leave = null; ui.f.certKind = null; location.hash = '#/t/home'; render(); },
+    'f-seen': (el) => { try { const s = JSON.parse(storage.getItem('ops:fseen') || '[]'); s.push(el.dataset.seen); storage.setItem('ops:fseen', JSON.stringify(s.slice(-100))); } catch { /* ignore */ } render(); },
+    'f-start': () => fieldStartFinish('start'),
+    'f-finish': () => fieldStartFinish('finish'),
+    'f-days': (el) => { ui.f.days = el.dataset.m; render(); },
+    'f-lv-new': () => { ui.f.leave = { step: 1, type: '', from: '', to: '', mon: '' }; render(); },
+    'f-lv-type': (el) => { ui.f.leave = { ...ui.f.leave, type: el.dataset.type, step: 2, mon: '' }; render(); },
+    'f-lv-mon': (el) => { ui.f.leave.mon = el.dataset.m; render(); },
+    'f-lv-day': (el) => {
+      const lv = ui.f.leave, d = el.dataset.day;
+      if (el.dataset.step === '2') { lv.from = d; lv.to = lv.to && lv.to >= d ? lv.to : ''; lv.step = 3; lv.mon = d.slice(0, 7); } else { lv.to = d; lv.step = 4; }
+      render();
+    },
+    'f-lv-send': () => {
+      const lv = ui.f.leave, e = me();
+      if (!lv?.from || !lv.to) return;
+      fAct('leave/request', { id: C.uid('lv'), emp: e.id, type: lv.type, from: lv.from, to: lv.to, note: '' }, 'leave.sentOk', F('leave.sentSub'));
+    },
+    'f-cert-new': () => { ui.f.certKind = 'pick'; render(); },
+    'f-cert-kind': (el) => { ui.f.certKind = el.dataset.kind; render(); },
+  });
+  window.addEventListener('hashchange', () => { ui.f.leave = null; ui.f.certKind = null; ui.f.done = null; });
+  // typing in the name search and the photo picker
+  document.addEventListener('input', (e) => { if (e.target.id === 'f-q') { ui.f.q = e.target.value; render(); } });
+  document.addEventListener('change', async (e) => {
+    const el = e.target;
+    if (el.dataset?.fPhoto === undefined || session?.role !== 'tech') return;
+    const file = el.files?.[0];
+    if (!file) return;
+    ui.f.busy = el.dataset.fPhoto; render();
+    let photo = null;
+    try { photo = await compressPhoto(file); } catch { photo = null; }
+    ui.f.busy = false;
+    if (!photo) { toast(F('certs.bad'), 'bad'); render(); return; }
+    fAct('ccert/submit', { id: el.dataset.fPhoto, emp: me().id, kind: el.dataset.kind, photo }, 'certs.sentOk', F('certs.sent'));
+  });
