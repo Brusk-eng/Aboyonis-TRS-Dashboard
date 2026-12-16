@@ -401,6 +401,50 @@ Ineligible allowance flags are reported, not counted. The rate and the maximum p
 
 The `ops.html` file must be served over http(s) for the connect link to work on phones. The GitHub Pages site above works, as do SharePoint, any web server or a WebView2 virtual host. Generate the connect link while using the hosted address, so phones receive the https link.
 
+## Real-time updates for the office (Supabase Realtime)
+
+When the device is connected to Supabase, the app joins Realtime channels. It uses Broadcast for change signals and Presence for **Online now**.
+
+**What travels on the channel**
+- Only a signal: `{module, id, action, by, at}`.
+- Never a record, salary, bank detail or IBAN.
+- When a signal arrives, the device pulls the changed records through `ops-sync`, which applies that user's own permissions.
+
+**Rooms**
+
+| Room | Who joins |
+|---|---|
+| `ops:<company>:all` | Admin, Management |
+| `ops:<company>:dept:<dept>` | Each department |
+| `ops:<company>:emp:<id>` | One technician (their own changes only) |
+| `ops:<company>:office` | Office presence and follow-me |
+
+The same rule is enforced twice: in the app, and by the RLS policy `ops_rt_can` on `realtime.messages`.
+
+**Features**
+- **Online now** list.
+- Activity feed with role filters.
+- Toasts for HSE incidents, crew changes, job delays, expiring certificates and leave decisions.
+- **Follow me:** others see the page you are on.
+- A warning when someone else saved the record you are editing.
+- An offline badge with a queue that syncs when the device is back online.
+- If the channel drops, the app falls back to polling every 10 s.
+- Two windows on the same PC sync through `BroadcastChannel`.
+
+### Deploying real-time (needs your OK; changes are additive only)
+
+1. Apply `supabase/migrations/20261216120000_ops_realtime.sql`.
+   - It adds the function `ops_rt_can` and two policies on `realtime.messages`.
+   - It changes or deletes no company data.
+2. Redeploy `ops-sync` and `ops-admin` with `--no-verify-jwt`. They now send the signal after each accepted save and return the user's rooms.
+3. Nothing else needs turning on, because Broadcast and Presence don't use database replication. Optionally, in **Realtime → Settings**, turn off public channel access so that only private, RLS-checked channels work. The app only uses private channels.
+
+Until you deploy, everything keeps working as before. Devices simply use the normal 30 s sync.
+
+## Technician app
+
+Technicians get a separate, very simple bilingual phone app: four big buttons, one step per screen, a PIN keypad, offline saving and their own certificates, days and leave. It is described in [`docs/field-app/README.md`](../docs/field-app/README.md), which has Arabic and English screenshots and the list of what a technician intentionally cannot do.
+
 ## Other sync targets (`/api/sync`, webhook, Power Automate, SharePoint)
 
 **Settings → Import/Export → Sync** (admin only). When sync is enabled:
@@ -443,8 +487,9 @@ The file is generated, but it is committed so it can be deployed by simply copyi
 ```bash
 # edit ops/src/{shell.html, styles.css, core.js, ui.js}, then:
 npm run build:ops    # inlines the sources → ops/ops.html
-npm run test:ops     # build + 95 tests: core maths/IO/WhatsApp/store/sync, server rules + Edge Function handlers,
-                     # SQL migration on real Postgres (PGlite), browser tests, and a two-device cloud sync test
+npm run test:ops     # build + 280+ tests: core maths/IO/store/sync, server rules + Edge Function handlers,
+                     # SQL migrations on real Postgres (PGlite), browser tests, two-device cloud sync,
+                     # real-time (3 windows, permissions, 50 users) and the technician app at 390 px (AR + EN, axe)
 ```
 
 The unit tests load the exact `<script id="ops-core">` block from the built `ops.html`, so they test the shipped code. The browser tests need Playwright with Chromium (`npm i -D playwright && npx playwright install chromium` if it isn't already installed).
@@ -456,5 +501,6 @@ The unit tests load the exact `<script id="ops-core">` block from the built `ops
 | `src/ui.js` | Views, routing, events |
 | `src/styles.css` | Design tokens and components (DESIGN_SYSTEM.md) |
 | `manifest.webmanifest`, `sw.js`, `icon.svg` | PWA (used over http/https only) |
-| `tests/` | `core.test.mjs`, `cloud.test.mjs` (server rules + functions), `sql.test.mjs` (migration on PGlite), `e2e.test.mjs`, `cloud-e2e.test.mjs` (admin PC + technician phone through a local stand-in for Supabase) |
+| `src/field.js`, `src/field-i18n.json` | Technician app and its single translations file (inlined by the build) |
+| `tests/` | `core.test.mjs`, `cloud.test.mjs` (server rules + functions), `sql.test.mjs` (migrations on PGlite), `e2e.test.mjs`, `cloud-e2e.test.mjs` (admin PC + technician phone through a local stand-in for Supabase), `realtime.test.mjs` / `realtime-e2e.test.mjs` (stand-in Realtime server), `field-e2e.test.mjs` (technician app) |
 | `../supabase/` | Cloud backend: migration, Edge Functions, `config.toml`; deploy with `npm run deploy:supabase` |

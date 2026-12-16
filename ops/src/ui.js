@@ -935,7 +935,7 @@
     if (lim) return `<div class="table-wrap"><table data-testid="ccert-table" data-limited><thead><tr>${person ? `<th>${T('cc.person')}</th>` : ''}<th>${T('cc.kind')}</th><th>${T('cc.expires')}</th><th>${T('lv.status')}</th></tr></thead><tbody>
       ${list.map((x) => { const e = empOf(x.emp); return `<tr data-ccert="${esc(x.id)}">${person ? `<td><b>${esc(empName(e) || x.emp)}</b> <span class="mono small muted">${esc(e?.empNo || '')}</span></td>` : ''}<td>${esc(x.kind)}</td><td class="mono">${esc(x.expires || '')}</td><td>${ccBadge(x)}</td></tr>`; }).join('')}</tbody></table></div>`;
     return `<div class="table-wrap"><table data-testid="ccert-table"><thead><tr>${person ? `<th>${T('cc.person')}</th>` : ''}<th>${T('cc.kind')}</th><th>${T('cc.number')}</th><th>${T('cc.issuer')}</th><th>${T('cc.issued')}</th><th>${T('cc.expires')}</th><th>${T('lv.status')}</th><th>${T('cc.files')}</th></tr></thead><tbody>
-      ${list.map((x) => { const e = empOf(x.emp); return `<tr class="${edit ? 'click' : ''}" ${edit ? `data-action="cc-open" data-id="${esc(x.id)}"` : ''} data-ccert="${esc(x.id)}">${person ? `<td><b>${esc(empName(e) || x.emp)}</b> <span class="mono small muted">${esc(e?.empNo || '')}</span></td>` : ''}<td>${esc(x.kind)}</td><td class="mono">${esc(x.number || '')}</td><td>${esc(x.issuer || '')}</td><td class="mono">${esc(x.issued || '')}</td><td class="mono">${esc(x.expires || '')}</td><td>${ccBadge(x)}</td><td data-action="noop">${filesLinks(x.files)}</td></tr>`; }).join('')}</tbody></table></div>`;
+      ${list.map((x) => { const e = empOf(x.emp); return `<tr class="${edit ? 'click' : ''}" ${edit ? `data-action="cc-open" data-id="${esc(x.id)}"` : ''} data-ccert="${esc(x.id)}">${person ? `<td><b>${esc(empName(e) || x.emp)}</b> <span class="mono small muted">${esc(e?.empNo || '')}</span></td>` : ''}<td>${esc(x.kind)}</td><td class="mono">${esc(x.number || '')}</td><td>${esc(x.issuer || '')}</td><td class="mono">${esc(x.issued || '')}</td><td class="mono">${esc(x.expires || '')}</td><td>${ccBadge(x)}${x.submitted?.photo && !x.submitted.checked ? ` <span class="badge warn" data-testid="cc-photo-new">📷 ${T('cc.photoNew')}</span>` : ''}</td><td data-action="noop">${filesLinks(x.files)}</td></tr>`; }).join('')}</tbody></table></div>`;
   }
   function viewCrew() {
     const c = co(), d = data(), s = ui.crew;
@@ -994,6 +994,7 @@
         ${f('kind', T('cc.kind'), 'text', 'list="cc-kinds" required')}${f('number', T('cc.number'), 'text', 'class="mono"')}${f('issuer', T('cc.issuer'))}${f('issued', T('cc.issued'), 'date')}${f('expires', T('cc.expires'), 'date')}
         <label class="field span-all"><span>${T('cc.files')}</span><input type="file" id="cc-files" multiple accept=".pdf,image/*"></label></div>
       ${(x.files || []).length ? `<div class="row">${filesLinks(x.files)}</div>` : ''}
+      ${x.submitted?.photo ? `<figure class="cc-photo" data-testid="cc-photo"><img src="${esc(x.submitted.photo)}" alt="${esc(`${x.kind || ''} · ${empName(empOf(x.emp))}`)}"><figcaption class="small muted">${esc(T('cc.photoSent', { by: x.submitted.by || '', at: String(x.submitted.at || '').slice(0, 16).replace('T', ' ') }))}${x.submitted.checked ? ` · <span class="badge good">${T('cc.photoChecked')}</span>` : canC('ccert/save') ? ` <button class="btn sm" data-action="cc-photo-ok" data-testid="cc-photo-ok">${T('cc.photoCheck')}</button>` : ''}</figcaption></figure>` : ''}
       <div class="row" style="justify-content:space-between">${!m.isNew && canC('ccert/delete') ? `<button class="btn danger" data-action="cc-delete">${T('ui.delete')}</button>` : '<span></span>'}<div class="row"><button class="btn" data-action="modal-close">${T('ui.cancel')}</button><button class="btn primary" data-action="cc-save" data-testid="cc-save">${T('ui.save')}</button></div></div></div>`;
   }
   /** Employee card: certificates and leave of the person (read rules of the department apply). */
@@ -2385,6 +2386,7 @@
       const files = await saveFiles($('#cc-files')?.files);
       if (act('ccert/save', { ...x, kind: String(x.kind).trim(), files: [...(x.files || []), ...files] }).ok) { toast(T('ui.saved')); crewBack(m); }
     },
+    'cc-photo-ok': () => { const m = ui.modal; m.draft = { ...m.draft, submitted: { ...m.draft.submitted, checked: new Date().toISOString(), checkedBy: session?.name || session?.email || '' } }; render(); },
     'cc-delete': () => { const m = ui.modal; if (confirm(`${T('ui.delete')}?`) && act('ccert/delete', { id: m.draft.id, emp: m.draft.emp }).ok) crewBack(m); },
     'sk-add': () => { const e = ui.modal.draft; e.skills = [...(e.skills || []), { skill: '', level: '', note: '' }]; renderModal(); $('#modal-root .sk-row:last-of-type input')?.focus(); },
     'sk-del': (el) => { const e = ui.modal.draft; e.skills = (e.skills || []).filter((_, i) => i !== Number(el.dataset.i)); renderModal(); },

@@ -233,3 +233,43 @@ describe('Technician app accessibility', () => {
     });
   }
 });
+
+test('office sees the certificate photo a technician sent and marks it checked', async () => {
+  const ctx = await browser.newContext({ ...PHONE });
+  const page = await ctx.newPage();
+  const errors = errorsOf(page);
+  await page.goto(base);
+  await page.click('[data-testid=role-tech]');
+  await page.click('[data-action=f-pick-lang][data-lang=en]');
+  await page.fill('#f-q', 'E1005');
+  await page.click('[data-f-emp=emp_E1005]');
+  for (const k of '0000') await page.click(`.f-key[data-key="${k}"]`);
+  await page.waitForSelector('.app[data-view=tech]');
+  await go(page, '#/t/certs');
+  const id = await page.getAttribute('[data-testid=f-certs] [data-f-photo] >> nth=0', 'data-f-photo');
+  const png = await page.screenshot({ clip: { x: 0, y: 0, width: 200, height: 120 } });
+  await page.setInputFiles('[data-testid=f-certs] [data-f-photo] >> nth=0', { name: 'c.png', mimeType: 'image/png', buffer: png });
+  await page.waitForSelector('[data-testid=f-done]');
+  await page.click('[data-testid=f-done-ok]');
+  await go(page, '#/t/help');
+  await page.click('[data-testid=f-logout]');
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.click('[data-action=f-office]').catch(() => {});
+  await page.click('[data-testid=role-mgmt]');
+  await page.fill('#login-pin', '1234');
+  await page.click('[data-action=login-mgmt]');
+  await page.waitForSelector('.app[data-view=mgmt]');
+  await go(page, '#/m/crew');
+  await page.click('[data-action=crew-tab][data-v=certs]');
+  await page.waitForSelector(`[data-ccert="${id}"] [data-testid=cc-photo-new]`);
+  await page.click(`[data-ccert="${id}"] [data-testid=cc-photo-new]`);
+  await page.waitForSelector('[data-testid=ccert-modal] [data-testid=cc-photo] img');
+  await page.click('[data-testid=cc-photo-ok]');
+  await page.click('[data-testid=cc-save]');
+  await page.waitForSelector('[data-testid=ccert-modal]', { state: 'detached' });
+  assert.equal(await page.$(`[data-ccert="${id}"] [data-testid=cc-photo-new]`), null);
+  const x = await page.evaluate((i) => window.__ops.store.data().crewCerts.find((c) => c.id === i), id);
+  assert.ok(x.submitted.checked && x.submitted.photo.startsWith('data:image/jpeg'));
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
