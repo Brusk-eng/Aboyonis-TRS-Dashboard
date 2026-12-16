@@ -328,6 +328,99 @@ const OpsCore = (() => {
       'empty.none': 'لا توجد بيانات بعد.', 'grp.Rig': 'الحفارات', 'grp.Dammam': 'الدمام', 'grp.Base': 'القاعدة', 'nav.s.dashboard': 'المؤشرات', 'nav.s.wbs': 'المهام', 'nav.s.timesheet': 'الدوام', 'nav.s.whatsapp': 'واتساب', 'nav.s.more': 'المزيد',
     },
   };
+  // ERP stage 3: clients, contracts & CRM · finance & invoicing · payroll & allowances
+  Object.assign(I18N.en, {
+    'nav.clients': 'Clients & contracts', 'nav.finance': 'Finance', 'nav.payroll': 'Payroll',
+    'al.k.invoice': 'Invoice', 'al.k.contract': 'Contract', 'al.k.crm': 'Follow-up',
+    'al.invOverdue': 'Invoice {no} ({client}) is {n} days overdue — balance {amount} {cur}', 'al.uninvoiced': 'Job {wbs} completed {n} days ago and is not invoiced yet',
+    'al.ctrExpired': 'Contract {name} expired on {date}', 'al.ctrEnds': 'Contract {name} ends in {n} days ({date})', 'al.ctrUsed': 'Contract {name}: {pct}% of the value is used',
+    'al.followUp': 'Follow up with {client}: {subject} (due {date})',
+    'cr.tab.clients': 'Clients', 'cr.tab.contracts': 'Contracts', 'cr.tab.contacts': 'Contacts', 'cr.tab.activities': 'Activities', 'cr.search': 'Search…', 'cr.client': 'Client',
+    'cr.allClients': 'All clients', 'cr.noClients': 'No clients yet — add them in Settings → Lists.', 'cr.openBal': 'Open balance', 'cr.lastAct': 'Last activity', 'cr.nextFollow': 'Next follow-up',
+    'cr.manageClients': 'Manage clients', 'cr.newClients': 'New clients: {list}', 'cr.addClients': 'they will be added to the client list', 'cr.askAdmin': 'Ask an admin to add the new clients first',
+    'ct.new': 'New contract', 'ct.import': 'Import contracts', 'ct.importHelp': 'Excel (.xlsx / .xls) or CSV, one row per rate line. Rows with the same client and contract code make one contract; an existing client + code is updated. Units: job, day, crew-day, joint, hour, lump.',
+    'ct.code': 'Contract no.', 'ct.name': 'Contract name', 'ct.start': 'Start', 'ct.end': 'End', 'ct.status': 'Status', 'ct.value': 'Contract value', 'ct.used': 'Used', 'ct.rates': 'Rate card', 'ct.none': 'No contracts',
+    'ct.paymentDays': 'Payment terms (days)', 'ct.currency': 'Currency', 'ct.ratesHelp': 'Prices used for new invoices. A size limits a line to jobs of that size; leave it empty for any size.',
+    'ct.item': 'Item', 'ct.unit': 'Unit', 'ct.size': 'Size', 'ct.price': 'Price', 'ct.anySize': 'Any size', 'ct.addRate': 'Add rate',
+    'ct.s.Draft': 'Draft', 'ct.s.Active': 'Active', 'ct.s.Closed': 'Closed',
+    'ct.st.draft': 'Draft', 'ct.st.closed': 'Closed', 'ct.st.expired': 'Expired', 'ct.st.d30': 'Ends ≤ 30 days', 'ct.st.d60': 'Ends ≤ 60 days', 'ct.st.active': 'Active', 'ct.st.open': 'Open-ended',
+    'ct.u.job': 'Per job', 'ct.u.day': 'Per day', 'ct.u.crew-day': 'Per person-day', 'ct.u.joint': 'Per joint', 'ct.u.hour': 'Per hour', 'ct.u.lump': 'Lump sum',
+    'ctc.new': 'New contact', 'ctc.import': 'Import contacts', 'ctc.importHelp': 'Excel (.xlsx / .xls) or CSV, one row per person: client, name, role, phone, e-mail. The same client + name updates a contact.',
+    'ctc.name': 'Name', 'ctc.role': 'Role', 'ctc.phone': 'Phone', 'ctc.email': 'E-mail', 'ctc.none': 'No contacts',
+    'act.new': 'New activity', 'act.date': 'Date', 'act.kind': 'Type', 'act.subject': 'Subject', 'act.next': 'Follow-up date', 'act.done': 'Done', 'act.none': 'No activities', 'act.due': 'follow-ups due',
+    'act.k.Call': 'Call', 'act.k.Meeting': 'Meeting', 'act.k.Email': 'E-mail', 'act.k.Visit': 'Visit', 'act.k.Quote': 'Quotation', 'act.k.Other': 'Other',
+    'fin.uninvoiced': 'To invoice', 'fin.invoices': 'Invoices', 'fin.aging': 'Receivables aging', 'fin.profit': 'Job profit',
+    'fin.kpi.open': 'Open receivables', 'fin.kpi.overdue': 'Overdue', 'fin.kpi.uninv': 'Not invoiced', 'fin.kpi.month': 'Invoiced this month',
+    'fin.makeInvoice': 'Create invoice', 'fin.est': 'Estimate', 'fin.noRates': 'no contract rates', 'fin.allInvoiced': 'Every completed job is invoiced.', 'fin.oneClient': 'Choose jobs of one client for one invoice',
+    'fin.noOpen': 'No open balances', 'fin.revenue': 'Revenue', 'fin.cost': 'Crew cost', 'fin.margin': 'Margin', 'fin.notInvoiced': 'Estimate from the rate card (not invoiced yet)',
+    'fin.costHelp': 'Crew cost = each person’s day cost (day rate, or monthly salary + fixed allowance ÷ days per month) × days on the job. Revenue = invoiced lines, or the rate-card estimate.', 'fin.noJobs': 'No completed or running jobs',
+    'fin.age.current': 'Not due', 'fin.age.d30': '1–30 days', 'fin.age.d60': '31–60 days', 'fin.age.d90': '61–90 days', 'fin.age.d90p': '90+ days', 'fin.age.total': 'Total',
+    'inv.title': 'Invoice', 'inv.new': 'New invoice', 'inv.import': 'Import opening invoices', 'inv.importHelp': 'Excel (.xlsx / .xls) or CSV for invoices from before this system (opening balances): invoice no., client, date, due date, amount, amount paid. Each becomes an issued invoice; the paid amount is recorded as a payment.',
+    'inv.no': 'Invoice no.', 'inv.status': 'Status', 'inv.date': 'Date', 'inv.due': 'Due', 'inv.total': 'Total', 'inv.paid': 'Paid', 'inv.balance': 'Balance', 'inv.none': 'No invoices',
+    'inv.taxRate': 'VAT %', 'inv.desc': 'Description', 'inv.qty': 'Qty', 'inv.price': 'Unit price', 'inv.amount': 'Amount', 'inv.subtotal': 'Subtotal', 'inv.tax': 'VAT', 'inv.addLine': 'Add line',
+    'inv.locked': 'Issued invoices keep their lines. Cancel it and make a new one to change amounts.', 'inv.payments': 'Payments', 'inv.noPayments': 'No payments yet', 'inv.payDate': 'Payment date', 'inv.payRef': 'Reference',
+    'inv.pay': 'Record payment', 'inv.paidOk': 'Payment recorded', 'inv.cancel': 'Cancel invoice', 'inv.download': 'Download (print / PDF)', 'inv.saveDraft': 'Save draft', 'inv.issue': 'Issue', 'inv.billTo': 'Bill to',
+    'inv.empty': 'Add at least one line with an amount', 'inv.issueConfirm': 'Issue invoice {no}? Its lines cannot be changed afterwards.', 'inv.cancelConfirm': 'Cancel invoice {no}?',
+    'inv.st.draft': 'Draft', 'inv.st.issued': 'Issued', 'inv.st.partial': 'Part paid', 'inv.st.paid': 'Paid', 'inv.st.overdue': 'Overdue', 'inv.st.cancelled': 'Cancelled',
+    'pr.from': 'From', 'pr.to': 'To', 'pr.prepare': 'Prepare payroll', 'pr.importPay': 'Import pay data', 'pr.importPayHelp': 'Excel (.xlsx / .xls) or CSV, one row per person found by employee no. (or a unique name): monthly salary, day rate, fixed allowance, bank, IBAN. Empty cells keep the current value.',
+    'pr.none': 'No payroll runs yet — choose the dates and press “Prepare payroll”.', 'pr.runs': 'payroll runs', 'pr.people': 'People', 'pr.gross': 'Gross', 'pr.deductions': 'Deductions', 'pr.net': 'Net pay',
+    'pr.recalc': 'Recalculate from timesheet', 'pr.approve': 'Approve', 'pr.reopen': 'Back to draft', 'pr.markPaid': 'Mark as paid', 'pr.bankFile': 'Bank transfer file',
+    'pr.approvedBy': 'Approved by {by} · {at}', 'pr.paidBy': 'Paid by {by} · {at}', 'pr.basis': 'Basis', 'pr.paidDays': 'Paid days', 'pr.unpaidDays': 'Unpaid days', 'pr.basic': 'Basic', 'pr.fixed': 'Fixed allowance',
+    'pr.allow': 'Field allowances', 'pr.overtime': 'Overtime / extra', 'pr.unpaidDeduction': 'Unpaid-day deduction', 'pr.other': 'Other deductions', 'pr.blank': '{n} days without a timesheet entry',
+    'pr.payslip': 'Payslip', 'pr.noPay': '{n} active people have no salary or day rate — add them in People or import the pay data.', 'pr.help': 'Day-rate staff are paid for paid timesheet days. Monthly staff get their salary for the period, less unpaid days (salary ÷ days per month). Field allowances come from the timesheet allowance codes and their rates.',
+    'pr.mine': 'My payslips', 'pr.noneMine': 'No payslips yet', 'pr.overlap': 'A payroll run already covers these dates', 'pr.noPeople': 'Nobody has a salary or day rate', 'pr.prepared': 'Payroll prepared for {n} people',
+    'pr.paidConfirm': 'Mark this payroll ({n} people) as paid? It cannot be changed afterwards.',
+    'pr.st.Draft': 'Draft', 'pr.st.Approved': 'Approved', 'pr.st.Paid': 'Paid', 'pr.basis.day': 'Day rate', 'pr.basis.month': 'Monthly',
+    'emp.pay': 'Pay (private: HR, finance and admins only)', 'emp.salary': 'Monthly salary', 'emp.dayRate': 'Day rate', 'emp.fixedAllow': 'Fixed monthly allowance', 'emp.bank': 'Bank',
+    'emp.payHelp': 'Use a day rate for consultants paid per field day, or a monthly salary. Other departments never receive these fields.',
+    'set.finance': 'Finance & payroll', 'set.taxRate': 'VAT % (default for invoices)', 'set.invPrefix': 'Invoice number prefix', 'set.payDays': 'Payment terms (days)', 'set.monthDays': 'Days per month (salary)', 'set.uninvDays': 'Alert when a completed job is not invoiced after (days)', 'set.bankDetails': 'Bank details on invoices',
+  });
+  Object.assign(I18N.ar, {
+    'nav.clients': 'العملاء والعقود', 'nav.finance': 'المالية', 'nav.payroll': 'الرواتب',
+    'al.k.invoice': 'فاتورة', 'al.k.contract': 'عقد', 'al.k.crm': 'متابعة',
+    'al.invOverdue': 'الفاتورة {no} ({client}) متأخرة {n} يوم — الرصيد {amount} {cur}', 'al.uninvoiced': 'العمل {wbs} اكتمل منذ {n} يوم ولم تصدر فاتورته بعد',
+    'al.ctrExpired': 'انتهى العقد {name} في {date}', 'al.ctrEnds': 'ينتهي العقد {name} خلال {n} يوم ({date})', 'al.ctrUsed': 'العقد {name}: تم استهلاك {pct}% من قيمته',
+    'al.followUp': 'متابعة مع {client}: {subject} (موعدها {date})',
+    'cr.tab.clients': 'العملاء', 'cr.tab.contracts': 'العقود', 'cr.tab.contacts': 'جهات الاتصال', 'cr.tab.activities': 'الأنشطة', 'cr.search': 'بحث…', 'cr.client': 'العميل',
+    'cr.allClients': 'كل العملاء', 'cr.noClients': 'لا يوجد عملاء بعد — أضفهم من الإعدادات ← القوائم.', 'cr.openBal': 'الرصيد المفتوح', 'cr.lastAct': 'آخر نشاط', 'cr.nextFollow': 'المتابعة القادمة',
+    'cr.manageClients': 'إدارة العملاء', 'cr.newClients': 'عملاء جدد: {list}', 'cr.addClients': 'ستتم إضافتهم إلى قائمة العملاء', 'cr.askAdmin': 'اطلب من المسؤول إضافة العملاء الجدد أولًا',
+    'ct.new': 'عقد جديد', 'ct.import': 'استيراد العقود', 'ct.importHelp': 'ملف Excel (.xlsx / .xls) أو CSV، صف لكل بند سعر. الصفوف التي لها نفس العميل ورقم العقد تكوّن عقدًا واحدًا؛ ويُحدَّث العقد الموجود بنفس العميل والرقم. الوحدات: job، day، crew-day، joint، hour، lump.',
+    'ct.code': 'رقم العقد', 'ct.name': 'اسم العقد', 'ct.start': 'البداية', 'ct.end': 'النهاية', 'ct.status': 'الحالة', 'ct.value': 'قيمة العقد', 'ct.used': 'المستهلك', 'ct.rates': 'جدول الأسعار', 'ct.none': 'لا توجد عقود',
+    'ct.paymentDays': 'مدة السداد (أيام)', 'ct.currency': 'العملة', 'ct.ratesHelp': 'الأسعار المستخدمة في الفواتير الجديدة. المقاس يقصر البند على أعمال ذلك المقاس؛ اتركه فارغًا لأي مقاس.',
+    'ct.item': 'البند', 'ct.unit': 'الوحدة', 'ct.size': 'المقاس', 'ct.price': 'السعر', 'ct.anySize': 'أي مقاس', 'ct.addRate': 'إضافة سعر',
+    'ct.s.Draft': 'مسودة', 'ct.s.Active': 'ساري', 'ct.s.Closed': 'مغلق',
+    'ct.st.draft': 'مسودة', 'ct.st.closed': 'مغلق', 'ct.st.expired': 'منتهي', 'ct.st.d30': 'ينتهي ≤ 30 يوم', 'ct.st.d60': 'ينتهي ≤ 60 يوم', 'ct.st.active': 'ساري', 'ct.st.open': 'مفتوح المدة',
+    'ct.u.job': 'لكل عمل', 'ct.u.day': 'لكل يوم', 'ct.u.crew-day': 'لكل فرد/يوم', 'ct.u.joint': 'لكل وصلة', 'ct.u.hour': 'لكل ساعة', 'ct.u.lump': 'مبلغ مقطوع',
+    'ctc.new': 'جهة اتصال جديدة', 'ctc.import': 'استيراد جهات الاتصال', 'ctc.importHelp': 'ملف Excel (.xlsx / .xls) أو CSV، صف لكل شخص: العميل، الاسم، الوظيفة، الهاتف، البريد. نفس العميل والاسم يحدّث جهة الاتصال.',
+    'ctc.name': 'الاسم', 'ctc.role': 'الوظيفة', 'ctc.phone': 'الهاتف', 'ctc.email': 'البريد الإلكتروني', 'ctc.none': 'لا توجد جهات اتصال',
+    'act.new': 'نشاط جديد', 'act.date': 'التاريخ', 'act.kind': 'النوع', 'act.subject': 'الموضوع', 'act.next': 'تاريخ المتابعة', 'act.done': 'تم', 'act.none': 'لا توجد أنشطة', 'act.due': 'متابعات مستحقة',
+    'act.k.Call': 'مكالمة', 'act.k.Meeting': 'اجتماع', 'act.k.Email': 'بريد', 'act.k.Visit': 'زيارة', 'act.k.Quote': 'عرض سعر', 'act.k.Other': 'أخرى',
+    'fin.uninvoiced': 'للفوترة', 'fin.invoices': 'الفواتير', 'fin.aging': 'أعمار الذمم', 'fin.profit': 'ربحية الأعمال',
+    'fin.kpi.open': 'الذمم المفتوحة', 'fin.kpi.overdue': 'المتأخر', 'fin.kpi.uninv': 'غير مفوتر', 'fin.kpi.month': 'فواتير هذا الشهر',
+    'fin.makeInvoice': 'إنشاء فاتورة', 'fin.est': 'تقدير', 'fin.noRates': 'لا أسعار عقد', 'fin.allInvoiced': 'كل الأعمال المكتملة مفوترة.', 'fin.oneClient': 'اختر أعمال عميل واحد للفاتورة الواحدة',
+    'fin.noOpen': 'لا توجد أرصدة مفتوحة', 'fin.revenue': 'الإيراد', 'fin.cost': 'تكلفة الطاقم', 'fin.margin': 'الهامش', 'fin.notInvoiced': 'تقدير من جدول الأسعار (لم يُفوتر بعد)',
+    'fin.costHelp': 'تكلفة الطاقم = تكلفة يوم كل فرد (الأجر اليومي، أو الراتب الشهري والبدل الثابت ÷ أيام الشهر) × أيام العمل. الإيراد = بنود الفواتير أو تقدير جدول الأسعار.', 'fin.noJobs': 'لا توجد أعمال مكتملة أو جارية',
+    'fin.age.current': 'غير مستحق', 'fin.age.d30': '1–30 يوم', 'fin.age.d60': '31–60 يوم', 'fin.age.d90': '61–90 يوم', 'fin.age.d90p': '+90 يوم', 'fin.age.total': 'الإجمالي',
+    'inv.title': 'فاتورة', 'inv.new': 'فاتورة جديدة', 'inv.import': 'استيراد الفواتير الافتتاحية', 'inv.importHelp': 'ملف Excel (.xlsx / .xls) أو CSV للفواتير السابقة لهذا النظام (أرصدة افتتاحية): رقم الفاتورة، العميل، التاريخ، تاريخ الاستحقاق، المبلغ، المدفوع. كل صف يصبح فاتورة صادرة، ويُسجَّل المدفوع كدفعة.',
+    'inv.no': 'رقم الفاتورة', 'inv.status': 'الحالة', 'inv.date': 'التاريخ', 'inv.due': 'الاستحقاق', 'inv.total': 'الإجمالي', 'inv.paid': 'المدفوع', 'inv.balance': 'الرصيد', 'inv.none': 'لا توجد فواتير',
+    'inv.taxRate': 'ضريبة القيمة المضافة %', 'inv.desc': 'الوصف', 'inv.qty': 'الكمية', 'inv.price': 'سعر الوحدة', 'inv.amount': 'المبلغ', 'inv.subtotal': 'المجموع قبل الضريبة', 'inv.tax': 'الضريبة', 'inv.addLine': 'إضافة بند',
+    'inv.locked': 'الفاتورة الصادرة تحتفظ ببنودها. ألغِها وأنشئ فاتورة جديدة لتغيير المبالغ.', 'inv.payments': 'الدفعات', 'inv.noPayments': 'لا توجد دفعات بعد', 'inv.payDate': 'تاريخ الدفعة', 'inv.payRef': 'المرجع',
+    'inv.pay': 'تسجيل دفعة', 'inv.paidOk': 'تم تسجيل الدفعة', 'inv.cancel': 'إلغاء الفاتورة', 'inv.download': 'تنزيل (طباعة / PDF)', 'inv.saveDraft': 'حفظ كمسودة', 'inv.issue': 'إصدار', 'inv.billTo': 'إلى',
+    'inv.empty': 'أضف بندًا واحدًا على الأقل بمبلغ', 'inv.issueConfirm': 'إصدار الفاتورة {no}؟ لا يمكن تغيير بنودها بعد ذلك.', 'inv.cancelConfirm': 'إلغاء الفاتورة {no}؟',
+    'inv.st.draft': 'مسودة', 'inv.st.issued': 'صادرة', 'inv.st.partial': 'مدفوعة جزئيًا', 'inv.st.paid': 'مدفوعة', 'inv.st.overdue': 'متأخرة', 'inv.st.cancelled': 'ملغاة',
+    'pr.from': 'من', 'pr.to': 'إلى', 'pr.prepare': 'تجهيز الرواتب', 'pr.importPay': 'استيراد بيانات الرواتب', 'pr.importPayHelp': 'ملف Excel (.xlsx / .xls) أو CSV، صف لكل شخص يُعثر عليه برقم الموظف (أو اسم فريد): الراتب الشهري، الأجر اليومي، البدل الثابت، البنك، الآيبان. الخلايا الفارغة تُبقي القيمة الحالية.',
+    'pr.none': 'لا توجد مسيرات رواتب بعد — اختر التواريخ واضغط «تجهيز الرواتب».', 'pr.runs': 'مسيرات رواتب', 'pr.people': 'الأشخاص', 'pr.gross': 'الإجمالي', 'pr.deductions': 'الخصومات', 'pr.net': 'صافي الراتب',
+    'pr.recalc': 'إعادة الحساب من الدوام', 'pr.approve': 'اعتماد', 'pr.reopen': 'إرجاع لمسودة', 'pr.markPaid': 'تأكيد الصرف', 'pr.bankFile': 'ملف التحويل البنكي',
+    'pr.approvedBy': 'اعتمدها {by} · {at}', 'pr.paidBy': 'صرفها {by} · {at}', 'pr.basis': 'الأساس', 'pr.paidDays': 'أيام مدفوعة', 'pr.unpaidDays': 'أيام بدون أجر', 'pr.basic': 'الأساسي', 'pr.fixed': 'البدل الثابت',
+    'pr.allow': 'البدلات الميدانية', 'pr.overtime': 'إضافي / أخرى', 'pr.unpaidDeduction': 'خصم أيام بدون أجر', 'pr.other': 'خصومات أخرى', 'pr.blank': '{n} يوم بدون تسجيل دوام',
+    'pr.payslip': 'قسيمة الراتب', 'pr.noPay': '{n} شخص نشط بدون راتب أو أجر يومي — أضفها من الموظفين أو استورد بيانات الرواتب.', 'pr.help': 'أصحاب الأجر اليومي يُدفع لهم عن أيام الدوام المدفوعة. أصحاب الراتب الشهري يحصلون على راتب الفترة ناقص أيام بدون أجر (الراتب ÷ أيام الشهر). البدلات الميدانية من رموز البدلات في الدوام وأسعارها.',
+    'pr.mine': 'قسائم راتبي', 'pr.noneMine': 'لا توجد قسائم بعد', 'pr.overlap': 'يوجد مسير رواتب يغطي هذه التواريخ', 'pr.noPeople': 'لا أحد لديه راتب أو أجر يومي', 'pr.prepared': 'تم تجهيز الرواتب لـ {n} شخص',
+    'pr.paidConfirm': 'تأكيد صرف هذا المسير ({n} شخص)؟ لا يمكن تغييره بعد ذلك.',
+    'pr.st.Draft': 'مسودة', 'pr.st.Approved': 'معتمد', 'pr.st.Paid': 'مصروف', 'pr.basis.day': 'أجر يومي', 'pr.basis.month': 'شهري',
+    'emp.pay': 'الراتب (خاص: الموارد البشرية والمالية والمسؤولون فقط)', 'emp.salary': 'الراتب الشهري', 'emp.dayRate': 'الأجر اليومي', 'emp.fixedAllow': 'بدل شهري ثابت', 'emp.bank': 'البنك',
+    'emp.payHelp': 'استخدم الأجر اليومي للاستشاريين المدفوع لهم عن كل يوم ميداني، أو الراتب الشهري. الأقسام الأخرى لا تستلم هذه الحقول أبدًا.',
+    'set.finance': 'المالية والرواتب', 'set.taxRate': 'ضريبة القيمة المضافة % (افتراضي للفواتير)', 'set.invPrefix': 'بادئة رقم الفاتورة', 'set.payDays': 'مدة السداد (أيام)', 'set.monthDays': 'أيام الشهر (للراتب)', 'set.uninvDays': 'تنبيه عند عدم فوترة عمل مكتمل بعد (أيام)', 'set.bankDetails': 'البيانات البنكية في الفواتير',
+  });
   const t = (lang, key, vars) => {
     let s = (I18N[lang] && I18N[lang][key]) ?? I18N.en[key] ?? key;
     if (vars) for (const [k, v] of Object.entries(vars)) s = s.split(`{${k}}`).join(String(v));
@@ -384,6 +477,7 @@ const OpsCore = (() => {
         tbmTemplates: clone(DEFAULT_TBM),
         periods: { byType: { Direct: 'monthly', Consultant: 'semi-monthly-16-15' }, default: 'semi-monthly-16-15', weekStart: 0 },
       },
+      finance: DEFAULT_FINANCE(),
       users: [
         { id: 'u_admin', name: 'Admin', level: 'admin', pin: '1234' },
         { id: 'u_sup', name: 'Supervisor', level: 'supervisor', pin: '2222' },
@@ -395,7 +489,7 @@ const OpsCore = (() => {
   }
 
   function emptyData() {
-    return { employees: [], jobs: [], ts: {}, assets: [], certs: [], maint: [], preps: [], crewCerts: [], leaves: [], fleet: {}, crewStatus: {}, locks: [], outbox: [], audit: [], settings: { sync: { enabled: false, target: 'rest', url: '', token: '' }, wa: { mgmt: '', crew: {} } }, lastSync: null, syncCursor: null, syncRejected: [], cloudUser: null };
+    return { employees: [], jobs: [], ts: {}, assets: [], certs: [], maint: [], preps: [], crewCerts: [], leaves: [], contracts: [], contacts: [], activities: [], invoices: [], payroll: [], fleet: {}, crewStatus: {}, locks: [], outbox: [], audit: [], settings: { sync: { enabled: false, target: 'rest', url: '', token: '' }, wa: { mgmt: '', crew: {} } }, lastSync: null, syncCursor: null, syncRejected: [], cloudUser: null };
   }
   const emptyDataWith = (employees) => ({ ...emptyData(), employees: clone(employees) });
   function initialState(company, data) {
@@ -914,7 +1008,8 @@ const OpsCore = (() => {
       if (l.status === 'Pending') out.push({ id: `leave:${l.id}`, kind: 'leave', level: 'warn', key: 'al.leavePending', vars: { name: e.name, emp: e.empNo, from: l.from, to: l.to, n: leaveDays(l) }, emp: e.id, leave: l.id });
       for (const j of leaveClashes(co, data, l)) out.push({ id: `leaveclash:${l.id}:${j.id}`, kind: 'leave', level: 'bad', key: 'al.leaveClash', vars: { name: e.name, emp: e.empNo, from: l.from, to: l.to, wbs: j.wbs }, emp: e.id, leave: l.id, job: j.id });
     }
-    const rank = { bad: 0, warn: 1, info: 2 }, kinds = { fleet: 0, rotation: 1, missing: 2, cert: 3, maint: 4, ccert: 5, leave: 6 };
+    out.push(...erpAlerts(co, data, today)); // invoices, contracts, CRM follow-ups
+    const rank = { bad: 0, warn: 1, info: 2 }, kinds = { fleet: 0, rotation: 1, missing: 2, cert: 3, maint: 4, ccert: 5, leave: 6, invoice: 7, contract: 8, crm: 9 };
     return out.sort((a, b) => rank[a.level] - rank[b.level] || kinds[a.kind] - kinds[b.kind] || String(a.id).localeCompare(String(b.id)));
   }
   function alertText(a, lang = 'en') {
@@ -1068,11 +1163,12 @@ const OpsCore = (() => {
     let report = dailyReport(co, data, today, lang);
     if (anonymize) for (const e of data.employees) { report = report.split(`${L(e.name, lang)} (${iso2(e.empNo)})`).join(aliases.get(e.id)).split(L(e.name, lang)).join(aliases.get(e.id)); }
     const plan = crewPlan(co, data, today).slice(0, 5);
+    const pc = (x) => (Number.isFinite(x) ? `${(x * 100).toFixed(1)}%` : '-'); // a period's first day may have no rates yet
     const lines = [
       `Company: ${L(co.name, 'en')}. Today: ${today}. Period: ${per.from} to ${per.to}.`,
       '', '## Daily report (generated by the app)', report,
       '', '## Alerts', ...(al.length ? al.map((a) => `- [${a.level}] ${anonymize && a.emp ? alertText({ ...a, vars: { ...a.vars, name: aliases.get(a.emp), emp: '' } }, 'en') : alertText(a, 'en')}`) : ['- none']),
-      '', '## KPIs this period', `Active jobs ${k.activeJobs}, completed ${k.completed}, attendance ${(k.attendanceRate * 100).toFixed(1)}%, utilization ${(k.utilization * 100).toFixed(1)}%, NPT ${(k.nptPct * 100).toFixed(1)}%, joints ${k.joints}, joints/hour ${k.jph.toFixed(2)}, revenue ${k.revenue}`,
+      '', '## KPIs this period', `Active jobs ${k.activeJobs}, completed ${k.completed}, attendance ${pc(k.attendanceRate)}, utilization ${pc(k.utilization)}, NPT ${pc(k.nptPct)}, joints ${k.joints}, joints/hour ${Number.isFinite(k.jph) ? k.jph.toFixed(2) : '-'}, revenue ${k.revenue}`,
       '', '## Crew today', ...fieldStaff(data).map((e) => { const s = crewStatusOf(co, data, e, today); const en = data.ts[e.id]?.[today]; return `- ${who(e)} · ${e.position || e.role} · rotation ${e.rotation || '-'} · ${s.status}${en ? ` · code ${companyCode(co, en)}${en.wbs ? ` WBS ${en.wbs}` : ''}` : ''} · ${workStreak(co, data, e.id, today)} days on`; }),
       '', '## Jobs (open and last 30 days)', ...data.jobs.filter((j) => !['Completed', 'Cancelled'].includes(j.status) || String(j.end || j.start || '') >= D.add(today, -30)).slice(0, 40)
         .map((j) => `- WBS ${j.wbs || '-'} · ${j.status} · ${L(siteOf(co, j.site)?.name, 'en') || '-'} · ${j.client || ''} · ${String(j.start || j.schedule || '').slice(0, 10)}→${String(j.end || '').slice(0, 10)} · sizes ${(j.sizes || []).join(', ') || '-'} · crew ${(j.crew || []).map((c) => { const e = data.employees.find((x) => x.id === (c.emp || c)); return e ? who(e) : ''; }).filter(Boolean).join(', ') || '-'}${j.joints ? ` · joints ${j.joints}` : ''}`),
@@ -1238,12 +1334,15 @@ const OpsCore = (() => {
   const WS_ACTIONS = ['eq/save', 'eq/import', 'eq/delete', 'cert/save', 'cert/delete', 'maint/save', 'maint/delete', 'prep/save', 'prep/delete'];
   // ERP stage 2: crew certificates and leave (HR writes both; HSE adds / edits certificates; a technician requests his own leave)
   const CREW_ACTIONS = ['ccert/save', 'ccert/delete', 'ccert/import', 'leave/request', 'leave/save', 'leave/decide', 'leave/delete'];
+  // ERP stage 3: contracts & invoicing, payroll, CRM
+  const FIN_ACTIONS = ['contract/save', 'contract/delete', 'contract/import', 'invoice/save', 'invoice/delete', 'invoice/pay', 'invoice/import', 'payroll/save', 'payroll/status', 'payroll/delete', 'pay/import'];
+  const CRM_ACTIONS = ['contact/save', 'contact/delete', 'contact/import', 'activity/save', 'activity/delete'];
   const DEPT_DEF = {
-    ops: { pages: ['dashboard', 'smart', 'wbs', 'pob', 'timesheet', 'summary', 'analytics', 'whatsapp', 'io', 'crew', 'settings'], readOnly: ['crew'], write: ['job/save', 'job/delete', 'job/thread', 'job/tbm', 'fleet/set', 'crew/status', 'ts/set', 'ts/bulk', 'lock/add', 'lock/remove', 'import/apply', 'wa/save'], read: ['employees', 'jobs', 'ts', 'fleet', 'crewStatus', 'locks', 'preps', 'crewCerts', 'leaves'], limited: { crewCerts: ['id', 'emp', 'kind', 'expires'], leaves: ['id', 'emp', 'type', 'from', 'to', 'status'] }, alerts: ['fleet', 'rotation', 'missing', 'ccert', 'leave'] },
+    ops: { pages: ['dashboard', 'smart', 'wbs', 'pob', 'timesheet', 'summary', 'analytics', 'whatsapp', 'io', 'crew', 'clients', 'settings'], readOnly: ['crew'], write: ['job/save', 'job/delete', 'job/thread', 'job/tbm', 'fleet/set', 'crew/status', 'ts/set', 'ts/bulk', 'lock/add', 'lock/remove', 'import/apply', 'wa/save', ...CRM_ACTIONS], read: ['employees', 'jobs', 'ts', 'fleet', 'crewStatus', 'locks', 'preps', 'crewCerts', 'leaves', 'contracts', 'contacts', 'activities'], limited: { crewCerts: ['id', 'emp', 'kind', 'expires'], leaves: ['id', 'emp', 'type', 'from', 'to', 'status'], contracts: ['id', 'client', 'code', 'name', 'start', 'end', 'status'] }, alerts: ['fleet', 'rotation', 'missing', 'ccert', 'leave', 'contract', 'crm'] },
     workshop: { pages: ['equipment', 'workshop', 'smart', 'settings'], readOnly: [], write: WS_ACTIONS, read: ['employees', 'jobs', 'locks', 'assets', 'certs', 'maint', 'preps'], alerts: ['cert', 'maint'] },
     hse: { pages: ['hse', 'equipment', 'crew', 'smart', 'settings'], readOnly: ['equipment'], write: ['cert/save', 'cert/delete', 'job/tbm', 'ccert/save', 'ccert/import'], read: ['employees', 'jobs', 'locks', 'assets', 'certs', 'maint', 'preps', 'crewCerts'], alerts: ['cert', 'ccert'] },
-    hr: { pages: ['people', 'crew', 'timesheet', 'summary', 'settings'], readOnly: ['timesheet', 'summary'], write: ['emp/save', 'emp/delete', 'crew/status', 'import/apply', ...CREW_ACTIONS], read: ['employees', 'jobs', 'ts', 'crewStatus', 'locks', 'crewCerts', 'leaves'], alerts: ['ccert', 'leave'] },
-    finance: { pages: ['summary', 'analytics', 'timesheet', 'settings'], readOnly: ['summary', 'analytics'], write: ['lock/add', 'lock/remove'], read: ['employees', 'jobs', 'ts', 'locks'], alerts: [] },
+    hr: { pages: ['people', 'crew', 'payroll', 'timesheet', 'summary', 'settings'], readOnly: ['timesheet', 'summary'], write: ['emp/save', 'emp/delete', 'crew/status', 'import/apply', ...CREW_ACTIONS, 'payroll/save', 'payroll/delete', 'pay/import'], read: ['employees', 'jobs', 'ts', 'crewStatus', 'locks', 'crewCerts', 'leaves', 'payroll'], alerts: ['ccert', 'leave'] },
+    finance: { pages: ['finance', 'clients', 'payroll', 'summary', 'analytics', 'timesheet', 'settings'], readOnly: ['summary', 'analytics'], write: ['lock/add', 'lock/remove', ...FIN_ACTIONS, ...CRM_ACTIONS], read: ['employees', 'jobs', 'ts', 'locks', 'contracts', 'invoices', 'payroll', 'contacts', 'activities'], alerts: ['invoice', 'contract', 'crm'] },
     mgmt: { pages: '*', readOnly: [], write: '*', read: '*', alerts: '*' },
   };
   const deptOf = (x) => (DEPTS.includes(x?.dept) ? x.dept : 'mgmt');
@@ -1259,7 +1358,7 @@ const OpsCore = (() => {
     if (actor.level === 'admin') return null;
     if (actor.level !== 'supervisor') return [];
     const w = deptDef(deptOf(actor)).write;
-    return w === '*' ? [...MGMT_WRITE.supervisor, ...WS_ACTIONS, ...CREW_ACTIONS] : w;
+    return w === '*' ? [...MGMT_WRITE.supervisor, ...WS_ACTIONS, ...CREW_ACTIONS, ...FIN_ACTIONS, ...CRM_ACTIONS] : w;
   }
   /** An import carries employees, jobs and day entries; each part needs its own right. */
   const importAllowed = (list, p = {}) => (!(p.employees || []).length || list.includes('emp/save')) && (!(p.jobs || []).length || list.includes('job/save')) && (!(p.entries || []).length || list.includes('ts/set') || list.includes('ts/bulk'));
@@ -1538,6 +1637,98 @@ const OpsCore = (() => {
         return { ok: true };
       }
       case 'leave/delete': data.leaves = (data.leaves || []).filter((l) => l.id !== p.id); return { ok: true };
+      // ---- ERP stage 3: contracts, CRM, invoices, payroll
+      case 'contract/save': {
+        if (!p.id || !p.client || !String(p.code || '').trim()) return { ok: false, error: 'invalid' };
+        if ((p.start && !D.valid(p.start)) || (p.end && !D.valid(p.end)) || (p.start && p.end && p.end < p.start) || (p.status && !CONTRACT_STATUSES.includes(p.status))) return { ok: false, error: 'invalid' };
+        if ((p.rates || []).some((r) => !RATE_UNITS.includes(r.unit) || !(Number(r.price) >= 0))) return { ok: false, error: 'invalid' };
+        const list = (data.contracts ??= []);
+        if (list.some((c) => c.id !== p.id && c.client === p.client && low(c.code) === low(p.code))) return { ok: false, error: 'duplicate' };
+        upsert(list, { status: 'Active', rates: [], files: [], ...p, code: String(p.code).trim(), updatedAt: at }); return { ok: true };
+      }
+      case 'contract/delete':
+        if ((data.invoices || []).some((i) => invoiceLive(i) && i.contract === p.id)) return { ok: false, error: 'inuse' };
+        data.contracts = (data.contracts || []).filter((c) => c.id !== p.id); return { ok: true };
+      case 'contract/import': {
+        const cs = p.contracts || [];
+        for (const c of cs) if (!c || !c.id || !c.client || !String(c.code || '').trim() || (c.rates || []).some((r) => !RATE_UNITS.includes(r.unit))) return { ok: false, error: 'invalid' };
+        for (const c of cs) upsert((data.contracts ??= []), { status: 'Active', rates: [], files: [], ...c, updatedAt: at });
+        return { ok: true, n: cs.length };
+      }
+      case 'contact/save':
+        if (!p.id || !p.client || !String(p.name || '').trim()) return { ok: false, error: 'invalid' };
+        upsert((data.contacts ??= []), { ...p, updatedAt: at }); return { ok: true };
+      case 'contact/delete': data.contacts = (data.contacts || []).filter((c) => c.id !== p.id); return { ok: true };
+      case 'contact/import': {
+        const cs = p.contacts || [];
+        for (const c of cs) if (!c || !c.id || !c.client || !String(c.name || '').trim()) return { ok: false, error: 'invalid' };
+        for (const c of cs) upsert((data.contacts ??= []), { ...c, updatedAt: at });
+        return { ok: true, n: cs.length };
+      }
+      case 'activity/save':
+        if (!p.id || !p.client || !D.valid(p.date) || (p.next && !D.valid(p.next)) || (p.kind && !ACTIVITY_KINDS.includes(p.kind))) return { ok: false, error: 'invalid' };
+        upsert((data.activities ??= []), { kind: 'Call', done: false, ...p, by: p.by || action.by, updatedAt: at }); return { ok: true };
+      case 'activity/delete': data.activities = (data.activities || []).filter((a) => a.id !== p.id); return { ok: true };
+      case 'invoice/save': {
+        if (!p.id || !String(p.no || '').trim() || !p.client || !D.valid(p.date) || (p.due && !D.valid(p.due)) || !INVOICE_STATUSES.includes(p.status || 'Draft')) return { ok: false, error: 'invalid' };
+        if ((p.lines || []).some((l) => !Number.isFinite(Number(l.qty)) || !Number.isFinite(Number(l.price)))) return { ok: false, error: 'invalid' };
+        const list = (data.invoices ??= []), old = list.find((i) => i.id === p.id);
+        if (list.some((i) => i.id !== p.id && low(i.no) === low(p.no))) return { ok: false, error: 'duplicate' };
+        if (old?.status === 'Cancelled') return { ok: false, error: 'locked' };
+        // once issued, lines and amounts are fixed (cancel and re-issue to change them)
+        if (old && old.status !== 'Draft' && (JSON.stringify(old.lines) !== JSON.stringify(p.lines) || Number(old.taxRate) !== Number(p.taxRate))) return { ok: false, error: 'locked' };
+        upsert(list, { jobs: [], lines: [], ...p, payments: old?.payments || [], status: p.status || 'Draft', ...(p.status === 'Issued' && old?.status !== 'Issued' ? { issuedAt: at, issuedBy: action.by } : {}), updatedAt: at });
+        return { ok: true };
+      }
+      case 'invoice/delete': {
+        const i = (data.invoices || []).find((x) => x.id === p.id);
+        if (i && (i.payments || []).length) return { ok: false, error: 'locked' };
+        data.invoices = (data.invoices || []).filter((x) => x.id !== p.id); return { ok: true };
+      }
+      case 'invoice/pay': {
+        const i = (data.invoices || []).find((x) => x.id === p.id), pm = p.payment || {};
+        if (!i) return { ok: false, error: 'missing' };
+        if (i.status !== 'Issued' || !pm.id || !D.valid(pm.date) || !(Number(pm.amount) > 0)) return { ok: false, error: 'invalid' };
+        if ((i.payments || []).some((x) => x.id === pm.id)) return { ok: true }; // already recorded (sync replay)
+        if (Number(pm.amount) > invoiceTotals(i).balance + 0.005) return { ok: false, error: 'over' };
+        i.payments = [...(i.payments || []), { id: pm.id, date: pm.date, amount: money(pm.amount), ref: String(pm.ref || ''), by: action.by }];
+        i.updatedAt = at; return { ok: true };
+      }
+      case 'invoice/import': {
+        const xs = p.invoices || [];
+        for (const i of xs) if (!i || !i.id || !String(i.no || '').trim() || !i.client || !INVOICE_STATUSES.includes(i.status || 'Draft')) return { ok: false, error: 'invalid' };
+        for (const i of xs) upsert((data.invoices ??= []), { jobs: [], lines: [], payments: [], ...i, updatedAt: at });
+        return { ok: true, n: xs.length };
+      }
+      case 'payroll/save': {
+        if (!p.id || !D.valid(p.from) || !D.valid(p.to) || p.from > p.to) return { ok: false, error: 'invalid' };
+        const list = (data.payroll ??= []), old = list.find((r) => r.id === p.id);
+        if (old && old.status !== 'Draft') return { ok: false, error: 'locked' };
+        upsert(list, { ...(old || { createdAt: at, createdBy: action.by }), ...p, lines: (p.lines || []).map(payCalc), status: 'Draft', updatedAt: at });
+        return { ok: true };
+      }
+      case 'payroll/status': {
+        let r = (data.payroll || []).find((x) => x.id === p.id);
+        if (!r && p.run?.id === p.id) { (data.payroll ??= []).push(clone(p.run)); r = data.payroll[data.payroll.length - 1]; } // a technician receives only his own line
+        if (!r || !PAYROLL_STATUSES.includes(p.status)) return { ok: false, error: r ? 'invalid' : 'missing' };
+        const next = { Draft: ['Approved'], Approved: ['Paid', 'Draft'], Paid: [] }[r.status] || [];
+        if (r.status !== p.status && !next.includes(p.status)) return { ok: false, error: 'invalid' };
+        r.status = p.status; r.updatedAt = at;
+        if (p.status === 'Approved') Object.assign(r, { approvedAt: at, approvedBy: action.by });
+        if (p.status === 'Paid') Object.assign(r, { paidAt: p.paidOn || at, paidBy: action.by });
+        return { ok: true };
+      }
+      case 'payroll/delete': {
+        const r = (data.payroll || []).find((x) => x.id === p.id);
+        if (r && r.status !== 'Draft') return { ok: false, error: 'locked' };
+        data.payroll = (data.payroll || []).filter((x) => x.id !== p.id); return { ok: true };
+      }
+      case 'pay/import': {
+        const items = p.items || [];
+        for (const it of items) if (!it?.emp || !data.employees.some((e) => e.id === it.emp) || ['salary', 'dayRate', 'fixedAllow'].some((k) => it[k] !== undefined && !(Number(it[k]) >= 0))) return { ok: false, error: 'invalid' };
+        for (const it of items) { const e = data.employees.find((x) => x.id === it.emp); for (const k of PAY_FIELDS) if (it[k] !== undefined) e[k] = it[k]; e.updatedAt = at; }
+        return { ok: true, n: items.length };
+      }
       case 'eq/import': { // a whole equipment sheet at once: assets (by id) and their certificates
         const list = (data.assets ??= []), cl = (data.certs ??= []);
         const as = p.assets || [], cs = p.certs || [];
@@ -1597,7 +1788,7 @@ const OpsCore = (() => {
   // ---------------------------------------------------------------- store (localStorage-compatible + broadcast)
   const KEY_GLOBAL = 'ops:v1:global';
   const keyCo = (id) => `ops:v1:co:${id}`;
-  const SYNCED = new Set(['emp/save', 'emp/delete', 'job/save', 'job/delete', 'job/thread', 'fleet/set', 'crew/status', 'job/tbm', 'ts/set', 'ts/bulk', 'lock/add', 'lock/remove', 'import/apply', 'company/save', ...WS_ACTIONS, ...CREW_ACTIONS]);
+  const SYNCED = new Set(['emp/save', 'emp/delete', 'job/save', 'job/delete', 'job/thread', 'fleet/set', 'crew/status', 'job/tbm', 'ts/set', 'ts/bulk', 'lock/add', 'lock/remove', 'import/apply', 'company/save', ...WS_ACTIONS, ...CREW_ACTIONS, ...FIN_ACTIONS, ...CRM_ACTIONS]);
 
   function readState(storage) {
     const g = storage.getItem(KEY_GLOBAL);
@@ -1629,6 +1820,7 @@ const OpsCore = (() => {
     if (!Array.isArray(L0.crewCertKinds)) L0.crewCertKinds = [];
     if (!Array.isArray(L0.leaveTypes) || !L0.leaveTypes.length) L0.leaveTypes = DEFAULT_LEAVE_TYPES();
     if (!Number.isFinite(Number(L0.leaveDays))) L0.leaveDays = 30;
+    co.finance = { ...DEFAULT_FINANCE(), ...(co.finance && typeof co.finance === 'object' ? co.finance : {}) };
     L0.attendanceCodes.forEach((c) => { c.symbol ??= c.code; });
     return co;
   }
@@ -2684,6 +2876,341 @@ const OpsCore = (() => {
       : [['Employee ID', 'Name', 'Certificate type', 'Certificate no.', 'Issue date', 'Expiry date', 'Issued by'], ['E0001', 'Example Person', 'First aid', 'FA-0000', '2026-01-01', '2028-01-01', '']];
   }
 
+
+  // ---------------------------------------------------------------- ERP stage 3: clients & contracts (CRM), finance & invoicing, payroll
+  // data.contracts  = [{ id, client (client code), code, name, start, end, currency, value, paymentDays, status, rates: [{ id, item, unit, size, price }], notes, files }]
+  // data.contacts   = [{ id, client, name, role, phone, email, notes }]
+  // data.activities = [{ id, client, date, kind, subject, note, next, done, by }]          (CRM log + follow-ups)
+  // data.invoices   = [{ id, no, client, contract, date, due, currency, taxRate, jobs, lines: [{ id, jobId, desc, qty, unit, price }], payments: [{ id, date, amount, ref }], status, notes }]
+  // data.payroll    = [{ id, from, to, label, status, lines: [{ emp, basis, rate, paidDays, unpaidDays, basic, fixed, allowances: { code: amount }, overtime, other, unpaidDeduction, gross, deductions, net, note }] }]
+  // Employees may carry pay data: salary (monthly basic), dayRate, fixedAllow (monthly fixed allowances), bank, iban.
+  const CONTRACT_STATUSES = ['Draft', 'Active', 'Closed'];
+  const RATE_UNITS = ['job', 'day', 'crew-day', 'joint', 'hour', 'lump'];
+  const ACTIVITY_KINDS = ['Call', 'Meeting', 'Email', 'Visit', 'Quote', 'Other'];
+  const INVOICE_STATUSES = ['Draft', 'Issued', 'Cancelled'];
+  const PAYROLL_STATUSES = ['Draft', 'Approved', 'Paid'];
+  const PAY_FIELDS = ['salary', 'dayRate', 'fixedAllow', 'bank', 'iban'];
+  function DEFAULT_FINANCE() { return { taxRate: 0, invoicePrefix: 'INV-', paymentDays: 30, monthDays: 30, bank: '', uninvoicedDays: 7 }; }
+  const finCfg = (co) => ({ ...DEFAULT_FINANCE(), ...(co.finance || {}), currency: co.currency || 'SAR' });
+  const money = (n) => Math.round((Number(n) || 0) * 100) / 100;
+  const low = (x) => String(x ?? '').trim().toLowerCase();
+  /** A client of the company by code, id or name (English or Arabic). */
+  const clientOf = (co, x) => { const k = low(x); return k ? co.lists.clients.find((c) => low(c.code) === k || low(c.id) === k || low(c.name?.en) === k || low(c.name?.ar) === k) || null : null; };
+  const jobDays = (j) => { const s = String(j.start || j.schedule || '').slice(0, 10), e = String(j.end || '').slice(0, 10); return D.valid(s) ? (D.valid(e) && e >= s ? D.diff(s, e) + 1 : 1) : 1; };
+  /** Contract for a job: same client + contract code, else the client's active contract covering the job start. */
+  function contractFor(co, data, job) {
+    const list = (data.contracts || []).filter((c) => c.client === job.client && c.status !== 'Draft');
+    const s = String(job.start || job.schedule || '').slice(0, 10);
+    return list.find((c) => job.contract && low(c.code) === low(job.contract)) || list.find((c) => c.status === 'Active' && (!c.start || !s || c.start <= s) && (!c.end || !s || c.end >= s)) || null;
+  }
+  /** Contract state on a date: draft, closed, expired, d30 / d60 (ends within), active, open (no end date). */
+  function contractState(c, today) {
+    if (c.status === 'Draft') return 'draft';
+    if (c.status === 'Closed') return 'closed';
+    if (!c.end || !D.valid(c.end)) return 'open';
+    const n = D.diff(today, c.end);
+    return n < 0 ? 'expired' : n <= 30 ? 'd30' : n <= 60 ? 'd60' : 'active';
+  }
+  const invoiceLive = (i) => i.status !== 'Cancelled';
+  /** Invoiced (excl. tax) and share of the contract value used. */
+  function contractUsage(data, c) {
+    const used = money((data.invoices || []).filter((i) => invoiceLive(i) && i.status !== 'Draft' && i.contract === c.id).reduce((a, i) => a + invoiceTotals(i).subtotal, 0));
+    const value = Number(c.value) || 0;
+    return { used, value, pct: value > 0 ? used / value : null };
+  }
+  /** Quantity of a rate unit for a job. */
+  function unitQty(job, unit) {
+    switch (unit) {
+      case 'job': case 'lump': return 1;
+      case 'day': return jobDays(job);
+      case 'crew-day': return jobDays(job) * Math.max(1, (job.crew || []).length);
+      case 'joint': return Number(job.joints) || 0;
+      case 'hour': return Number(job.hours) || 0;
+      default: return 0;
+    }
+  }
+  /** Invoice lines for a job from its contract's rate card (by size where a rate names one); the job revenue when there is no rate card. */
+  function jobCharges(co, data, job) {
+    const c = contractFor(co, data, job), out = [];
+    for (const r of c?.rates || []) {
+      if (r.size && !(job.sizes || []).includes(r.size)) continue;
+      const qty = unitQty(job, r.unit);
+      if (!qty || !(Number(r.price) > 0)) continue;
+      out.push({ id: uid('il'), jobId: job.id, desc: `${r.item}${r.size ? ` ${r.size}` : ''} — ${job.wbs}`, qty, unit: r.unit, price: Number(r.price) });
+    }
+    if (!out.length && Number(job.revenue) > 0) out.push({ id: uid('il'), jobId: job.id, desc: `${job.wbs}`, qty: 1, unit: 'job', price: Number(job.revenue) });
+    return out;
+  }
+  function invoiceTotals(inv) {
+    const subtotal = money((inv.lines || []).reduce((a, l) => a + (Number(l.qty) || 0) * (Number(l.price) || 0), 0));
+    const tax = money(subtotal * (Number(inv.taxRate) || 0) / 100);
+    const total = money(subtotal + tax);
+    const paid = money((inv.payments || []).reduce((a, p) => a + (Number(p.amount) || 0), 0));
+    return { subtotal, tax, total, paid, balance: money(total - paid) };
+  }
+  /** draft | cancelled | paid | partial | overdue | issued */
+  function invoiceState(inv, today) {
+    if (inv.status === 'Draft') return 'draft';
+    if (inv.status === 'Cancelled') return 'cancelled';
+    const t = invoiceTotals(inv);
+    if (t.total > 0 && t.balance <= 0.005) return 'paid';
+    if (inv.due && today > inv.due) return 'overdue';
+    return t.paid > 0 ? 'partial' : 'issued';
+  }
+  /** Next invoice number for a year: PREFIX + YYYY-0001, after the highest used. */
+  function nextInvoiceNo(co, data, date) {
+    const pre = `${finCfg(co).invoicePrefix}${String(date || '').slice(0, 4)}-`;
+    const max = (data.invoices || []).reduce((m, i) => (String(i.no || '').startsWith(pre) ? Math.max(m, Number(String(i.no).slice(pre.length)) || 0) : m), 0);
+    return `${pre}${String(max + 1).padStart(4, '0')}`;
+  }
+  /** Completed jobs not on any live invoice. */
+  const invoicedJobIds = (data) => new Set((data.invoices || []).filter(invoiceLive).flatMap((i) => [...(i.jobs || []), ...(i.lines || []).map((l) => l.jobId)]).filter(Boolean));
+  const uninvoicedJobs = (data) => { const done = invoicedJobIds(data); return data.jobs.filter((j) => j.status === 'Completed' && !done.has(j.id)); };
+  /** Draft invoice for one client's jobs (lines from the rate cards). */
+  function invoiceDraft(co, data, jobs, date) {
+    const f = finCfg(co), j0 = jobs[0] || {};
+    const c = contractFor(co, data, j0);
+    const days = Number(c?.paymentDays) || f.paymentDays;
+    return { id: uid('inv'), no: nextInvoiceNo(co, data, date), client: j0.client || '', contract: c?.id || '', date, due: D.add(date, days), currency: c?.currency || f.currency, taxRate: f.taxRate, jobs: jobs.map((j) => j.id), lines: jobs.flatMap((j) => jobCharges(co, data, j)), payments: [], status: 'Draft', notes: '' };
+  }
+  /** Open balances by age (days past due): current, 1–30, 31–60, 61–90, 90+; also per client. */
+  function receivables(co, data, today) {
+    const keys = ['current', 'd30', 'd60', 'd90', 'd90p'];
+    const zero = () => Object.fromEntries([...keys, 'total'].map((k) => [k, 0]));
+    const r = { ...zero(), byClient: {} };
+    for (const i of (data.invoices || []).filter((x) => x.status === 'Issued')) {
+      const bal = invoiceTotals(i).balance;
+      if (bal <= 0.005) continue;
+      const late = i.due ? D.diff(i.due, today) : 0;
+      const k = late <= 0 ? 'current' : late <= 30 ? 'd30' : late <= 60 ? 'd60' : late <= 90 ? 'd90' : 'd90p';
+      const c = (r.byClient[i.client] ??= zero());
+      for (const o of [r, c]) { o[k] = money(o[k] + bal); o.total = money(o.total + bal); }
+    }
+    return r;
+  }
+  /** Daily cost of a person: day rate, else (monthly basic + fixed allowances) ÷ days in a pay month. */
+  const dayCost = (co, e) => (Number(e?.dayRate) > 0 ? Number(e.dayRate) : ((Number(e?.salary) || 0) + (Number(e?.fixedAllow) || 0)) / finCfg(co).monthDays);
+  /** Revenue (invoiced, else the rate card / job revenue), estimated crew cost, and margin of a job. */
+  function jobProfit(co, data, job) {
+    const lines = (data.invoices || []).filter((i) => invoiceLive(i)).flatMap((i) => (i.lines || []).filter((l) => l.jobId === job.id));
+    const invoiced = lines.length > 0;
+    const revenue = money((invoiced ? lines : jobCharges(co, data, job)).reduce((a, l) => a + (Number(l.qty) || 0) * (Number(l.price) || 0), 0));
+    const cost = money((job.crew || []).reduce((a, c) => a + dayCost(co, empById(data, c.emp || c)) * jobDays(job), 0));
+    return { revenue, cost, margin: money(revenue - cost), pct: revenue > 0 ? (revenue - cost) / revenue : null, invoiced };
+  }
+  /** One person's pay for a period from the timesheet: basic (monthly or by day), allowance amounts, unpaid days. */
+  function payLine(co, data, emp, from, to) {
+    const t = totals(co, data, emp.id, D.range(from, to));
+    const f = finCfg(co);
+    const byDay = Number(emp.dayRate) > 0;
+    const months = (D.diff(from, to) + 1) / f.monthDays;
+    const basic = byDay ? Number(emp.dayRate) * t.paid : (Number(emp.salary) || 0) * Math.min(1, months);
+    const unpaidDeduction = byDay ? 0 : ((Number(emp.salary) || 0) / f.monthDays) * t.unpaid;
+    const allowances = Object.fromEntries(Object.entries(t.bonusAmount).filter(([, v]) => v > 0).map(([k, v]) => [k, money(v)]));
+    return payCalc({ emp: emp.id, basis: byDay ? 'day' : 'month', rate: byDay ? Number(emp.dayRate) : Number(emp.salary) || 0, paidDays: t.paid, unpaidDays: t.unpaid, blankDays: t.blank, basic: money(basic), fixed: money((Number(emp.fixedAllow) || 0) * Math.min(1, months)), allowances, overtime: 0, other: 0, unpaidDeduction: money(unpaidDeduction), note: '' });
+  }
+  /** Gross, deductions and net of a pay line from its parts (after manual overtime / other deductions). */
+  function payCalc(l) {
+    const allow = Object.values(l.allowances || {}).reduce((a, v) => a + (Number(v) || 0), 0);
+    const gross = money((Number(l.basic) || 0) + (Number(l.fixed) || 0) + allow + (Number(l.overtime) || 0));
+    const deductions = money((Number(l.unpaidDeduction) || 0) + (Number(l.other) || 0));
+    return { ...l, gross, deductions, net: money(gross - deductions) };
+  }
+  /** Pay lines for everyone active with pay data (or any timesheet days) in the period. */
+  const payrollLines = (co, data, from, to) => data.employees.filter((e) => e.active !== false && (Number(e.salary) > 0 || Number(e.dayRate) > 0)).map((e) => payLine(co, data, e, from, to));
+  const payrollTotals = (run) => ['basic', 'fixed', 'overtime', 'unpaidDeduction', 'other', 'gross', 'deductions', 'net'].reduce((o, k) => ({ ...o, [k]: money((run.lines || []).reduce((a, l) => a + (Number(l[k]) || 0), 0)) }), { allowances: money((run.lines || []).reduce((a, l) => a + Object.values(l.allowances || {}).reduce((x, v) => x + (Number(v) || 0), 0), 0)), people: (run.lines || []).length });
+  const runsOverlap = (data, run) => (data.payroll || []).filter((r) => r.id !== run.id && r.from <= run.to && r.to >= run.from);
+  /** Follow-ups due (open activities whose next date has come). */
+  const followUps = (data, today) => (data.activities || []).filter((a) => a.next && !a.done && a.next <= today);
+  function erpAlerts(co, data, today) {
+    const out = [], f = finCfg(co);
+    for (const i of (data.invoices || []).filter((x) => x.status === 'Issued')) {
+      if (invoiceState(i, today) !== 'overdue') continue;
+      out.push({ id: `inv:${i.id}`, kind: 'invoice', level: 'bad', key: 'al.invOverdue', vars: { no: i.no, client: clientOf(co, i.client)?.name || i.client, n: D.diff(i.due, today), amount: invoiceTotals(i).balance, cur: i.currency || f.currency }, invoice: i.id });
+    }
+    for (const j of uninvoicedJobs(data)) {
+      const end = String(j.end || j.start || '').slice(0, 10);
+      const n = D.valid(end) ? D.diff(end, today) : 0;
+      if (n >= f.uninvoicedDays) out.push({ id: `uninv:${j.id}`, kind: 'invoice', level: 'warn', key: 'al.uninvoiced', vars: { wbs: j.wbs, n }, job: j.id });
+    }
+    for (const c of data.contracts || []) {
+      const s = contractState(c, today), name = `${c.client} ${c.code}`;
+      if (s === 'expired' && c.status === 'Active') out.push({ id: `ctr:${c.id}`, kind: 'contract', level: 'bad', key: 'al.ctrExpired', vars: { name, date: c.end }, contract: c.id });
+      else if (s === 'd30' || s === 'd60') out.push({ id: `ctr:${c.id}`, kind: 'contract', level: s === 'd30' ? 'warn' : 'info', key: 'al.ctrEnds', vars: { name, date: c.end, n: D.diff(today, c.end) }, contract: c.id });
+      const u = contractUsage(data, c);
+      if (c.status === 'Active' && u.pct !== null && u.pct >= 0.9) out.push({ id: `ctruse:${c.id}`, kind: 'contract', level: u.pct >= 1 ? 'bad' : 'warn', key: 'al.ctrUsed', vars: { name, pct: Math.round(u.pct * 100) }, contract: c.id });
+    }
+    for (const a of followUps(data, today)) out.push({ id: `crm:${a.id}`, kind: 'crm', level: a.next < today ? 'warn' : 'info', key: 'al.followUp', vars: { client: clientOf(co, a.client)?.name || a.client, subject: a.subject || a.kind, date: a.next }, activity: a.id });
+    return out;
+  }
+  // ---- imports (Excel / CSV, English or Arabic headers) and templates
+  const CLIENT_COL = { key: 'client', req: true, names: ['client', 'customer', 'client code', 'customer name', 'company', 'العميل', 'اسم العميل', 'الشركة', 'رمز العميل'] };
+  const CONTRACT_COLUMNS = [
+    CLIENT_COL,
+    { key: 'code', req: true, names: ['contract', 'contract no', 'contract number', 'contract code', 'po', 'po no', 'رقم العقد', 'العقد', 'رمز العقد', 'أمر الشراء'] },
+    { key: 'name', names: ['contract name', 'title', 'description', 'اسم العقد', 'الوصف'] },
+    { key: 'start', names: ['start', 'start date', 'from', 'valid from', 'تاريخ البداية', 'البداية', 'من'] },
+    { key: 'end', names: ['end', 'end date', 'to', 'valid to', 'expiry', 'expiry date', 'تاريخ النهاية', 'النهاية', 'إلى', 'تاريخ الانتهاء'] },
+    { key: 'currency', names: ['currency', 'cur', 'العملة'] },
+    { key: 'value', names: ['value', 'contract value', 'ceiling', 'budget', 'قيمة العقد', 'القيمة', 'السقف'] },
+    { key: 'item', names: ['item', 'service', 'rate item', 'line', 'البند', 'الخدمة'] },
+    { key: 'unit', names: ['unit', 'uom', 'per', 'الوحدة'] },
+    { key: 'size', names: ['size', 'casing size', 'المقاس'] },
+    { key: 'price', names: ['price', 'rate', 'unit price', 'السعر', 'سعر الوحدة', 'الفئة'] },
+  ];
+  const CONTACT_COLUMNS = [
+    CLIENT_COL,
+    { key: 'name', req: true, names: ['name', 'contact', 'contact name', 'person', 'الاسم', 'جهة الاتصال', 'اسم المسؤول'] },
+    { key: 'role', names: ['role', 'title', 'position', 'job title', 'المنصب', 'الوظيفة', 'الدور'] },
+    { key: 'phone', names: ['phone', 'mobile', 'tel', 'telephone', 'الجوال', 'الهاتف', 'رقم الجوال'] },
+    { key: 'email', names: ['email', 'e-mail', 'mail', 'البريد', 'البريد الإلكتروني'] },
+    { key: 'notes', names: ['notes', 'note', 'remarks', 'ملاحظات'] },
+  ];
+  const INVOICE_COLUMNS = [
+    { key: 'no', req: true, names: ['invoice', 'invoice no', 'invoice number', 'inv no', 'no', 'رقم الفاتورة', 'الفاتورة'] },
+    CLIENT_COL,
+    { key: 'contract', names: ['contract', 'contract no', 'po', 'رقم العقد', 'العقد'] },
+    { key: 'date', names: ['date', 'invoice date', 'issue date', 'التاريخ', 'تاريخ الفاتورة'] },
+    { key: 'due', names: ['due', 'due date', 'payment due', 'تاريخ الاستحقاق', 'الاستحقاق'] },
+    { key: 'amount', req: true, names: ['amount', 'total', 'invoice amount', 'value', 'المبلغ', 'الإجمالي', 'قيمة الفاتورة'] },
+    { key: 'paid', names: ['paid', 'amount paid', 'received', 'المدفوع', 'المحصل'] },
+    { key: 'desc', names: ['description', 'details', 'الوصف', 'البيان'] },
+  ];
+  const PAY_COLUMNS = [
+    { key: 'empNo', names: PEOPLE_COLUMNS[0].names },
+    { key: 'name', names: PEOPLE_COLUMNS[1].names },
+    { key: 'salary', names: ['salary', 'basic', 'basic salary', 'monthly salary', 'الراتب', 'الراتب الأساسي', 'الأساسي'] },
+    { key: 'dayRate', names: ['day rate', 'daily rate', 'rate per day', 'الأجر اليومي', 'السعر اليومي', 'اليومية'] },
+    { key: 'fixedAllow', names: ['allowances', 'fixed allowances', 'housing & transport', 'monthly allowances', 'البدلات الثابتة', 'البدلات', 'السكن والمواصلات'] },
+    { key: 'bank', names: ['bank', 'bank name', 'البنك', 'اسم البنك'] },
+    { key: 'iban', names: ['iban', 'account', 'account no', 'الآيبان', 'رقم الحساب', 'الحساب'] },
+  ];
+  const UNIT_WORDS = { job: ['job', 'per job', 'run', 'per run', 'مهمة', 'لكل مهمة', 'عملية'], day: ['day', 'per day', 'daily', 'يوم', 'يومي', 'لكل يوم'], 'crew-day': ['crew-day', 'crew day', 'man-day', 'man day', 'per man day', 'يوم فرد', 'يوم عامل'], joint: ['joint', 'per joint', 'jt', 'وصلة', 'لكل وصلة'], hour: ['hour', 'hr', 'per hour', 'hourly', 'ساعة', 'بالساعة'], lump: ['lump', 'lump sum', 'ls', 'مقطوع', 'مبلغ مقطوع'] };
+  const unitOf = (x) => { const k = low(x); if (!k) return 'job'; return Object.keys(UNIT_WORDS).find((u) => u === k || UNIT_WORDS[u].includes(k)) || null; };
+  /** Shared sheet reader: header row, column map, and each data row's getter. */
+  function sheetRows(cols, rows, map) {
+    const clean = cleanRows(rows);
+    const h = Math.max(0, headerRowBy(cols, clean));
+    const header = clean[h] || [];
+    const m = map || guessColumns(cols, header);
+    const body = [];
+    clean.slice(h + 1).forEach((r, i) => { if (r.some((c) => c !== '')) body.push({ row: h + i + 2, get: (k) => (m[k] !== undefined ? String(r[m[k]] ?? '').trim() : '') }); });
+    const missing = cols.filter((c) => c.req && m[c.key] === undefined).map((c) => c.key);
+    return { header, headerRow: h, map: m, body, missing };
+  }
+  /** Client from a cell; unknown clients are listed (an admin may add them) with a stand-in code. */
+  function clientCell(co, text, pv) {
+    const c = clientOf(co, text);
+    if (c) return c.code;
+    const code = String(text).trim().toUpperCase().replace(/\s+/g, '-').slice(0, 16);
+    if (!pv.newClients.some((x) => x.code === code)) pv.newClients.push({ id: uid('cl'), code, name: { en: String(text).trim(), ar: String(text).trim() }, contracts: [] });
+    return code;
+  }
+  /** Contracts and rate cards: one row per rate line; rows with the same client + contract no. make one contract. */
+  function importContracts(co, data, rows, map) {
+    const s = sheetRows(CONTRACT_COLUMNS, rows, map);
+    const pv = { header: s.header, headerRow: s.headerRow, map: s.map, add: [], update: [], reject: [], warnings: [], newClients: [] };
+    if (s.missing.length) { pv.reject.push({ row: s.headerRow + 1, reason: `missing column: ${s.missing.join(', ')}` }); return pv; }
+    for (const { row, get } of s.body) {
+      if (!get('client') || !get('code')) { pv.reject.push({ row, reason: 'missing client or contract no.' }); continue; }
+      const client = clientCell(co, get('client'), pv), code = get('code');
+      const same = (c) => c.client === client && low(c.code) === low(code);
+      let c = [...pv.add, ...pv.update].find(same);
+      if (!c) {
+        const old = (data.contracts || []).find(same);
+        c = old ? { ...clone(old) } : { id: uid('ct'), client, code, name: '', start: '', end: '', currency: finCfg(co).currency, value: '', paymentDays: '', status: 'Active', rates: [], notes: '', files: [] };
+        (old ? pv.update : pv.add).push(c);
+      }
+      for (const k of ['name', 'currency']) if (get(k)) c[k] = get(k);
+      for (const k of ['start', 'end']) if (get(k)) { const d = dateOf(get(k)); if (d) c[k] = d; else pv.warnings.push({ row, msg: `${k} date ${get(k)} not understood` }); }
+      if (get('value')) { const v = numOf(get('value')); if (v !== undefined) c.value = v; }
+      if (get('item')) {
+        const unit = unitOf(get('unit')), price = numOf(get('price'));
+        if (!unit) { pv.warnings.push({ row, msg: `unit ${get('unit')} not understood — use job, day, crew-day, joint, hour or lump` }); continue; }
+        if (price === undefined) { pv.warnings.push({ row, msg: `price ${get('price')} not understood` }); continue; }
+        const size = get('size');
+        const r = c.rates.find((x) => low(x.item) === low(get('item')) && x.unit === unit && (x.size || '') === size);
+        if (r) r.price = price; else c.rates.push({ id: uid('rt'), item: get('item'), unit, size, price });
+      }
+    }
+    return pv;
+  }
+  function importContacts(co, data, rows, map) {
+    const s = sheetRows(CONTACT_COLUMNS, rows, map);
+    const pv = { header: s.header, headerRow: s.headerRow, map: s.map, add: [], update: [], reject: [], warnings: [], newClients: [] };
+    if (s.missing.length) { pv.reject.push({ row: s.headerRow + 1, reason: `missing column: ${s.missing.join(', ')}` }); return pv; }
+    for (const { row, get } of s.body) {
+      if (!get('client') || !get('name')) { pv.reject.push({ row, reason: 'missing client or name' }); continue; }
+      const client = clientCell(co, get('client'), pv);
+      const same = (c) => c.client === client && sameName(c.name, get('name'));
+      if ([...pv.add, ...pv.update].some(same)) { pv.warnings.push({ row, msg: `${get('name')} listed twice — first row kept` }); continue; }
+      const old = (data.contacts || []).find(same);
+      const c = { ...(old || { id: uid('cp'), client, notes: '' }), name: get('name') };
+      for (const k of ['role', 'phone', 'email', 'notes']) if (get(k)) c[k] = get(k);
+      (old ? pv.update : pv.add).push(c);
+    }
+    return pv;
+  }
+  /** Open invoices from another system (opening balances): one line each; paid amount becomes a payment. */
+  function importInvoices(co, data, rows, map, today = D.today()) {
+    const s = sheetRows(INVOICE_COLUMNS, rows, map);
+    const pv = { header: s.header, headerRow: s.headerRow, map: s.map, add: [], update: [], reject: [], warnings: [], newClients: [] };
+    if (s.missing.length) { pv.reject.push({ row: s.headerRow + 1, reason: `missing column: ${s.missing.join(', ')}` }); return pv; }
+    const f = finCfg(co);
+    for (const { row, get } of s.body) {
+      const amount = numOf(get('amount'));
+      if (!get('no') || !get('client')) { pv.reject.push({ row, reason: 'missing invoice no. or client' }); continue; }
+      if (amount === undefined) { pv.reject.push({ row, reason: `amount ${get('amount')} not understood` }); continue; }
+      if ([...pv.add, ...pv.update].some((i) => low(i.no) === low(get('no')))) { pv.reject.push({ row, reason: `invoice ${get('no')} listed twice` }); continue; }
+      const client = clientCell(co, get('client'), pv);
+      const date = (get('date') && dateOf(get('date'))) || today;
+      const due = (get('due') && dateOf(get('due'))) || D.add(date, f.paymentDays);
+      const paid = numOf(get('paid')) || 0;
+      const ctr = get('contract') ? (data.contracts || []).find((c) => c.client === client && low(c.code) === low(get('contract'))) : null;
+      const old = (data.invoices || []).find((i) => low(i.no) === low(get('no')));
+      const inv = { ...(old || { id: uid('inv'), jobs: [], notes: '' }), no: get('no'), client, contract: ctr?.id || old?.contract || '', date, due, currency: old?.currency || f.currency, taxRate: 0, status: 'Issued',
+        lines: [{ id: uid('il'), jobId: '', desc: get('desc') || 'Opening balance', qty: 1, unit: 'lump', price: amount }],
+        payments: paid > 0 ? [{ id: uid('pm'), date, amount: Math.min(paid, amount), ref: 'Opening balance' }] : [] };
+      if (paid > amount) pv.warnings.push({ row, msg: `paid ${paid} is more than the amount ${amount}` });
+      (old ? pv.update : pv.add).push(inv);
+    }
+    return pv;
+  }
+  /** Pay data per person (salary, day rate, fixed allowances, bank, IBAN) matched by employee no. or a unique name. */
+  function importPay(co, data, rows, map) {
+    const s = sheetRows(PAY_COLUMNS, rows, map);
+    const pv = { header: s.header, headerRow: s.headerRow, map: s.map, items: [], reject: [], warnings: [] };
+    if (s.map.empNo === undefined && s.map.name === undefined) { pv.reject.push({ row: s.headerRow + 1, reason: 'no employee no. or name column' }); return pv; }
+    for (const { row, get } of s.body) {
+      const no = get('empNo'), nm = get('name');
+      let emp = no ? data.employees.find((e) => low(e.empNo) === low(no)) : null;
+      if (!emp && nm) {
+        const hits = data.employees.filter((e) => sameName(e.name?.en, nm) || sameName(e.name?.ar, nm));
+        if (hits.length > 1) { pv.reject.push({ row, reason: `${hits.length} people named ${nm} — add the employee no.` }); continue; }
+        emp = hits[0];
+      }
+      if (!emp) { pv.reject.push({ row, reason: no || nm ? `person not found: ${no || nm}` : 'no employee no. or name' }); continue; }
+      const it = { emp: emp.id };
+      for (const k of ['salary', 'dayRate', 'fixedAllow']) if (get(k) !== '') { const v = numOf(get(k)); if (v === undefined || v < 0) pv.warnings.push({ row, msg: `${k} ${get(k)} not understood` }); else it[k] = v; }
+      for (const k of ['bank', 'iban']) if (get(k)) it[k] = get(k).replace(/\s+/g, k === 'iban' ? '' : ' ');
+      if (Object.keys(it).length === 1) { pv.reject.push({ row, reason: 'no pay data on the row' }); continue; }
+      if (pv.items.some((x) => x.emp === emp.id)) { pv.warnings.push({ row, msg: `${emp.empNo} listed twice — last row wins` }); pv.items = pv.items.filter((x) => x.emp !== emp.id); }
+      pv.items.push(it);
+    }
+    return pv;
+  }
+  const ERP_TEMPLATES = {
+    contracts: { en: [['Client', 'Contract no.', 'Contract name', 'Start date', 'End date', 'Currency', 'Contract value', 'Item', 'Unit', 'Size', 'Price'], ['CL1', 'C-001', 'Frame contract', '2026-01-01', '2027-12-31', 'SAR', '500000', 'Casing running', 'job', '9 5/8"', '18000'], ['CL1', 'C-001', '', '', '', '', '', 'Standby', 'day', '', '2500']],
+      ar: [['العميل', 'رقم العقد', 'اسم العقد', 'تاريخ البداية', 'تاريخ النهاية', 'العملة', 'قيمة العقد', 'البند', 'الوحدة', 'المقاس', 'السعر'], ['CL1', 'C-001', 'عقد إطاري', '2026-01-01', '2027-12-31', 'SAR', '500000', 'تنزيل تغليف', 'مهمة', '9 5/8"', '18000'], ['CL1', 'C-001', '', '', '', '', '', 'انتظار', 'يوم', '', '2500']] },
+    contacts: { en: [['Client', 'Name', 'Role', 'Phone', 'Email', 'Notes'], ['CL1', 'Example Contact', 'Drilling engineer', '+000000000', 'name@example.com', '']],
+      ar: [['العميل', 'الاسم', 'المنصب', 'الجوال', 'البريد الإلكتروني', 'ملاحظات'], ['CL1', 'جهة اتصال مثال', 'مهندس حفر', '+000000000', 'name@example.com', '']] },
+    invoices: { en: [['Invoice no.', 'Client', 'Contract no.', 'Invoice date', 'Due date', 'Amount', 'Paid', 'Description'], ['OB-0001', 'CL1', 'C-001', '2026-10-01', '2026-10-31', '25000', '10000', 'Opening balance']],
+      ar: [['رقم الفاتورة', 'العميل', 'رقم العقد', 'تاريخ الفاتورة', 'تاريخ الاستحقاق', 'المبلغ', 'المدفوع', 'البيان'], ['OB-0001', 'CL1', 'C-001', '2026-10-01', '2026-10-31', '25000', '10000', 'رصيد افتتاحي']] },
+    pay: { en: [['Employee ID', 'Name', 'Basic salary', 'Day rate', 'Fixed allowances', 'Bank', 'IBAN'], ['E0001', 'Example Person', '6000', '', '1500', 'Bank name', 'SA0000000000000000000000']],
+      ar: [['رقم الموظف', 'الاسم', 'الراتب الأساسي', 'الأجر اليومي', 'البدلات الثابتة', 'البنك', 'الآيبان'], ['E0001', 'مثال', '6000', '', '1500', 'اسم البنك', 'SA0000000000000000000000']] },
+  };
+  const erpTemplate = (what, lang = 'en') => clone(ERP_TEMPLATES[what][lang === 'ar' ? 'ar' : 'en']);
+
   // ---------------------------------------------------------------- IO: POB workbook (day list · by site · by day)
   function pobDayTable(co, data, date, lang = 'en') {
     const H = ['Employee ID', 'Name', 'Role', 'Position', 'Code', 'POB', 'WBS', 'Site', 'Group', 'Country', 'In/Out', 'Size'];
@@ -3244,9 +3771,9 @@ const OpsCore = (() => {
         { id: 'st_base', code: 'BASE', name: { en: 'Main Base', ar: 'القاعدة الرئيسية' }, kind: 'Base', group: 'Base', country: 'SA' },
       ],
       bonusCodes: [
-        { ...newAllowance('BONUS'), symbol: 'B', name: { en: 'Rig bonus', ar: 'بدل الحفار' }, siteKinds: ['Rig'] },
-        { ...newAllowance('FOOD'), symbol: 'F', name: { en: 'Food allowance', ar: 'بدل الطعام' } },
-        MOVE_DEF(),
+        { ...newAllowance('BONUS'), symbol: 'B', name: { en: 'Rig bonus', ar: 'بدل الحفار' }, siteKinds: ['Rig'], rate: 150 },
+        { ...newAllowance('FOOD'), symbol: 'F', name: { en: 'Food allowance', ar: 'بدل الطعام' }, rate: 40 },
+        { ...MOVE_DEF(), rate: 100 },
       ],
       skills: ['Tong operator', 'CRT operator', 'Torque-turn operator', 'Stabber', 'Supervisor', 'Helper'],
       combos: [
@@ -3367,6 +3894,44 @@ const OpsCore = (() => {
     ];
     const lv = (n, no, type, fromOff, toOff, status, extra = {}) => ({ id: `lv_${n}`, emp: E(no), type, from: D.add(today, fromOff), to: D.add(today, toOff), note: '', status, requestedAt: `${D.add(today, -10)}T08:00:00.000Z`, requestedBy: 'Admin / HR', ...(status !== 'Pending' ? { decidedAt: `${D.add(today, -8)}T08:00:00.000Z`, decidedBy: 'Admin / HR' } : {}), ...extra });
     data.leaves = [lv(1, 'E1008', 'Annual', 10, 20, 'Approved'), lv(2, 'E1006', 'Annual', 6, 12, 'Pending', { note: 'Family visit', requestedBy: 'Employee 6' }), lv(3, 'E1013', 'Annual', -40, -30, 'Approved')];
+    // ---- ERP stage 3 demo (fictional): finance settings, contracts with rate cards, CRM, pay data, invoices, a paid payroll
+    co.finance = { ...DEFAULT_FINANCE(), taxRate: 15, bank: 'Demo Bank · IBAN SA00 0000 0000 0000 0000 0000' };
+    const rate = (n, item, unit, price, size = '') => ({ id: `rt_${n}`, item, unit, size, price });
+    data.contracts = [
+      { id: 'ctr_a1', client: 'CLA', code: 'C01', name: 'Frame contract — casing & tubing running', start: D.add(today, -300), end: D.add(today, 420), currency: 'SAR', value: 900000, paymentDays: 30, status: 'Active', notes: '', files: [],
+        rates: [rate('a1', 'Casing running', 'job', 15000, '9 5/8"'), rate('a2', 'Casing running', 'job', 22000, '13 3/8"'), rate('a3', 'Conductor running', 'job', 26000, '20"'), rate('a4', 'Crew on location', 'crew-day', 750), rate('a5', 'Running per joint', 'joint', 45)] },
+      { id: 'ctr_b1', client: 'CLB', code: 'C02', name: 'Call-off contract — completions', start: D.add(today, -200), end: D.add(today, 25), currency: 'SAR', value: 250000, paymentDays: 45, status: 'Active', notes: 'Renewal under discussion.', files: [],
+        rates: [rate('b1', 'Liner / casing running', 'job', 14000), rate('b2', 'Standby', 'day', 2500), rate('b3', 'Running per joint', 'joint', 40)] },
+      { id: 'ctr_c1', client: 'CLC', code: 'C03', name: 'Workover contract', start: D.add(today, -120), end: D.add(today, 245), currency: 'SAR', value: 400000, paymentDays: 30, status: 'Active', notes: '', files: [],
+        rates: [rate('c1', 'Tubing running', 'job', 9000), rate('c2', 'Crew on location', 'crew-day', 700)] },
+    ];
+    data.contacts = [
+      { id: 'cp_a1', client: 'CLA', name: 'Contact A1', role: 'Drilling superintendent', phone: '+966500000101', email: 'a1@example.com', notes: '' },
+      { id: 'cp_a2', client: 'CLA', name: 'Contact A2', role: 'Contracts & procurement', phone: '+966500000102', email: 'a2@example.com', notes: 'Send invoices here.' },
+      { id: 'cp_b1', client: 'CLB', name: 'Contact B1', role: 'Completion engineer', phone: '+966500000201', email: 'b1@example.com', notes: '' },
+      { id: 'cp_c1', client: 'CLC', name: 'Contact C1', role: 'Workover supervisor', phone: '+966500000301', email: 'c1@example.com', notes: '' },
+    ];
+    const act = (n, client, off, kind, subject, next = null, extra = {}) => ({ id: `ac_${n}`, client, date: D.add(today, off), kind, subject, note: '', next: next === null ? '' : D.add(today, next), done: false, by: 'Admin', ...extra });
+    data.activities = [
+      act(1, 'CLB', -5, 'Meeting', 'Contract renewal — new rate card', -1),
+      act(2, 'CLA', -3, 'Call', 'Next well programme: 13 3/8" + 9 5/8" runs', 4),
+      act(3, 'CLC', -12, 'Quote', 'Quotation for 7" liner job', null, { done: true }),
+      act(4, 'CLA', -20, 'Visit', 'Rig 101 site visit with the drilling superintendent'),
+    ];
+    for (const e of data.employees) Object.assign(e, e.type === 'Consultant' ? { dayRate: 420 + (Number(e.empNo.slice(1)) % 5) * 40 } : { salary: 5000 + (Number(e.empNo.slice(1)) % 6) * 750, fixedAllow: 1500 }, { bank: 'Demo Bank', iban: `SA00DEMO${e.empNo.slice(1).padStart(16, '0')}` });
+    const jb = (id) => data.jobs.find((j) => j.id === id);
+    const mkInv = (id, n, jobId, dateOff, status, pays = []) => {
+      const j = jb(jobId), d0 = D.add(today, dateOff);
+      const inv = { ...invoiceDraft(co, data, [j], d0), id, no: `INV-${d0.slice(0, 4)}-${String(n).padStart(4, '0')}`, status };
+      inv.lines = inv.lines.map((l, i) => ({ ...l, id: `${id}_l${i}` }));
+      inv.payments = pays.map(([off, share], i) => ({ id: `${id}_p${i}`, date: D.add(today, off), amount: money(invoiceTotals(inv).total * share), ref: `TRF-${n}${i}` }));
+      return inv;
+    };
+    data.invoices = [mkInv('inv_1', 1, 'job_CLA-C01-RIG101-002', -16, 'Issued', [[-2, 1]]), mkInv('inv_2', 2, 'job_CLB-C02-RIG205-002', -11, 'Issued', [[-3, 0.4]])];
+    data.invoices[1].due = D.add(today, -4); // overdue and partly paid
+    const prevPay = period('monthly', D.add(period('monthly', today).from, -1));
+    const run = { id: 'pr_demo', from: prevPay.from, to: prevPay.to, label: prevPay.from.slice(0, 7), status: 'Paid', lines: payrollLines(co, data, prevPay.from, prevPay.to), createdAt: `${D.add(today, -14)}T08:00:00.000Z`, createdBy: 'Admin / HR', approvedAt: `${D.add(today, -13)}T08:00:00.000Z`, approvedBy: 'Admin / Finance', paidAt: `${D.add(today, -12)}T08:00:00.000Z`, paidBy: 'Admin / Finance' };
+    data.payroll = run.lines.length ? [run] : [];
     const st = initialState(co, data);
     st.prefs = { lang: 'ar', theme: 'light' };
     return st;
@@ -3388,6 +3953,9 @@ const OpsCore = (() => {
     JOB_COLUMNS, guessJobColumns, importJobs, pobDayTable, pobSiteTable, pobSeriesTable, pobWorkbook,
     DEPTS, DEPT_DEF, WS_ACTIONS, deptOf, pageAllowed, pageReadOnly, deptPages, alertsForDept, writeList, canDo, importAllowed,
     ASSET_STATUSES, BLOCKED_STATUSES, CERT_KINDS, MAINT_KINDS, PREP_STATUSES, DEFAULT_PREP_CHECKLIST, assetById, currentCerts, certState, maintDue, maintSchedule, assetIssues, prepWindow, prepIssues, techMonth,
+    FIN_ACTIONS, CRM_ACTIONS, CONTRACT_STATUSES, RATE_UNITS, ACTIVITY_KINDS, INVOICE_STATUSES, PAYROLL_STATUSES, PAY_FIELDS, DEFAULT_FINANCE, finCfg, money, clientOf, jobDays, contractFor, contractState, contractUsage, unitQty, jobCharges,
+    invoiceTotals, invoiceState, nextInvoiceNo, uninvoicedJobs, invoiceDraft, receivables, dayCost, jobProfit, payLine, payCalc, payrollLines, payrollTotals, runsOverlap, followUps, erpAlerts,
+    CONTRACT_COLUMNS, CONTACT_COLUMNS, INVOICE_COLUMNS, PAY_COLUMNS, unitOf, importContracts, importContacts, importInvoices, importPay, erpTemplate,
   };
 })();
 if (typeof window !== 'undefined') window.OpsCore = OpsCore;

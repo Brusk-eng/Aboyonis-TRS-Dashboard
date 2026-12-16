@@ -245,6 +245,58 @@ A new page, **Certificates & leave** (🪪), next to People.
 
 The server applies the same rules in `supabase/functions/_shared/sync-logic.js` (`DEPT_WRITE`, `DEPT_READ`, `DEPT_LIMITED`, `viewAction`, `viewSnapshot`). **No new SQL is needed**: certificates and leave are stored in the company snapshot and the action log like every other collection. After merging, the `ops-sync` function needs to be redeployed with the new `sync-logic.js`.
 
+## Clients & contracts, finance & invoicing, payroll (ERP stage 3)
+
+Three new pages after **Certificates & leave**: **Clients & contracts** (🤝), **Finance** (💰) and **Payroll** (💵). The demo company comes with fictional data for all three, and each has an Excel template and import for real data.
+
+**Clients & contracts (CRM)**
+- Tabs: clients, contracts, contacts and activities. The client list itself stays in **Settings → Lists**.
+- A contract has a client, number, name, start and end dates, value, currency, payment terms and status (draft, active, closed).
+- Each contract has a **rate card**. Each line has an item, a unit (per job, day, person-day, joint, hour, or lump sum), an optional casing size and a price.
+- Alerts: a contract ending within 60 / 30 days, an expired contract, and 90% / 100% of the contract value used.
+- Contacts hold name, role, phone and e-mail.
+- Activities are calls, meetings, e-mails, visits and quotations. Each can have a follow-up date, and a follow-up that is due raises an alert.
+- **Excel import:**
+  - Contracts: one row per rate line. Rows with the same client and contract number make one contract.
+  - Contacts: one row per person.
+  - Clients the company does not have yet are listed in the preview; an admin's import adds them.
+
+**Finance & invoicing**
+- **To invoice:** completed jobs that are not on an invoice yet, with an estimate from the contract rates. Tick the jobs of one client and press *Create invoice*.
+- **Invoice lines** come from the rate card, by job size, days, crew and joints. When the job has no contract, the line uses the job's revenue.
+- **Draft invoices** can be edited. **Issuing** fixes the lines and amounts; to change them, cancel the invoice and make a new one.
+- Numbers run per year: `INV-2026-0001`, and so on. The prefix and the default VAT % are set in **Settings → Finance & payroll**.
+- **Payments:** part or full payments can be recorded. An invoice is *part paid*, *paid* or *overdue* after its due date. A payment larger than the balance is refused.
+- Each invoice downloads as a printable page (print it, or save it as PDF).
+- **Receivables aging** per client: not due, 1–30, 31–60, 61–90 and 90+ days. An overdue invoice raises an alert, and so does a completed job that is still not invoiced after the number of days set in Settings.
+- **Job profit:** revenue (invoiced, or the rate-card estimate) minus crew cost. Crew cost is each person's day rate, or (salary + fixed allowance) ÷ days per month, times the days on the job.
+- **Exports:** an Excel workbook with the invoices and the aging.
+- **Opening balances:** invoices from before this system can be imported. Each becomes an issued invoice, and the paid part is recorded as a payment.
+
+**Payroll & allowances**
+- Pay data sits on the employee card: monthly salary or day rate, fixed monthly allowance, bank and IBAN. It can also be imported from Excel (matched by employee number, or by a unique name).
+- **Prepare payroll** for any dates, from the timesheet:
+  - Day-rate staff are paid for their paid days.
+  - Monthly staff get their salary for the period, less unpaid days (salary ÷ days per month).
+  - Field allowances come from the timesheet allowance codes and their rates in Settings.
+  - Overtime and other deductions can be typed on each draft line.
+- **Steps:** HR prepares the run (draft). Finance approves it, and then marks it paid. A paid run cannot be changed, and two runs cannot cover the same dates.
+- **Exports:** the payroll as Excel, a bank-transfer file (employee, bank, IBAN, net pay), and a payslip per person as a printable page.
+- Technicians see their own payslips of approved and paid runs in **My month**.
+
+**Who sees what**
+
+| Section | Clients, contacts, activities | Contracts | Invoices | Payroll and pay data |
+|---|---|---|---|---|
+| Finance | add, edit, import | add, edit, import | everything | approve, pay, export; edit pay data |
+| HR | — | — | — | prepare, edit drafts, import pay data |
+| Operations | add, edit, import | client, number, dates and status only (no values or prices) | — | — (pay fields are removed from employee records) |
+| Workshop / HSE | — | — | — | — (pay fields are removed) |
+| Technician | — | — | — | own payslips and own pay data only |
+| Management / admin | everything | everything | everything | everything |
+
+The server applies the same rules in `supabase/functions/_shared/sync-logic.js` (`FIN_ACTIONS`, `CRM_ACTIONS`, `PAY_FIELDS`, `DEPT_WRITE`, `DEPT_READ`, `DEPT_LIMITED`, `viewAction`, `viewSnapshot`). **No new SQL is needed**: the new collections are stored in the company snapshot and the action log like every other collection. After merging, the `ops-sync` function needs to be redeployed with the new `sync-logic.js`.
+
 ## Service tickets (PDF / scan)
 
 **Import / Export → Service ticket** (Admin and Supervisor):
