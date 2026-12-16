@@ -3,6 +3,7 @@
 import http from 'node:http';
 import { handleSync, handleAdmin, CORS } from '../../supabase/functions/_shared/handler.js';
 import { memoryAdapter } from './memory-adapter.mjs';
+import { attachRealtime } from './mock-realtime.mjs';
 
 export async function startMockSupabase({ anonKey = 'anon-test-key', now } = {}) {
   const db = memoryAdapter();
@@ -35,6 +36,7 @@ export async function startMockSupabase({ anonKey = 'anon-test-key', now } = {})
       send(404, { error: 'not-found' });
     } catch (e) { send(500, { error: String(e) }); }
   });
+  const realtime = attachRealtime(server, db, { anonKey });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
-  return { db, anonKey, url: `http://127.0.0.1:${server.address().port}`, close: () => server.close() };
+  return { db, anonKey, realtime, url: `http://127.0.0.1:${server.address().port}`, close: () => { realtime.dropAll(); server.close(); } };
 }

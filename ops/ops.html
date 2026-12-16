@@ -4745,7 +4745,7 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
     form: {}, // controlled values for cloud / invite inputs so re-renders (e.g. live sync) never wipe typing
   };
   // live layer state (PART A); see the 'live updates' section below
-  const Live = { h: null, mode: 'none', key: C.uid('p'), status: 'off', rooms: null, people: [], feed: [], filter: 'mine', open: false, following: null, sharing: false, conflict: null, modalObj: null, pending: [], pullT: null, refreshT: null, lastMeta: '', lastShare: '', applying: false };
+  const Live = { h: null, mode: 'none', key: C.uid('p'), status: 'off', rooms: null, people: [], feed: [], filter: 'mine', open: false, following: null, sharing: false, conflict: null, modalObj: null, askT: null, pending: [], pullT: null, refreshT: null, lastMeta: '', lastShare: '', applying: false };
   const fv = (id, dflt = '') => esc(ui.form[id] ?? dflt);
 
   const st = () => store.get();
@@ -7733,7 +7733,7 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
     render();
   }
   let syncTimer = null;
-  function queueSync() { clearTimeout(syncTimer); syncTimer = setTimeout(() => runSync(false), 1500); }
+  function queueSync() { clearTimeout(syncTimer); syncTimer = setTimeout(() => runSync(false), Live.status === 'live' ? 200 : 1500); } // quick send while live, so others see it within a second
   setInterval(() => runSync(false), 30000);
   window.addEventListener('online', () => runSync(true));
 
@@ -7754,20 +7754,24 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
   function liveCloud() { return !!(session?.cloud && Cloud.cfg() && data().settings.sync.enabled); }
   function liveStart() {
     const want = !session ? 'none' : liveCloud() ? 'cloud' : isMgmt() ? 'local' : 'none';
-    if (Live.mode === want && Live.h) return;
+    if (Live.mode === want && Live.h) {
+      if (want === 'cloud' && !Live.rooms) { const rr = sync.status().last?.rooms; if (rr) liveRooms(rr); else if (!Live.askT) Live.askT = setTimeout(() => { Live.askT = null; runSync(false); }, 100); }
+      return;
+    }
     liveStop();
     Live.mode = want;
     const cb = { presenceKey: Live.key, onSignal: (sigs) => liveSignals(sigs), onPresence: (p) => { Live.people = p; liveRefresh(); }, onEvent: liveEvent, onStatus: (s) => { Live.status = s; liveRefresh(); } };
     if (want === 'cloud') {
       const c = Cloud.cfg();
       Live.h = C.createLive({ url: c.url, apiKey: c.anonKey, token: () => Cloud.token(), ...cb });
-      if (Live.rooms?.length) Live.h.setRooms(Live.rooms);
+      Live.rooms = Live.rooms || sync.status().last?.rooms || null;
+      if (Live.rooms?.length) Live.h.setRooms(Live.rooms); else setTimeout(() => runSync(false), 100);
     } else if (want === 'local') {
       try { Live.h = C.createLocalLive(cb); } catch { Live.h = null; }
     }
     liveTrack(true);
   }
-  function liveStop() { try { Live.h?.close(); } catch { /* ignore */ } Live.h = null; Live.mode = 'none'; Live.people = []; Live.status = 'off'; Live.following = null; Live.sharing = false; }
+  function liveStop() { try { Live.h?.close(); } catch { /* ignore */ } Live.h = null; Live.rooms = null; Live.mode = 'none'; Live.people = []; Live.status = 'off'; Live.following = null; Live.sharing = false; }
   /** Rooms come from the server's sync reply (it knows the member's role and department). */
   function liveRooms(rooms) { if (!rooms) return; Live.rooms = rooms; if (Live.mode === 'cloud') Live.h?.setRooms(rooms); }
   function liveMeta() {
