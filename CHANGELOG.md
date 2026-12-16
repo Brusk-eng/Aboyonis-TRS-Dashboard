@@ -1,5 +1,28 @@
 # Changelog
 
+## Unreleased: day-change approvals and teams
+
+- **Technician app:** My days → **Change a day** (inside the edit window, outside closed periods) sends a request; the day changes only after approval. Waiting requests show ⏳; decisions appear on Home with the reason. Start / Finish of today stay direct.
+- **Office:** new **Day approvals** page (approve, or reject with a reason), alerts, live toasts and a morning-report line. Employees get **Team** and **Direct approver** fields; office users and cloud members can be linked to an employee so they can act as someone's approver.
+- **Server (`ops-sync`):** new actions `tsreq/save` and `tsreq/decide` (collection `tsRequests`). The server keeps a team directory in `ops_companies.settings.teams` (employee id → team, approver; no names or pay) and working-day codes, refreshed from snapshots and people changes. It refuses direct day changes from phones except Start / Finish of today, decides who may approve (admin, management, direct approver, team supervisor), filters requests and people by team (Operations: all technicians; Workshop: its team), and refuses requests and approvals in a closed period. No database migration.
+- **Tests:** server rules and the edge-function handler; Playwright with a phone, an Operations supervisor and a Workshop supervisor together on the stand-in cloud in Arabic and English (request → supervisor about 0.3 s, decision → phone about 0.3 s); accessibility of the new phone screens.
+
+## Unreleased: field job updates and certificate sync fix
+
+### Job updates from the technician app
+- **My job** now has 4 big buttons on a job that runs today: **Today's progress** (joints, − / +), **Delay** (reason + length), **Safety** (incident / near miss / observation + optional photo) and **I need a tool or person**. One step per screen, then **Done ✓**.
+- New synced action `jobu/save` (collection `jobUpdates`): linked to the job, WBS, rig, technician and time. Works offline and syncs later.
+- Safety updates open an **HSE report** (`hseReports`, action `hsr/save`) with the photo, reviewed on the HSE page (**Reviewed ✓**).
+- Office: **Today from the field** card on the dashboard (help requests get **Mark done**), updates on the dispatch job card and in the WBS window, live toasts and activity feed (⏳ delay, 🦺 safety, 🙋 help), and a 📲 section in the morning report (progress per job, delays per reason, safety and help items).
+- Server rules: a technician may only send updates for himself and cannot close them; operations and workshop may close help requests; only HSE and management review safety reports; the workshop never receives safety photos; finance and HR receive no field updates.
+
+### Certificates did not reach the technician's phone
+- **Root cause:** the office PC and the phones were in local mode (no cloud members or actions in the cloud database), so each device kept its own data. The office dashboard now shows a **not connected** card with **Connect to cloud**, and the phone shows a note on **Help** and on an empty certificates screen.
+- Merge import now keeps crew certificates, leave, contracts, contacts, activities, invoices, payroll and field updates (they were dropped).
+- Two certificates of the same type: a renewal with no expiry date now wins over the older dated one, and an unchecked phone photo never hides a real certificate. The office certificates list also shows phone photos waiting to be checked.
+- A technician's phone no longer receives salary, bank, IBAN or job revenue, not even his own (his payslip, when enabled, is unchanged).
+- Tests: Playwright with the office and a phone together on the stand-in cloud: office → phone certificate in about 0.3 s, phone → office in about 0.3 s; each job update reaches the supervisor board in about 0.3 s, in Arabic and English.
+
 ## Unreleased: real-time office and technician app
 
 ### Real-time for the office and operation supervisors

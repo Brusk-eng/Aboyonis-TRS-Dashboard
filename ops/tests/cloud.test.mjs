@@ -2,7 +2,7 @@
 // Run: npm run test:ops
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { authorizeAction, planBatch, isLocked, DEPTS, DEPT_WRITE, DEPT_READ, DEPT_LIMITED, WS_ACTIONS, CREW_ACTIONS, FIN_ACTIONS, CRM_ACTIONS, PAY_FIELDS, COLLECTIONS, SYNCABLE, viewAction, viewSnapshot, isFullReader, rtCanJoin, rtRoomsOf, rtRoomsFor, rtMessages, signalOf, rtParse } from '../../supabase/functions/_shared/sync-logic.js';
+import { canDecide, seesPerson, teamsFromEmployees, applyTeams, authorizeAction, planBatch, isLocked, DEPTS, DEPT_WRITE, DEPT_READ, DEPT_LIMITED, WS_ACTIONS, CREW_ACTIONS, FIN_ACTIONS, CRM_ACTIONS, PAY_FIELDS, COLLECTIONS, SYNCABLE, viewAction, viewSnapshot, isFullReader, rtCanJoin, rtRoomsOf, rtRoomsFor, rtMessages, signalOf, rtParse } from '../../supabase/functions/_shared/sync-logic.js';
 import { loadCore } from './load-core.mjs';
 import { handleSync, handleAdmin } from '../../supabase/functions/_shared/handler.js';
 import { memoryAdapter } from './memory-adapter.mjs';
@@ -30,11 +30,18 @@ describe('Server authorization rules', () => {
     }
   });
   test('viewer is read-only', () => assert.equal(authorizeAction({ role: 'viewer' }, ts('emp_X', TODAY), { today: TODAY }).reason, 'forbidden'));
-  test('technician: only own timesheet, only inside the edit window', () => {
-    assert.equal(authorizeAction(tech, ts('emp_E1001', TODAY), { today: TODAY }).ok, true);
-    assert.equal(authorizeAction(tech, ts('emp_E1001', '2026-11-29'), { today: TODAY, techWindowDays: 2 }).ok, true);
-    assert.equal(authorizeAction(tech, ts('emp_E1001', '2026-11-28'), { today: TODAY, techWindowDays: 2 }).reason, 'window');
-    assert.equal(authorizeAction(tech, ts('emp_E1001', '2026-12-02'), { today: TODAY }).ok, true, 'one day ahead tolerated (time zones)');
+  test('technician: Start / Finish of today directly; any other change of his days only as a request inside the edit window', () => {
+    const clock = (emp, date, entry = { c: 'P', start: '07:00' }) => act('ts/set', { emp, date, entry });
+    const req = (date, c = 'SL') => act('tsreq/save', { id: `r${date}`, emp: 'emp_E1001', date, old: null, entry: { c } });
+    assert.equal(authorizeAction(tech, clock('emp_E1001', TODAY), { today: TODAY }).ok, true);
+    assert.equal(authorizeAction(tech, clock('emp_E1001', '2026-12-02'), { today: TODAY }).ok, true, 'one day ahead tolerated (time zones)');
+    assert.equal(authorizeAction(tech, ts('emp_E1001', TODAY, 'SL'), { today: TODAY }).reason, 'needs-approval');
+    assert.equal(authorizeAction(tech, clock('emp_E1001', TODAY, { c: 'SL', start: '07:00' }), { today: TODAY }).reason, 'needs-approval');
+    assert.equal(authorizeAction(tech, clock('emp_E1001', '2026-11-29'), { today: TODAY, techWindowDays: 2 }).reason, 'window');
+    assert.equal(authorizeAction(tech, req('2026-11-29'), { today: TODAY, techWindowDays: 2 }).ok, true);
+    assert.equal(authorizeAction(tech, req('2026-11-28'), { today: TODAY, techWindowDays: 2 }).reason, 'window');
+    assert.equal(authorizeAction(tech, { ...req(TODAY), payload: { ...req(TODAY).payload, emp: 'emp_OTHER' } }, { today: TODAY }).reason, 'forbidden');
+    assert.equal(authorizeAction(tech, { ...req(TODAY), payload: { ...req(TODAY).payload, status: 'Approved' } }, { today: TODAY }).reason, 'invalid');
     assert.equal(authorizeAction(tech, ts('emp_OTHER', TODAY), { today: TODAY }).reason, 'forbidden');
     assert.equal(authorizeAction(tech, act('job/save', { id: 'j' }), { today: TODAY }).reason, 'forbidden');
   });
@@ -133,7 +140,7 @@ describe('ops-sync function', () => {
     const { db, admin, call } = await setup();
     await call('ops-admin', admin.token, { action: 'invite', companyId: 'co_demo', email: 'tech@example.test', password: 'pw123456', role: 'tech', empId: 'emp_E1003' });
     const tech = db.signIn('tech@example.test', 'pw123456');
-    const own = ts('emp_E1003', TODAY), other = ts('emp_E1001', TODAY), job = act('job/save', { id: 'j1', wbs: 'X' });
+    const own = act('ts/set', { emp: 'emp_E1003', date: TODAY, entry: { c: 'P', start: '07:00' } }), other = ts('emp_E1001', TODAY), job = act('job/save', { id: 'j1', wbs: 'X' });
     const r = await call('ops-sync', tech.token, { companyId: 'co_demo', deviceId: 'phone', since: 0, actions: [own, other, job] });
     assert.deepEqual(r.body.accepted, [own.id]);
     assert.deepEqual(r.body.rejected.map((x) => x.reason), ['forbidden', 'forbidden']);
@@ -318,7 +325,9 @@ describe('Imports — server rules (people with skills, equipment)', () => {
   });
   test('skills travel with the person to readers of employees; technicians see only public fields of others', () => {
     assert.deepEqual(viewAction(sup('ops'), people).payload.employees[0].skills, people.payload.employees[0].skills);
-    assert.deepEqual(viewAction(sup('workshop'), people).payload.employees[0].skills, people.payload.employees[0].skills);
+    assert.equal(viewAction(sup('workshop'), people).payload.employees[0].skills, undefined, 'a field technician: the workshop sees name and number only');
+    const wsPeople = act('import/apply', { employees: [{ ...people.payload.employees[0], role: 'Workshop' }] });
+    assert.deepEqual(viewAction(sup('workshop'), wsPeople).payload.employees[0].skills, people.payload.employees[0].skills);
     assert.equal(viewAction({ role: 'tech', emp_id: 'other' }, people).payload.employees[0].skills, undefined);
   });
 });
@@ -449,11 +458,11 @@ describe('Finance, payroll and CRM — server rules (ERP stage 3)', () => {
     assert.equal(fin.employees[0].iban, 'SA00DEMO'); assert.equal(fin.invoices.length, 1); assert.equal(fin.contracts[0].value, 900000);
     assert.deepEqual(viewSnapshot({ role: 'supervisor' }, snap), snap);
   });
-  test('a technician receives only his own line of approved or paid payroll runs, and his own pay fields', () => {
+  test('a technician receives only his own line of approved or paid payroll runs — no salary, bank, IBAN or job revenue, not even his own', () => {
     const me = { role: 'tech', emp_id: 'e1' };
     const v = viewSnapshot(me, snap).data;
     assert.deepEqual(v.payroll.map((r) => [r.id, r.lines.map((l) => l.emp)]), [['r1', ['e1']]]);
-    assert.equal(v.employees.find((e) => e.id === 'e1').salary, 8000);
+    for (const k of ['salary', 'dayRate', 'fixedAllow', 'bank', 'iban']) assert.ok(!(k in v.employees.find((e) => e.id === 'e1')), k);
     assert.ok(!('salary' in v.employees.find((e) => e.id === 'e2')));
     assert.deepEqual(v.invoices, []); assert.deepEqual(v.contracts, []); assert.deepEqual(v.contacts, []);
     const st = viewAction(me, act('payroll/status', { id: 'r2', status: 'Approved', run: run('Draft') }));
@@ -461,7 +470,9 @@ describe('Finance, payroll and CRM — server rules (ERP stage 3)', () => {
     assert.equal(viewAction(me, act('payroll/status', { id: 'r3', status: 'Paid', run: run('Approved', [{ emp: 'e2', net: 5 }]) })), null);
     assert.deepEqual(viewAction(me, act('payroll/status', { id: 'r2', status: 'Draft', run: run('Approved') })).payload, { id: 'r2', status: 'Draft' });
     for (const t of ['payroll/save', 'payroll/delete', 'invoice/save', 'contract/save', 'activity/save']) assert.equal(viewAction(me, act(t, { id: 'x', lines: [{ emp: 'e1' }] })), null, t);
-    assert.deepEqual(viewAction(me, act('pay/import', { items: [{ emp: 'e1', salary: 1 }, { emp: 'e2', salary: 2 }] })).payload.items, [{ emp: 'e1', salary: 1 }]);
+    assert.equal(viewAction(me, act('pay/import', { items: [{ emp: 'e1', salary: 1 }, { emp: 'e2', salary: 2 }] })), null);
+    assert.ok(!('salary' in viewAction(me, act('emp/save', emp('e1'))).payload));
+    assert.ok(!('revenue' in viewAction(me, act('job/save', { id: 'j1', wbs: 'W1', revenue: 5000, crew: [{ emp: 'e1' }] })).payload));
   });
   test('logged actions: pay fields stripped for ops, payroll and invoices hidden, contract prices hidden', () => {
     const ops = sup('ops');
@@ -480,6 +491,128 @@ describe('Finance, payroll and CRM — server rules (ERP stage 3)', () => {
     assert.equal(viewAction(sup('hr'), act('pay/import', { items: [] })).type, 'pay/import');
     assert.equal(viewAction(sup('hr'), act('invoice/save', { id: 'i1' })), null);
     assert.equal(viewAction(sup('finance'), act('invoice/save', { id: 'i1' })).payload.id, 'i1');
+  });
+});
+
+describe('Teams and day-change approvals — server rules', () => {
+  const emps = [
+    { id: 'f1', empNo: 'F1', role: 'Field', approver: 'boss1', mobile: '+1', salary: 9 },
+    { id: 'w1', empNo: 'W1', role: 'Workshop', mobile: '+2' },
+    { id: 'x1', empNo: 'X1', role: 'Field', team: 'workshop' },
+    { id: 'boss1', empNo: 'B1', role: 'Office' },
+  ];
+  const dir = teamsFromEmployees(emps);
+  const sup = (dept, extra = {}) => ({ role: 'supervisor', dept, ...extra });
+  const req = (emp, date = TODAY, extra = {}) => act('tsreq/save', { id: `r_${emp}`, emp, date, old: { c: 'P' }, entry: { c: 'SL' }, ...extra });
+  const dec = (emp, status = 'Approved', date = TODAY) => act('tsreq/decide', { id: `r_${emp}`, emp, date, status });
+  test('team directory: field → Operations; workshop → Workshop + Operations; the office field wins over the role', () => {
+    assert.deepEqual(dir, { f1: ['operations', 'boss1'], w1: ['workshop', ''], x1: ['workshop', ''], boss1: ['office', ''] });
+    assert.deepEqual(applyTeams(dir, act('emp/save', { id: 'f1', role: 'Field', team: 'workshop', approver: '' })).f1, ['workshop', '']);
+    assert.equal(applyTeams(dir, act('emp/delete', { id: 'w1' })).w1, undefined);
+  });
+  test('who sees whom: operations every technician, the workshop its own team; others by department', () => {
+    for (const id of ['f1', 'w1', 'x1']) assert.equal(seesPerson(sup('ops'), id, dir), true, id);
+    assert.equal(seesPerson(sup('workshop'), 'f1', dir), false);
+    assert.equal(seesPerson(sup('workshop'), 'w1', dir), true);
+    assert.equal(seesPerson(sup('workshop'), 'x1', dir), true);
+  });
+  test('who decides: admins, management, the direct approver, a supervisor of one of the person\'s teams — not viewers or other departments', () => {
+    assert.equal(canDecide({ role: 'admin' }, 'f1', dir), true);
+    assert.equal(canDecide(sup('mgmt'), 'f1', dir), true);
+    assert.equal(canDecide(sup('ops'), 'f1', dir), true);
+    assert.equal(canDecide(sup('ops'), 'w1', dir), true, 'workshop technicians are also Operations');
+    assert.equal(canDecide(sup('workshop'), 'w1', dir), true);
+    assert.equal(canDecide(sup('workshop'), 'f1', dir), false);
+    assert.equal(canDecide(sup('hr'), 'f1', dir), false);
+    assert.equal(canDecide(sup('hr', { emp_id: 'boss1' }), 'f1', dir), true, 'the direct approver, whatever his department');
+    assert.equal(canDecide({ role: 'viewer', dept: 'ops' }, 'f1', dir), false);
+    assert.equal(canDecide({ role: 'tech', emp_id: 'f1' }, 'f1', dir), false, 'not his own request');
+    const o = (m, a) => authorizeAction(m, a, { today: TODAY, teams: dir });
+    assert.equal(o(sup('workshop'), dec('f1')).reason, 'forbidden');
+    assert.equal(o(sup('workshop'), dec('w1')).ok, true);
+    assert.equal(o({ role: 'tech', emp_id: 'f1' }, dec('f1')).reason, 'forbidden');
+    assert.equal(o(sup('ops'), act('tsreq/decide', { id: 'r', emp: 'f1', date: TODAY, status: 'Maybe' })).reason, 'invalid');
+  });
+  test('a locked period refuses both the request and its approval', () => {
+    const locks = [{ from: '2026-11-01', to: '2026-11-30' }];
+    const p = planBatch({ member: { role: 'tech', emp_id: 'f1' }, actions: [req('f1', '2026-11-30')], locks, today: TODAY, teams: dir });
+    assert.deepEqual(p.rejected.map((x) => x.reason), ['locked']);
+    const q = planBatch({ member: sup('ops'), actions: [dec('f1', 'Approved', '2026-11-30'), dec('f1', 'Rejected', '2026-11-30')], locks, today: TODAY, teams: dir });
+    assert.deepEqual([q.rejected.map((x) => x.reason), q.accepted.length], [['locked'], 1], 'a rejection is still possible');
+  });
+  test('what each member receives: requests by team; the workshop sees other staff by name only; technicians their own', () => {
+    const ctx = { teams: dir };
+    assert.ok(viewAction(sup('ops'), req('f1'), ctx));
+    assert.equal(viewAction(sup('workshop'), req('f1'), ctx), null);
+    assert.ok(viewAction(sup('workshop'), req('w1'), ctx));
+    assert.ok(viewAction(sup('hr'), dec('f1'), ctx), 'HR and finance read attendance changes');
+    assert.equal(viewAction(sup('hse'), req('f1'), ctx), null);
+    assert.ok(viewAction({ role: 'tech', emp_id: 'f1' }, dec('f1'), ctx));
+    assert.equal(viewAction({ role: 'tech', emp_id: 'w1' }, dec('f1'), ctx), null);
+    assert.deepEqual(Object.keys(viewAction(sup('workshop'), act('emp/save', emps[0])).payload).sort(), ['empNo', 'id', 'role']);
+    assert.equal(viewAction(sup('workshop'), act('emp/save', emps[1])).payload.mobile, '+2');
+    const snap = { app: 'ops', company: { id: 'co' }, data: { employees: emps, jobs: [], ts: {}, tsRequests: [req('f1').payload, req('w1').payload].map((r) => ({ ...r, status: 'Pending' })) } };
+    assert.deepEqual(viewSnapshot(sup('workshop'), snap).data.tsRequests.map((r) => r.emp), ['w1']);
+    assert.equal(viewSnapshot(sup('workshop'), snap).data.employees.find((e) => e.id === 'f1').mobile, undefined);
+    assert.deepEqual(viewSnapshot(sup('ops'), snap).data.tsRequests.map((r) => r.emp), ['f1', 'w1']);
+    assert.deepEqual(viewSnapshot({ role: 'tech', emp_id: 'f1' }, snap).data.tsRequests.map((r) => r.emp), ['f1']);
+    assert.deepEqual(viewSnapshot(sup('hse'), snap).data.tsRequests, []);
+  });
+  test('ops-sync keeps the team directory from snapshots and people changes, and enforces it', async () => {
+    const { db, admin, call } = await setup();
+    const snap = { app: 'ops', company: { id: 'co_demo', name: { en: 'T' }, lists: { attendanceCodes: [{ code: 'P', worked: true }, { code: 'SL' }] } }, data: { employees: emps, jobs: [], ts: {}, locks: [] } };
+    assert.equal((await call('ops-sync', admin.token, { companyId: 'co_demo', kind: 'snapshot', snapshot: snap })).status, 200);
+    assert.deepEqual((await db.getCompany('co_demo')).settings.teams.w1, ['workshop', '']);
+    assert.deepEqual((await db.getCompany('co_demo')).settings.workedCodes, ['P']);
+    for (const [email, role, dept, empId] of [['ws@example.test', 'supervisor', 'workshop'], ['ops@example.test', 'supervisor', 'ops'], ['f1@example.test', 'tech', null, 'f1']]) await call('ops-admin', admin.token, { action: 'invite', companyId: 'co_demo', email, password: 'pw123456', role, dept, empId });
+    const [ws, ops, f1] = ['ws', 'ops', 'f1'].map((n) => db.signIn(`${n}@example.test`, 'pw123456'));
+    const r1 = req('f1', '2026-11-30');
+    assert.deepEqual((await call('ops-sync', f1.token, { companyId: 'co_demo', deviceId: 'ph', since: 0, actions: [r1, ts('f1', '2026-11-30', 'SL')] })).body.rejected.map((x) => x.reason), ['window']);
+    const wsPull = await call('ops-sync', ws.token, { companyId: 'co_demo', deviceId: 'w', since: 0, actions: [dec('f1', 'Approved', '2026-11-30')] });
+    assert.deepEqual(wsPull.body.rejected.map((x) => x.reason), ['forbidden'], 'the workshop may not decide for a field technician');
+    assert.ok(!wsPull.body.actions.some((a) => a.type === 'tsreq/save'), 'and does not receive his request');
+    const opsPull = await call('ops-sync', ops.token, { companyId: 'co_demo', deviceId: 'o', since: 0, actions: [dec('f1', 'Approved', '2026-11-30')] });
+    assert.equal(opsPull.body.accepted.length, 1);
+    assert.ok(opsPull.body.actions.some((a) => a.type === 'tsreq/save'));
+    // the office moves f1 to the workshop team → the workshop now decides for him
+    await call('ops-sync', admin.token, { companyId: 'co_demo', deviceId: 'a', since: 0, actions: [act('emp/save', { ...emps[0], team: 'workshop' })] });
+    assert.deepEqual((await db.getCompany('co_demo')).settings.teams.f1, ['workshop', 'boss1']);
+    assert.equal((await call('ops-sync', ws.token, { companyId: 'co_demo', deviceId: 'w', since: 0, actions: [dec('f1', 'Rejected', '2026-11-30')] })).body.accepted.length, 1);
+  });
+});
+
+describe('Field job updates (progress, delay, safety, help) — server rules', () => {
+  const PNG = `data:image/jpeg;base64,${'A'.repeat(400)}`;
+  const up = (extra = {}) => ({ id: 'ju1', jobId: 'j1', wbs: 'W1', emp: 'e1', date: TODAY, kind: 'delay', reason: 'weather', minutes: 60, ...extra });
+  const tech = { role: 'tech', emp_id: 'e1' };
+  const sup = (dept) => ({ role: 'supervisor', dept });
+  test('a technician may send updates only for himself and may not close them', () => {
+    assert.equal(authorizeAction(tech, act('jobu/save', up()), { today: TODAY }).ok, true);
+    assert.equal(authorizeAction(tech, act('jobu/save', up({ emp: 'e2' })), { today: TODAY }).reason, 'forbidden');
+    assert.equal(authorizeAction(tech, act('jobu/save', up({ status: 'Done' })), { today: TODAY }).reason, 'forbidden');
+    assert.equal(authorizeAction(tech, act('hsr/save', { id: 'hsr_ju1', status: 'Reviewed' }), { today: TODAY }).reason, 'forbidden');
+    for (const bad of [up({ minutes: 5 }), up({ reason: 'lunch' }), up({ kind: 'progress', joints: -1 }), up({ kind: 'help', need: 'tool', item: 'medic' }), up({ kind: 'hse', type: 'fire' })]) assert.notEqual(authorizeAction(tech, act('jobu/save', bad), { today: TODAY }).ok, true, JSON.stringify(bad));
+  });
+  test('who may close a help request or review a safety report', () => {
+    assert.equal(authorizeAction(sup('ops'), act('jobu/save', up({ kind: 'help', need: 'tool', item: 'tongs', status: 'Done' })), { today: TODAY }).ok, true);
+    assert.equal(authorizeAction(sup('hse'), act('hsr/save', { id: 'hsr_ju1', status: 'Reviewed' }), { today: TODAY }).ok, true);
+    assert.equal(authorizeAction(sup('ops'), act('hsr/save', { id: 'hsr_ju1', status: 'Reviewed' }), { today: TODAY }).reason, 'forbidden');
+    assert.equal(authorizeAction(sup('finance'), act('jobu/save', up()), { today: TODAY }).reason, 'forbidden');
+  });
+  test('what each member receives: own updates for technicians, no safety photo for the workshop, nothing for finance', () => {
+    const hse = act('jobu/save', up({ kind: 'hse', type: 'nearMiss', photo: PNG }));
+    assert.ok(viewAction(tech, hse));
+    assert.equal(viewAction({ role: 'tech', emp_id: 'e2' }, hse), null);
+    assert.equal(viewAction(sup('workshop'), hse).payload.photo, null);
+    assert.equal(viewAction(sup('hse'), hse).payload.photo, PNG);
+    assert.equal(viewAction(sup('ops'), hse).payload.photo, PNG);
+    assert.equal(viewAction(sup('finance'), hse), null);
+    assert.equal(viewAction(sup('hr'), hse), null);
+    const snap = { app: 'ops', company: { id: 'co' }, data: { employees: [], jobs: [], ts: {}, jobUpdates: [up(), up({ id: 'ju2', emp: 'e2' })], hseReports: [{ id: 'hsr_ju1', emp: 'e1', photo: PNG }] } };
+    assert.deepEqual(viewSnapshot(tech, snap).data.jobUpdates.map((u) => u.id), ['ju1']);
+    assert.deepEqual(viewSnapshot(tech, snap).data.hseReports, []);
+    assert.deepEqual(viewSnapshot(sup('finance'), snap).data.jobUpdates, []);
+    assert.equal(viewSnapshot(sup('hse'), snap).data.hseReports.length, 1);
   });
 });
 

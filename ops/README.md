@@ -445,6 +445,8 @@ Until you deploy, everything keeps working as before. Devices simply use the nor
 
 Technicians get a separate, very simple bilingual phone app: four big buttons, one step per screen, a PIN keypad, offline saving and their own certificates, days and leave. It is described in [`docs/field-app/README.md`](../docs/field-app/README.md), which has Arabic and English screenshots and the list of what a technician intentionally cannot do.
 
+On a job that runs today, **My job** also has four update buttons: progress, delay, safety (with an optional photo, which opens an HSE report for review) and "I need a tool or person". Updates are stored as `jobUpdates` (`jobu/save`) and `hseReports` (`hsr/save`), reach the office live, and appear on the dashboard, the job card, the HSE page and in the morning report. Phones and the office only share data when the company is connected to the cloud and each technician is invited; the dashboard warns when this PC is not connected.
+
 ## Other sync targets (`/api/sync`, webhook, Power Automate, SharePoint)
 
 **Settings → Import/Export → Sync** (admin only). When sync is enabled:

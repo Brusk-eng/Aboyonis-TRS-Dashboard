@@ -349,9 +349,11 @@ describe('Store, roles & sync (R1–R3, S1–S4)', () => {
     const tech = mk(storage);
     const id = mgmt.get().activeId;
     const emp = mgmt.get().data[id].employees.find((e) => e.role === 'Field');
-    const r = tech.dispatch({ type: 'ts/set', payload: { emp: emp.id, date: '2026-12-01', entry: { c: 'SL' } } }, { role: 'tech', empId: emp.id });
+    const r = tech.dispatch({ type: 'tsreq/save', payload: { id: 'tr1', emp: emp.id, date: '2026-12-01', old: null, entry: { c: 'SL' } } }, { role: 'tech', empId: emp.id });
     assert.equal(r.ok, true);
     mgmt.reload();
+    assert.equal(mgmt.get().data[id].tsRequests[0].status, 'Pending');
+    assert.equal(mgmt.dispatch({ type: 'tsreq/decide', payload: { id: 'tr1', emp: emp.id, date: '2026-12-01', status: 'Approved' } }, { role: 'mgmt', level: 'admin', name: 'Boss' }).ok, true);
     assert.equal(mgmt.get().data[id].ts[emp.id]['2026-12-01'].c, 'SL');
     assert.ok(mgmt.get().data[id].outbox.length >= 1);
   });
@@ -362,7 +364,11 @@ describe('Store, roles & sync (R1–R3, S1–S4)', () => {
     const tech = { role: 'tech', empId: a.id };
     assert.equal(store.dispatch({ type: 'ts/set', payload: { emp: b.id, date: '2026-12-01', entry: { c: 'P' } } }, tech).error, 'forbidden');
     assert.equal(store.dispatch({ type: 'ts/set', payload: { emp: a.id, date: '2026-11-20', entry: { c: 'P' } } }, tech).error, 'window');
-    assert.equal(store.dispatch({ type: 'ts/set', payload: { emp: a.id, date: '2026-11-29', entry: { c: 'P' } } }, tech).ok, true);
+    assert.equal(store.dispatch({ type: 'ts/set', payload: { emp: a.id, date: '2026-11-29', entry: { c: 'P' } } }, tech).error, 'window', 'past days only through a request');
+    assert.equal(store.dispatch({ type: 'ts/set', payload: { emp: a.id, date: '2026-12-01', entry: { c: 'SL' } } }, tech).error, 'needs-approval');
+    assert.equal(store.dispatch({ type: 'ts/set', payload: { emp: a.id, date: '2026-12-01', entry: { c: 'P', start: '07:00' } } }, tech).ok, true, 'Start of today');
+    assert.equal(store.dispatch({ type: 'tsreq/save', payload: { id: 'q1', emp: a.id, date: '2026-11-29', old: null, entry: { c: 'P' } } }, tech).ok, true);
+    assert.equal(store.dispatch({ type: 'tsreq/save', payload: { id: 'q2', emp: a.id, date: '2026-11-20', old: null, entry: { c: 'P' } } }, tech).error, 'window');
     assert.equal(store.dispatch({ type: 'job/save', payload: { id: 'x', wbs: 'X' } }, tech).error, 'forbidden');
     assert.equal(store.dispatch({ type: 'emp/save', payload: a }, { role: 'mgmt', level: 'viewer' }).error, 'forbidden');
     assert.equal(store.dispatch({ type: 'company/save', payload: store.get().companies[id] }, { role: 'mgmt', level: 'supervisor' }).error, 'forbidden');
@@ -2053,5 +2059,65 @@ describe('ERP stage 3 — clients, contracts, invoices, payroll (core)', () => {
     assert.ok(d.employees.filter((e) => Number(e.salary) > 0 || Number(e.dayRate) > 0).length >= 5);
     assert.ok(d.contacts.every((c) => !c.email || /@example\.com$/.test(c.email)), 'demo e-mails are example.com');
     assert.equal(co.finance.taxRate, 15);
+  });
+});
+
+describe('Field job updates and certificate fixes', () => {
+  const mk = () => C.createStore({ storage: memoryStorage(), deviceId: 'dev-1', now: () => NOW, initial: () => C.seed(NOW) });
+  const PNG = `data:image/jpeg;base64,${'A'.repeat(400)}`;
+  test('a technician saves progress, delay, safety and help for himself; safety opens an HSE report; the office closes help', () => {
+    const store = mk(), id = store.get().activeId, d = () => store.get().data[id];
+    const [a, b] = d().employees, tech = { role: 'tech', empId: a.id }, day = NOW.toISOString().slice(0, 10);
+    const base = { jobId: 'j1', wbs: 'W-1', emp: a.id, date: day };
+    assert.equal(store.dispatch({ type: 'jobu/save', payload: { ...base, id: 'u1', kind: 'progress', joints: 12 } }, tech).ok, true);
+    assert.equal(store.dispatch({ type: 'jobu/save', payload: { ...base, id: 'u2', kind: 'delay', reason: 'weather', minutes: 90 } }, tech).ok, true);
+    assert.equal(store.dispatch({ type: 'jobu/save', payload: { ...base, id: 'u3', kind: 'hse', type: 'nearMiss', photo: PNG } }, tech).ok, true);
+    assert.equal(store.dispatch({ type: 'jobu/save', payload: { ...base, id: 'u4', kind: 'help', need: 'person', item: 'mechanic' } }, tech).ok, true);
+    assert.equal(store.dispatch({ type: 'jobu/save', payload: { ...base, id: 'u5', emp: b.id, kind: 'progress', joints: 1 } }, tech).error, 'forbidden');
+    assert.equal(store.dispatch({ type: 'jobu/save', payload: { ...base, id: 'u6', kind: 'delay', reason: 'weather', minutes: 5 } }, tech).ok, false);
+    assert.equal(d().jobUpdates.length, 4);
+    assert.equal(d().jobUpdates.find((u) => u.id === 'u3').photo, undefined, 'the photo lives only in the HSE report');
+    const r = d().hseReports.find((x) => x.upd === 'u3');
+    assert.equal(r.status, 'Open'); assert.equal(r.photo, PNG); assert.equal(r.wbs, 'W-1');
+    const u4 = d().jobUpdates.find((u) => u.id === 'u4');
+    assert.equal(store.dispatch({ type: 'jobu/save', payload: { ...u4, status: 'Done' } }, tech).error, 'forbidden', 'only the office closes it');
+    assert.equal(store.dispatch({ type: 'jobu/save', payload: { ...u4, status: 'Done' } }, { role: 'mgmt', level: 'supervisor', name: 'Sup' }).ok, true);
+    assert.equal(d().jobUpdates.find((u) => u.id === 'u4').status, 'Done');
+    assert.equal(store.dispatch({ type: 'hsr/save', payload: { id: r.id, status: 'Reviewed' } }, { role: 'mgmt', level: 'admin' }).ok, true);
+    assert.equal(d().hseReports[0].status, 'Reviewed');
+    // morning report groups them
+    const co = store.get().companies[id];
+    for (const lang of ['en', 'ar']) {
+      const lines = C.fieldReportLines(co, d(), day, lang);
+      assert.equal(lines.length, 4, lang);
+      assert.ok(C.dailyReport(co, d(), day, lang).includes('📲'), lang);
+    }
+    assert.match(C.fieldReportLines(co, d(), day, 'en').join('\n'), /12 joints[\s\S]*Weather · 1 h 30 min[\s\S]*Near miss[\s\S]*Mechanic.*Done/);
+    // live: new updates are news, closing one is not
+    const sig = (action, mid) => ({ module: 'jobUpdates', id: mid, action });
+    assert.equal(C.liveEvent(sig('jobu/save', 'u4'), null, d().jobUpdates.find((u) => u.id === 'u4'), day).kind, 'help');
+    assert.equal(C.liveEvent(sig('jobu/save', 'u4'), u4, d().jobUpdates.find((u) => u.id === 'u4'), day), null);
+  });
+  test('certificates: a renewal without expiry wins; an unchecked phone photo never hides a real certificate', () => {
+    const data = { crewCerts: [
+      { id: 'a', emp: 'e1', kind: 'H2S', expires: '2026-01-01', updatedAt: '1' },
+      { id: 'b', emp: 'e1', kind: 'H2S', expires: '', issued: '2026-11-01', updatedAt: '2' },
+      { id: 'c', emp: 'e1', kind: 'Medical', expires: '2027-05-01' },
+      { id: 'd', emp: 'e1', kind: 'Medical', expires: '', submitted: { photo: 'x', at: 'z' } },
+    ] };
+    assert.deepEqual(C.crewCertsOf(data, 'e1').map((c) => c.id).sort(), ['b', 'c']);
+  });
+  test('merge import keeps certificates, leave, field updates and other ERP lists from the file', () => {
+    const store = mk(), id = store.get().activeId;
+    const state = store.get();
+    const snap = JSON.parse(JSON.stringify({ app: 'ops', company: state.companies[id], data: state.data[id] }));
+    const e0 = snap.data.employees[0].id;
+    snap.data.crewCerts = [...(snap.data.crewCerts || []), { id: 'cc_new', emp: e0, kind: 'Rigging', expires: '2028-01-01' }];
+    snap.data.jobUpdates = [{ id: 'ju_new', jobId: 'j', emp: e0, date: '2026-12-01', kind: 'progress', joints: 3 }];
+    snap.data.leaves = [...(snap.data.leaves || []), { id: 'lv_new', emp: e0, type: 'Annual', from: '2027-01-01', to: '2027-01-05', status: 'Pending' }];
+    const res = C.importSnapshot(state, snap, 'merge').data[id];
+    assert.ok(res.crewCerts.some((c) => c.id === 'cc_new'));
+    assert.ok(res.jobUpdates.some((u) => u.id === 'ju_new'));
+    assert.ok(res.leaves.some((l) => l.id === 'lv_new'));
   });
 });

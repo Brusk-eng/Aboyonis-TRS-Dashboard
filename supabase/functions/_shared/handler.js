@@ -6,7 +6,7 @@
 //          getLocks(cid) · setLocks(cid, locks) · insertActions(cid, rows) · listActions(cid, afterSeq, limit) · maxSeq(cid)
 //          getSnapshot(cid) · putSnapshot(cid, seq, snapshot, uid)
 //          broadcast(messages) (optional: Supabase Realtime REST; failures never fail a sync)
-import { planBatch, ROLES, MAX_BATCH, DEPTS, deptOf, viewAction, viewSnapshot, rtMessages, rtRoomsOf } from './sync-logic.js';
+import { planBatch, ROLES, MAX_BATCH, DEPTS, deptOf, viewAction, viewSnapshot, rtMessages, rtRoomsOf, teamsFromEmployees, workedCodesOf } from './sync-logic.js';
 
 export const CORS = {
   'Access-Control-Allow-Origin': '*', // ops.html runs from file://, WebView2 virtual hosts and any intranet origin
@@ -53,23 +53,30 @@ export async function handleSync(db, req, { now = () => new Date() } = {}) {
     const seq = await db.maxSeq(cid);
     await db.putSnapshot(cid, seq, snap, user.id);
     await db.setLocks(cid, (snap.data.locks || []).map((l) => ({ from: l.from, to: l.to })));
-    await db.updateCompany(cid, { name: snap.company.name, settings: { ...(company.settings || {}), techWindowDays: snap.company.techWindowDays ?? company.settings?.techWindowDays ?? 2 } });
+    // the team directory and working-day codes the server needs to check day requests (no names, no pay)
+    await db.updateCompany(cid, { name: snap.company.name, settings: { ...(company.settings || {}), techWindowDays: snap.company.techWindowDays ?? company.settings?.techWindowDays ?? 2, teams: teamsFromEmployees(snap.data.employees), workedCodes: workedCodesOf(snap.company) } });
     return json(200, { ok: true, seq });
   }
 
   const actions = Array.isArray(body.actions) ? body.actions : [];
   if (actions.length > MAX_BATCH) return json(413, { error: 'batch-too-large', max: MAX_BATCH });
   const today = isoDay(now());
-  const plan = planBatch({ member, actions, locks: await db.getLocks(cid), today, techWindowDays: company.settings?.techWindowDays ?? 2 });
+  const teams = company.settings?.teams || {};
+  const plan = planBatch({ member, actions, locks: await db.getLocks(cid), today, techWindowDays: company.settings?.techWindowDays ?? 2, teams, workedCodes: company.settings?.workedCodes || ['P'] });
   if (plan.accepted.length) {
     const validAt = (x) => (typeof x === 'string' && !Number.isNaN(Date.parse(x)) ? x : now().toISOString());
     await db.insertActions(cid, plan.accepted.map((a) => ({ id: a.id, company_id: cid, device_id: String(body.deviceId || a.deviceId || ''), user_id: user.id, type: a.type, payload: a.payload, at: validAt(a.at), by_name: String(a.by || user.email || '').slice(0, 200) })));
     await db.setLocks(cid, plan.locks);
     const cs = plan.accepted.filter((a) => a.type === 'company/save').pop();
-    if (cs) await db.updateCompany(cid, { name: cs.payload.name, settings: { ...(company.settings || {}), techWindowDays: cs.payload.techWindowDays ?? company.settings?.techWindowDays ?? 2 } });
+    const teamsChanged = JSON.stringify(plan.teams) !== JSON.stringify(teams);
+    if (cs || teamsChanged) {
+      const settings = { ...(company.settings || {}), teams: plan.teams };
+      if (cs) Object.assign(settings, { techWindowDays: cs.payload.techWindowDays ?? company.settings?.techWindowDays ?? 2, workedCodes: workedCodesOf(cs.payload) });
+      await db.updateCompany(cid, { ...(cs ? { name: cs.payload.name } : {}), settings });
+    }
     // real-time: tell the rooms allowed to see each change that something changed (signals only, no data)
     if (db.broadcast) {
-      try { await db.broadcast(rtMessages(cid, plan.accepted.map((a) => ({ ...a, by: String(a.by || user.email || ''), deviceId: String(body.deviceId || a.deviceId || '') })))); } catch { /* polling still delivers the change */ }
+      try { await db.broadcast(rtMessages(cid, plan.accepted.map((a) => ({ ...a, by: String(a.by || user.email || ''), deviceId: String(body.deviceId || a.deviceId || '') })), { teams: plan.teams })); } catch { /* polling still delivers the change */ }
     }
   }
 
@@ -83,7 +90,7 @@ export async function handleSync(db, req, { now = () => new Date() } = {}) {
   const rows = await db.listActions(cid, after, limit);
   const fresh = body.since === null || body.since === undefined;
   const out = rows.filter((r) => fresh || r.device_id !== String(body.deviceId || ''))
-    .map((r) => { const v = viewAction(member, { id: r.id, type: r.type, payload: r.payload }); return v ? { ...r, payload: v.payload } : null; }).filter(Boolean);
+    .map((r) => { const v = viewAction(member, { id: r.id, type: r.type, payload: r.payload }, { teams: plan.teams }); return v ? { ...r, payload: v.payload } : null; }).filter(Boolean);
   return json(200, {
     ok: true, role: member.role, dept: member.role === 'tech' ? null : deptOf(member), empId: member.emp_id || null, rooms: rtRoomsOf({ ...member, company_id: cid }),
     accepted: plan.accepted.map((a) => a.id), rejected: plan.rejected,
@@ -127,7 +134,7 @@ export async function handleAdmin(db, req) {
       if (body.password && String(body.password).length < 8) return json(400, { error: 'weak-password' });
       const u = await db.findOrCreateUser(email, body.password);
       if (!u) return json(400, { error: 'user-create-failed' });
-      await db.upsertMember({ company_id: body.companyId, user_id: u.id, role: body.role, emp_id: body.role === 'tech' ? String(body.empId) : null, dept: body.role === 'tech' || body.role === 'admin' ? 'mgmt' : (body.dept || 'mgmt'), display_name: body.displayName || email, email });
+      await db.upsertMember({ company_id: body.companyId, user_id: u.id, role: body.role, emp_id: body.empId ? String(body.empId) : null, dept: body.role === 'tech' || body.role === 'admin' ? 'mgmt' : (body.dept || 'mgmt'), display_name: body.displayName || email, email });
       return json(200, { ok: true, userId: u.id, created: !!u.created });
     }
     case 'remove': {

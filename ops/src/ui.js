@@ -112,7 +112,7 @@
   const canEdit = () => { if (!isMgmt() || level() === 'viewer') return false; const pg = route().page; return !C.pageReadOnly(dept(), pg) && (!PAGE_WRITE[pg] || can(PAGE_WRITE[pg])); };
   const isAdmin = () => isMgmt() && level() === 'admin';
   const me = () => (session?.role === 'tech' ? C.empById(data(), session.empId) : null);
-  const actor = () => (isMgmt() ? { role: 'mgmt', level: level(), name: session.name, dept: C.deptOf(session) } : session?.role === 'tech' ? { role: 'tech', empId: session.empId, name: me()?.empNo } : null);
+  const actor = () => (isMgmt() ? { role: 'mgmt', level: level(), name: session.name, dept: C.deptOf(session), empId: session.empId || null } : session?.role === 'tech' ? { role: 'tech', empId: session.empId, name: me()?.empNo } : null);
   const currency = () => co().currency || 'SAR';
   const pct = (x) => (x === null || x === undefined || Number.isNaN(x) ? '—' : `${(x * 100).toFixed(1)}%`);
   const n1 = (x) => (x === null || x === undefined ? '—' : (Math.round(x * 100) / 100).toLocaleString('en-US'));
@@ -180,7 +180,7 @@
   }
 
   // ---------------------------------------------------------------- routing
-  const MGMT = [['dashboard', '📊'], ['smart', '✨'], ['wbs', '🗂'], ['pob', '👷'], ['timesheet', '🗓'], ['summary', '🧾'], ['analytics', '📈'], ['people', '👥'], ['crew', '🪪'], ['clients', '🤝'], ['finance', '💰'], ['payroll', '💵'], ['whatsapp', '💬'], ['io', '⇅'], ['equipment', '🧰'], ['workshop', '🛠'], ['hse', '🦺'], ['settings', '⚙']];
+  const MGMT = [['dashboard', '📊'], ['smart', '✨'], ['wbs', '🗂'], ['pob', '👷'], ['timesheet', '🗓'], ['approvals', '📝'], ['summary', '🧾'], ['analytics', '📈'], ['people', '👥'], ['crew', '🪪'], ['clients', '🤝'], ['finance', '💰'], ['payroll', '💵'], ['whatsapp', '💬'], ['io', '⇅'], ['equipment', '🧰'], ['workshop', '🛠'], ['hse', '🦺'], ['settings', '⚙']];
   const TECH = [['home'], ['job'], ['days'], ['leave'], ['certs'], ['help'], ['pay']]; // technician app pages (field.js)
   const myPages = () => MGMT.filter(([p]) => C.pageAllowed(dept(), p));
   const route = () => { const m = /^#\/(m|t)\/([\w-]+)/.exec(location.hash); return m ? { area: m[1], page: m[2] } : { area: '', page: '' }; };
@@ -363,7 +363,7 @@
 
   // ================================================================= MANAGEMENT PAGES
   function mgmtPage(p) {
-    return ({ dashboard: viewDashboard, smart: viewSmart, wbs: viewWbs, pob: viewPob, timesheet: viewTimesheet, summary: viewSummary, analytics: viewAnalytics, people: viewPeople, crew: viewCrew, clients: viewClients, finance: viewFinance, payroll: viewPayroll, whatsapp: viewWaMgmt, io: viewIO, settings: viewSettings, equipment: viewEquipment, workshop: viewWorkshop, hse: viewHse }[p] || viewDashboard)();
+    return ({ dashboard: viewDashboard, smart: viewSmart, wbs: viewWbs, pob: viewPob, timesheet: viewTimesheet, summary: viewSummary, analytics: viewAnalytics, people: viewPeople, crew: viewCrew, clients: viewClients, finance: viewFinance, payroll: viewPayroll, whatsapp: viewWaMgmt, io: viewIO, settings: viewSettings, equipment: viewEquipment, workshop: viewWorkshop, hse: viewHse, approvals: viewApprovals }[p] || viewDashboard)();
   }
 
   // ---------------- dashboard
@@ -385,6 +385,47 @@
       <ol>${steps.map(([k, n]) => `<li class="${n ? 'done' : ''}">${n ? '✓' : '○'} ${T(`setup.${k}`)}</li>`).join('')}</ol>
       ${isAdmin() ? `<a class="btn primary" href="#/m/settings" data-testid="setup-open">⚙ ${T('setup.open')}</a>` : `<p class="small muted">${T('setup.askAdmin')}</p>`}</section>`;
   }
+  /** Local mode warning: with no cloud link, the office and the technicians' phones each keep their own data. */
+  function localOnlyCard() {
+    if (!isAdmin() || Cloud.cfg() || (data().settings.sync?.enabled && data().settings.sync?.url)) return '';
+    return `<section class="card setup" data-testid="local-only" role="note"><p>📴 ${T('sync.localOnly')}</p><a class="btn primary sm" href="#/m/io" data-testid="local-only-connect">☁ ${T('sync.connect')}</a></section>`;
+  }
+  const readsCol = (col) => { const r = C.DEPT_DEF[C.deptOf({ dept: dept() })]?.read; return r === '*' || (r || []).includes(col); };
+  const FU_ICON = { progress: '📈', delay: '⏳', hse: '🦺', help: '🙋' };
+  function fuText(u) {
+    if (u.kind === 'progress') return T('fu.joints', { n: u.joints });
+    if (u.kind === 'delay') return `${T(`fu.dr.${u.reason}`)} · ${T('fu.min', { h: Math.floor(u.minutes / 60), m: u.minutes % 60 })}`;
+    if (u.kind === 'hse') return `${T(`fu.ht.${u.type}`)}${u.hasPhoto ? ' 📷' : ''}`;
+    return `${T(`fu.need.${u.need}`)} — ${T(`fu.it.${u.item}`)}`;
+  }
+  /** Field updates (progress, delay, safety, help) as a list; help requests get a "Done" button for the office. */
+  function fuList(ups, withJob = true) {
+    return `<ul class="crew-list fu-list">${ups.map((u) => {
+      const help = u.kind === 'help', done = u.status === 'Done';
+      return `<li data-fu="${esc(u.id)}" data-kind="${esc(u.kind)}"><span>${FU_ICON[u.kind]} ${withJob ? `<span class="mono">${esc(u.wbs || '')}</span> · ` : ''}<b>${esc(T(`fu.k.${u.kind}`))}</b>: ${esc(fuText(u))}<br><span class="small muted">${esc(empName(C.empById(data(), u.emp)) || u.emp)} · <bdi dir="ltr">${esc(String(u.at || '').slice(11, 16))}</bdi>${u.date !== today() ? ` · ${esc(fmtDate(u.date))}` : ''}</span></span>
+        ${help ? (done ? `<span class="badge good">✓ ${T('fu.done')}</span>` : can('jobu/save', u) ? `<button class="btn sm primary" data-action="fu-done" data-id="${esc(u.id)}" data-testid="fu-done">✓ ${T('fu.markDone')}</button>` : `<span class="badge warn">${T('fu.open')}</span>`) : ''}</li>`;
+    }).join('')}</ul>`;
+  }
+  function fieldTodayCard() {
+    if (!readsCol('jobUpdates')) return '';
+    const t = today(), ups = (data().jobUpdates || []).filter((u) => u.date === t).sort((a, b) => String(b.at).localeCompare(String(a.at)));
+    const open = ups.filter((u) => u.kind === 'help' && u.status !== 'Done').length;
+    return `<section class="card" data-testid="field-updates"><div class="card-head"><h2>📲 ${T('fu.today')}</h2>${open ? `<span class="badge warn">🙋 ${open}</span>` : ''}</div>
+      ${ups.length ? fuList(ups.slice(0, 15)) : `<p class="muted small">${T('fu.none')}</p>`}</section>`;
+  }
+  function jobUpdatesHtml(jobId) {
+    if (!readsCol('jobUpdates')) return '';
+    const ups = (data().jobUpdates || []).filter((u) => u.jobId === jobId).sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 10);
+    return ups.length ? `<div class="stack" data-testid="job-updates" style="gap:6px;margin-top:10px"><h3 class="small">📲 ${T('fu.title')}</h3>${fuList(ups, false)}</div>` : '';
+  }
+  function hseReportsCard() {
+    if (!readsCol('hseReports')) return '';
+    const list = (data().hseReports || []).filter((r) => r.status === 'Open' || C.D.diff(String(r.reviewedAt || r.at).slice(0, 10), today()) <= 7).sort((a, b) => String(b.at).localeCompare(String(a.at)));
+    const tone = { Open: 'bad', Reviewed: 'good', Closed: '' };
+    return `<section class="card" data-testid="hse-reports"><h2>📲 ${T('fu.hse')}</h2>${list.length ? `<ul class="crew-list">${list.map((r) => `<li data-hsr="${esc(r.id)}"><span>🦺 <span class="mono">${esc(r.wbs)}</span> · <b>${esc(T(`fu.ht.${r.type}`))}</b><br><span class="small muted">${esc(empName(C.empById(data(), r.emp)) || r.emp)} · <bdi dir="ltr">${esc(String(r.at || '').replace('T', ' ').slice(0, 16))}</bdi></span></span>
+      ${r.photo ? `<img src="${esc(r.photo)}" alt="${esc(T('fu.photo'))}" class="hsr-photo" style="max-width:96px;max-height:96px;border-radius:8px" data-testid="hsr-photo">` : ''}
+      <span class="badge ${tone[r.status] || ''}">${esc(T(`fu.st.${r.status}`))}</span>${r.status === 'Open' && can('hsr/save') ? `<button class="btn sm primary" data-action="hsr-review" data-id="${esc(r.id)}" data-testid="hsr-review">${T('fu.review')}</button>` : ''}</li>`).join('')}</ul>` : `<p class="muted small">${T('fu.hseNone')}</p>`}</section>`;
+  }
   function viewDashboard() {
     const c = co(), d = data(), t = today();
     const days = dashDays();
@@ -395,7 +436,7 @@
     for (const e of d.employees) { const tt = C.totals(c, d, e.id, days); alIn += tt.country.AL?.IN || 0; alOut += tt.country.AL?.OUT || 0; ulIn += tt.country.UL?.IN || 0; ulOut += tt.country.UL?.OUT || 0; }
     const g = p.groups;
     const scope = `<select id="dash-scope" aria-label="${T('ui.period')}">${opt('today', T('ui.today'), ui.dash.scope)}${opt('period', `${T('ui.period')} · ${T(`p.${c.lists.periods.default}`)}`, ui.dash.scope)}${opt('prev', `← ${T(`p.${c.lists.periods.default}`)}`, ui.dash.scope)}${opt('month', T('p.monthly'), ui.dash.scope)}</select>`;
-    return `${setupCard()}${pageHead(T('nav.dashboard'), `${esc(fmtDate(days[0]))} → ${esc(fmtDate(days[days.length - 1]))}`, `${scope}<button class="btn primary" data-action="report-open">📝 ${T('rep.open')}</button><button class="btn" data-action="share-summary">⤴ ${T('ui.share')}</button><button class="btn" data-action="pdf" title="${T('pdf.title')}">📄 ${T('pdf.btn')}</button><button class="btn" data-action="print">🖨 ${T('ui.print')}</button>`)}
+    return `${localOnlyCard()}${setupCard()}${pageHead(T('nav.dashboard'), `${esc(fmtDate(days[0]))} → ${esc(fmtDate(days[days.length - 1]))}`, `${scope}<button class="btn primary" data-action="report-open">📝 ${T('rep.open')}</button><button class="btn" data-action="share-summary">⤴ ${T('ui.share')}</button><button class="btn" data-action="pdf" title="${T('pdf.title')}">📄 ${T('pdf.btn')}</button><button class="btn" data-action="print">🖨 ${T('ui.print')}</button>`)}
       <section class="kpis">
         ${kpi('activeJobs', T('k.activeJobs'), k.activeJobs, `${k.jobs} · ${T('ui.period')}`)}
         ${kpi('pob', T('k.pobToday'), p.total, `${T('k.inCountry')} ${p.inCountry} · ${T('k.outCountry')} ${p.outCountry}`)}
@@ -409,7 +450,7 @@
         ${kpi('jph', T('k.jph'), n1(k.jph), `${k.joints} ${T('f.joints')}`)}
         ${kpi('revenue', T('k.revenue'), money(k.revenue))}
       </section>
-      <section class="grid-cards">${alertsCard(C.alertsForDept(C.alerts(c, d, t), dept()), 5)}</section>
+      <section class="grid-cards">${alertsCard(C.alertsForDept(C.alerts(c, d, t), dept()), 5)}${fieldTodayCard()}</section>
       ${dashCrewFleet()}
       <section class="grid-cards">
         <div class="card"><div class="card-head"><h2>${T('k.byClient')}</h2></div>${bars(k.byClient, money)}</div>
@@ -597,6 +638,7 @@
         <div class="small muted">⏰ ${esc(String(j.schedule || j.start || '').replace('T', ' '))} · 📏 <bdi dir="ltr">${esc((j.sizes || []).join(', ') || '—')}</bdi> · ${j.jobCode ? chip(C.parseCompanyCode(c, j.jobCode)) : ''}${j.revenue ? ` · ${money(j.revenue)}` : ''}</div>
         <ul class="crew-list" style="margin:10px 0">${(j.crew || []).map((cr) => { const e = C.empById(d, cr.emp); return `<li><span><span class="mono">${esc(e?.empNo)}</span> ${esc(empName(e))}</span><button class="btn sm wa" data-action="dp-wa" data-id="${esc(j.id)}" data-emp="${esc(cr.emp)}">🟢 WhatsApp</button></li>`; }).join('')}</ul>
         ${msgs ? `<div class="stack" style="gap:8px">${msgs}</div>` : ''}
+        ${jobUpdatesHtml(j.id)}
         ${canEdit() && open ? `<div class="stack" style="gap:6px;margin-top:10px"><textarea data-thread="${esc(j.id)}" placeholder="${T('dp.msg')}" style="min-height:44px"></textarea>
           <div class="row"><input type="file" data-thread-files="${esc(j.id)}" multiple class="grow"><button class="btn primary sm" data-action="thread-send" data-id="${esc(j.id)}">📤 ${T('dp.send')}</button><button class="btn sm danger" data-action="thread-hse" data-id="${esc(j.id)}" data-testid="thread-hse">🚨 ${T('live.hse')}</button></div></div>` : ''}
         <div class="row" style="margin-top:8px">${canEdit() ? `<button class="btn sm" data-action="dp-toggle" data-id="${esc(j.id)}">${open ? T('dp.close') : T('dp.reopen')}</button>` : ''}<button class="btn sm" data-action="tbm-new" data-id="${esc(j.id)}">🦺 TBM${(j.tbm || []).length ? ` · ${j.tbm.length}` : ''}</button></div>
@@ -654,6 +696,7 @@
       <div class="grid2"><label class="field"><span>${T('ui.notes')}</span><textarea data-m="notes" ${ro ? 'disabled' : ''}>${esc(j.notes)}</textarea></label>
         <label class="field"><span>${T('f.safety')}</span><textarea data-m="safety" ${ro ? 'disabled' : ''}>${esc(j.safety)}</textarea></label></div>
       <div class="grid4">${['revenue', 'hours', 'npt', 'joints'].map((k) => `<label class="field"><span>${T(`f.${k}`)}</span><input type="number" step="any" data-m="${k}" data-num value="${esc(j[k] ?? '')}" ${ro ? 'disabled' : ''}></label>`).join('')}</div>
+      ${m.isNew ? '' : jobUpdatesHtml(j.id)}
       ${ro ? '' : `<div class="row" style="justify-content:space-between">${m.isNew ? '<span></span>' : `<div class="row"><button class="btn danger" data-action="job-delete">${T('ui.delete')}</button><button class="btn" data-action="tbm-new" data-id="${esc(m.draft.id)}">🦺 TBM${(m.draft.tbm || []).length ? ` · ${m.draft.tbm.length}` : ''}</button></div>`}<div class="row"><button class="btn" data-action="modal-close">${T('ui.cancel')}</button><button class="btn primary" data-action="job-save">${T('ui.save')}</button></div></div>`}
     </div>`;
   }
@@ -952,7 +995,7 @@
       body = leaveTable(list);
     } else if (s.tab === 'certs') {
       const rank = { expired: 0, d7: 1, d30: 2, d60: 3, ok: 4, none: 5 };
-      const list = d.employees.filter((e) => e.active !== false && match(e.id)).flatMap((e) => C.crewCertsOf(d, e.id)).filter((x) => !s.status || C.ccertState(x, today()) === s.status).sort((a, b) => rank[C.ccertState(a, today())] - rank[C.ccertState(b, today())] || String(a.expires || '9').localeCompare(String(b.expires || '9')));
+      const list = d.employees.filter((e) => e.active !== false && match(e.id)).flatMap((e) => { const cur = C.crewCertsOf(d, e.id); return [...cur, ...(d.crewCerts || []).filter((x) => x.emp === e.id && x.submitted?.photo && !x.submitted.checked && !cur.includes(x))]; }).filter((x) => !s.status || C.ccertState(x, today()) === s.status).sort((a, b) => rank[C.ccertState(a, today())] - rank[C.ccertState(b, today())] || String(a.expires || '9').localeCompare(String(b.expires || '9')));
       tools = `<select id="crew-status" aria-label="${T('lv.status')}">${opt('', T('lv.all'), s.status)}${['expired', 'd7', 'd30', 'd60', 'ok', 'none'].map((x) => opt(x, T(`cc.st.${x}`), s.status)).join('')}</select>${canC('ccert/import') ? `<button class="btn" data-action="imp-open" data-what="ccert" data-testid="cc-import">📥 ${T('cc.import')}</button>` : ''}${canC('ccert/save') ? `<button class="btn primary" data-action="cc-new" data-testid="cc-new">＋ ${T('cc.new')}</button>` : ''}`;
       body = ccTable(list);
     } else {
@@ -1359,6 +1402,8 @@
     return `<div class="modal" role="dialog"><div class="card-head"><h2>${esc(e.empNo || T('ui.add'))}</h2><button class="btn ghost icon" data-action="modal-close">✕</button></div>
       <div class="grid3">${f('empNo', T('f.empNo'), 'text', 'class="mono" required')}${f('name.en', T('f.nameEn'))}${f('name.ar', T('f.nameAr'), 'text', 'dir="rtl"')}
         <label class="field"><span>${T('f.role')}</span><select data-m="role">${c.lists.roles.map((x) => opt(x, x, e.role)).join('')}</select></label>
+        <label class="field"><span>${T('f.team')}</span><select data-m="team" data-testid="emp-team">${C.TEAMS.map((x) => opt(x, T(`team.${x}`), C.teamOf(e))).join('')}</select></label>
+        <label class="field"><span>${T('f.approver')}</span><select data-m="approver" data-testid="emp-approver">${opt('', '—', e.approver || '')}${data().employees.filter((x) => x.id !== e.id && x.active !== false).map((x) => opt(x.id, `${x.empNo} · ${empName(x)}`, e.approver || '')).join('')}</select></label>
         <label class="field"><span>${T('f.type')}</span><select data-m="type">${c.lists.employmentTypes.map((x) => opt(x, x, e.type)).join('')}</select></label>
         <label class="field"><span>${T('f.site')}</span><select data-m="site">${c.lists.sites.map((x) => opt(x.id, L(x.name), e.site)).join('')}</select></label>
         <label class="field"><span>${T('f.client')}</span><select data-m="client">${opt('', '—', e.client)}${c.lists.clients.map((x) => opt(x.code, x.code, e.client)).join('')}</select></label>
@@ -1973,7 +2018,7 @@
         ${ro ? '' : `<div><button class="btn sm" data-action="combo-add">＋ ${T('set.addCombo')}</button></div>`}
         <label class="field"><span>${T('set.aliases')}</span><textarea data-aliases class="mono" style="min-height:70px" ${dis}>${esc(Object.entries(dr.lists.aliases || {}).map(([k, v]) => `${k} = ${v}`).join('\n'))}</textarea></label>
       </section>
-      ${isAdmin() ? `<section class="card stack"><h2>🔐 ${T('set.users')}</h2><div class="table-wrap"><table><tbody>${dr.users.map((u, i) => `<tr><td><input data-userf="${i}:name" value="${esc(u.name)}"></td><td><select data-userf="${i}:level">${['admin', 'supervisor', 'viewer'].map((l) => opt(l, l, u.level)).join('')}</select></td><td><select data-userf="${i}:dept" aria-label="${T('f.dept')}">${C.DEPTS.map((x) => opt(x, T(`dept.${x}`), C.deptOf(u))).join('')}</select></td><td><input data-userf="${i}:pin" value="${esc(u.pin)}" inputmode="numeric" class="mono"></td><td><button class="btn ghost sm" data-action="user-del" data-i="${i}">✕</button></td></tr>`).join('')}</tbody></table></div>
+      ${isAdmin() ? `<section class="card stack"><h2>🔐 ${T('set.users')}</h2><div class="table-wrap"><table><tbody>${dr.users.map((u, i) => `<tr><td><input data-userf="${i}:name" value="${esc(u.name)}"></td><td><select data-userf="${i}:level">${['admin', 'supervisor', 'viewer'].map((l) => opt(l, l, u.level)).join('')}</select></td><td><select data-userf="${i}:dept" aria-label="${T('f.dept')}">${C.DEPTS.map((x) => opt(x, T(`dept.${x}`), C.deptOf(u))).join('')}</select></td><td><input data-userf="${i}:pin" value="${esc(u.pin)}" inputmode="numeric" class="mono"></td><td><select data-userf="${i}:emp" aria-label="${T('f.empLink')}">${opt('', '—', u.emp || '')}${data().employees.map((x) => opt(x.id, `${x.empNo} · ${empName(x)}`, u.emp || '')).join('')}</select></td><td><button class="btn ghost sm" data-action="user-del" data-i="${i}">✕</button></td></tr>`).join('')}</tbody></table></div>
         <div><button class="btn" data-action="user-add">＋ ${T('ui.add')}</button></div>
         <h3>${T('wa.mgmtNumber')}</h3><div class="row"><input id="wa-mgmt" class="mono grow" value="${esc(d.settings.wa.mgmt)}"><button class="btn" data-action="wa-mgmt-save">💾</button></div>
         <p class="small muted">${T('set.storage', { kb: Math.round(storageKb()) })}</p></section>` : ''}
@@ -1996,7 +2041,7 @@
         <label class="field"><span>${T('cloud.tempPassword')}</span><input id="inv-password" type="text" autocomplete="off" value="${fv('inv-password')}"></label>
         <label class="field"><span>${T('f.role')}</span><select id="inv-role">${['tech', 'supervisor', 'viewer', 'admin'].map((r) => opt(r, r, ui.form['inv-role'] || 'tech')).join('')}</select></label>
         <label class="field"><span>${T('f.dept')}</span><select id="inv-dept">${C.DEPTS.map((x) => opt(x, T(`dept.${x}`), ui.form['inv-dept'] || 'mgmt')).join('')}</select></label>
-        <label class="field"><span>${T('f.empNo')} (tech)</span><select id="inv-emp">${opt('', '—', ui.form['inv-emp'])}${emps.map((e) => opt(e.id, `${e.empNo} · ${empName(e)}`, ui.form['inv-emp'])).join('')}</select></label>
+        <label class="field"><span>${T('f.empLink')}</span><select id="inv-emp">${opt('', '—', ui.form['inv-emp'])}${emps.map((e) => opt(e.id, `${e.empNo} · ${empName(e)}`, ui.form['inv-emp'])).join('')}</select></label>
       </div>
       <div class="row"><button class="btn primary" data-action="cloud-invite">✉ ${T('cloud.invite')}</button></div>
     </section>`;
@@ -2162,6 +2207,25 @@
   }
 
   // ---------------- HSE section
+  /** Day-change requests from the technicians' phones: approve (the day changes) or reject with a reason. */
+  function viewApprovals() {
+    const d = data(), a = actor(), list = (d.tsRequests || []).filter((r) => { const e = C.empById(d, r.emp); return e && (a.level === 'admin' || C.seesPerson(a, e)); });
+    const pend = list.filter((r) => r.status === 'Pending').sort((x, y) => String(x.at).localeCompare(String(y.at)));
+    const done = list.filter((r) => r.status !== 'Pending').sort((x, y) => String(y.decidedAt || y.updatedAt).localeCompare(String(x.decidedAt || x.updatedAt))).slice(0, 40);
+    const code = (en) => (en ? `<span class="mono">${esc(en.c)}</span>${en.start || en.end ? ` <span class="small muted" dir="ltr">${esc(en.start || '')}–${esc(en.end || '')}</span>` : ''}` : '<span class="muted">—</span>');
+    const tone = { Pending: 'warn', Approved: 'good', Rejected: 'bad', Cancelled: '' };
+    const person = (e) => `<b>${esc(empName(e))}</b> <span class="mono small muted">${esc(e.empNo)}</span><div class="micro muted">${esc(T(`team.${C.teamOf(e)}`))}${e.approver ? ` · ${T('tr.approver')}: ${esc(empName(C.empById(d, e.approver)) || e.approver)}` : ''}</div>`;
+    const row = (r) => {
+      const e = C.empById(d, r.emp), may = r.status === 'Pending' && C.canDecide(a, e);
+      return `<tr data-tsreq="${esc(r.id)}" data-status="${esc(r.status)}"><td>${person(e)}</td><td class="mono nowrap">${esc(r.date)}</td><td>${code(r.old)}</td><td>${code(r.entry)}</td>
+        <td><span class="badge ${tone[r.status] || ''}">${esc(T(`tr.st.${r.status}`))}</span><div class="micro muted">${esc(String(r.at || '').replace('T', ' ').slice(0, 16))}${r.decidedBy ? ` · ${esc(T('tr.by', { by: r.decidedBy, at: String(r.decidedAt || '').replace('T', ' ').slice(0, 16) }))}` : ''}</div>${r.decisionNote ? `<div class="small">${esc(r.decisionNote)}</div>` : ''}</td>
+        <td>${may ? `<div class="row nowrap"><input data-trnote="${esc(r.id)}" placeholder="${esc(T('tr.note'))}" aria-label="${esc(T('tr.note'))}" style="min-width:140px"><button class="btn sm primary" data-action="tr-decide" data-id="${esc(r.id)}" data-v="Approved" data-testid="tr-approve">✓ ${T('tr.approve')}</button><button class="btn sm danger" data-action="tr-decide" data-id="${esc(r.id)}" data-v="Rejected" data-testid="tr-reject">✕ ${T('tr.reject')}</button></div>` : r.status === 'Pending' ? `<span class="small muted">${esc(T('tr.noRight'))}</span>` : ''}</td></tr>`;
+    };
+    const table = (rows, tid) => (rows.length ? `<div class="table-wrap"><table data-testid="${tid}"><thead><tr><th>${T('tr.person')}</th><th>${T('tr.date')}</th><th>${T('tr.old')}</th><th>${T('tr.new')}</th><th>${T('tr.status')}</th><th></th></tr></thead><tbody>${rows.map(row).join('')}</tbody></table></div>` : `<div class="empty">${T('tr.none')}</div>`);
+    return `${pageHead(`📝 ${T('tr.title')}`, T('tr.sub'))}
+      <section class="card flush"><div class="card-head" style="padding:12px 16px"><h2>⏳ ${T('tr.pending')} (${pend.length})</h2></div>${table(pend, 'tr-pending')}</section>
+      <section class="card flush"><div class="card-head" style="padding:12px 16px"><h2>${T('tr.history')}</h2></div>${table(done, 'tr-history')}</section>`;
+  }
   function viewHse() {
     const d = data(), t = today(), cfg = C.smartCfg(co());
     const rows = (d.assets || []).filter((a) => a.status !== 'Retired').flatMap((a) => C.currentCerts(d, a.id).map((c) => ({ a, c, st: C.certState(c, t, cfg.certWarnDays) }))).filter((x) => x.st !== 'ok').sort((x, y) => (x.c.expires || '').localeCompare(y.c.expires || ''));
@@ -2172,6 +2236,7 @@
       <div class="kpis">${kpi('expired', T('ws.cs.expired'), rows.filter((x) => x.st === 'expired').length)}${kpi('soon', T('ws.cs.soon'), rows.filter((x) => x.st === 'soon').length)}${kpi('out', T('hse.out'), out.length)}</div>
       <section class="card flush"><div class="card-head" style="padding:12px 16px"><h2>📜 ${T('ws.certs')}</h2></div>${rows.length ? `<div class="table-wrap"><table data-testid="hse-certs"><thead><tr><th>${T('ws.assetNo')}</th><th>${T('ws.type')}</th><th>${T('ws.kind')}</th><th>${T('ws.number')}</th><th>${T('ws.expires')}</th><th>${T('ws.status')}</th><th>${T('ws.files')}</th><th></th></tr></thead><tbody>
         ${rows.map(({ a, c, st }) => `<tr data-hse-cert="${esc(c.id)}"><td class="mono">${esc(a.assetNo)}</td><td>${esc(a.type || '')}</td><td>${esc(T(`ws.ck.${c.kind}`))}</td><td class="mono">${esc(c.number || '')}</td><td class="mono">${esc(c.expires)}</td><td><span class="badge ${CS_TONE[st]}">${T(`ws.cs.${st}`)}</span></td><td>${filesLinks(c.files)}</td><td>${canCert ? `<button class="btn sm" data-action="cert-renew" data-id="${esc(c.id)}">↻ ${T('ws.addCert')}</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : `<p class="muted small" style="padding:0 16px 16px">${T('al.none')}</p>`}</section>
+      ${hseReportsCard()}
       <section class="card"><h2>⛔ ${T('hse.out')}</h2>${out.length ? `<ul class="crew-list">${out.map((a) => `<li><span class="mono">${esc(a.assetNo)}</span><span>${esc(a.type || '')}</span>${stBadge(a.status)}</li>`).join('')}</ul>` : `<p class="muted small">${T('ui.none')}</p>`}</section>
       <section class="card"><h2>🦺 ${T('hse.tbm')}</h2>${open.length ? `<ul class="crew-list">${open.map((j) => `<li><span class="mono">${esc(j.wbs)}</span><span>${esc(siteName(j.site))}</span><button class="btn sm" data-action="tbm-new" data-id="${esc(j.id)}">🦺 TBM${(j.tbm || []).length ? ` · ${j.tbm.length}` : ''}</button></li>`).join('')}</ul>` : `<p class="muted small">${T('ui.none')}</p>`}</section>`;
   }
@@ -2198,7 +2263,7 @@
     'login-mgmt': () => {
       const u = co().users.find((x) => x.id === $('#login-user').value);
       if (!u || String(u.pin) !== $('#login-pin').value) return toast(T('role.badpin'), 'bad');
-      setSession({ role: 'mgmt', level: u.level, name: u.name, userId: u.id, dept: C.deptOf(u) });
+      setSession({ role: 'mgmt', level: u.level, name: u.name, userId: u.id, dept: C.deptOf(u), empId: u.emp || null });
       ui.loginRole = null; location.hash = `#/m/${myPages()[0][0]}`; render();
     },
     'login-tech': () => {
@@ -2542,6 +2607,15 @@
       const l = C.WA.link(e.mobile || '', crewBrief(j, e));
       window.open(l.missing ? `https://wa.me/?text=${encodeURIComponent(crewBrief(j, e))}` : l.url, '_blank', 'noopener');
     },
+    'tr-decide': (el) => {
+      const r = (data().tsRequests || []).find((x) => x.id === el.dataset.id);
+      if (!r) return;
+      const note = String($(`[data-trnote="${CSS.escape(r.id)}"]`)?.value || '').trim();
+      if (el.dataset.v === 'Rejected' && !note) { toast(T('tr.rejectNeedsNote'), 'bad'); $(`[data-trnote="${CSS.escape(r.id)}"]`)?.focus(); return; }
+      act('tsreq/decide', { id: r.id, emp: r.emp, date: r.date, status: el.dataset.v, ...(note ? { note } : {}) });
+    },
+    'fu-done': (el) => { const u = (data().jobUpdates || []).find((x) => x.id === el.dataset.id); if (u) act('jobu/save', { ...u, status: 'Done' }); },
+    'hsr-review': (el) => act('hsr/save', { id: el.dataset.id, status: 'Reviewed' }),
     'dp-toggle': (el) => { const j = data().jobs.find((x) => x.id === el.dataset.id); if (j) act('job/save', { ...j, status: isOpenJob(j) ? 'Completed' : 'In Progress', end: isOpenJob(j) ? today() : '' }); },
     'rig-add': () => { rigDraft().push({ id: C.uid('st'), code: '', name: { en: '', ar: '' }, kind: 'Rig', group: 'Rig', country: co().homeCountry || 'SA', client: '', wbs: '' }); render(); },
     'rigs-save': () => {
@@ -2919,7 +2993,7 @@
   window.addEventListener('resize', () => { if (ui.editor) { ui.editor = null; renderEditor(); } });
 
   // ---------------------------------------------------------------- cloud flows
-  const sessionFor = (m, user) => (m.role === 'tech' ? { role: 'tech', empId: m.emp_id, cloud: true, email: user.email } : { role: 'mgmt', level: m.role, dept: C.deptOf(m), name: m.display_name || user.email, cloud: true, email: user.email });
+  const sessionFor = (m, user) => (m.role === 'tech' ? { role: 'tech', empId: m.emp_id, cloud: true, email: user.email } : { role: 'mgmt', level: m.role, dept: C.deptOf(m), name: m.display_name || user.email, empId: m.emp_id || null, cloud: true, email: user.email });
   async function enterCompany(m, user) {
     if (!store.get().companies[m.company_id]) store.dispatch({ type: 'company/save', payload: C.defaultCompany({ id: m.company_id, name: m.company_name || { en: m.company_id, ar: m.company_id } }) });
     store.dispatch({ type: 'company/activate', payload: { id: m.company_id } });
@@ -3073,7 +3147,7 @@
       const after = C.liveRecord(data(), sig);
       const ev = C.liveEvent(sig, before, after, td);
       Live.feed.unshift({ sig, ev, area: C.liveArea(sig) });
-      if (ev && !isMgmt()) { if (ev.kind === 'leave' && ['Approved', 'Rejected'].includes(ev.status)) toast(F(`alert.leave.${ev.status}`), ev.status === 'Approved' ? '' : 'bad'); else if (ev.kind === 'cert') toast(F(ev.state === 'expired' ? 'alert.cert.expired' : 'alert.cert.soon', { kind: after?.kind || '', date: after?.expires || '' }), 'bad'); }
+      if (ev && !isMgmt()) { if (ev.kind === 'leave' && ['Approved', 'Rejected'].includes(ev.status)) toast(F(`alert.leave.${ev.status}`), ev.status === 'Approved' ? '' : 'bad'); else if (ev.kind === 'tsreqd') toast(F(`alert.tr.${ev.status}`, { date: ev.ref }), ev.status === 'Approved' ? '' : 'bad'); else if (ev.kind === 'cert') toast(F(ev.state === 'expired' ? 'alert.cert.expired' : 'alert.cert.soon', { kind: after?.kind || '', date: after?.expires || '' }), 'bad'); }
       else if (ev && liveShows({ sig, ev, area: C.liveArea(sig) }, 'important')) toast(T(`live.ev.${ev.kind}`, { ref: ev.ref || '', by: sig.by || '', status: ev.status ? T(`lv.st.${ev.status}`) : '' }), ev.kind === 'hse' ? 'bad' : '');
       if (ed && sameRef(ed, sig)) Live.conflict = { ...sig };
     }
