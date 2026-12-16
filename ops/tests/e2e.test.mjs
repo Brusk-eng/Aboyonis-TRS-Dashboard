@@ -55,6 +55,9 @@ async function loginTech(page, empNo = 'E1003', pin = '0000') {
 }
 const go = (page, hash) => page.evaluate((h) => { location.hash = h; }, hash).then(() => page.waitForTimeout(150));
 const today = (page) => page.evaluate(() => OpsCore.D.today());
+// The demo seed closes (locks) the previous pay period. Tests that write fixed or recent past dates lift that lock first,
+// so they pass on any day of the month (e.g. on the 1st or 16th, when "yesterday" is in the closed period).
+const unlockAll = (page) => page.evaluate(() => { for (const l of [...window.__ops.store.data().locks]) window.__ops.store.dispatch({ type: 'lock/remove', payload: { from: l.from, to: l.to } }, { role: 'mgmt', level: 'admin' }); });
 
 describe('Seed & smoke', () => {
   test('opens with realistic seed data and no errors (http and file://)', async () => {
@@ -637,6 +640,7 @@ describe('Step 5 — service tickets (UI)', () => {
     const { ctx, page, errors } = await open();
     const hits = await routeCdn(ctx);
     await loginMgmt(page);
+    await unlockAll(page);
     await go(page, '#/m/io');
     assert.equal(hits.length, 0, 'nothing downloaded before a ticket is read');
     await page.setInputFiles('#ticket-file', { name: 'ticket-0901.pdf', mimeType: 'application/pdf', buffer: makePdf(TICKET_LINES) });
@@ -715,6 +719,7 @@ describe('Step 6 — smart ops (UI)', () => {
   test('alerts: bell count, Smart ops list, "Fill in" opens the range form for the missing days', async () => {
     const { ctx, page, errors } = await open();
     await loginMgmt(page);
+    await unlockAll(page);
     const t = await today(page);
     const [d1, d2] = await page.evaluate((t) => [OpsCore.D.add(t, -2), OpsCore.D.add(t, -1)], t);
     await page.evaluate(([a, b]) => { for (const date of [a, b]) window.__ops.store.dispatch({ type: 'ts/set', payload: { emp: 'emp_E1003', date, entry: null } }, { role: 'mgmt', level: 'admin' }); }, [d1, d2]);
@@ -1196,7 +1201,7 @@ describe('ERP stage 1 — departments, equipment & workshop, technician month (U
     await page.waitForTimeout(100);
     await page.click('[data-action=logout]');
     await loginMgmt(page, '2222', 'u_sup');
-    assert.deepEqual(await navPages(page), ['timesheet', 'summary', 'analytics', 'settings']);
+    assert.deepEqual(await navPages(page), ['timesheet', 'summary', 'analytics', 'clients', 'finance', 'payroll', 'settings']);
     assert.ok(await page.$('[data-action=ts-lock], [data-action=ts-unlock]'), 'finance closes periods');
     await page.click('table.matrix td.cell');
     await page.waitForTimeout(100);
@@ -1424,6 +1429,157 @@ describe('ERP stage 2 — crew certificates and leave (UI)', () => {
     await page.fill('#pob-date', day);
     await page.waitForTimeout(150);
     assert.match(await page.textContent('[data-testid=pob-leave]'), /E1008|8/);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+});
+
+describe('ERP stage 3 — clients & contracts, finance & invoicing, payroll (UI)', () => {
+  const data = (page) => page.evaluate(() => window.__ops.store.data());
+  const navPages = (page) => page.$$eval('.sidebar nav a', (as) => as.map((a) => a.getAttribute('href').replace('#/m/', '')));
+  test('finance: invoice a completed job from its contract rates, issue, record payments, aging, export', async () => {
+    const { ctx, page, errors } = await open();
+    page.on('dialog', (d) => d.accept());
+    await loginMgmt(page, '4445', 'u_fin');
+    assert.deepEqual((await navPages(page)).filter((p) => ['clients', 'finance', 'payroll'].includes(p)), ['clients', 'finance', 'payroll']);
+    await go(page, '#/m/finance');
+    assert.match(await page.textContent('[data-testid=kpi-overdue]'), /\d/);
+    const row = page.locator('[data-uninv]').first();
+    const jobId = await row.getAttribute('data-uninv');
+    await row.locator('[data-fin-job]').check();
+    await page.click('[data-testid=fin-invoice]');
+    await page.waitForSelector('[data-testid=invoice-modal]');
+    assert.ok((await page.$$('[data-testid=lines-table] [data-line]')).length >= 1, 'lines from the rate card');
+    assert.match(await page.textContent('[data-testid=inv-total]'), /[1-9]/);
+    await page.click('[data-testid=inv-issue]');
+    await page.waitForSelector('[data-testid=inv-pay]');
+    const inv = (await data(page)).invoices.find((i) => (i.jobs || []).includes(jobId));
+    assert.equal(inv.status, 'Issued'); assert.equal(inv.taxRate, 15);
+    await page.fill('#inv-pay-amount', '1000');
+    await page.click('[data-testid=inv-pay]');
+    await page.waitForSelector('[data-testid=invoice-modal] [data-inv-state=partial]');
+    await page.click('[data-testid=inv-pay]'); // the rest (prefilled with the balance)
+    await page.waitForSelector('[data-testid=invoice-modal] [data-inv-state=paid]');
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('[data-testid=inv-download]')]);
+    assert.match(dl.suggestedFilename(), /INV-\d{4}-\d{4}\.html$/);
+    await page.click('[data-action=modal-close] >> nth=0');
+    assert.equal(await page.$(`[data-uninv="${jobId}"]`), null, 'invoiced job leaves the list');
+    await page.click('[data-action=fin-tab][data-v=aging]');
+    assert.ok(await page.isVisible('[data-testid=aging-table]'));
+    await page.click('[data-action=fin-tab][data-v=profit]');
+    assert.ok(await page.isVisible('[data-testid=profit-table]'));
+    await page.click('[data-action=fin-tab][data-v=invoices]');
+    const [x] = await Promise.all([page.waitForEvent('download'), page.click('[data-testid=fin-export]')]);
+    assert.match(x.suggestedFilename(), /_invoices_.*\.xlsx$/);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('clients & CRM: a contract with a rate card, a contact and a follow-up; operations see contract dates only', async () => {
+    const { ctx, page, errors } = await open();
+    await loginMgmt(page);
+    await go(page, '#/m/clients');
+    assert.ok(await page.isVisible('[data-testid=clients-table]'));
+    await page.click('[data-action=cl-tab][data-v=contracts]');
+    await page.click('[data-testid=ct-new]');
+    await page.fill('#ct-code', 'E2E-CTR');
+    await page.fill('#ct-value', '50000');
+    await page.click('[data-testid=ct-rate-add]');
+    await page.fill('[data-rate="1"] [data-m="rates.1.item"]', 'Standby');
+    await page.selectOption('[data-rate="1"] [data-m="rates.1.unit"]', 'day');
+    await page.fill('[data-rate="1"] [data-m="rates.1.price"]', '2500');
+    await page.click('[data-testid=ct-save]');
+    const k = (await data(page)).contracts.find((c) => c.code === 'E2E-CTR');
+    assert.ok(k && k.value === 50000 && k.rates.some((r) => r.unit === 'day' && r.price === 2500));
+    await page.click('[data-action=cl-tab][data-v=contacts]');
+    await page.click('[data-testid=ctc-new]');
+    await page.fill('#ctc-name', 'E2E Contact');
+    await page.click('[data-testid=ctc-save]');
+    assert.ok((await data(page)).contacts.some((c) => c.name === 'E2E Contact'));
+    await page.click('[data-action=cl-tab][data-v=activities]');
+    await page.click('[data-testid=act-new]');
+    await page.fill('#act-subject', 'E2E follow-up');
+    await page.click('[data-testid=act-save]');
+    const a = (await data(page)).activities.find((y) => y.subject === 'E2E follow-up');
+    await page.click(`[data-act-done="${a.id}"]`); // the row re-renders on change, so click (not check)
+    await page.waitForTimeout(100);
+    assert.equal((await data(page)).activities.find((y) => y.id === a.id).done, true);
+    await page.click('[data-action=logout]');
+    await loginMgmt(page, '4441', 'u_ops');
+    const nav = await navPages(page);
+    assert.ok(nav.includes('clients') && !nav.includes('finance') && !nav.includes('payroll'));
+    await go(page, '#/m/clients');
+    await page.click('[data-action=cl-tab][data-v=contracts]');
+    assert.ok(await page.isVisible('[data-testid=contracts-table]'));
+    assert.ok(!(await page.textContent('[data-testid=contracts-table]')).includes('900,000'), 'no contract values for operations');
+    assert.equal(await page.$('[data-testid=ct-new]'), null, 'operations do not add contracts');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('payroll: HR prepares from the timesheet, finance approves and pays, exports and bank file; the technician sees his payslip', async () => {
+    const { ctx, page, errors } = await open();
+    page.on('dialog', (d) => d.accept());
+    await loginMgmt(page, '4444', 'u_hr');
+    await go(page, '#/m/payroll');
+    const t = await today(page);
+    const from = await page.evaluate((x) => OpsCore.D.add(x, -5), t);
+    await page.fill('#pr-from', from);
+    await page.fill('#pr-to', t);
+    await page.click('[data-testid=pr-prepare]');
+    await page.waitForSelector('[data-testid=pr-detail] [data-pr-state=Draft]');
+    assert.ok((await page.$$('[data-testid=payroll-table] [data-pay-line]')).length >= 5);
+    assert.equal(await page.$('[data-testid=pr-approve]'), null, 'HR does not approve its own payroll');
+    const run = (await data(page)).payroll.find((r) => r.from === from);
+    await page.fill('[data-pl="0.overtime"]', '250');
+    await page.press('[data-pl="0.overtime"]', 'Tab');
+    await page.waitForTimeout(150);
+    assert.equal((await data(page)).payroll.find((r) => r.id === run.id).lines[0].overtime, 250);
+    await page.click('[data-action=logout]');
+    await loginMgmt(page, '4445', 'u_fin');
+    await go(page, '#/m/payroll');
+    await page.click(`[data-action=pr-pick][data-v="${run.id}"]`);
+    await page.click('[data-testid=pr-approve]');
+    await page.click('[data-testid=pr-paid]');
+    await page.waitForSelector('[data-testid=pr-detail] [data-pr-state=Paid]');
+    const [x] = await Promise.all([page.waitForEvent('download'), page.click('[data-testid=pr-export]')]);
+    assert.match(x.suggestedFilename(), /_payroll_.*\.xlsx$/);
+    const [b] = await Promise.all([page.waitForEvent('download'), page.click('[data-testid=pr-bank]')]);
+    assert.match(b.suggestedFilename(), /_bank_transfer_.*\.xlsx$/);
+    await page.click('[data-action=logout]');
+    await loginTech(page);
+    await go(page, '#/t/month');
+    assert.ok((await page.$$('[data-testid=tm-pay] [data-payslip]')).length >= 1);
+    const [s] = await Promise.all([page.waitForEvent('download'), page.click('[data-testid=tm-pay] [data-action=pr-slip] >> nth=0')]);
+    assert.match(s.suggestedFilename(), /_payslip_E1003_/);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  test('imports: pay data from a CSV with Arabic headers; a template downloads; settings set the invoice VAT', async () => {
+    const { ctx, page, errors } = await open();
+    await loginMgmt(page);
+    await go(page, '#/m/payroll');
+    await page.click('[data-testid=pay-import]');
+    await page.waitForSelector('[data-testid=import-modal][data-what=pay]');
+    const [tpl] = await Promise.all([page.waitForEvent('download'), page.click('[data-action=imp-template]')]);
+    assert.match(tpl.suggestedFilename(), /pay_data_template\.xlsx$/);
+    await page.setInputFiles('#imp-file', { name: 'pay.csv', mimeType: 'text/csv', buffer: Buffer.from('رقم الموظف,الراتب الأساسي,الآيبان\nE1001,7777,SA00 1111\nE9999,1,\n', 'utf8') });
+    await page.waitForSelector('[data-testid=imp-counts]');
+    await page.click('[data-action=imp-apply]');
+    await page.waitForFunction(() => !document.querySelector('[data-testid=import-modal]'));
+    const e = (await data(page)).employees.find((y) => y.empNo === 'E1001');
+    assert.deepEqual([e.salary, e.iban], [7777, 'SA001111']);
+    await go(page, '#/m/settings');
+    assert.ok(await page.isVisible('[data-testid=set-finance]'));
+    await page.fill('#set-tax', '5');
+    await page.press('#set-tax', 'Tab');
+    await page.click('[data-action=save-company]');
+    await page.waitForTimeout(100);
+    assert.equal(await page.evaluate(() => window.__ops.store.co().finance.taxRate), 5);
+    await go(page, '#/m/people');
+    await page.click('[data-action=emp-open] >> nth=0');
+    assert.ok(await page.isVisible('[data-testid=emp-pay]'), 'admins see the pay fields');
     assert.deepEqual(errors, []);
     await ctx.close();
   });

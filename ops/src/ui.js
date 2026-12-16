@@ -85,7 +85,7 @@
     waT: { template: 'status', date: today(), hours: '', reason: '', kind: 'Equipment', details: '', text: '', dirty: false },
     ci: { date: today(), draft: null, forDate: null },
     hist: { anchor: today() },
-    eq: { q: '', status: '', tab: 'assets' }, crew: { q: '', status: '', tab: 'leave', year: '' }, tm: { month: today().slice(0, 7) },
+    eq: { q: '', status: '', tab: 'assets' }, crew: { q: '', status: '', tab: 'leave', year: '' }, cl: { tab: 'clients', q: '', client: '' }, fin: { tab: 'uninvoiced', sel: [], q: '', status: '' }, pr: { from: '', to: '', run: '' }, tm: { month: today().slice(0, 7) },
     ticket: { file: null, busy: false, status: '', draft: null },
     ai: { busy: false, q: '', answer: '', error: '' },
     io: { kind: 'timesheet', layout: 'matrix', mode: 'merge', file: null, preview: null, year: Number(today().slice(0, 4)) },
@@ -178,7 +178,7 @@
   }
 
   // ---------------------------------------------------------------- routing
-  const MGMT = [['dashboard', '📊'], ['smart', '✨'], ['wbs', '🗂'], ['pob', '👷'], ['timesheet', '🗓'], ['summary', '🧾'], ['analytics', '📈'], ['people', '👥'], ['crew', '🪪'], ['whatsapp', '💬'], ['io', '⇅'], ['equipment', '🧰'], ['workshop', '🛠'], ['hse', '🦺'], ['settings', '⚙']];
+  const MGMT = [['dashboard', '📊'], ['smart', '✨'], ['wbs', '🗂'], ['pob', '👷'], ['timesheet', '🗓'], ['summary', '🧾'], ['analytics', '📈'], ['people', '👥'], ['crew', '🪪'], ['clients', '🤝'], ['finance', '💰'], ['payroll', '💵'], ['whatsapp', '💬'], ['io', '⇅'], ['equipment', '🧰'], ['workshop', '🛠'], ['hse', '🦺'], ['settings', '⚙']];
   const TECH = [['home', '🔧'], ['checkin', '✅'], ['month', '📅'], ['history', '🗓'], ['report', '💬']];
   const myPages = () => MGMT.filter(([p]) => C.pageAllowed(dept(), p));
   const route = () => { const m = /^#\/(m|t)\/([\w-]+)/.exec(location.hash); return m ? { area: m[1], page: m[2] } : { area: '', page: '' }; };
@@ -355,7 +355,7 @@
 
   // ================================================================= MANAGEMENT PAGES
   function mgmtPage(p) {
-    return ({ dashboard: viewDashboard, smart: viewSmart, wbs: viewWbs, pob: viewPob, timesheet: viewTimesheet, summary: viewSummary, analytics: viewAnalytics, people: viewPeople, crew: viewCrew, whatsapp: viewWaMgmt, io: viewIO, settings: viewSettings, equipment: viewEquipment, workshop: viewWorkshop, hse: viewHse }[p] || viewDashboard)();
+    return ({ dashboard: viewDashboard, smart: viewSmart, wbs: viewWbs, pob: viewPob, timesheet: viewTimesheet, summary: viewSummary, analytics: viewAnalytics, people: viewPeople, crew: viewCrew, clients: viewClients, finance: viewFinance, payroll: viewPayroll, whatsapp: viewWaMgmt, io: viewIO, settings: viewSettings, equipment: viewEquipment, workshop: viewWorkshop, hse: viewHse }[p] || viewDashboard)();
   }
 
   // ---------------- dashboard
@@ -1007,6 +1007,272 @@
   }
   /** Back to the employee card a certificate / leave form was opened from, else close. */
   const crewBack = (m) => { const e = m?.backEmp && empOf(m.backEmp); ui.modal = e ? { kind: 'emp', draft: C.clone(e) } : null; render(); };
+  // ---------------- ERP stage 3: clients & CRM, finance & invoicing, payroll
+  const curRun = () => { const runs = (data().payroll || []).slice().sort((a, b) => String(b.from).localeCompare(String(a.from))); return runs.find((r) => r.id === ui.pr.run) || runs[0] || null; };
+  const ERP_MODALS = new Set(['contract', 'contact', 'activity', 'invoice']);
+  const canF = (type, page) => isMgmt() && level() !== 'viewer' && !C.pageReadOnly(dept(), page || route().page) && can(type);
+  const amt = (x, cur) => `${(Number(x) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${cur === '' ? '' : ` ${esc(cur || currency())}`}`;
+  const clientName = (code) => L(C.clientOf(co(), code)?.name) || code || '—';
+  const clientOpts = (sel, blank = true) => `${blank ? opt('', '—', sel) : ''}${co().lists.clients.map((x) => opt(x.code, `${x.code} · ${L(x.name)}`, sel)).join('')}`;
+  const CT_TONE = { draft: '', closed: '', expired: 'bad', d30: 'warn', d60: 'info', active: 'good', open: 'good' };
+  const INV_TONE = { draft: '', issued: 'info', partial: 'warn', paid: 'good', overdue: 'bad', cancelled: '' };
+  const PR_TONE = { Draft: 'warn', Approved: 'info', Paid: 'good' };
+  const ctBadge = (c) => { const s = C.contractState(c, today()); return `<span class="badge ${CT_TONE[s]}" data-ct-state="${s}">${T(`ct.st.${s}`)}</span>`; };
+  const invBadge = (i) => { const s = C.invoiceState(i, today()); return `<span class="badge ${INV_TONE[s]}" data-inv-state="${s}">${T(`inv.st.${s}`)}</span>`; };
+  const prBadge = (r) => `<span class="badge ${PR_TONE[r.status]}" data-pr-state="${r.status}">${T(`pr.st.${r.status}`)}</span>`;
+  const unitText = (u) => T(`ct.u.${u}`);
+  const tabsHtml = (key, tabs, cur) => `<div class="seg no-print" role="group">${tabs.map(([k, label]) => `<button type="button" data-action="${key}" data-v="${k}" aria-pressed="${cur === k}">${label}</button>`).join('')}</div>`;
+  const kpiTile = (label, value, tone = '', testid = '') => `<div class="card kpi ${tone}" ${testid ? `data-testid="${testid}"` : ''}><div class="small muted">${label}</div><div class="kpi-v">${value}</div></div>`;
+
+  // ---- Clients & CRM page
+  function viewClients() {
+    const c = co(), d = data(), s = ui.cl, td = today(), lim = limitedC();
+    const tabs = [['clients', T('cr.tab.clients')], reads('contracts') && ['contracts', T('cr.tab.contracts')], reads('contacts') && ['contacts', T('cr.tab.contacts')], reads('activities') && ['activities', T('cr.tab.activities')]].filter(Boolean);
+    if (!tabs.some(([k]) => k === s.tab)) s.tab = tabs[0][0];
+    const q = s.q.toLowerCase(), byClient = (x) => !s.client || x.client === s.client;
+    const hit = (...xs) => !q || xs.some((x) => String(x || '').toLowerCase().includes(q));
+    let tools = `<input id="cl-q" type="search" placeholder="${T('cr.search')}" value="${esc(s.q)}"><select id="cl-client" aria-label="${T('cr.client')}">${opt('', T('cr.allClients'), s.client)}${c.lists.clients.map((x) => opt(x.code, `${x.code} · ${L(x.name)}`, s.client)).join('')}</select>`, body = '';
+    if (s.tab === 'clients') {
+      if (!c.lists.clients.length) body = `<div class="empty">${T('cr.noClients')} ${isAdmin() ? `<a href="#/m/settings">${T('setup.open')}</a>` : ''}</div>`;
+      else {
+        const ar = reads('invoices') ? C.receivables(c, d, td) : null;
+        body = `<div class="table-wrap"><table data-testid="clients-table"><thead><tr><th>${T('cr.client')}</th><th>${T('cr.tab.contracts')}</th>${ar ? `<th class="num">${T('cr.openBal')}</th>` : ''}<th class="num">${T('cr.tab.contacts')}</th><th>${T('cr.lastAct')}</th><th>${T('cr.nextFollow')}</th><th></th></tr></thead><tbody>
+          ${c.lists.clients.filter((x) => (!s.client || x.code === s.client) && hit(x.code, x.name?.en, x.name?.ar)).map((x) => {
+            const cts = (d.contracts || []).filter((k) => k.client === x.code), acts = (d.activities || []).filter((a) => a.client === x.code);
+            const last = acts.slice().sort((a, b) => String(b.date).localeCompare(String(a.date)))[0], next = acts.filter((a) => a.next && !a.done).sort((a, b) => a.next.localeCompare(b.next))[0];
+            return `<tr data-client="${esc(x.code)}"><td><b>${esc(x.code)}</b> ${esc(L(x.name))}</td><td>${cts.length ? cts.map((k) => `<span class="mono small">${esc(k.code)}</span> ${ctBadge(k)}`).join('<br>') : '<span class="muted small">—</span>'}</td>${ar ? `<td class="num">${ar.byClient[x.code]?.total ? amt(ar.byClient[x.code].total) : '—'}</td>` : ''}<td class="num">${(d.contacts || []).filter((k) => k.client === x.code).length}</td><td class="small">${last ? `${esc(fmtDate(last.date))} · ${esc(T(`act.k.${last.kind}`))} · ${esc(last.subject || '')}` : '—'}</td><td class="small">${next ? `<span class="badge ${next.next <= td ? 'warn' : ''}">${esc(fmtDate(next.next))}</span> ${esc(next.subject || '')}` : '—'}</td><td><button class="btn sm" data-action="cl-pick" data-v="${esc(x.code)}">${T('al.open')}</button></td></tr>`;
+          }).join('')}</tbody></table></div><p class="small muted">${T('cr.manageClients')}</p>`;
+      }
+    } else if (s.tab === 'contracts') {
+      const list = (d.contracts || []).filter((k) => byClient(k) && hit(k.code, k.name, k.client, clientName(k.client))).sort((a, b) => String(a.client).localeCompare(String(b.client)) || String(a.code).localeCompare(String(b.code)));
+      tools += `${canF('contract/import') ? `<button class="btn" data-action="imp-open" data-what="contracts" data-testid="ct-import">📥 ${T('ct.import')}</button>` : ''}${canF('contract/save') ? `<button class="btn primary" data-action="ct-new" data-testid="ct-new">＋ ${T('ct.new')}</button>` : ''}`;
+      const edit = canF('contract/save');
+      body = list.length ? `<div class="table-wrap"><table data-testid="contracts-table" ${lim ? 'data-limited' : ''}><thead><tr><th>${T('cr.client')}</th><th>${T('ct.code')}</th><th>${T('ct.name')}</th><th>${T('ct.start')} → ${T('ct.end')}</th><th>${T('ct.status')}</th>${lim ? '' : `<th class="num">${T('ct.value')}</th><th class="num">${T('ct.used')}</th><th class="num">${T('ct.rates')}</th>`}</tr></thead><tbody>
+        ${list.map((k) => { const u = lim ? null : C.contractUsage(d, k); return `<tr class="${edit ? 'click' : ''}" ${edit ? `data-action="ct-open" data-id="${esc(k.id)}"` : ''} data-contract="${esc(k.id)}"><td>${esc(clientName(k.client))}</td><td class="mono"><b>${esc(k.code)}</b></td><td>${esc(k.name || '')}</td><td>${dates(k.start, k.end)}</td><td>${ctBadge(k)}</td>${lim ? '' : `<td class="num">${k.value ? amt(k.value, k.currency) : '—'}</td><td class="num">${u.pct === null ? '—' : `<span class="${u.pct >= 0.9 ? 'bad-text' : ''}">${Math.round(u.pct * 100)}%</span>`}</td><td class="num">${(k.rates || []).length}</td>`}</tr>`; }).join('')}</tbody></table></div>` : `<div class="empty">${T('ct.none')}</div>`;
+    } else if (s.tab === 'contacts') {
+      const list = (d.contacts || []).filter((k) => byClient(k) && hit(k.name, k.role, k.phone, k.email, clientName(k.client))).sort((a, b) => String(a.client).localeCompare(String(b.client)) || String(a.name).localeCompare(String(b.name)));
+      tools += `${canF('contact/import') ? `<button class="btn" data-action="imp-open" data-what="contacts" data-testid="ctc-import">📥 ${T('ctc.import')}</button>` : ''}${canF('contact/save') ? `<button class="btn primary" data-action="ctc-new" data-testid="ctc-new">＋ ${T('ctc.new')}</button>` : ''}`;
+      const edit = canF('contact/save');
+      body = list.length ? `<div class="table-wrap"><table data-testid="contacts-table"><thead><tr><th>${T('cr.client')}</th><th>${T('ctc.name')}</th><th>${T('ctc.role')}</th><th>${T('ctc.phone')}</th><th>${T('ctc.email')}</th><th>${T('ui.notes')}</th></tr></thead><tbody>
+        ${list.map((k) => `<tr class="${edit ? 'click' : ''}" ${edit ? `data-action="ctc-open" data-id="${esc(k.id)}"` : ''} data-contact="${esc(k.id)}"><td>${esc(clientName(k.client))}</td><td><b>${esc(k.name)}</b></td><td>${esc(k.role || '')}</td><td>${k.phone ? `<a href="tel:${esc(k.phone)}" data-action="noop" dir="ltr">${esc(k.phone)}</a>` : ''}</td><td>${k.email ? `<a href="mailto:${esc(k.email)}" data-action="noop">${esc(k.email)}</a>` : ''}</td><td class="small">${esc(k.notes || '')}</td></tr>`).join('')}</tbody></table></div>` : `<div class="empty">${T('ctc.none')}</div>`;
+    } else {
+      const list = (d.activities || []).filter((a) => byClient(a) && hit(a.subject, a.note, a.kind, clientName(a.client))).sort((a, b) => (a.next && !a.done ? 0 : 1) - (b.next && !b.done ? 0 : 1) || (a.next && !a.done && b.next && !b.done ? a.next.localeCompare(b.next) : String(b.date).localeCompare(String(a.date))));
+      tools += canF('activity/save') ? `<button class="btn primary" data-action="act-new" data-testid="act-new">＋ ${T('act.new')}</button>` : '';
+      const edit = canF('activity/save');
+      body = list.length ? `<div class="table-wrap"><table data-testid="activities-table"><thead><tr><th>${T('act.date')}</th><th>${T('cr.client')}</th><th>${T('act.kind')}</th><th>${T('act.subject')}</th><th>${T('act.next')}</th><th>${T('act.done')}</th></tr></thead><tbody>
+        ${list.map((a) => `<tr class="${edit ? 'click' : ''}" ${edit ? `data-action="act-open" data-id="${esc(a.id)}"` : ''} data-activity="${esc(a.id)}"><td class="mono">${esc(a.date)}</td><td>${esc(clientName(a.client))}</td><td>${esc(T(`act.k.${a.kind}`))}</td><td><b>${esc(a.subject || '')}</b>${a.note ? `<div class="small muted">${esc(a.note)}</div>` : ''}</td><td>${a.next ? `<span class="badge ${!a.done && a.next < td ? 'warn' : !a.done && a.next === td ? 'info' : ''}">${esc(a.next)}</span>` : '—'}</td><td data-action="noop">${edit ? `<input type="checkbox" data-act-done="${esc(a.id)}" ${a.done ? 'checked' : ''} aria-label="${T('act.done')}">` : a.done ? '✓' : ''}</td></tr>`).join('')}</tbody></table></div>` : `<div class="empty">${T('act.none')}</div>`;
+    }
+    const al = C.alertsForDept(C.alerts(c, d, td), dept()).filter((a) => ['contract', 'crm'].includes(a.kind));
+    return `${pageHead(`🤝 ${T('nav.clients')}`, `${c.lists.clients.length} ${T('cr.tab.clients')} · ${(d.contracts || []).filter((k) => k.status === 'Active').length} ${T('ct.st.active')} · ${C.followUps(d, td).length} ${T('act.due')}`, tools)}
+      ${tabsHtml('cl-tab', tabs, s.tab)}
+      ${al.length ? `<section class="grid-cards">${alertsCard(al, 6)}</section>` : ''}
+      <section class="card flush" data-testid="clients-body">${body}</section>`;
+  }
+  function contractModal(m) {
+    const c = co(), d = data(), x = m.draft, f = (k, label, type = 'text', extra = '') => `<label class="field"><span>${label}</span><input type="${type}" id="ct-${k}" data-m="${k}" ${type === 'number' ? 'data-num' : ''} value="${esc(x[k] ?? '')}" ${extra}></label>`;
+    const u = m.isNew ? null : C.contractUsage(d, x);
+    return `<div class="modal wide" role="dialog" data-testid="contract-modal"><div class="card-head"><h2>📑 ${esc(x.code || T('ct.new'))}</h2><button class="btn ghost icon" data-action="modal-close">✕</button></div>
+      <div class="grid4"><label class="field"><span>${T('cr.client')}</span><select id="ct-client" data-m="client">${clientOpts(x.client)}</select></label>
+        ${f('code', T('ct.code'), 'text', 'class="mono" required')}${f('name', T('ct.name'))}<label class="field"><span>${T('ct.status')}</span><select data-m="status">${C.CONTRACT_STATUSES.map((k) => opt(k, T(`ct.s.${k}`), x.status)).join('')}</select></label>
+        ${f('start', T('ct.start'), 'date')}${f('end', T('ct.end'), 'date')}${f('value', T('ct.value'), 'number', 'min="0" step="0.01"')}${f('paymentDays', T('ct.paymentDays'), 'number', `min="0" placeholder="${C.finCfg(c).paymentDays}"`)}
+        ${f('currency', T('ct.currency'), 'text', 'class="mono" maxlength="3"')}<label class="field span-all"><span>${T('ui.notes')}</span><input data-m="notes" value="${esc(x.notes || '')}"></label></div>
+      ${u && u.value ? `<p class="small">${T('ct.used')}: <b>${amt(u.used, x.currency)}</b> / ${amt(u.value, x.currency)} (${Math.round((u.pct || 0) * 100)}%)</p>` : ''}
+      <fieldset class="stack"><legend>💲 ${T('ct.rates')}</legend><p class="small muted">${T('ct.ratesHelp')}</p>
+        <div class="table-wrap"><table data-testid="rates-table"><thead><tr><th>${T('ct.item')}</th><th>${T('ct.unit')}</th><th>${T('ct.size')}</th><th class="num">${T('ct.price')}</th><th></th></tr></thead><tbody>
+        ${(x.rates || []).map((r, i) => `<tr data-rate="${i}"><td><input data-m="rates.${i}.item" value="${esc(r.item || '')}" aria-label="${T('ct.item')}"></td><td><select data-m="rates.${i}.unit" aria-label="${T('ct.unit')}">${C.RATE_UNITS.map((k) => opt(k, unitText(k), r.unit)).join('')}</select></td><td><select data-m="rates.${i}.size" aria-label="${T('ct.size')}">${opt('', T('ct.anySize'), r.size || '')}${c.lists.sizes.map((z) => opt(z, z, r.size || '')).join('')}</select></td><td><input type="number" min="0" step="0.01" data-num data-m="rates.${i}.price" value="${esc(r.price ?? '')}" aria-label="${T('ct.price')}" class="num"></td><td><button type="button" class="btn ghost sm" data-action="ct-rate-del" data-i="${i}" aria-label="${T('ui.delete')}">✕</button></td></tr>`).join('')}</tbody></table></div>
+        <div><button type="button" class="btn sm" data-action="ct-rate-add" data-testid="ct-rate-add">＋ ${T('ct.addRate')}</button></div></fieldset>
+      <div class="row" style="justify-content:space-between">${!m.isNew && canF('contract/delete') ? `<button class="btn danger" data-action="ct-delete">${T('ui.delete')}</button>` : '<span></span>'}<div class="row"><button class="btn" data-action="modal-close">${T('ui.cancel')}</button><button class="btn primary" data-action="ct-save" data-testid="ct-save">${T('ui.save')}</button></div></div></div>`;
+  }
+  function contactModal(m) {
+    const x = m.draft, f = (k, label, type = 'text', extra = '') => `<label class="field"><span>${label}</span><input type="${type}" id="ctc-${k}" data-m="${k}" value="${esc(x[k] ?? '')}" ${extra}></label>`;
+    return `<div class="modal" role="dialog" data-testid="contact-modal"><div class="card-head"><h2>👤 ${esc(x.name || T('ctc.new'))}</h2><button class="btn ghost icon" data-action="modal-close">✕</button></div>
+      <div class="grid2"><label class="field"><span>${T('cr.client')}</span><select id="ctc-client" data-m="client">${clientOpts(x.client)}</select></label>${f('name', T('ctc.name'), 'text', 'required')}${f('role', T('ctc.role'))}${f('phone', T('ctc.phone'), 'tel', 'dir="ltr"')}${f('email', T('ctc.email'), 'email', 'dir="ltr"')}${f('notes', T('ui.notes'))}</div>
+      <div class="row" style="justify-content:space-between">${!m.isNew && canF('contact/delete') ? `<button class="btn danger" data-action="ctc-delete">${T('ui.delete')}</button>` : '<span></span>'}<div class="row"><button class="btn" data-action="modal-close">${T('ui.cancel')}</button><button class="btn primary" data-action="ctc-save" data-testid="ctc-save">${T('ui.save')}</button></div></div></div>`;
+  }
+  function activityModal(m) {
+    const x = m.draft, f = (k, label, type = 'text', extra = '') => `<label class="field"><span>${label}</span><input type="${type}" id="act-${k}" data-m="${k}" value="${esc(x[k] ?? '')}" ${extra}></label>`;
+    return `<div class="modal" role="dialog" data-testid="activity-modal"><div class="card-head"><h2>🗒 ${esc(x.subject || T('act.new'))}</h2><button class="btn ghost icon" data-action="modal-close">✕</button></div>
+      <div class="grid2"><label class="field"><span>${T('cr.client')}</span><select id="act-client" data-m="client">${clientOpts(x.client)}</select></label><label class="field"><span>${T('act.kind')}</span><select id="act-kind" data-m="kind">${C.ACTIVITY_KINDS.map((k) => opt(k, T(`act.k.${k}`), x.kind)).join('')}</select></label>
+        ${f('date', T('act.date'), 'date')}${f('next', T('act.next'), 'date')}<label class="field span-all"><span>${T('act.subject')}</span><input id="act-subject" data-m="subject" value="${esc(x.subject || '')}"></label><label class="field span-all"><span>${T('ui.notes')}</span><textarea data-m="note">${esc(x.note || '')}</textarea></label>
+        <label class="check"><input type="checkbox" data-m="done" data-bool ${x.done ? 'checked' : ''}> ${T('act.done')}</label></div>
+      <div class="row" style="justify-content:space-between">${!m.isNew && canF('activity/delete') ? `<button class="btn danger" data-action="act-delete">${T('ui.delete')}</button>` : '<span></span>'}<div class="row"><button class="btn" data-action="modal-close">${T('ui.cancel')}</button><button class="btn primary" data-action="act-save" data-testid="act-save">${T('ui.save')}</button></div></div></div>`;
+  }
+
+  // ---- Finance page
+  function viewFinance() {
+    const c = co(), d = data(), s = ui.fin, td = today();
+    const tabs = [['uninvoiced', T('fin.uninvoiced')], ['invoices', T('fin.invoices')], ['aging', T('fin.aging')], ['profit', T('fin.profit')]];
+    const ar = C.receivables(c, d, td), un = C.uninvoicedJobs(d);
+    const est = (j) => C.jobCharges(c, d, j).reduce((a, l) => a + l.qty * l.price, 0);
+    const month = td.slice(0, 7), inMonth = (d.invoices || []).filter((i) => i.status === 'Issued' && String(i.date).startsWith(month)).reduce((a, i) => a + C.invoiceTotals(i).total, 0);
+    const kpis = `<section class="grid-cards kpis">${kpiTile(T('fin.kpi.open'), amt(ar.total), '', 'kpi-open')}${kpiTile(T('fin.kpi.overdue'), amt(ar.total - ar.current), ar.total - ar.current > 0 ? 'bad' : '', 'kpi-overdue')}${kpiTile(T('fin.kpi.uninv'), `${un.length} · ${amt(un.reduce((a, j) => a + est(j), 0))}`, un.length ? 'warn' : '', 'kpi-uninv')}${kpiTile(T('fin.kpi.month'), amt(inMonth), '', 'kpi-month')}</section>`;
+    let tools = '', body = '';
+    if (s.tab === 'uninvoiced') {
+      s.sel = s.sel.filter((id) => un.some((j) => j.id === id));
+      tools = canF('invoice/save') ? `<button class="btn primary" data-action="fin-invoice" data-testid="fin-invoice" ${s.sel.length ? '' : 'disabled'}>🧾 ${T('fin.makeInvoice')} (${s.sel.length})</button>` : '';
+      body = un.length ? `<div class="table-wrap"><table data-testid="uninvoiced-table"><thead><tr><th></th><th>WBS</th><th>${T('cr.client')}</th><th>${T('ct.code')}</th><th>${T('f.start')} → ${T('f.end')}</th><th class="num">${T('fin.est')}</th></tr></thead><tbody>
+        ${un.map((j) => { const k = C.contractFor(c, d, j), e = est(j); return `<tr data-uninv="${esc(j.id)}"><td>${canF('invoice/save') ? `<input type="checkbox" data-fin-job="${esc(j.id)}" ${s.sel.includes(j.id) ? 'checked' : ''} aria-label="${esc(j.wbs)}">` : ''}</td><td class="mono"><b>${esc(j.wbs)}</b></td><td>${esc(clientName(j.client))}</td><td class="mono">${k ? esc(k.code) : `<span class="badge warn">${T('fin.noRates')}</span>`}</td><td>${dates(String(j.start || '').slice(0, 10), String(j.end || '').slice(0, 10))}</td><td class="num">${e ? amt(e) : '—'}</td></tr>`; }).join('')}</tbody></table></div>` : `<div class="empty">${T('fin.allInvoiced')}</div>`;
+    } else if (s.tab === 'invoices') {
+      const list = (d.invoices || []).filter((i) => (!s.status || C.invoiceState(i, td) === s.status) && (!s.q || [i.no, i.client, clientName(i.client)].some((x) => String(x || '').toLowerCase().includes(s.q.toLowerCase())))).sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.no).localeCompare(String(a.no)));
+      tools = `<input id="fin-q" type="search" placeholder="${T('inv.no')} / ${T('cr.client')}" value="${esc(s.q)}"><select id="fin-status" aria-label="${T('inv.status')}">${opt('', T('ui.all'), s.status)}${['draft', 'issued', 'partial', 'overdue', 'paid', 'cancelled'].map((k) => opt(k, T(`inv.st.${k}`), s.status)).join('')}</select>
+        <button class="btn" data-action="fin-export" data-testid="fin-export">⬇ ${T('io.xlsx')}</button>${canF('invoice/import') ? `<button class="btn" data-action="imp-open" data-what="invoices" data-testid="inv-import">📥 ${T('inv.import')}</button>` : ''}${canF('invoice/save') ? `<button class="btn primary" data-action="inv-new" data-testid="inv-new">＋ ${T('inv.new')}</button>` : ''}`;
+      body = list.length ? `<div class="table-wrap"><table data-testid="invoices-table"><thead><tr><th>${T('inv.no')}</th><th>${T('cr.client')}</th><th>${T('inv.date')}</th><th>${T('inv.due')}</th><th class="num">${T('inv.total')}</th><th class="num">${T('inv.paid')}</th><th class="num">${T('inv.balance')}</th><th>${T('inv.status')}</th></tr></thead><tbody>
+        ${list.map((i) => { const t = C.invoiceTotals(i); return `<tr class="click" data-action="inv-open" data-id="${esc(i.id)}" data-invoice="${esc(i.no)}"><td class="mono"><b>${esc(i.no)}</b></td><td>${esc(clientName(i.client))}</td><td class="mono">${esc(i.date)}</td><td class="mono">${esc(i.due || '')}</td><td class="num">${amt(t.total, i.currency)}</td><td class="num">${amt(t.paid, i.currency)}</td><td class="num"><b>${amt(i.status === 'Cancelled' ? 0 : t.balance, i.currency)}</b></td><td>${invBadge(i)}</td></tr>`; }).join('')}</tbody></table></div>` : `<div class="empty">${T('inv.none')}</div>`;
+    } else if (s.tab === 'aging') {
+      const keys = ['current', 'd30', 'd60', 'd90', 'd90p', 'total'];
+      const rows = Object.entries(ar.byClient).sort((a, b) => b[1].total - a[1].total);
+      body = rows.length ? `<div class="table-wrap"><table data-testid="aging-table"><thead><tr><th>${T('cr.client')}</th>${keys.map((k) => `<th class="num">${T(`fin.age.${k}`)}</th>`).join('')}</tr></thead><tbody>
+        ${rows.map(([cl, r]) => `<tr data-aging="${esc(cl)}"><td>${esc(clientName(cl))}</td>${keys.map((k) => `<td class="num ${k !== 'current' && k !== 'total' && r[k] ? 'bad-text' : ''}">${r[k] ? amt(r[k]) : '—'}</td>`).join('')}</tr>`).join('')}
+        <tr class="total"><td><b>${T('fin.age.total')}</b></td>${keys.map((k) => `<td class="num"><b>${ar[k] ? amt(ar[k]) : '—'}</b></td>`).join('')}</tr></tbody></table></div>` : `<div class="empty">${T('fin.noOpen')}</div>`;
+    } else {
+      const jobs = d.jobs.filter((j) => ['Completed', 'In Progress'].includes(j.status)).map((j) => ({ j, p: C.jobProfit(c, d, j) })).sort((a, b) => b.p.revenue - a.p.revenue);
+      const tot = jobs.reduce((a, x) => ({ revenue: a.revenue + x.p.revenue, cost: a.cost + x.p.cost }), { revenue: 0, cost: 0 });
+      body = jobs.length ? `<div class="table-wrap"><table data-testid="profit-table"><thead><tr><th>WBS</th><th>${T('cr.client')}</th><th>${T('inv.status')}</th><th class="num">${T('fin.revenue')}</th><th class="num">${T('fin.cost')}</th><th class="num">${T('fin.margin')}</th><th class="num">%</th></tr></thead><tbody>
+        ${jobs.map(({ j, p }) => `<tr data-profit="${esc(j.id)}"><td class="mono"><b>${esc(j.wbs)}</b></td><td>${esc(clientName(j.client))}</td><td>${esc(T(`status.${j.status}`))}${p.invoiced ? '' : ` <span class="badge" title="${T('fin.notInvoiced')}">≈</span>`}</td><td class="num">${amt(p.revenue)}</td><td class="num">${amt(p.cost)}</td><td class="num ${p.margin < 0 ? 'bad-text' : ''}"><b>${amt(p.margin)}</b></td><td class="num">${p.pct === null ? '—' : `${Math.round(p.pct * 100)}%`}</td></tr>`).join('')}
+        <tr class="total"><td colspan="3"><b>${T('fin.age.total')}</b></td><td class="num"><b>${amt(tot.revenue)}</b></td><td class="num"><b>${amt(tot.cost)}</b></td><td class="num"><b>${amt(tot.revenue - tot.cost)}</b></td><td class="num">${tot.revenue ? `${Math.round(((tot.revenue - tot.cost) / tot.revenue) * 100)}%` : '—'}</td></tr></tbody></table></div><p class="small muted">${T('fin.costHelp')}</p>` : `<div class="empty">${T('fin.noJobs')}</div>`;
+    }
+    const al = C.alertsForDept(C.alerts(c, d, td), dept()).filter((a) => ['invoice', 'contract'].includes(a.kind));
+    return `${pageHead(`💰 ${T('nav.finance')}`, `${(d.invoices || []).length} ${T('fin.invoices')} · ${T('fin.kpi.open')}: ${amt(ar.total)}`, tools)}
+      ${kpis}${tabsHtml('fin-tab', tabs, s.tab)}
+      ${al.length ? `<section class="grid-cards">${alertsCard(al, 6)}</section>` : ''}
+      <section class="card flush" data-testid="finance-body">${body}</section>`;
+  }
+  function invoiceModal(m) {
+    const c = co(), d = data(), x = m.draft, draft = x.status === 'Draft', t = C.invoiceTotals(x), st = C.invoiceState(x, today());
+    const ed = draft && canF('invoice/save', 'finance'), dis = ed ? '' : 'disabled';
+    const ctrs = (d.contracts || []).filter((k) => k.client === x.client);
+    const f = (k, label, type = 'text', extra = '') => `<label class="field"><span>${label}</span><input type="${type}" id="inv-${k}" data-m="${k}" ${type === 'number' ? 'data-num data-rerender' : ''} value="${esc(x[k] ?? '')}" ${extra} ${dis}></label>`;
+    const pay = m.pay || {};
+    return `<div class="modal wide" role="dialog" data-testid="invoice-modal"><div class="card-head"><h2>🧾 ${esc(x.no)} ${invBadge(x)}</h2><button class="btn ghost icon" data-action="modal-close">✕</button></div>
+      <div class="grid4">${f('no', T('inv.no'), 'text', 'class="mono"')}<label class="field"><span>${T('cr.client')}</span><select id="inv-client" data-m="client" data-rerender ${dis}>${clientOpts(x.client)}</select></label>
+        <label class="field"><span>${T('ct.code')}</span><select id="inv-contract" data-m="contract" ${dis}>${opt('', '—', x.contract)}${ctrs.map((k) => opt(k.id, `${k.code} · ${k.name || ''}`, x.contract)).join('')}</select></label>${f('currency', T('ct.currency'), 'text', 'class="mono" maxlength="3"')}
+        ${f('date', T('inv.date'), 'date')}${f('due', T('inv.due'), 'date')}${f('taxRate', T('inv.taxRate'), 'number', 'min="0" max="100" step="0.01"')}<label class="field"><span>${T('ui.notes')}</span><input data-m="notes" value="${esc(x.notes || '')}" ${dis}></label></div>
+      <div class="table-wrap"><table data-testid="lines-table"><thead><tr><th>${T('inv.desc')}</th><th class="num">${T('inv.qty')}</th><th>${T('ct.unit')}</th><th class="num">${T('inv.price')}</th><th class="num">${T('inv.amount')}</th>${ed ? '<th></th>' : ''}</tr></thead><tbody>
+        ${(x.lines || []).map((l, i) => `<tr data-line="${i}"><td>${ed ? `<input data-m="lines.${i}.desc" value="${esc(l.desc || '')}" aria-label="${T('inv.desc')}">` : esc(l.desc)}</td><td class="num">${ed ? `<input type="number" step="0.01" data-num data-rerender data-m="lines.${i}.qty" value="${esc(l.qty)}" class="num" aria-label="${T('inv.qty')}">` : esc(l.qty)}</td><td>${ed ? `<select data-m="lines.${i}.unit" aria-label="${T('ct.unit')}">${C.RATE_UNITS.map((k) => opt(k, unitText(k), l.unit)).join('')}</select>` : esc(unitText(l.unit))}</td><td class="num">${ed ? `<input type="number" step="0.01" data-num data-rerender data-m="lines.${i}.price" value="${esc(l.price)}" class="num" aria-label="${T('inv.price')}">` : amt(l.price, '')}</td><td class="num">${amt((Number(l.qty) || 0) * (Number(l.price) || 0), x.currency)}</td>${ed ? `<td><button type="button" class="btn ghost sm" data-action="inv-line-del" data-i="${i}" aria-label="${T('ui.delete')}">✕</button></td>` : ''}</tr>`).join('')}
+        <tr class="total"><td colspan="4">${T('inv.subtotal')}</td><td class="num" data-testid="inv-subtotal">${amt(t.subtotal, x.currency)}</td>${ed ? '<td></td>' : ''}</tr><tr><td colspan="4">${T('inv.tax')} (${esc(x.taxRate || 0)}%)</td><td class="num">${amt(t.tax, x.currency)}</td>${ed ? '<td></td>' : ''}</tr><tr class="total"><td colspan="4"><b>${T('inv.total')}</b></td><td class="num" data-testid="inv-total"><b>${amt(t.total, x.currency)}</b></td>${ed ? '<td></td>' : ''}</tr></tbody></table></div>
+      ${ed ? `<div><button type="button" class="btn sm" data-action="inv-line-add">＋ ${T('inv.addLine')}</button></div>` : !draft && x.status !== 'Cancelled' ? `<p class="small muted">🔒 ${T('inv.locked')}</p>` : ''}
+      ${x.status !== 'Draft' ? `<fieldset class="stack" data-testid="inv-payments"><legend>💳 ${T('inv.payments')} · ${T('inv.balance')}: <b data-testid="inv-balance">${amt(t.balance, x.currency)}</b></legend>
+        ${(x.payments || []).length ? `<ul class="plain">${x.payments.map((p) => `<li class="small"><bdi class="mono" dir="ltr">${esc(p.date)}</bdi> · <b>${amt(p.amount, x.currency)}</b>${p.ref ? ` · ${esc(p.ref)}` : ''}</li>`).join('')}</ul>` : `<p class="small muted">${T('inv.noPayments')}</p>`}
+        ${x.status === 'Issued' && t.balance > 0 && canF('invoice/pay', 'finance') ? `<div class="row"><label class="field"><span>${T('inv.payDate')}</span><input type="date" id="inv-pay-date" value="${esc(pay.date || today())}"></label><label class="field"><span>${T('inv.amount')}</span><input type="number" min="0" step="0.01" id="inv-pay-amount" value="${esc(pay.amount ?? t.balance)}"></label><label class="field"><span>${T('inv.payRef')}</span><input id="inv-pay-ref" value="${esc(pay.ref || '')}"></label><button class="btn primary" data-action="inv-pay" data-testid="inv-pay">${T('inv.pay')}</button></div>` : ''}</fieldset>` : ''}
+      <div class="row" style="justify-content:space-between"><div class="row">${draft && !m.isNew && canF('invoice/delete', 'finance') ? `<button class="btn danger" data-action="inv-delete">${T('ui.delete')}</button>` : ''}${x.status === 'Issued' && !(x.payments || []).length && canF('invoice/save', 'finance') ? `<button class="btn danger" data-action="inv-cancel" data-testid="inv-cancel">${T('inv.cancel')}</button>` : ''}<button class="btn" data-action="inv-download" data-testid="inv-download">⬇ ${T('inv.download')}</button></div>
+        <div class="row"><button class="btn" data-action="modal-close">${T('ui.close')}</button>${ed ? `<button class="btn" data-action="inv-save" data-testid="inv-save">${T('inv.saveDraft')}</button><button class="btn primary" data-action="inv-issue" data-testid="inv-issue">${T('inv.issue')}</button>` : ''}${!draft && x.status !== 'Cancelled' && st !== 'cancelled' && canF('invoice/save', 'finance') ? `<button class="btn primary" data-action="inv-save" data-testid="inv-save">${T('ui.save')}</button>` : ''}</div></div></div>`;
+  }
+  /** A self-contained printable invoice (HTML file: open it and print or save as PDF). */
+  function invoiceHtml(x) {
+    const c = co(), t = C.invoiceTotals(x), k = (data().contracts || []).find((y) => y.id === x.contract), cl = C.clientOf(c, x.client), rtl = lang() === 'ar';
+    const rows = (x.lines || []).map((l) => `<tr><td>${esc(l.desc)}</td><td class="n">${esc(l.qty)}</td><td>${esc(unitText(l.unit))}</td><td class="n">${amt(l.price, '')}</td><td class="n">${amt((Number(l.qty) || 0) * (Number(l.price) || 0), '')}</td></tr>`).join('');
+    return `<!doctype html><html lang="${lang()}" dir="${rtl ? 'rtl' : 'ltr'}"><head><meta charset="utf-8"><title>${esc(x.no)}</title><style>body{font-family:system-ui,'Segoe UI',Tahoma,sans-serif;margin:32px;color:#111}h1{color:${esc(c.colors?.primary || '#1F3A5F')};margin:0}table{width:100%;border-collapse:collapse;margin-top:16px}th,td{border-bottom:1px solid #ddd;padding:6px;text-align:start}.n{text-align:end}.tot td{font-weight:700}.head{display:flex;justify-content:space-between;gap:24px}.muted{color:#666;font-size:12px}</style></head><body>
+      <div class="head"><div><h1>${esc(L(c.name))}</h1><div class="muted">${esc(L(c.tagline))}</div></div><div><h2>${T('inv.title')} ${esc(x.no)}</h2><div>${T('inv.date')}: ${esc(x.date)}</div><div>${T('inv.due')}: ${esc(x.due || '')}</div></div></div>
+      <p><b>${T('inv.billTo')}:</b> ${esc(cl ? `${cl.code} · ${L(cl.name)}` : x.client)}${k ? ` · ${T('ct.code')} ${esc(k.code)}` : ''}</p>
+      <table><thead><tr><th>${T('inv.desc')}</th><th class="n">${T('inv.qty')}</th><th>${T('ct.unit')}</th><th class="n">${T('inv.price')}</th><th class="n">${T('inv.amount')}</th></tr></thead><tbody>${rows}
+      <tr class="tot"><td colspan="4">${T('inv.subtotal')}</td><td class="n">${amt(t.subtotal, x.currency)}</td></tr><tr><td colspan="4">${T('inv.tax')} (${esc(x.taxRate || 0)}%)</td><td class="n">${amt(t.tax, x.currency)}</td></tr><tr class="tot"><td colspan="4">${T('inv.total')}</td><td class="n">${amt(t.total, x.currency)}</td></tr>
+      ${t.paid ? `<tr><td colspan="4">${T('inv.paid')}</td><td class="n">${amt(t.paid, x.currency)}</td></tr><tr class="tot"><td colspan="4">${T('inv.balance')}</td><td class="n">${amt(t.balance, x.currency)}</td></tr>` : ''}</tbody></table>
+      ${C.finCfg(c).bank ? `<p class="muted">${T('set.bankDetails')}: ${esc(C.finCfg(c).bank)}</p>` : ''}${x.notes ? `<p>${esc(x.notes)}</p>` : ''}</body></html>`;
+  }
+
+  // ---- Payroll page
+  function viewPayroll() {
+    const c = co(), d = data(), s = ui.pr;
+    if (!s.from) { const p = C.period('monthly', C.D.add(C.period('monthly', today()).from, -1)); s.from = p.from; s.to = p.to; }
+    const runs = (d.payroll || []).slice().sort((a, b) => String(b.from).localeCompare(String(a.from)));
+    if (s.run && !runs.some((r) => r.id === s.run)) s.run = '';
+    const run = runs.find((r) => r.id === s.run) || runs[0] || null;
+    const noPay = d.employees.filter((e) => e.active !== false && !(Number(e.salary) > 0) && !(Number(e.dayRate) > 0));
+    const tools = `<label class="row small">${T('pr.from')} <input type="date" id="pr-from" value="${esc(s.from)}"></label><label class="row small">${T('pr.to')} <input type="date" id="pr-to" value="${esc(s.to)}"></label>
+      ${canF('payroll/save') ? `<button class="btn primary" data-action="pr-prepare" data-testid="pr-prepare">⚙ ${T('pr.prepare')}</button>` : ''}${canF('pay/import') ? `<button class="btn" data-action="imp-open" data-what="pay" data-testid="pay-import">📥 ${T('pr.importPay')}</button>` : ''}`;
+    const runList = runs.length ? `<div class="seg no-print" role="group" data-testid="pr-runs">${runs.map((r) => `<button type="button" data-action="pr-pick" data-v="${esc(r.id)}" aria-pressed="${run?.id === r.id}">${esc(r.label || `${r.from} → ${r.to}`)} · ${T(`pr.st.${r.status}`)}</button>`).join('')}</div>` : `<div class="empty">${T('pr.none')}</div>`;
+    let detail = '';
+    if (run) {
+      const tt = C.payrollTotals(run), ed = run.status === 'Draft' && canF('payroll/save'), allowNames = Object.fromEntries(c.lists.bonusCodes.map((b) => [b.code, L(b.name) || b.code]));
+      const cell = (i, k, v) => (ed ? `<input type="number" min="0" step="0.01" class="num" data-pl="${i}.${k}" value="${esc(v || 0)}" aria-label="${T(`pr.${k}`)}" style="width:96px">` : amt(v, ''));
+      detail = `<section class="grid-cards kpis">${kpiTile(T('pr.people'), tt.people)}${kpiTile(T('pr.gross'), amt(tt.gross), '', 'pr-gross')}${kpiTile(T('pr.deductions'), amt(tt.deductions))}${kpiTile(T('pr.net'), amt(tt.net), 'good', 'pr-net')}</section>
+        <section class="card flush" data-testid="pr-detail" data-run="${esc(run.id)}"><div class="card-head" style="padding:12px 16px"><h2>${esc(run.label || '')} <span class="small muted">${dates(run.from, run.to)}</span> ${prBadge(run)}</h2>
+          <div class="row no-print">${ed ? `<button class="btn" data-action="pr-recalc">↻ ${T('pr.recalc')}</button>` : ''}${run.status === 'Draft' && canF('payroll/status') ? `<button class="btn primary" data-action="pr-status" data-v="Approved" data-testid="pr-approve">✓ ${T('pr.approve')}</button>` : ''}${run.status === 'Approved' && canF('payroll/status') ? `<button class="btn" data-action="pr-status" data-v="Draft">${T('pr.reopen')}</button><button class="btn primary" data-action="pr-status" data-v="Paid" data-testid="pr-paid">💸 ${T('pr.markPaid')}</button>` : ''}<button class="btn" data-action="pr-export" data-testid="pr-export">⬇ ${T('io.xlsx')}</button><button class="btn" data-action="pr-bank" data-testid="pr-bank">🏦 ${T('pr.bankFile')}</button>${run.status === 'Draft' && canF('payroll/delete') ? `<button class="btn danger" data-action="pr-delete">${T('ui.delete')}</button>` : ''}</div></div>
+          ${run.status !== 'Draft' ? `<p class="small muted" style="padding:0 16px">${run.approvedBy ? esc(T('pr.approvedBy', { by: run.approvedBy, at: stamp(run.approvedAt) })) : ''}${run.paidBy ? ` · ${esc(T('pr.paidBy', { by: run.paidBy, at: stamp(run.paidAt) }))}` : ''}</p>` : ''}
+          <div class="table-wrap"><table data-testid="payroll-table"><thead><tr><th>${T('cc.person')}</th><th>${T('pr.basis')}</th><th class="num">${T('pr.paidDays')}</th><th class="num">${T('pr.unpaidDays')}</th><th class="num">${T('pr.basic')}</th><th class="num">${T('pr.fixed')}</th><th class="num">${T('pr.allow')}</th><th class="num">${T('pr.overtime')}</th><th class="num">${T('pr.unpaidDeduction')}</th><th class="num">${T('pr.other')}</th><th class="num">${T('pr.net')}</th><th></th></tr></thead><tbody>
+          ${run.lines.map((l, i) => { const e = empOf(l.emp), al = Object.entries(l.allowances || {}); return `<tr data-pay-line="${esc(l.emp)}"><td><b>${esc(empName(e) || l.emp)}</b> <span class="mono small muted">${esc(e?.empNo || '')}</span>${l.blankDays ? `<div class="micro muted">${esc(T('pr.blank', { n: l.blankDays }))}</div>` : ''}</td><td class="small">${T(`pr.basis.${l.basis}`)} · ${amt(l.rate, '')}</td><td class="num">${l.paidDays}</td><td class="num ${l.unpaidDays ? 'bad-text' : ''}">${l.unpaidDays}</td><td class="num">${amt(l.basic, '')}</td><td class="num">${amt(l.fixed, '')}</td><td class="num" title="${esc(al.map(([k, v]) => `${allowNames[k] || k}: ${v}`).join(' · '))}">${amt(al.reduce((a, [, v]) => a + v, 0), '')}</td><td class="num">${cell(i, 'overtime', l.overtime)}</td><td class="num">${amt(l.unpaidDeduction, '')}</td><td class="num">${cell(i, 'other', l.other)}</td><td class="num"><b>${amt(l.net, '')}</b></td><td><button class="btn ghost sm" data-action="pr-slip" data-run="${esc(run.id)}" data-emp="${esc(l.emp)}" title="${T('pr.payslip')}">📄</button></td></tr>`; }).join('')}
+          <tr class="total"><td colspan="4"><b>${T('fin.age.total')}</b></td><td class="num"><b>${amt(tt.basic, '')}</b></td><td class="num"><b>${amt(tt.fixed, '')}</b></td><td class="num"><b>${amt(tt.allowances, '')}</b></td><td class="num"><b>${amt(tt.overtime, '')}</b></td><td class="num"><b>${amt(tt.unpaidDeduction, '')}</b></td><td class="num"><b>${amt(tt.other, '')}</b></td><td class="num"><b>${amt(tt.net)}</b></td><td></td></tr></tbody></table></div></section>`;
+    }
+    return `${pageHead(`💵 ${T('nav.payroll')}`, `${runs.length} ${T('pr.runs')}`, tools)}
+      ${noPay.length ? `<p class="card soft small" data-testid="pr-nopay">ℹ ${esc(T('pr.noPay', { n: noPay.length }))}</p>` : ''}
+      ${runList}${detail}<p class="small muted">${T('pr.help')}</p>`;
+  }
+  /** Payslip for one person in a run (HTML file to print or save as PDF). */
+  function payslipHtml(run, l) {
+    const c = co(), e = empOf(l.emp), rtl = lang() === 'ar', allowNames = Object.fromEntries(c.lists.bonusCodes.map((b) => [b.code, L(b.name) || b.code]));
+    const row = (k, v, bold) => `<tr${bold ? ' class="tot"' : ''}><td>${k}</td><td class="n">${amt(v)}</td></tr>`;
+    return `<!doctype html><html lang="${lang()}" dir="${rtl ? 'rtl' : 'ltr'}"><head><meta charset="utf-8"><title>${T('pr.payslip')} ${esc(e?.empNo || '')}</title><style>body{font-family:system-ui,'Segoe UI',Tahoma,sans-serif;margin:32px}h1{color:${esc(c.colors?.primary || '#1F3A5F')};margin:0}table{width:100%;max-width:560px;border-collapse:collapse;margin-top:12px}td{border-bottom:1px solid #ddd;padding:6px}.n{text-align:end}.tot td{font-weight:700}.muted{color:#666;font-size:12px}</style></head><body>
+      <h1>${esc(L(c.name))}</h1><h2>${T('pr.payslip')} · ${esc(run.from)} → ${esc(run.to)}</h2><p><b>${esc(empName(e) || l.emp)}</b> · ${esc(e?.empNo || '')} · ${esc(e?.position || e?.role || '')}</p>
+      <table>${row(`${T('pr.basic')} (${T(`pr.basis.${l.basis}`)} · ${l.paidDays} ${T('pr.paidDays')})`, l.basic)}${l.fixed ? row(T('pr.fixed'), l.fixed) : ''}${Object.entries(l.allowances || {}).map(([k, v]) => row(allowNames[k] || k, v)).join('')}${l.overtime ? row(T('pr.overtime'), l.overtime) : ''}${row(T('pr.gross'), l.gross, true)}
+      ${l.unpaidDeduction ? row(`${T('pr.unpaidDeduction')} (${l.unpaidDays})`, -l.unpaidDeduction) : ''}${l.other ? row(T('pr.other'), -l.other) : ''}${row(T('pr.net'), l.net, true)}</table>
+      ${e?.iban ? `<p class="muted">${esc(e.bank || '')} · ${esc(e.iban)}</p>` : ''}${l.note ? `<p>${esc(l.note)}</p>` : ''}<p class="muted">${T(`pr.st.${run.status}`)}</p></body></html>`;
+  }
+  /** Technician: own payslips of approved / paid runs. */
+  function myPayslips(e) {
+    const runs = (data().payroll || []).filter((r) => ['Approved', 'Paid'].includes(r.status) && r.lines.some((l) => l.emp === e.id)).sort((a, b) => String(b.from).localeCompare(String(a.from)));
+    return `<section class="card" data-testid="tm-pay"><h2>💵 ${T('pr.mine')}</h2>${runs.length ? `<ul class="plain">${runs.map((r) => { const l = r.lines.find((x) => x.emp === e.id); return `<li data-payslip="${esc(r.id)}"><b>${esc(r.label || r.from)}</b> · ${T('pr.net')} <b>${amt(l.net)}</b> ${prBadge(r)} <button class="btn sm" data-action="pr-slip" data-run="${esc(r.id)}" data-emp="${esc(e.id)}">📄 ${T('pr.payslip')}</button></li>`; }).join('')}</ul>` : `<p class="muted small">${T('pr.noneMine')}</p>`}</section>`;
+  }
+  const payFieldsHtml = (e) => (reads('payroll') || isAdmin() ? `<fieldset class="stack" data-testid="emp-pay"><legend>💵 ${T('emp.pay')}</legend><div class="grid3">
+      ${[['salary', 'emp.salary'], ['dayRate', 'emp.dayRate'], ['fixedAllow', 'emp.fixedAllow']].map(([k, l]) => `<label class="field"><span>${T(l)}</span><input type="number" min="0" step="0.01" data-num data-m="${k}" id="emp-${k}" value="${esc(e[k] ?? '')}"></label>`).join('')}
+      <label class="field"><span>${T('emp.bank')}</span><input data-m="bank" value="${esc(e.bank || '')}"></label><label class="field span-2"><span>IBAN</span><input data-m="iban" class="mono" dir="ltr" value="${esc(e.iban || '')}"></label></div><p class="small muted">${T('emp.payHelp')}</p></fieldset>` : '');
+  /** Settings → finance & payroll (company profile). */
+  const financeSettings = (dr, dis) => { const f = { ...C.DEFAULT_FINANCE(), ...(dr.finance || {}) }; return `<section class="card stack" data-testid="set-finance"><h2>💰 ${T('set.finance')}</h2><div class="grid4">
+      <label class="field"><span>${T('set.taxRate')}</span><input type="number" min="0" max="100" step="0.01" data-d="finance.taxRate" data-num id="set-tax" value="${esc(f.taxRate)}" ${dis}></label>
+      <label class="field"><span>${T('set.invPrefix')}</span><input data-d="finance.invoicePrefix" class="mono" value="${esc(f.invoicePrefix)}" ${dis}></label>
+      <label class="field"><span>${T('set.payDays')}</span><input type="number" min="0" data-d="finance.paymentDays" data-num value="${esc(f.paymentDays)}" ${dis}></label>
+      <label class="field"><span>${T('set.monthDays')}</span><input type="number" min="1" max="31" data-d="finance.monthDays" data-num value="${esc(f.monthDays)}" ${dis}></label>
+      <label class="field"><span>${T('set.uninvDays')}</span><input type="number" min="0" data-d="finance.uninvoicedDays" data-num value="${esc(f.uninvoicedDays)}" ${dis}></label>
+      <label class="field span-3"><span>${T('set.bankDetails')}</span><input data-d="finance.bank" value="${esc(f.bank)}" ${dis}></label></div></section>`; };
+  /** Import preview rows for the ERP stage 3 sheets. */
+  function erpImportBody(what, pv) {
+    const list = (arr, cls, f) => arr.slice(0, 12).map((x) => `<div class="small ${cls}">${x.row ? `#${x.row} ` : ''}${esc(f(x))}</div>`).join('') + (arr.length > 12 ? `<div class="small muted">… +${arr.length - 12}</div>` : '');
+    const counts = what === 'pay' ? `<span class="badge info">${T('io.update')}: ${pv.items.length}</span>` : `<span class="badge good">${T('io.add')}: ${pv.add.length}</span> <span class="badge info">${T('io.update')}: ${pv.update.length}</span>`;
+    const rowsOf = what === 'pay' ? pv.items.map((it) => ({ it, isNew: false })) : [...pv.add.map((it) => ({ it, isNew: true })), ...pv.update.map((it) => ({ it, isNew: false }))];
+    const head = { contracts: [T('cr.client'), T('ct.code'), T('ct.name'), T('ct.start'), T('ct.end'), T('ct.rates')], contacts: [T('cr.client'), T('ctc.name'), T('ctc.role'), T('ctc.phone'), T('ctc.email')], invoices: [T('inv.no'), T('cr.client'), T('inv.date'), T('inv.due'), T('inv.total'), T('inv.paid')], pay: [T('f.empNo'), T('f.name'), T('emp.salary'), T('emp.dayRate'), T('emp.fixedAllow'), 'IBAN'] }[what];
+    const cells = ({ it }) => (what === 'contracts' ? [it.client, it.code, it.name, it.start, it.end, (it.rates || []).map((r) => `${r.item} · ${unitText(r.unit)}${r.size ? ` ${r.size}` : ''} = ${r.price}`).join('; ')]
+      : what === 'contacts' ? [it.client, it.name, it.role, it.phone, it.email]
+        : what === 'invoices' ? (() => { const t = C.invoiceTotals(it); return [it.no, it.client, it.date, it.due, amt(t.total, it.currency), amt(t.paid, it.currency)]; })()
+          : (() => { const e = empOf(it.emp); return [e?.empNo, empName(e), it.salary ?? '', it.dayRate ?? '', it.fixedAllow ?? '', it.iban || '']; })());
+    const rows = rowsOf.slice(0, 60).map((r) => `<tr data-imp-row>${cells(r).map((v) => `<td>${esc(v ?? '')}</td>`).join('')}<td><span class="badge ${r.isNew ? 'good' : 'info'}">${r.isNew ? T('io.add') : T('io.update')}</span></td></tr>`).join('');
+    return `<p data-testid="imp-counts">${counts} <span class="badge bad">${T('io.reject')}: ${pv.reject.length}</span></p>
+      ${(pv.newClients || []).length ? `<p class="small">🤝 ${esc(T('cr.newClients', { list: pv.newClients.map((x) => x.code).join(', ') }))} — ${isAdmin() ? T('cr.addClients') : T('cr.askAdmin')}</p>` : ''}
+      ${list(pv.reject, 'bad-text', (x) => x.reason)}${pv.warnings.length ? `<details><summary class="small">${T('imp.warn')} (${pv.warnings.length})</summary>${list(pv.warnings, 'muted', (x) => x.msg)}</details>` : ''}
+      ${rows ? `<div class="table-wrap"><table data-testid="imp-table"><thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}<th></th></tr></thead><tbody>${rows}</tbody></table></div>` : ''}`;
+  }
+  const ERP_IMPORTS = {
+    contracts: { cols: () => C.CONTRACT_COLUMNS, run: (c, d, rows, map) => C.importContracts(c, d, rows, map), title: 'ct.import', help: 'ct.importHelp', file: 'contracts' },
+    contacts: { cols: () => C.CONTACT_COLUMNS, run: (c, d, rows, map) => C.importContacts(c, d, rows, map), title: 'ctc.import', help: 'ctc.importHelp', file: 'contacts' },
+    invoices: { cols: () => C.INVOICE_COLUMNS, run: (c, d, rows, map) => C.importInvoices(c, d, rows, map, today()), title: 'inv.import', help: 'inv.importHelp', file: 'opening_invoices' },
+    pay: { cols: () => C.PAY_COLUMNS, run: (c, d, rows, map) => C.importPay(c, d, rows, map), title: 'pr.importPay', help: 'pr.importPayHelp', file: 'pay_data' },
+  };
+  const erpColLabel = (k) => ({ client: T('cr.client'), code: T('ct.code'), name: T('ct.name'), start: T('ct.start'), end: T('ct.end'), currency: T('ct.currency'), value: T('ct.value'), item: T('ct.item'), unit: T('ct.unit'), size: T('ct.size'), price: T('ct.price'), role: T('ctc.role'), phone: T('ctc.phone'), email: T('ctc.email'), notes: T('ui.notes'), no: T('inv.no'), contract: T('ct.code'), date: T('inv.date'), due: T('inv.due'), amount: T('inv.amount'), paid: T('inv.paid'), desc: T('inv.desc'), empNo: T('f.empNo'), salary: T('emp.salary'), dayRate: T('emp.dayRate'), fixedAllow: T('emp.fixedAllow'), bank: T('emp.bank'), iban: 'IBAN' })[k] || k;
+  /** Apply an ERP import (admins also add new clients to the company list). */
+  function erpImportApply(what, pv) {
+    if ((pv.newClients || []).length) {
+      if (!isAdmin()) { toast(`⚠ ${T('cr.askAdmin')}`, 'bad'); return { ok: false }; }
+      const c = co(); act('company/save', { ...c, lists: { ...c.lists, clients: [...c.lists.clients, ...pv.newClients] } });
+    }
+    if (what === 'contracts') return act('contract/import', { contracts: [...pv.add, ...pv.update] });
+    if (what === 'contacts') return act('contact/import', { contacts: [...pv.add, ...pv.update] });
+    if (what === 'invoices') return act('invoice/import', { invoices: [...pv.add, ...pv.update] });
+    return act('pay/import', { items: pv.items });
+  }
+  const erpExportInvoices = () => {
+    const d = data(), td = today();
+    const rows = [[T('inv.no'), T('cr.client'), T('ct.code'), T('inv.date'), T('inv.due'), T('ct.currency'), T('inv.subtotal'), T('inv.tax'), T('inv.total'), T('inv.paid'), T('inv.balance'), T('inv.status')],
+      ...(d.invoices || []).map((i) => { const t = C.invoiceTotals(i); return [i.no, i.client, (d.contracts || []).find((k) => k.id === i.contract)?.code || '', i.date, i.due || '', i.currency || currency(), t.subtotal, t.tax, t.total, t.paid, i.status === 'Cancelled' ? 0 : t.balance, T(`inv.st.${C.invoiceState(i, td)}`)]; })];
+    const ar = C.receivables(co(), d, td), keys = ['current', 'd30', 'd60', 'd90', 'd90p', 'total'];
+    const aging = [[T('cr.client'), ...keys.map((k) => T(`fin.age.${k}`))], ...Object.entries(ar.byClient).map(([cl, r]) => [cl, ...keys.map((k) => r[k])]), [T('fin.age.total'), ...keys.map((k) => ar[k])]];
+    download(`${slug()}_invoices_${td}.xlsx`, C.Xlsx.write([{ name: 'Invoices', rows, freeze: { rows: 1, cols: 1 }, bold: [0] }, { name: 'Aging', rows: aging, bold: [0] }]), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  };
+  const erpExportPayroll = (run, bank) => {
+    const c = co(), codes = c.lists.bonusCodes.map((b) => b.code);
+    const rows = bank
+      ? [[T('f.empNo'), T('f.name'), T('emp.bank'), 'IBAN', T('pr.net'), T('ct.currency')], ...run.lines.map((l) => { const e = empOf(l.emp); return [e?.empNo || '', empName(e), e?.bank || '', e?.iban || '', l.net, currency()]; })]
+      : [[T('f.empNo'), T('f.name'), T('pr.basis'), T('pr.paidDays'), T('pr.unpaidDays'), T('pr.basic'), T('pr.fixed'), ...codes.map((k) => L(c.lists.bonusCodes.find((b) => b.code === k)?.name) || k), T('pr.overtime'), T('pr.gross'), T('pr.unpaidDeduction'), T('pr.other'), T('pr.deductions'), T('pr.net')],
+        ...run.lines.map((l) => { const e = empOf(l.emp); return [e?.empNo || '', empName(e), T(`pr.basis.${l.basis}`), l.paidDays, l.unpaidDays, l.basic, l.fixed, ...codes.map((k) => l.allowances?.[k] || 0), l.overtime, l.gross, l.unpaidDeduction, l.other, l.deductions, l.net]; })];
+    download(`${slug()}_${bank ? 'bank_transfer' : 'payroll'}_${run.from}_${run.to}.xlsx`, C.Xlsx.write([{ name: bank ? 'Bank' : 'Payroll', rows, freeze: { rows: 1, cols: 2 }, bold: [0] }]), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  };
   // ---------------- job skills (assessment): chips, editor rows, import modal
   const LEVEL_RANK = { Trainee: 1, Competent: 2, Expert: 3 };
   const SK_TONE = { Trainee: 'warn', Competent: 'info', Expert: 'good', '': '' };
@@ -1014,6 +1280,7 @@
   const skillChips = (list, hi = []) => (list || []).map((x) => `<span class="badge sk ${SK_TONE[x.level || ''] || ''}${hi.some((h) => h.toLowerCase() === String(x.skill).toLowerCase()) ? ' sk-hit' : ''}" title="${esc([lvText(x.level), x.note].filter(Boolean).join(' · '))}">${esc(x.skill)} · ${esc(lvText(x.level))}</span>`).join(' ');
   const skillCheckGrid = (attr, chosen) => { const all = C.skillList(co(), data()); return all.length ? `<div class="check-grid sk-grid">${all.map((x) => `<label class="check"><input type="checkbox" ${attr}="${esc(x)}" ${(chosen || []).some((c) => c.toLowerCase() === x.toLowerCase()) ? 'checked' : ''}> ${esc(x)}</label>`).join('')}</div>` : `<p class="small muted">${T('sk.listHelp')}</p>`; };
   function importModal(m) {
+    if (ERP_IMPORTS[m.what]) return erpImportModal(m);
     const c = co(), d = data(), people = m.what === 'people', crew = m.what === 'ccert';
     const cols = people ? C.PEOPLE_COLUMNS : crew ? C.CCERT_COLUMNS : C.EQUIP_COLUMNS;
     const pv = m.rows ? (people ? C.importPeople(c, d, m.rows, m.map || undefined) : crew ? C.importCrewCerts(c, d, m.rows, m.map || undefined) : C.importEquipment(c, d, m.rows, m.map || undefined)) : null;
@@ -1052,6 +1319,20 @@
       ${m.error ? `<p class="badge bad">⛔ ${esc(m.error)}</p>` : ''}${m.name ? `<p class="small muted">📄 ${esc(m.name)}</p>` : ''}${grid}${body}
       <div class="row" style="justify-content:flex-end"><button class="btn" data-action="modal-close">${T('ui.cancel')}</button><button class="btn primary" data-action="imp-apply" ${ok ? '' : 'disabled'}>${T('io.apply')}</button></div></div>`;
   }
+  function erpImportModal(m) {
+    const spec = ERP_IMPORTS[m.what], cols = spec.cols();
+    const pv = m.rows ? spec.run(co(), data(), m.rows, m.map || undefined) : null;
+    m.pv = pv;
+    if (pv) m.map = { ...pv.map };
+    const letter = (i) => { let x = ''; for (let n = i + 1; n > 0; n = Math.floor((n - 1) / 26)) x = String.fromCharCode(65 + ((n - 1) % 26)) + x; return x; };
+    const grid = pv && pv.header.length ? `<details class="imp-map" ${m.mapOpen ? 'open' : ''}><summary>${T('jm.title')}</summary><div class="grid4">${cols.map((f) => `<label class="field"><span>${esc(erpColLabel(f.key))}${f.req ? ' *' : ''}</span><select data-impmap="${f.key}">${opt('', T('pi.none'), pv.map[f.key] >= 0 ? String(pv.map[f.key]) : '')}${pv.header.map((h, i) => opt(String(i), `${letter(i)} · ${h || '—'}`, pv.map[f.key] >= 0 ? String(pv.map[f.key]) : '')).join('')}</select></label>`).join('')}</div></details>` : '';
+    const ok = pv && (m.what === 'pay' ? pv.items.length : pv.add.length + pv.update.length) > 0;
+    return `<div class="modal wide" role="dialog" data-testid="import-modal" data-what="${esc(m.what)}"><div class="card-head"><h2>📥 ${T(spec.title)}</h2><button class="btn ghost icon" data-action="modal-close">✕</button></div>
+      <p class="small muted">${T(spec.help)}</p>
+      <div class="row"><label class="field grow"><span>Excel (.xlsx / .xls) / CSV</span><input type="file" id="imp-file" accept=".xlsx,.xls,.csv,.txt,.xml,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label><button class="btn" data-action="imp-template">⬇ ${T('pi.template')}</button></div>
+      ${m.error ? `<p class="badge bad">⛔ ${esc(m.error)}</p>` : ''}${m.name ? `<p class="small muted">📄 ${esc(m.name)}</p>` : ''}${grid}${pv ? erpImportBody(m.what, pv) : ''}
+      <div class="row" style="justify-content:flex-end"><button class="btn" data-action="modal-close">${T('ui.cancel')}</button><button class="btn primary" data-action="imp-apply" ${ok ? '' : 'disabled'}>${T('io.apply')}</button></div></div>`;
+  }
   function viewPeople() {
     const c = co(), d = data(), q = ui.peopleQ.toLowerCase();
     const skills = C.skillList(c, d), sk = ui.peopleSkill || '';
@@ -1083,6 +1364,7 @@
       <fieldset class="stack sk-edit" data-testid="emp-skills"><legend>🎯 ${T('sk.title')}</legend><datalist id="sk-list">${C.skillList(c, data()).map((x) => `<option value="${esc(x)}">`).join('')}</datalist>
         ${(e.skills || []).map((x, i) => `<div class="row sk-row"><input data-m="skills.${i}.skill" list="sk-list" placeholder="${T('sk.skill')}" value="${esc(x.skill || '')}" aria-label="${T('sk.skill')}"><select data-m="skills.${i}.level" aria-label="${T('sk.level')}">${opt('', lvText(''), x.level || '')}${C.SKILL_LEVELS.map((lv) => opt(lv, lvText(lv), x.level || '')).join('')}</select><input class="grow" data-m="skills.${i}.note" placeholder="${T('sk.note')}" value="${esc(x.note || '')}" aria-label="${T('sk.note')}"><button type="button" class="btn ghost icon" data-action="sk-del" data-i="${i}" aria-label="${T('ui.delete')}">✕</button></div>`).join('') || `<p class="small muted">${T('sk.none')}</p>`}
         <div><button type="button" class="btn sm" data-action="sk-add">${T('sk.add')}</button></div></fieldset>
+      ${payFieldsHtml(e)}
       ${empCrewSections(m)}
       <div class="row" style="justify-content:space-between">${m.isNew ? '<span></span>' : `<button class="btn danger" data-action="emp-delete">${T('ui.delete')}</button>`}<div class="row"><button class="btn" data-action="modal-close">${T('ui.cancel')}</button><button class="btn primary" data-action="emp-save">${T('ui.save')}</button></div></div></div>`;
   }
@@ -1182,6 +1464,8 @@
     const act = a.kind === 'missing' && canEdit() ? `<button class="btn sm" data-action="alert-fill" data-emp="${esc(a.emp)}" data-from="${esc(a.dates[0])}" data-to="${esc(a.dates[a.dates.length - 1])}">✍ ${T('al.fill')}</button>`
       : a.kind === 'fleet' ? `<a class="btn sm" href="#/m/wbs" data-action="wbs-view" data-v="fleet">${T('al.open')}</a>`
         : a.kind === 'ccert' || a.kind === 'leave' ? `<button class="btn sm" data-action="crew-goto" data-v="${a.kind === 'ccert' ? 'certs' : 'leave'}">${T('al.open')}</button>`
+        : a.kind === 'invoice' ? `<button class="btn sm" data-action="fin-goto" data-v="${a.job ? 'uninvoiced' : 'invoices'}">${T('al.open')}</button>`
+        : a.kind === 'contract' || a.kind === 'crm' ? `<button class="btn sm" data-action="cl-goto" data-v="${a.kind === 'crm' ? 'activities' : 'contracts'}">${T('al.open')}</button>`
         : a.kind === 'cert' || a.kind === 'maint' ? `<button class="btn sm" data-action="eq-goto" data-v="${a.kind === 'cert' ? 'certs' : 'schedule'}">${T('al.open')}</button>`
         : `<a class="btn sm" href="#/m/people">${T('al.open')}</a>`;
     return `<li data-alert="${esc(a.id)}" data-kind="${a.kind}" data-level="${a.level}"><span class="badge ${LEVEL_TONE[a.level]}">${T(`al.k.${a.kind}`)}</span><span class="grow">${esc(C.alertText(a, lang()))}</span>${act}</li>`;
@@ -1295,6 +1579,20 @@
   /** Download the current page as an A4-landscape PDF: an off-screen copy styled like print (branded header and footer,
    *  the whole width of wide grids, light colours in dark mode), with "page n / N" on every page. Falls back to Print. */
   let pdfBusy = false;
+  /** The PDF library reads only rgb / hex colours: colours that the browser computes as color(…) (from color-mix in the
+   *  stylesheet, e.g. leave days) are written onto the copy as plain rgb, and gradients or shadows that use them are dropped. */
+  function pdfSafeColors(root) {
+    const cv = document.createElement('canvas'); cv.width = cv.height = 1;
+    const cx = cv.getContext('2d', { willReadFrequently: true }), seen = new Map();
+    // paint one pixel in the colour and read it back: always plain sRGB numbers
+    const plain = (v) => { if (!seen.has(v)) { cx.clearRect(0, 0, 1, 1); cx.fillStyle = v; cx.fillRect(0, 0, 1, 1); const [r, g, b, a] = cx.getImageData(0, 0, 1, 1).data; seen.set(v, `rgba(${r}, ${g}, ${b}, ${Math.round((a / 255) * 1000) / 1000})`); } return seen.get(v); };
+    const PROPS = ['color', 'background-color', 'border-top-color', 'border-right-color', 'border-bottom-color', 'border-left-color', 'outline-color', 'text-decoration-color', 'column-rule-color', 'caret-color', 'fill', 'stroke'];
+    for (const el of [root, ...root.querySelectorAll('*')]) {
+      const cs = getComputedStyle(el);
+      for (const p of PROPS) { const v = cs.getPropertyValue(p); if (v && v.includes('color(')) el.style.setProperty(p, plain(v), 'important'); }
+      for (const p of ['background-image', 'box-shadow', 'text-shadow']) { const v = cs.getPropertyValue(p); if (v && v.includes('color(')) el.style.setProperty(p, 'none', 'important'); }
+    }
+  }
   async function savePdf() {
     const main = $('#main');
     if (!main || pdfBusy) return;
@@ -1322,6 +1620,7 @@
       const A4_INNER = 1062; // 297 mm − 16 mm margins, in CSS px
       const width = Math.min(Math.max(A4_INNER, wide + 32), 6000);
       sheet.style.width = `${width}px`;
+      pdfSafeColors(sheet);
       await h2p().set({
         margin: [8, 8, 12, 8], filename: name, image: { type: 'jpeg', quality: 0.95 },
         html2canvas: { scale: width > 2400 ? 1.25 : 2, backgroundColor: '#ffffff', useCORS: true, logging: false, windowWidth: width, scrollX: 0, scrollY: 0 },
@@ -1629,6 +1928,7 @@
           <label class="field"><span>${T('set.techWindow')}</span><input data-d="techWindowDays" data-num type="number" min="0" max="31" value="${esc(dr.techWindowDays)}" ${dis}></label>
         </div>
       </section>
+      ${financeSettings(dr, dis)}
       <section class="card stack"><h2>📋 ${T('set.lists')}</h2>
         <div class="grid2">
           <label class="field"><span>${T('set.clients')} — CODE | Name EN | Name AR | C01:Contract;C02:…</span><textarea data-list="clients" class="mono" ${dis}>${esc(clientsToText(dr.lists.clients))}</textarea></label>
@@ -1960,7 +2260,8 @@
       <section class="card" data-testid="tm-ccerts"><h2>🪪 ${T('cc.mine')}</h2>${(() => { const list = C.crewCertsOf(d, e.id); return list.length ? `<ul class="plain">${list.map((x) => `<li data-ccert="${esc(x.id)}"><b>${esc(x.kind)}</b> <span class="mono small">${esc(x.number || '')}</span> · ${T('cc.expires')} <bdi class="mono" dir="ltr">${esc(x.expires || '—')}</bdi> ${ccBadge(x)}</li>`).join('')}</ul>` : `<p class="muted small">${T('cc.none')}</p>`; })()}</section>
       <section class="card" data-testid="tm-leave"><div class="card-head"><h2>🌴 ${T('lv.mine')}</h2><button class="btn primary sm" data-action="lv-new-me" data-testid="lv-request">＋ ${T('lv.request')}</button></div>
         ${(() => { const b = C.leaveBalance(c, d, e, Number(mo.slice(0, 4))); return `<p class="small">${T('lv.balance')} ${b.year}: ${T('lv.remaining')} <b data-testid="lv-remaining">${b.remaining}</b> / ${b.entitlement}${b.pending ? ` · ${T('lv.pending')} ${b.pending}` : ''}</p>`; })()}
-        ${leaveTable((d.leaves || []).filter((l) => l.emp === e.id).sort((a, b) => String(b.from).localeCompare(String(a.from))), { person: false, actions: false })}</section>`;
+        ${leaveTable((d.leaves || []).filter((l) => l.emp === e.id).sort((a, b) => String(b.from).localeCompare(String(a.from))), { person: false, actions: false })}</section>
+      ${myPayslips(e)}`;
   }
 
   // ================================================================= MODALS
@@ -1969,7 +2270,7 @@
     const m = ui.modal;
     if (!m || !session) { root.innerHTML = ''; return; }
     const c = capture();
-    const body = { job: jobModal, emp: empModal, fleet: fleetModal, tbm: tbmModal, report: reportModal, asset: assetModal, cert: certModal, maint: maintModal, prep: prepModal, imp: importModal, leave: leaveModal, ccert: ccertModal }[m.kind] || empModal;
+    const body = { job: jobModal, emp: empModal, fleet: fleetModal, tbm: tbmModal, report: reportModal, asset: assetModal, cert: certModal, maint: maintModal, prep: prepModal, imp: importModal, leave: leaveModal, ccert: ccertModal, contract: contractModal, contact: contactModal, activity: activityModal, invoice: invoiceModal }[m.kind] || empModal;
     root.innerHTML = `<div class="modal-bg" data-action="modal-bg">${body(m)}</div>`;
     restore(c);
   }
@@ -2136,6 +2437,8 @@
       if (data().employees.some((x) => x.empNo === e.empNo && x.id !== e.id)) return toast(`⚠ ${T('f.empNo')} duplicate`, 'bad');
       e.skills = C.normSkills(co(), e.skills);
       if (e.leaveDays === '' || e.leaveDays == null || !Number.isFinite(Number(e.leaveDays))) delete e.leaveDays; else e.leaveDays = Number(e.leaveDays);
+      for (const k of ['salary', 'dayRate', 'fixedAllow']) if (e[k] === '' || e[k] == null || !Number.isFinite(Number(e[k]))) delete e[k]; else e[k] = Math.max(0, Number(e[k]));
+      if (e.iban) e.iban = String(e.iban).replace(/\s+/g, '');
       if (act('emp/save', e).ok) { ui.modal = null; render(); }
     },
     'crew-tab': (el) => { ui.crew.tab = el.dataset.v; ui.crew.status = ''; render(); },
@@ -2169,8 +2472,83 @@
     'cc-delete': () => { const m = ui.modal; if (confirm(`${T('ui.delete')}?`) && act('ccert/delete', { id: m.draft.id, emp: m.draft.emp }).ok) crewBack(m); },
     'sk-add': () => { const e = ui.modal.draft; e.skills = [...(e.skills || []), { skill: '', level: '', note: '' }]; renderModal(); $('#modal-root .sk-row:last-of-type input')?.focus(); },
     'sk-del': (el) => { const e = ui.modal.draft; e.skills = (e.skills || []).filter((_, i) => i !== Number(el.dataset.i)); renderModal(); },
+    // ERP stage 3: clients & CRM
+    'cl-tab': (el) => { ui.cl.tab = el.dataset.v; render(); },
+    'cl-goto': (el) => { ui.cl.tab = el.dataset.v || 'contracts'; location.hash = '#/m/clients'; render(); },
+    'cl-pick': (el) => { ui.cl.client = el.dataset.v; ui.cl.tab = 'contracts'; render(); },
+    'ct-new': () => { const c = co(); ui.modal = { kind: 'contract', isNew: true, draft: { id: C.uid('ctr'), client: ui.cl.client || c.lists.clients[0]?.code || '', code: '', name: '', status: 'Active', start: today(), end: '', value: undefined, currency: currency(), rates: [{ item: T('ct.u.job'), unit: 'job', size: '', price: 0 }], notes: '' } }; renderModal(); },
+    'ct-open': (el) => { const k = (data().contracts || []).find((x) => x.id === el.dataset.id); if (k) { ui.modal = { kind: 'contract', isNew: false, draft: C.clone(k) }; renderModal(); } },
+    'ct-rate-add': () => { const x = ui.modal.draft; x.rates = [...(x.rates || []), { item: '', unit: 'job', size: '', price: 0 }]; renderModal(); },
+    'ct-rate-del': (el) => { const x = ui.modal.draft; x.rates = (x.rates || []).filter((_, i) => i !== Number(el.dataset.i)); renderModal(); },
+    'ct-save': () => { const x = ui.modal.draft; x.rates = (x.rates || []).filter((r) => String(r.item || '').trim()).map((r) => ({ ...r, price: Number(r.price) || 0 })); if (act('contract/save', x).ok) { ui.modal = null; render(); } },
+    'ct-delete': () => { if (confirm(`${T('ui.delete')} ${ui.modal.draft.code}?`) && act('contract/delete', { id: ui.modal.draft.id }).ok) { ui.modal = null; render(); } },
+    'ctc-new': () => { ui.modal = { kind: 'contact', isNew: true, draft: { id: C.uid('ctc'), client: ui.cl.client || co().lists.clients[0]?.code || '', name: '', role: '', phone: '', email: '', notes: '' } }; renderModal(); },
+    'ctc-open': (el) => { const k = (data().contacts || []).find((x) => x.id === el.dataset.id); if (k) { ui.modal = { kind: 'contact', isNew: false, draft: C.clone(k) }; renderModal(); } },
+    'ctc-save': () => { if (act('contact/save', ui.modal.draft).ok) { ui.modal = null; render(); } },
+    'ctc-delete': () => { if (confirm(`${T('ui.delete')}?`) && act('contact/delete', { id: ui.modal.draft.id }).ok) { ui.modal = null; render(); } },
+    'act-new': () => { ui.modal = { kind: 'activity', isNew: true, draft: { id: C.uid('act'), client: ui.cl.client || co().lists.clients[0]?.code || '', kind: 'Call', date: today(), next: '', subject: '', note: '', done: false } }; renderModal(); },
+    'act-open': (el) => { const k = (data().activities || []).find((x) => x.id === el.dataset.id); if (k) { ui.modal = { kind: 'activity', isNew: false, draft: C.clone(k) }; renderModal(); } },
+    'act-save': () => { if (act('activity/save', ui.modal.draft).ok) { ui.modal = null; render(); } },
+    'act-delete': () => { if (confirm(`${T('ui.delete')}?`) && act('activity/delete', { id: ui.modal.draft.id }).ok) { ui.modal = null; render(); } },
+    // finance & invoices
+    'fin-tab': (el) => { ui.fin.tab = el.dataset.v; render(); },
+    'fin-goto': (el) => { ui.fin.tab = el.dataset.v || 'invoices'; location.hash = '#/m/finance'; render(); },
+    'fin-invoice': () => {
+      const d = data(), jobs = ui.fin.sel.map((id) => d.jobs.find((j) => j.id === id)).filter(Boolean);
+      if (!jobs.length) return;
+      if (new Set(jobs.map((j) => j.client)).size > 1) return toast(`⚠ ${T('fin.oneClient')}`, 'bad');
+      ui.modal = { kind: 'invoice', isNew: true, draft: C.invoiceDraft(co(), d, jobs, today()) }; renderModal();
+    },
+    'fin-export': () => erpExportInvoices(),
+    'inv-new': () => { const c = co(), f = C.finCfg(c), td = today(), cl = c.lists.clients[0]?.code || ''; ui.modal = { kind: 'invoice', isNew: true, draft: { id: C.uid('inv'), no: C.nextInvoiceNo(c, data(), td), client: cl, contract: '', date: td, due: C.D.add(td, f.paymentDays), currency: f.currency, taxRate: f.taxRate, jobs: [], lines: [{ desc: '', qty: 1, unit: 'lump', price: 0 }], payments: [], status: 'Draft', notes: '' } }; renderModal(); },
+    'inv-open': (el) => { const k = (data().invoices || []).find((x) => x.id === el.dataset.id); if (k) { ui.modal = { kind: 'invoice', isNew: false, draft: C.clone(k) }; renderModal(); } },
+    'inv-line-add': () => { const x = ui.modal.draft; x.lines = [...(x.lines || []), { desc: '', qty: 1, unit: 'job', price: 0 }]; renderModal(); },
+    'inv-line-del': (el) => { const x = ui.modal.draft; x.lines = (x.lines || []).filter((_, i) => i !== Number(el.dataset.i)); renderModal(); },
+    'inv-save': () => { const x = ui.modal.draft; if (act('invoice/save', { ...x, lines: (x.lines || []).map((l) => ({ ...l, qty: Number(l.qty) || 0, price: Number(l.price) || 0 })) }).ok) { toast(`✓ ${x.no}`); ui.modal = null; render(); } },
+    'inv-issue': () => {
+      const x = ui.modal.draft;
+      if (!(x.lines || []).length || !(C.invoiceTotals(x).total > 0)) return toast(`⚠ ${T('inv.empty')}`, 'bad');
+      if (!confirm(T('inv.issueConfirm', { no: x.no }))) return;
+      if (act('invoice/save', { ...x, status: 'Issued', lines: x.lines.map((l) => ({ ...l, qty: Number(l.qty) || 0, price: Number(l.price) || 0 })) }).ok) { toast(`✓ ${x.no}`); ui.modal = { kind: 'invoice', isNew: false, draft: C.clone(data().invoices.find((i) => i.id === x.id)) }; render(); renderModal(); }
+    },
+    'inv-cancel': () => { const x = ui.modal.draft; if (confirm(T('inv.cancelConfirm', { no: x.no })) && act('invoice/save', { ...x, status: 'Cancelled' }).ok) { ui.modal = null; render(); } },
+    'inv-delete': () => { if (confirm(`${T('ui.delete')} ${ui.modal.draft.no}?`) && act('invoice/delete', { id: ui.modal.draft.id }).ok) { ui.modal = null; render(); } },
+    'inv-pay': () => {
+      const x = ui.modal.draft, payment = { id: C.uid('pay'), date: $('#inv-pay-date')?.value || today(), amount: Number($('#inv-pay-amount')?.value) || 0, ref: $('#inv-pay-ref')?.value || '' };
+      if (!(payment.amount > 0)) return toast(`⚠ ${T('inv.amount')}`, 'bad');
+      if (act('invoice/pay', { id: x.id, payment }).ok) { toast(`✓ ${T('inv.paidOk')}`); ui.modal = { kind: 'invoice', isNew: false, draft: C.clone(data().invoices.find((i) => i.id === x.id)) }; render(); renderModal(); }
+    },
+    'inv-download': () => { const x = ui.modal.draft; download(`${slug()}_${String(x.no).replace(/[^\w.-]+/g, '_')}.html`, invoiceHtml(x), 'text/html'); },
+    // payroll
+    'pr-pick': (el) => { ui.pr.run = el.dataset.v; render(); },
+    'pr-prepare': () => {
+      const s = ui.pr, d = data();
+      if (!s.from || !s.to || s.from > s.to) return toast(`⚠ ${T('pr.from')} / ${T('pr.to')}`, 'bad');
+      if (C.runsOverlap(d, { id: '', from: s.from, to: s.to }).length) return toast(`⚠ ${T('pr.overlap')}`, 'bad');
+      const run = { id: C.uid('pr'), from: s.from, to: s.to, label: s.from.slice(0, 7) === s.to.slice(0, 7) ? s.from.slice(0, 7) : `${s.from} → ${s.to}`, lines: C.payrollLines(co(), d, s.from, s.to) };
+      if (!run.lines.length) return toast(`⚠ ${T('pr.noPeople')}`, 'bad');
+      if (act('payroll/save', run).ok) { s.run = run.id; toast(`✓ ${T('pr.prepared', { n: run.lines.length })}`); render(); }
+    },
+    'pr-recalc': () => {
+      const r = (data().payroll || []).find((x) => x.id === ui.pr.run) || (data().payroll || []).slice().sort((a, b) => String(b.from).localeCompare(String(a.from)))[0];
+      if (!r) return;
+      const old = Object.fromEntries(r.lines.map((l) => [l.emp, l]));
+      const lines = C.payrollLines(co(), data(), r.from, r.to).map((l) => ({ ...l, overtime: old[l.emp]?.overtime || 0, other: old[l.emp]?.other || 0, note: old[l.emp]?.note || '' }));
+      if (act('payroll/save', { ...r, lines }).ok) toast(`✓ ${T('pr.recalc')}`);
+    },
+    'pr-status': (el) => {
+      const r = curRun(); if (!r) return;
+      const status = el.dataset.v;
+      if (status === 'Paid' && !confirm(T('pr.paidConfirm', { n: r.lines.length }))) return;
+      if (act('payroll/status', { id: r.id, status, run: { ...C.clone(r), status } }).ok) render();
+    },
+    'pr-delete': () => { const r = curRun(); if (r && confirm(`${T('ui.delete')} ${r.label || r.from}?`) && act('payroll/delete', { id: r.id }).ok) { ui.pr.run = ''; render(); } },
+    'pr-export': () => { const r = curRun(); if (r) erpExportPayroll(r, false); },
+    'pr-bank': () => { const r = curRun(); if (r) erpExportPayroll(r, true); },
+    'pr-slip': (el) => { const r = (data().payroll || []).find((x) => x.id === el.dataset.run), l = r?.lines.find((x) => x.emp === el.dataset.emp); if (l) download(`${slug()}_payslip_${empOf(l.emp)?.empNo || l.emp}_${r.from}.html`, payslipHtml(r, l), 'text/html'); },
     'imp-open': (el) => { ui.modal = { kind: 'imp', what: el.dataset.what, rows: null, map: null, name: '' }; renderModal(); },
     'imp-template': () => {
+      if (ERP_IMPORTS[ui.modal.what]) { const spec = ERP_IMPORTS[ui.modal.what]; download(`${slug()}_${spec.file}_template.xlsx`, C.Xlsx.write([{ name: spec.file.slice(0, 28), rows: C.erpTemplate(ui.modal.what, lang()), freeze: { rows: 1, cols: 1 }, bold: [0] }, { name: 'Lists', rows: [[T('cr.client'), T('ct.unit')], ...Array.from({ length: Math.max(co().lists.clients.length, C.RATE_UNITS.length) }, (_, i) => [co().lists.clients[i]?.code || '', C.RATE_UNITS[i] || ''])], bold: [0] }]), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); return; }
       const what = ui.modal.what, people = what === 'people', rows = people ? C.peopleTemplate(lang()) : what === 'ccert' ? C.crewCertTemplate(lang()) : C.equipmentTemplate(lang());
       const sheets = [{ name: people ? 'People' : what === 'ccert' ? 'Certificates' : 'Equipment', rows, freeze: { rows: 1, cols: 1 }, bold: [0] }];
       if (what === 'ccert') sheets.push({ name: 'Lists', rows: [[T('cc.kind')], ...(co().lists.crewCertKinds || []).map((k) => [k])], bold: [0] });
@@ -2182,7 +2560,8 @@
       const m = ui.modal, pv = m?.pv;
       if (!pv) return;
       let r;
-      if (m.what === 'people') {
+      if (ERP_IMPORTS[m.what]) r = erpImportApply(m.what, pv);
+      else if (m.what === 'people') {
         if (pv.newSkills.length && isAdmin()) { const c = co(); act('company/save', { ...c, lists: { ...c.lists, skills: [...(c.lists.skills || []), ...pv.newSkills] } }); }
         r = act('import/apply', { employees: [...pv.add, ...pv.update] });
       } else if (m.what === 'ccert') {
@@ -2465,6 +2844,7 @@
     const a = e.target.closest('[data-action]');
     if (a && H[a.dataset.action]) {
       if (a.tagName === 'A' && a.getAttribute('href')?.startsWith('#')) return;
+      if (a.dataset.action === 'noop') return; // a cell inside a clickable row: its checkbox, select or tel:/mailto: link keeps its own default
       if (a.dataset.action !== 'modal-bg') e.preventDefault();
       H[a.dataset.action](a, e);
       return;
@@ -2481,7 +2861,7 @@
     const live = e.type === 'input';
     if (el.dataset.prepCheck !== undefined && ui.modal?.kind === 'prep') { ui.modal.draft.checklist[Number(el.dataset.prepCheck)].done = !!v; return; }
     // modal draft binding
-    if (el.dataset.m && ui.modal) { let val = el.dataset.num !== undefined ? (v === '' ? undefined : Number(v)) : el.dataset.bool !== undefined ? v === 'true' : v; setPath(ui.modal.draft, el.dataset.m, val); if (el.dataset.m === 'client') { const cl = co().lists.clients.find((x) => x.code === v); ui.modal.draft.contract = cl?.contracts?.[0]?.code || ''; } if (el.dataset.rerender !== undefined && !live) renderModal(); return; }
+    if (el.dataset.m && ui.modal) { let val = el.dataset.num !== undefined ? (v === '' ? undefined : Number(v)) : el.dataset.bool !== undefined ? v === 'true' : v; setPath(ui.modal.draft, el.dataset.m, val); if (el.dataset.m === 'client' && !ERP_MODALS.has(ui.modal.kind)) { const cl = co().lists.clients.find((x) => x.code === v); ui.modal.draft.contract = cl?.contracts?.[0]?.code || ''; } if (el.dataset.rerender !== undefined && !live) renderModal(); return; }
     if (el.dataset.mLines && ui.modal) { ui.modal.draft[el.dataset.mLines] = v.split('\n').map((s) => s.trim()).filter(Boolean).map((name) => ({ name, done: false })); return; }
     if (el.dataset.crewRole !== undefined && ui.modal) { ui.modal.draft.crew[Number(el.dataset.crewRole)].role = v; return; }
     if (el.dataset.move && !live) { const j = data().jobs.find((x) => x.id === el.dataset.move); if (j) act('job/save', { ...j, status: v }); return; }
@@ -2494,6 +2874,9 @@
     if (el.dataset.tkCrew && ui.ticket.draft) { const a = ui.ticket.draft.crew, id2 = el.dataset.tkCrew; ui.ticket.draft.crew = el.checked ? [...new Set([...a, id2])] : a.filter((x) => x !== id2); return; }
     if (el.dataset.dpSkill) { const k = el.dataset.dpSkill; ui.dp.skills = el.checked ? [...new Set([...(ui.dp.skills || []), k])] : (ui.dp.skills || []).filter((x) => x !== k); return render(); }
     if (el.dataset.flSkill && ui.modal?.kind === 'fleet') { const k = el.dataset.flSkill, r = ui.modal.draft; r.skills = el.checked ? [...new Set([...(r.skills || []), k])] : (r.skills || []).filter((x) => x !== k); return; }
+    if (el.dataset.finJob) { const id2 = el.dataset.finJob; ui.fin.sel = el.checked ? [...new Set([...ui.fin.sel, id2])] : ui.fin.sel.filter((x) => x !== id2); return render(); }
+    if (el.dataset.actDone && !live) { const a = (data().activities || []).find((x) => x.id === el.dataset.actDone); if (a) act('activity/save', { ...a, done: !!el.checked }); return render(); }
+    if (el.dataset.pl && !live) { const r = curRun(); if (!r || r.status !== 'Draft') return; const [i, k] = el.dataset.pl.split('.'); const lines = r.lines.map((l, n) => (n === Number(i) ? { ...l, [k]: Math.max(0, Number(v) || 0) } : l)); act('payroll/save', { ...r, lines }); return render(); }
     if (el.dataset.impmap && ui.modal?.kind === 'imp' && !live) { const m = ui.modal; m.map = { ...(m.map || {}) }; if (v === '') delete m.map[el.dataset.impmap]; else m.map[el.dataset.impmap] = Number(v); m.mapOpen = true; renderModal(); return; }
     if (el.dataset.dpCrew) { const id2 = el.dataset.dpCrew; ui.dp.crew = el.checked ? [...new Set([...ui.dp.crew, id2])] : ui.dp.crew.filter((x) => x !== id2); const box = $('[data-testid=dp-issues]'), html = dpIssuesHtml(); if (box) box.outerHTML = html || '<span hidden></span>'; else if (html) render(); return; }
     if (el.dataset.rigf) { const [i, k] = el.dataset.rigf.split(':'); const r = rigDraft()[Number(i)]; if (k === 'name.en' || k === 'name.ar') r.name[k.slice(5)] = v; else r[k] = k === 'country' ? v.toUpperCase() : v; return; }
@@ -2558,6 +2941,13 @@
       case 'dp-size': case 'dp-code': case 'dp-note': ui.dp[id.slice(3)] = v; return;
       case 'people-skill': ui.peopleSkill = v; return render();
       case 'crew-q': ui.crew.q = v; return render();
+      case 'cl-q': ui.cl.q = v; return render();
+      case 'cl-client': ui.cl.client = v; return render();
+      case 'fin-q': ui.fin.q = v; return render();
+      case 'fin-status': ui.fin.status = v; return render();
+      case 'pr-from': ui.pr.from = v; return;
+      case 'pr-to': ui.pr.to = v; return;
+      case 'inv-pay-date': case 'inv-pay-amount': case 'inv-pay-ref': if (ui.modal?.kind === 'invoice') { ui.modal.pay = { ...(ui.modal.pay || {}), [id.slice(8)]: v }; } return;
       case 'crew-status': ui.crew.status = v; return render();
       case 'crew-year': if (!live) { ui.crew.year = v; render(); } return;
       case 'dp-end': ui.dp.end = v; if (!live) render(); return;

@@ -1844,3 +1844,214 @@ describe('Crew certificates and leave (core)', () => {
     assert.equal(C.importCrewCerts(co, data, [['Name'], ['Person One']]).reject[0].reason, 'no certificate type column');
   });
 });
+
+describe('ERP stage 3 — clients, contracts, invoices, payroll (core)', () => {
+  const T0 = '2026-12-01';
+  const store = () => C.createStore({ storage: memoryStorage(), now: () => NOW, initial: () => C.seed(NOW) });
+  const sup = (dept) => ({ role: 'mgmt', level: 'supervisor', name: dept, dept });
+  const st0 = (s) => s.get().data[s.get().activeId];
+  const co0 = (s) => s.get().companies[s.get().activeId];
+  const base = () => {
+    const co = testCompany(); const data = C.emptyData();
+    data.employees = [
+      { id: 'e1', empNo: 'E1', name: { en: 'Day Person', ar: 'يومي' }, type: 'Consultant', active: true, dayRate: 500 },
+      { id: 'e2', empNo: 'E2', name: { en: 'Month Person', ar: 'شهري' }, type: 'Direct', active: true, salary: 6000, fixedAllow: 1500 },
+      { id: 'e3', empNo: 'E3', name: { en: 'No Pay', ar: 'بدون' }, active: true },
+    ];
+    data.contracts = [{ id: 'k1', client: 'CLA', code: 'C01', name: 'Frame', start: '2026-01-01', end: '2027-06-30', status: 'Active', value: 100000, currency: 'SAR',
+      rates: [{ item: 'Run', unit: 'job', size: '', price: 10000 }, { item: 'Big run', unit: 'job', size: '13 3/8"', price: 2000 }, { item: 'Crew', unit: 'crew-day', size: '', price: 300 }] }];
+    data.jobs = [{ id: 'j1', wbs: 'W-1', client: 'CLA', status: 'Completed', start: '2026-11-10', end: '2026-11-12', sizes: ['9 5/8"'], crew: [{ emp: 'e1' }, { emp: 'e2' }] },
+      { id: 'j2', wbs: 'W-2', client: 'CLA', status: 'Completed', start: '2026-11-20', end: '2026-11-20', sizes: ['13 3/8"'], crew: [{ emp: 'e1' }] },
+      { id: 'j3', wbs: 'W-3', client: 'CLB', status: 'Completed', start: '2026-11-21', end: '2026-11-21', revenue: 7000, crew: [] }];
+    return { co, data };
+  };
+
+  test('a new company has finance defaults and the new empty lists; migration keeps old data', () => {
+    const co = C.defaultCompany();
+    assert.deepEqual(co.finance, C.DEFAULT_FINANCE());
+    assert.equal(C.finCfg(co).currency, co.currency || 'SAR');
+    const d = C.emptyData();
+    for (const k of ['contracts', 'contacts', 'activities', 'invoices', 'payroll']) assert.deepEqual(d[k], [], k);
+    const old = C.defaultCompany(); delete old.finance;
+    assert.deepEqual(C.migrate({ schema: 2, companies: { x: old } }).companies.x.finance, C.DEFAULT_FINANCE());
+  });
+
+  test('contract for a job, state by end date, rate-card charges by size and unit', () => {
+    const { co, data } = base();
+    assert.equal(C.contractFor(co, data, data.jobs[0]).id, 'k1');
+    assert.equal(C.contractFor(co, data, data.jobs[2]), null);
+    const k = data.contracts[0];
+    assert.equal(C.contractState(k, T0), 'active');
+    assert.equal(C.contractState({ ...k, end: '2026-12-20' }, T0), 'd30');
+    assert.equal(C.contractState({ ...k, end: '2027-01-20' }, T0), 'd60');
+    assert.equal(C.contractState({ ...k, end: '2026-11-01' }, T0), 'expired');
+    assert.equal(C.contractState({ ...k, end: '' }, T0), 'open');
+    assert.equal(C.contractState({ ...k, status: 'Closed' }, T0), 'closed');
+    const l1 = C.jobCharges(co, data, data.jobs[0]);
+    assert.deepEqual(l1.map((l) => [l.unit, l.qty, l.price]), [['job', 1, 10000], ['crew-day', 6, 300]]); // 3 days × 2 people; the 13 3/8" line does not apply
+    const l2 = C.jobCharges(co, data, data.jobs[1]);
+    assert.deepEqual(l2.map((l) => l.price), [10000, 2000, 300]);
+    assert.deepEqual(C.jobCharges(co, data, data.jobs[2]).map((l) => l.price), [7000], 'no contract: the job revenue');
+  });
+
+  test('invoice totals, numbering, states, uninvoiced jobs and receivables aging', () => {
+    const { co, data } = base();
+    co.finance.taxRate = 15;
+    const inv = C.invoiceDraft(co, data, [data.jobs[0]], T0);
+    assert.equal(inv.no, 'INV-2026-0001'); assert.equal(inv.contract, 'k1'); assert.equal(inv.due, '2026-12-31'); assert.equal(inv.taxRate, 15);
+    assert.deepEqual(C.invoiceTotals(inv), { subtotal: 11800, tax: 1770, total: 13570, paid: 0, balance: 13570 });
+    assert.equal(C.invoiceState(inv, T0), 'draft');
+    data.invoices = [{ ...inv, status: 'Issued' }];
+    assert.equal(C.nextInvoiceNo(co, data, T0), 'INV-2026-0002');
+    assert.equal(C.nextInvoiceNo(co, data, '2027-01-02'), 'INV-2027-0001');
+    assert.deepEqual(C.uninvoicedJobs(data).map((j) => j.id), ['j2', 'j3']);
+    assert.equal(C.invoiceState(data.invoices[0], T0), 'issued');
+    assert.equal(C.invoiceState(data.invoices[0], '2027-01-05'), 'overdue');
+    data.invoices[0].payments = [{ id: 'p', date: T0, amount: 3570 }];
+    assert.equal(C.invoiceState(data.invoices[0], T0), 'partial');
+    const ar = C.receivables(co, data, '2027-02-15'); // 46 days late
+    assert.equal(ar.d60, 10000); assert.equal(ar.total, 10000); assert.equal(ar.byClient.CLA.d60, 10000);
+    assert.deepEqual(C.contractUsage(data, data.contracts[0]), { used: 11800, value: 100000, pct: 0.118 });
+    data.invoices[0].payments.push({ id: 'q', date: T0, amount: 10000 });
+    assert.equal(C.invoiceState(data.invoices[0], '2027-03-01'), 'paid');
+    assert.equal(C.receivables(co, data, '2027-03-01').total, 0);
+    data.invoices[0].status = 'Cancelled';
+    assert.equal(C.uninvoicedJobs(data).length, 3, 'a cancelled invoice frees its jobs');
+  });
+
+  test('job profit: revenue, crew cost from day rate or salary, margin', () => {
+    const { co, data } = base();
+    const p = C.jobProfit(co, data, data.jobs[0]);
+    assert.equal(p.revenue, 11800); assert.equal(p.invoiced, false);
+    assert.equal(p.cost, 3 * 500 + 3 * ((6000 + 1500) / 30)); // 2250
+    assert.equal(p.margin, 11800 - 2250);
+  });
+
+  test('payroll: day rate × paid days, monthly salary less unpaid days, allowances from the timesheet', () => {
+    const { co, data } = base();
+    co.lists.bonusCodes = [{ code: 'BONUS', name: { en: 'Field bonus', ar: 'بدل' }, rate: 150 }];
+    const day = (d) => `2026-11-${String(d).padStart(2, '0')}`;
+    data.ts.e1 = {}; data.ts.e2 = {};
+    for (let d = 1; d <= 10; d++) data.ts.e1[day(d)] = { c: 'P', b: d <= 4 ? ['BONUS'] : [] };
+    for (let d = 1; d <= 30; d++) data.ts.e2[day(d)] = { c: d <= 2 ? 'UL' : 'P' };
+    const lines = C.payrollLines(co, data, '2026-11-01', '2026-11-30');
+    assert.deepEqual(lines.map((l) => l.emp), ['e1', 'e2'], 'people without pay are left out');
+    const [a, b] = lines;
+    assert.equal(a.basis, 'day'); assert.equal(a.paidDays, 10); assert.equal(a.basic, 5000); assert.deepEqual(a.allowances, { BONUS: 600 });
+    assert.equal(b.basis, 'month'); assert.equal(b.basic, 6000); assert.equal(b.fixed, 1500);
+    assert.equal(b.unpaidDays, 2); assert.equal(b.unpaidDeduction, 400);
+    assert.equal(b.net, b.gross - b.deductions);
+    const t = C.payrollTotals({ lines });
+    assert.equal(t.people, 2); assert.equal(t.net, Math.round((a.net + b.net) * 100) / 100);
+    assert.equal(C.payCalc({ ...a, overtime: 100, other: 50 }).net, a.net + 50);
+  });
+
+  test('ERP alerts: overdue invoice, uninvoiced job, contract ending / expired / used up, follow-up due', () => {
+    const { co, data } = base();
+    co.finance.uninvoicedDays = 7;
+    data.contracts.push({ id: 'k2', client: 'CLB', code: 'C02', status: 'Active', end: '2026-12-10', rates: [] }, { id: 'k3', client: 'CLC', code: 'C03', status: 'Active', end: '2026-11-01', rates: [] });
+    data.invoices = [{ id: 'i1', no: 'X1', client: 'CLA', contract: 'k1', status: 'Issued', date: '2026-10-01', due: '2026-10-31', taxRate: 0, lines: [{ qty: 1, price: 95000, jobId: 'j1' }], payments: [] }];
+    data.activities = [{ id: 'a1', client: 'CLA', kind: 'Call', date: '2026-11-01', next: '2026-11-30', subject: 'Rates', done: false }, { id: 'a2', client: 'CLA', kind: 'Call', date: '2026-11-01', next: '2026-11-30', done: true }];
+    const al = C.alerts(co, data, T0).filter((x) => ['invoice', 'contract', 'crm'].includes(x.kind));
+    const keys = al.map((x) => x.key).sort();
+    assert.deepEqual(keys, ['al.ctrEnds', 'al.ctrExpired', 'al.ctrUsed', 'al.followUp', 'al.invOverdue', 'al.uninvoiced', 'al.uninvoiced']);
+    assert.equal(al.find((x) => x.key === 'al.invOverdue').level, 'bad');
+    assert.ok(C.alertText(al.find((x) => x.key === 'al.invOverdue'), 'en').includes('X1'));
+    assert.ok(C.alertText(al.find((x) => x.key === 'al.followUp'), 'ar').length > 5);
+    assert.deepEqual(C.alertsForDept(al, 'finance').map((x) => x.kind).sort(), [...al.map((x) => x.kind)].sort());
+    assert.ok(C.alertsForDept(al, 'ops').every((x) => x.kind !== 'invoice'), 'operations do not see invoice alerts');
+  });
+
+  test('reducers: contracts, invoices (issue, lock, pay, over-pay, cancel, delete), payroll status flow', () => {
+    const s = store(); const fin = sup('finance');
+    const ok = (type, p, by = fin) => s.dispatch({ type, payload: p }, by);
+    assert.equal(ok('contract/save', { id: 'kx', client: 'CLA', code: 'CTR-01', rates: [{ item: 'x', unit: 'nope', price: 1 }] }).error, 'invalid');
+    assert.equal(ok('contract/save', { id: 'kx', client: 'CLA', code: 'CTR-01', rates: [{ item: 'x', unit: 'job', price: 1 }] }).ok, true);
+    assert.equal(ok('contract/save', { id: 'ky', client: 'CLA', code: 'ctr-01' }).error, 'duplicate');
+    const inv = { id: 'ix', no: 'T-1', client: 'CLA', contract: 'kx', date: T0, due: '2026-12-31', taxRate: 0, lines: [{ desc: 'a', qty: 1, unit: 'job', price: 1000 }], status: 'Draft' };
+    assert.equal(ok('invoice/save', inv).ok, true);
+    assert.equal(ok('invoice/pay', { id: 'ix', payment: { id: 'p1', date: T0, amount: 10 } }).error, 'invalid', 'drafts take no payments');
+    assert.equal(ok('invoice/save', { ...inv, status: 'Issued' }).ok, true);
+    assert.ok(st0(s).invoices.find((i) => i.id === 'ix').issuedAt);
+    assert.equal(ok('invoice/save', { ...inv, status: 'Issued', lines: [{ desc: 'a', qty: 2, unit: 'job', price: 1000 }] }).error, 'locked');
+    assert.equal(ok('contract/delete', { id: 'kx' }).error, 'inuse');
+    assert.equal(ok('invoice/pay', { id: 'ix', payment: { id: 'p1', date: T0, amount: 1500 } }).error, 'over');
+    assert.equal(ok('invoice/pay', { id: 'ix', payment: { id: 'p1', date: T0, amount: 400 } }).ok, true);
+    assert.equal(ok('invoice/pay', { id: 'ix', payment: { id: 'p1', date: T0, amount: 400 } }).ok, true, 'replayed payment is ignored');
+    assert.equal(C.invoiceTotals(st0(s).invoices.find((i) => i.id === 'ix')).paid, 400);
+    assert.equal(ok('invoice/save', { ...inv, status: 'Issued', notes: 'note' }).ok, true, 'notes may change');
+    assert.equal(st0(s).invoices.find((i) => i.id === 'ix').payments.length, 1, 'payments are kept on save');
+    assert.equal(ok('invoice/delete', { id: 'ix' }).error, 'locked');
+    assert.equal(ok('invoice/save', { ...inv, no: 'T-2', id: 'iy' }).ok, true);
+    assert.equal(ok('invoice/save', { ...inv, id: 'iz' }).error, 'duplicate');
+    assert.equal(ok('invoice/save', { ...inv, id: 'iy', no: 'T-2', status: 'Cancelled' }).ok, true);
+    assert.equal(ok('invoice/save', { ...inv, id: 'iy', no: 'T-2', status: 'Draft' }).error, 'locked');
+    // payroll
+    const hr = sup('hr');
+    const run = { id: 'rx', from: '2026-12-01', to: '2026-12-15', lines: [{ emp: 'emp_E1001', basis: 'day', rate: 100, paidDays: 10, basic: 1000, fixed: 0, allowances: { BONUS: 300 }, overtime: 0, other: 0, unpaidDeduction: 0 }] };
+    assert.equal(ok('payroll/save', run, hr).ok, true);
+    const r = () => st0(s).payroll.find((x) => x.id === 'rx');
+    assert.equal(r().lines[0].net, 1300); assert.equal(r().status, 'Draft');
+    assert.equal(ok('payroll/status', { id: 'rx', status: 'Approved' }, hr).error, 'forbidden', 'HR prepares, finance approves');
+    assert.equal(ok('payroll/status', { id: 'rx', status: 'Paid' }).error, 'invalid', 'approve before paying');
+    assert.equal(ok('payroll/status', { id: 'rx', status: 'Approved' }).ok, true);
+    assert.equal(ok('payroll/save', run, hr).error, 'locked');
+    assert.equal(ok('payroll/delete', { id: 'rx' }).error, 'locked');
+    assert.equal(ok('payroll/status', { id: 'rx', status: 'Paid' }).ok, true);
+    assert.ok(r().paidAt && r().approvedBy);
+    assert.equal(ok('payroll/status', { id: 'rx', status: 'Draft' }).error, 'invalid', 'paid runs are final');
+  });
+
+  test('department rights: who writes and reads the ERP collections', () => {
+    const can = (dept, type) => C.canDo({ role: 'mgmt', level: 'supervisor', dept }, type);
+    for (const t of C.FIN_ACTIONS) assert.equal(can('finance', t), true, t);
+    assert.deepEqual(['payroll/save', 'payroll/status', 'payroll/delete', 'pay/import', 'invoice/save'].map((t) => can('hr', t)), [true, false, true, true, false]);
+    for (const t of C.CRM_ACTIONS) { assert.equal(can('ops', t), true, t); assert.equal(can('finance', t), true, t); }
+    for (const t of [...C.FIN_ACTIONS]) assert.equal(can('ops', t), false, t);
+    for (const d of ['workshop', 'hse']) for (const t of [...C.FIN_ACTIONS, ...C.CRM_ACTIONS]) assert.equal(can(d, t), false, `${d} ${t}`);
+    assert.ok(C.pageAllowed('finance', 'finance') && C.pageAllowed('finance', 'payroll') && C.pageAllowed('hr', 'payroll') && C.pageAllowed('ops', 'clients'));
+    assert.ok(!C.pageAllowed('ops', 'finance') && !C.pageAllowed('hr', 'finance') && !C.pageAllowed('workshop', 'clients'));
+    assert.ok(!C.DEPT_DEF.ops.read.includes('invoices') && !C.DEPT_DEF.ops.read.includes('payroll'));
+  });
+
+  test('imports: contracts with rate lines, contacts, opening invoices, pay data (English and Arabic headers)', () => {
+    const { co, data } = base();
+    const k = C.importContracts(co, data, [['Client', 'Contract no', 'Start date', 'End date', 'Contract value', 'Item', 'Unit', 'Size', 'Price'],
+      ['CLA', 'C01', '', '', '', 'Run', 'per job', '', '12000'], ['CLA', 'C01', '', '', '', 'Standby', 'day', '', '2500'], ['New Client Ltd', 'N-1', '2026-01-01', '2026-12-31', '5000', 'Run', 'joint', '', '40'], ['CLA', 'C09', '', '', '', 'Bad', 'ton', '', '1']]);
+    assert.equal(k.update.length, 1); assert.equal(k.add.length, 2);
+    assert.equal(k.update[0].rates.find((r) => r.item === 'Run' && r.unit === 'job' && !r.size).price, 12000);
+    assert.ok(k.update[0].rates.some((r) => r.item === 'Standby' && r.unit === 'day'));
+    assert.deepEqual(k.newClients.map((c) => c.code), ['NEW-CLIENT-LTD']);
+    assert.ok(k.warnings.some((w) => /unit/.test(w.msg)));
+    const ar = C.importContracts(co, data, C.erpTemplate('contracts', 'ar'));
+    assert.equal(ar.add.length + ar.update.length, 1); assert.equal(ar.add[0]?.rates.length, 2);
+    const ct = C.importContacts(co, data, C.erpTemplate('contacts', 'en'));
+    assert.equal(ct.add.length, 1); assert.equal(ct.add[0].email, 'name@example.com');
+    const iv = C.importInvoices(co, data, [['Invoice no', 'Client', 'Invoice date', 'Due date', 'Amount', 'Paid'], ['OB-1', 'CLA', '2026-09-01', '2026-10-01', '1,000', '250'], ['OB-1', 'CLA', '', '', '5', '']], undefined, T0);
+    assert.equal(iv.add.length, 1); assert.equal(iv.reject.length, 1);
+    assert.equal(iv.add[0].status, 'Issued'); assert.deepEqual(C.invoiceTotals(iv.add[0]).balance, 750);
+    const py = C.importPay(co, data, [['رقم الموظف', 'الراتب الأساسي', 'الأجر اليومي', 'الآيبان'], ['E3', '7000', '', 'SA00 1234'], ['E9', '1', '', ''], ['E1', '', '600', '']]);
+    assert.deepEqual(py.items, [{ emp: 'e3', salary: 7000, iban: 'SA001234' }, { emp: 'e1', dayRate: 600 }]);
+    assert.equal(py.reject.length, 1);
+    for (const w of ['contracts', 'contacts', 'invoices', 'pay']) { assert.ok(C.erpTemplate(w, 'en')[0].length > 2); assert.equal(C.erpTemplate(w, 'ar')[0].length, C.erpTemplate(w, 'en')[0].length); }
+    const s = store();
+    assert.equal(s.dispatch({ type: 'pay/import', payload: { items: [{ emp: 'emp_E1001', salary: 9000 }] } }, sup('hr')).ok, true);
+    assert.equal(st0(s).employees.find((e) => e.id === 'emp_E1001').salary, 9000);
+    assert.equal(s.dispatch({ type: 'pay/import', payload: { items: [{ emp: 'nobody', salary: 1 }] } }, sup('hr')).error, 'invalid');
+    void co0;
+  });
+
+  test('the demo seed has fictional contracts, invoices (one overdue), contacts and a paid payroll run', () => {
+    const s = store(), d = st0(s), co = co0(s);
+    assert.ok(d.contracts.length >= 3 && d.contacts.length >= 3 && d.activities.length >= 3);
+    const td = C.D.today(NOW);
+    assert.ok(d.invoices.some((i) => C.invoiceState(i, td) === 'paid'));
+    assert.ok(d.invoices.some((i) => C.invoiceState(i, td) === 'overdue'));
+    assert.ok(C.uninvoicedJobs(d).length >= 1);
+    assert.equal(d.payroll[0].status, 'Paid');
+    assert.ok(d.payroll[0].lines.length >= 5);
+    assert.ok(d.employees.filter((e) => Number(e.salary) > 0 || Number(e.dayRate) > 0).length >= 5);
+    assert.ok(d.contacts.every((c) => !c.email || /@example\.com$/.test(c.email)), 'demo e-mails are example.com');
+    assert.equal(co.finance.taxRate, 15);
+  });
+});

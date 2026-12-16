@@ -2,7 +2,7 @@
 // Run: npm run test:ops
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { authorizeAction, planBatch, isLocked, DEPTS, DEPT_WRITE, DEPT_READ, DEPT_LIMITED, WS_ACTIONS, CREW_ACTIONS, SYNCABLE, viewAction, viewSnapshot, isFullReader } from '../../supabase/functions/_shared/sync-logic.js';
+import { authorizeAction, planBatch, isLocked, DEPTS, DEPT_WRITE, DEPT_READ, DEPT_LIMITED, WS_ACTIONS, CREW_ACTIONS, FIN_ACTIONS, CRM_ACTIONS, PAY_FIELDS, COLLECTIONS, SYNCABLE, viewAction, viewSnapshot, isFullReader } from '../../supabase/functions/_shared/sync-logic.js';
 import { loadCore } from './load-core.mjs';
 import { handleSync, handleAdmin } from '../../supabase/functions/_shared/handler.js';
 import { memoryAdapter } from './memory-adapter.mjs';
@@ -397,5 +397,88 @@ describe('Crew certificates and leave — server rules (ERP stage 2)', () => {
     assert.equal(viewAction(me, act('ccert/save', cc({ emp: 'e2' }))), null);
     assert.deepEqual(viewAction(me, act('ccert/import', { certs: [cc(), cc({ id: 'c9', emp: 'e2' })] })).payload.certs.map((c) => c.id), ['c1']);
     assert.equal(viewAction(me, act('ccert/import', { certs: [cc({ emp: 'e2' })] })), null);
+  });
+});
+
+describe('Finance, payroll and CRM — server rules (ERP stage 3)', () => {
+  const sup = (dept, role = 'supervisor') => ({ role, dept });
+  const ok = (m, a) => authorizeAction(m, a, { today: TODAY }).ok;
+  const emp = (id, extra = {}) => ({ id, empNo: id.toUpperCase(), name: { en: id, ar: id }, salary: 8000, dayRate: 0, fixedAllow: 1000, bank: 'Demo Bank', iban: 'SA00DEMO', ...extra });
+  const run = (status, lines = [{ emp: 'e1', net: 100 }, { emp: 'e2', net: 200 }]) => ({ id: 'r1', from: '2026-11-01', to: '2026-11-30', status, lines });
+  test('the server lists match the app', () => {
+    const C = loadCore();
+    assert.deepEqual(FIN_ACTIONS, C.FIN_ACTIONS); assert.deepEqual(CRM_ACTIONS, C.CRM_ACTIONS); assert.deepEqual(PAY_FIELDS, C.PAY_FIELDS);
+    for (const t of [...FIN_ACTIONS, ...CRM_ACTIONS]) assert.ok(SYNCABLE.has(t), t);
+    for (const k of ['contracts', 'contacts', 'activities', 'invoices', 'payroll']) { assert.ok(COLLECTIONS.includes(k), k); assert.deepEqual(C.emptyData()[k], [], k); }
+  });
+  test('finance writes invoices and contracts; HR prepares payroll but cannot approve or pay; ops logs CRM only', () => {
+    const inv = act('invoice/save', { id: 'i1', no: 'X', client: 'CLA', date: TODAY, status: 'Draft', lines: [] });
+    const pay = act('invoice/pay', { id: 'i1', payment: { id: 'p', date: TODAY, amount: 10 } });
+    const pr = act('payroll/save', run('Draft')), prs = act('payroll/status', { id: 'r1', status: 'Approved' }), pim = act('pay/import', { items: [{ emp: 'e1', salary: 1 }] });
+    const crm = act('activity/save', { id: 'a1', client: 'CLA', date: TODAY }), ctr = act('contract/save', { id: 'k1', client: 'CLA', code: 'C' });
+    assert.deepEqual([inv, pay, pr, prs, pim, crm, ctr].map((a) => ok(sup('finance'), a)), [true, true, true, true, true, true, true]);
+    assert.deepEqual([inv, pay, pr, prs, pim, crm, ctr].map((a) => ok(sup('hr'), a)), [false, false, true, false, true, false, false]);
+    assert.deepEqual([inv, pay, pr, prs, pim, crm, ctr].map((a) => ok(sup('ops'), a)), [false, false, false, false, false, true, false]);
+    for (const d of ['workshop', 'hse']) assert.ok([inv, pay, pr, prs, pim, crm, ctr].every((a) => !ok(sup(d), a)), d);
+    assert.ok([inv, pay, pr, prs, pim, crm, ctr].every((a) => !ok(sup('finance', 'viewer'), a)), 'viewers stay read-only');
+    assert.ok([inv, pay, pr, prs, pim, crm, ctr].every((a) => !ok({ role: 'tech', emp_id: 'e1' }, a)), 'technicians write none of it');
+    assert.ok([inv, pay, pr, prs, pim, crm, ctr].every((a) => ok({ role: 'supervisor' }, a) && ok({ role: 'admin', dept: 'ops' }, a)));
+    assert.equal(ok(sup('finance'), act('payroll/status', { id: 'r1', status: 'Done' })), false);
+    assert.equal(ok(sup('finance'), act('invoice/pay', { id: 'i1', payment: { id: 'p', amount: -5 } })), false);
+    assert.equal(ok(sup('hr'), act('pay/import', { items: 'x' })), false);
+  });
+  const snap = { app: 'ops', company: { id: 'co' }, data: {
+    employees: [emp('e1'), emp('e2')], jobs: [], ts: {}, locks: [], assets: [], certs: [], maint: [], preps: [], fleet: {}, crewStatus: {}, crewCerts: [], leaves: [],
+    contracts: [{ id: 'k1', client: 'CLA', code: 'C01', name: 'Frame', start: '2026-01-01', end: '2027-01-01', status: 'Active', value: 900000, rates: [{ item: 'Run', unit: 'job', price: 18000 }] }],
+    contacts: [{ id: 'c1', client: 'CLA', name: 'Contact', phone: '+0' }], activities: [{ id: 'a1', client: 'CLA', date: TODAY, subject: 'Visit' }],
+    invoices: [{ id: 'i1', no: 'INV-1', client: 'CLA', status: 'Issued', lines: [{ qty: 1, price: 18000 }] }],
+    payroll: [run('Paid'), { ...run('Draft'), id: 'r2' }, { ...run('Approved', [{ emp: 'e2', net: 5 }]), id: 'r3' }],
+    settings: { sync: {}, wa: { crew: {} } },
+  } };
+  test('pay fields and payroll stay with HR, finance and management; ops sees contract dates, not prices; invoices are finance only', () => {
+    const ops = viewSnapshot(sup('ops'), snap).data;
+    assert.ok(ops.employees.every((e) => PAY_FIELDS.every((k) => !(k in e))), 'no pay fields for operations');
+    assert.deepEqual(ops.payroll, []); assert.deepEqual(ops.invoices, []);
+    assert.deepEqual(ops.contracts[0], { id: 'k1', client: 'CLA', code: 'C01', name: 'Frame', start: '2026-01-01', end: '2027-01-01', status: 'Active' });
+    assert.equal(ops.contacts.length, 1); assert.equal(ops.activities.length, 1);
+    assert.ok(!JSON.stringify(ops).includes('900000') && !JSON.stringify(ops).includes('SA00DEMO'));
+    for (const d of ['workshop', 'hse']) { const v = viewSnapshot(sup(d), snap).data; assert.ok(v.employees.every((e) => !('salary' in e)), d); assert.deepEqual(v.contracts, []); assert.deepEqual(v.payroll, []); }
+    const hr = viewSnapshot(sup('hr'), snap).data;
+    assert.equal(hr.employees[0].salary, 8000); assert.equal(hr.payroll.length, 3); assert.deepEqual(hr.invoices, []); assert.deepEqual(hr.contracts, []);
+    const fin = viewSnapshot(sup('finance'), snap).data;
+    assert.equal(fin.employees[0].iban, 'SA00DEMO'); assert.equal(fin.invoices.length, 1); assert.equal(fin.contracts[0].value, 900000);
+    assert.deepEqual(viewSnapshot({ role: 'supervisor' }, snap), snap);
+  });
+  test('a technician receives only his own line of approved or paid payroll runs, and his own pay fields', () => {
+    const me = { role: 'tech', emp_id: 'e1' };
+    const v = viewSnapshot(me, snap).data;
+    assert.deepEqual(v.payroll.map((r) => [r.id, r.lines.map((l) => l.emp)]), [['r1', ['e1']]]);
+    assert.equal(v.employees.find((e) => e.id === 'e1').salary, 8000);
+    assert.ok(!('salary' in v.employees.find((e) => e.id === 'e2')));
+    assert.deepEqual(v.invoices, []); assert.deepEqual(v.contracts, []); assert.deepEqual(v.contacts, []);
+    const st = viewAction(me, act('payroll/status', { id: 'r2', status: 'Approved', run: run('Draft') }));
+    assert.deepEqual(st.payload.run.lines, [{ emp: 'e1', net: 100 }]); assert.equal(st.payload.run.status, 'Approved');
+    assert.equal(viewAction(me, act('payroll/status', { id: 'r3', status: 'Paid', run: run('Approved', [{ emp: 'e2', net: 5 }]) })), null);
+    assert.deepEqual(viewAction(me, act('payroll/status', { id: 'r2', status: 'Draft', run: run('Approved') })).payload, { id: 'r2', status: 'Draft' });
+    for (const t of ['payroll/save', 'payroll/delete', 'invoice/save', 'contract/save', 'activity/save']) assert.equal(viewAction(me, act(t, { id: 'x', lines: [{ emp: 'e1' }] })), null, t);
+    assert.deepEqual(viewAction(me, act('pay/import', { items: [{ emp: 'e1', salary: 1 }, { emp: 'e2', salary: 2 }] })).payload.items, [{ emp: 'e1', salary: 1 }]);
+  });
+  test('logged actions: pay fields stripped for ops, payroll and invoices hidden, contract prices hidden', () => {
+    const ops = sup('ops');
+    const es = viewAction(ops, act('emp/save', emp('e1')));
+    assert.ok(PAY_FIELDS.every((k) => !(k in es.payload)) && es.payload.empNo === 'E1');
+    const ia = viewAction(ops, act('import/apply', { employees: [emp('e1')], jobs: [], entries: [] }));
+    assert.ok(!('salary' in ia.payload.employees[0]));
+    assert.equal(viewAction(ops, act('pay/import', { items: [{ emp: 'e1', salary: 1 }] })), null);
+    assert.equal(viewAction(ops, act('payroll/save', run('Draft'))), null);
+    assert.equal(viewAction(ops, act('invoice/save', { id: 'i1' })), null);
+    assert.deepEqual(Object.keys(viewAction(ops, act('contract/save', snap.data.contracts[0])).payload).sort(), ['client', 'code', 'end', 'id', 'name', 'start', 'status']);
+    assert.ok(!('rates' in viewAction(ops, act('contract/import', { contracts: snap.data.contracts })).payload.contracts[0]));
+    assert.equal(viewAction(ops, act('contract/delete', { id: 'k1' })).payload.id, 'k1');
+    assert.equal(viewAction(ops, act('activity/save', { id: 'a1' })).payload.id, 'a1');
+    assert.equal(viewAction(sup('hr'), act('emp/save', emp('e1'))).payload.salary, 8000);
+    assert.equal(viewAction(sup('hr'), act('pay/import', { items: [] })).type, 'pay/import');
+    assert.equal(viewAction(sup('hr'), act('invoice/save', { id: 'i1' })), null);
+    assert.equal(viewAction(sup('finance'), act('invoice/save', { id: 'i1' })).payload.id, 'i1');
   });
 });
