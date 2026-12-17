@@ -36,6 +36,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Install build dependencies (the QR library is inlined into ops.html)
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Check the committed ops.html matches its sources
         run: |
           node ops/build.mjs
