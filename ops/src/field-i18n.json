@@ -195,7 +195,20 @@
     "tr.st.Rejected": "مرفوض",
     "tr.st.Cancelled": "استُبدل",
     "alert.tr.Approved": "اعتُمد تعديل يوم {date}",
-    "alert.tr.Rejected": "رُفض تعديل يوم {date}"
+    "alert.tr.Rejected": "رُفض تعديل يوم {date}",
+    "login.empty": "لا يوجد موظفون بعد. اطلب من المكتب إضافتك",
+    "inst.title": "ضع التطبيق على شاشتك",
+    "inst.sub": "مرة واحدة فقط. بعدها افتحه بلمسة مثل أي تطبيق.",
+    "inst.android": "أندرويد (Chrome)",
+    "inst.a1": "افتح القائمة ⋮ أعلى الشاشة",
+    "inst.a2": "اختر «إضافة إلى الشاشة الرئيسية» أو «تثبيت التطبيق»",
+    "inst.a3": "اضغط «إضافة». ستجد الأيقونة على شاشتك",
+    "inst.iphone": "آيفون (Safari)",
+    "inst.i1": "اضغط زر المشاركة ⬆ أسفل الشاشة",
+    "inst.i2": "اختر «إضافة إلى الشاشة الرئيسية»",
+    "inst.i3": "اضغط «إضافة» أعلى اليمين",
+    "inst.ok": "فهمت، تابع",
+    "inst.help": "ضع التطبيق على شاشتك"
   },
   "en": {
     "lang.title": "Choose language",
@@ -393,6 +406,19 @@
     "tr.st.Rejected": "Rejected",
     "tr.st.Cancelled": "Replaced",
     "alert.tr.Approved": "Day change approved: {date}",
-    "alert.tr.Rejected": "Day change rejected: {date}"
+    "alert.tr.Rejected": "Day change rejected: {date}",
+    "login.empty": "No employees yet. Ask the office to add you",
+    "inst.title": "Put the app on your screen",
+    "inst.sub": "Only once. Then open it with one tap like any app.",
+    "inst.android": "Android (Chrome)",
+    "inst.a1": "Open the menu ⋮ at the top",
+    "inst.a2": "Choose “Add to Home screen” or “Install app”",
+    "inst.a3": "Tap “Add”. The icon is now on your screen",
+    "inst.iphone": "iPhone (Safari)",
+    "inst.i1": "Tap the Share button ⬆ at the bottom",
+    "inst.i2": "Choose “Add to Home Screen”",
+    "inst.i3": "Tap “Add” at the top right",
+    "inst.ok": "Got it, continue",
+    "inst.help": "Put the app on your screen"
   }
 }

@@ -88,6 +88,7 @@ for (const lang of ['ar', 'en']) {
       await page.click('[data-testid=role-tech]');
       await page.waitForSelector('[data-testid=f-lang]');
       await page.click(`[data-action=f-pick-lang][data-lang=${lang}]`);
+      if (await page.$('[data-testid=f-install]')) await page.click('[data-testid=f-install-ok]');
       assert.equal(await page.getAttribute('html', 'dir'), lang === 'ar' ? 'rtl' : 'ltr');
       await page.fill('#f-q', T.emp.slice(-2));
       await page.click(`[data-f-emp=emp_${T.emp}]`);
@@ -118,6 +119,7 @@ for (const lang of ['ar', 'en']) {
       await page.click('[data-action=cloud-login]');
       await page.waitForSelector('[data-testid=f-lang]', { timeout: 20000 });
       await page.click(`[data-action=f-pick-lang][data-lang=${lang}]`);
+      if (await page.$('[data-testid=f-install]')) await page.click('[data-testid=f-install-ok]');
       await page.waitForSelector('.app[data-view=tech]');
       const d = await page.evaluate(() => OpsCore.D.today());
       const before = (await sb.db.listActions('co_demo', 0, 5000)).length;
@@ -217,6 +219,9 @@ describe('Technician app accessibility', () => {
           .map((el) => el.outerHTML.slice(0, 80)));
         screens.push({ name, res, small, unlabelled });
       };
+      await page.waitForSelector('[data-testid=f-install]');
+      await check('install help');
+      await page.click('[data-testid=f-install-ok]');
       await check('lang/login');
       await page.fill('#f-q', 'E1005');
       await page.click('[data-f-emp=emp_E1005]');
@@ -252,6 +257,37 @@ describe('Technician app accessibility', () => {
   }
 });
 
+test('sign-in search: Arabic letter forms, case, spaces and employee number; empty company message', async () => {
+  const ctx = await browser.newContext({ ...PHONE });
+  const page = await ctx.newPage();
+  const errors = errorsOf(page);
+  await page.goto(base);
+  // give two demo people Arabic names with different letter forms (fictional)
+  await page.evaluate(() => {
+    const s = window.__ops.store, emp = (id) => s.data().employees.find((e) => e.id === id);
+    s.dispatch({ type: 'emp/save', payload: { ...emp('emp_E1002'), name: { en: 'Ahmad Test', ar: 'أحمد سالم' } } }, { role: 'mgmt', level: 'admin', name: 't' });
+    s.dispatch({ type: 'emp/save', payload: { ...emp('emp_E1003'), name: { en: 'Huda Test', ar: 'هدى الصغيرة' } } }, { role: 'mgmt', level: 'admin', name: 't' });
+  });
+  await page.click('[data-testid=role-tech]');
+  await page.click('[data-action=f-pick-lang][data-lang=ar]');
+  await page.click('[data-testid=f-install-ok]');
+  const found = async (q) => { await page.fill('#f-q', q); return page.$$eval('[data-f-emp]', (els) => els.map((e) => e.dataset.fEmp)); };
+  assert.deepEqual(await found('احمد'), ['emp_E1002'], 'ا finds أ');
+  assert.deepEqual(await found('  إحمد   سالم '), ['emp_E1002'], 'إ and extra spaces');
+  assert.deepEqual(await found('هدي الصغيره'), ['emp_E1003'], 'ي finds ى, ه finds ة');
+  assert.deepEqual(await found('AHMAD'), ['emp_E1002'], 'English name, any case');
+  assert.deepEqual(await found('e1003'), ['emp_E1003'], 'employee number, any case');
+  assert.deepEqual(await found('١٠٠٢'), ['emp_E1002'], 'Arabic digits');
+  await found('zzzz');
+  assert.ok(await page.$('[data-testid=f-login-none]'));
+  // a company without employees tells the technician what to do
+  await page.evaluate(() => { const s = window.__ops.store; for (const e of [...s.data().employees]) s.dispatch({ type: 'emp/delete', payload: { id: e.id } }, { role: 'mgmt', level: 'admin', name: 't' }); });
+  await page.fill('#f-q', '');
+  assert.match(await page.textContent('[data-testid=f-login-none]'), /اطلب من المكتب إضافتك/);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 test('office sees the certificate photo a technician sent and marks it checked', async () => {
   const ctx = await browser.newContext({ ...PHONE });
   const page = await ctx.newPage();
@@ -259,6 +295,7 @@ test('office sees the certificate photo a technician sent and marks it checked',
   await page.goto(base);
   await page.click('[data-testid=role-tech]');
   await page.click('[data-action=f-pick-lang][data-lang=en]');
+  if (await page.$('[data-testid=f-install]')) await page.click('[data-testid=f-install-ok]');
   await page.fill('#f-q', 'E1005');
   await page.click('[data-f-emp=emp_E1005]');
   for (const k of '0000') await page.click(`.f-key[data-key="${k}"]`);

@@ -594,3 +594,7 @@ ul.plain { list-style: none; padding: 0; margin: 6px 0; display: grid; gap: 4px;
 @media print { .field-top, .f-btn, .f-tiles { display: none !important; } }
 .cc-photo { margin: 0; display: grid; gap: 6px; }
 .cc-photo img { max-width: 100%; max-height: 320px; object-fit: contain; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-bg); }
+/* install help (field app) */
+.f-inst-row { display: flex; gap: 14px; align-items: center; }
+.f-inst-pic { width: 86px; flex: none; }
+.f-inst-steps { margin: 0; padding-inline-start: 22px; display: grid; gap: 8px; font-size: 18px; line-height: 1.4; }

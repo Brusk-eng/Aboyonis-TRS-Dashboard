@@ -27,7 +27,7 @@ async function cloudLogin(page, email, password, lang) {
   await page.fill('#cloud-email', email);
   await page.fill('#cloud-password', password);
   await page.click('[data-action=cloud-login]');
-  if (lang) { await page.waitForSelector('[data-testid=f-lang]'); await page.click(`[data-action=f-pick-lang][data-lang=${lang}]`); }
+  if (lang) { await page.waitForSelector('[data-testid=f-lang]'); await page.click(`[data-action=f-pick-lang][data-lang=${lang}]`); if (await page.$('[data-testid=f-install]')) await page.click('[data-testid=f-install-ok]'); }
 }
 
 before(async () => {

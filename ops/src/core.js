@@ -2353,6 +2353,12 @@ const OpsCore = (() => {
 
   // exports — all built from the same Calc functions as the screens
   const empName = (e, lang) => L(e.name, lang);
+  /** Search key: case, extra spaces, Arabic letter forms (أ إ آ ٱ ا, ة ه, ى ي), diacritics, tatweel and Arabic digits ignored. */
+  const searchKey = (s) => arDigits(String(s ?? '')).normalize('NFKC').toLowerCase()
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي')
+    .replace(/\s+/g, ' ').trim();
+  /** Does an employee match a sign-in search (Arabic or English name, or employee number)? */
+  const personMatches = (e, q) => { const k = searchKey(q); if (!k) return true; return [e?.name?.en, e?.name?.ar, e?.empNo, typeof e?.name === 'string' ? e.name : ''].some((x) => searchKey(x).includes(k)); };
   function employeesTable(co, data, lang = 'en') {
     const H = lang === 'ar'
       ? ['رقم الموظف', 'الاسم (إنجليزي)', 'الاسم (عربي)', 'المسمى الوظيفي', 'الدور', 'نوع التوظيف', 'الروتيشن', 'القسم', 'المنطقة', 'الموقع', 'العميل', 'الجوال', 'الجنسية', 'نشط']
@@ -4013,10 +4019,11 @@ const OpsCore = (() => {
     put('E1009', -15, 4, { c: 'UL', cty: 'OUT' });   // unpaid leave abroad
     put('E1012', -4, 1, { c: 'UL', cty: 'IN' });
     put('E1005', -7, 1, { c: 'AB' });
-    // today: some crew already checked in so POB today > 0
+    // today: some crew already checked in so POB today > 0 (never stamped later than "now": a later stamp would win over a real check-in)
+    const seedAt = [`${today}T05:30:00.000Z`, new Date(now.getTime() - 60000).toISOString()].sort()[0];
     for (const no of ['E1001', 'E1002', 'E1004', 'E1005', 'E1010', 'E1013']) {
       const e = data.employees.find((x) => x.empNo === no);
-      data.ts[e.id][today] = { c: 'P', site: e.site, b: e.role === 'Field' ? ['BONUS', 'FOOD'] : [], at: `${today}T05:30:00.000Z`, by: 'seed' };
+      data.ts[e.id][today] = { c: 'P', site: e.site, b: e.role === 'Field' ? ['BONUS', 'FOOD'] : [], at: seedAt, by: 'seed' };
     }
     data.locks = [{ from: prev.from, to: prev.to, by: 'Admin', at: `${D.add(prev.to, 2)}T08:00:00.000Z` }];
     // a rig asking for a crew soon, so Smart ops has something to plan in the demo
@@ -4273,7 +4280,7 @@ const OpsCore = (() => {
   }
 
   return {
-    SCHEMA, D, I18N, t, L, clone, uid, JOB_STATUSES, SIZES, DEFAULT_COLORS,
+    SCHEMA, D, I18N, t, L, clone, uid, searchKey, personMatches, JOB_STATUSES, SIZES, DEFAULT_COLORS,
     defaultCompany, emptyData, emptyDataWith, initialState, emptyState, siteOf, empById, codeDef,
     period, shiftPeriod, periodForEmployee, totals, bonusEligible, entryCountry, pob, pobRange,
     defaultScheme, newAllowance, companyCode, parseCompanyCode, parseAllowance, checkScheme, symbolColumns, statusSym, allowSym, migrate, normAllow,

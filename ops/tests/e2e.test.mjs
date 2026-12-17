@@ -50,6 +50,7 @@ async function loginMgmt(page, pin = '1234', user = 'u_admin') {
 async function loginTech(page, empNo = 'E1003', pin = '0000', langPick = 'ar') {
   await page.click('[data-testid=role-tech]');
   if (await page.$('[data-testid=f-lang]')) await page.click(`[data-action=f-pick-lang][data-lang=${langPick}]`);
+  if (await page.$('[data-testid=f-install]')) await page.click('[data-testid=f-install-ok]');
   await page.fill('#f-q', empNo);
   await page.click(`[data-f-emp=emp_${empNo}]`);
   if (await page.$('[data-testid=f-pin]')) for (const d of pin) await page.click(`.f-key[data-key="${d}"]`);

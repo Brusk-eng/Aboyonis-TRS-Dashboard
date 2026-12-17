@@ -2121,3 +2121,15 @@ describe('Field job updates and certificate fixes', () => {
     assert.ok(res.leaves.some((l) => l.id === 'lv_new'));
   });
 });
+
+describe('Sign-in search', () => {
+  test('Arabic letter forms, diacritics, case, spaces and digits are ignored', () => {
+    assert.equal(C.searchKey('  أحمد   إبراهيم '), C.searchKey('احمد ابراهيم'));
+    assert.equal(C.searchKey('هدى فاطمة'), C.searchKey('هدي فاطمه'));
+    assert.equal(C.searchKey('مُحَمَّد'), C.searchKey('محمد'));
+    assert.equal(C.searchKey('E10٠٢'), 'e1002');
+    const e = { empNo: 'E1002', name: { en: 'Sam Test', ar: 'آمنة' } };
+    for (const q of ['امنه', 'SAM', 'sam  test', 'e1002', '', '١٠٠٢']) assert.ok(C.personMatches(e, q), q);
+    assert.equal(C.personMatches(e, 'zz'), false);
+  });
+});

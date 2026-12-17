@@ -4,7 +4,7 @@
   const FT = /*@FIELD_I18N*/;
   const F = (k, v) => { const s = (FT[lang()] || FT.en)[k] ?? FT.en[k] ?? k; return v ? s.replace(/\{(\w+)\}/g, (_, x) => (v[x] ?? '')) : s; };
   const FPAGES = ['home', 'job', 'days', 'leave', 'certs', 'help', 'pay'];
-  ui.f = { done: null, q: '', pinEmp: '', pin: '', keep: false, wrong: false, leave: null, days: '', certKind: null, busy: false, up: null, dayEdit: null };
+  ui.f = { install: false, done: null, q: '', pinEmp: '', pin: '', keep: false, wrong: false, leave: null, days: '', certKind: null, busy: false, up: null, dayEdit: null };
   const KEEP = 'ops:keep';
   const fDate = (d, withDay = false) => { if (!d) return '—'; try { return new Intl.DateTimeFormat(lang() === 'ar' ? 'ar-EG-u-nu-latn-ca-gregory' : 'en-GB', { day: 'numeric', month: 'short', ...(withDay ? { weekday: 'short' } : {}), timeZone: 'UTC' }).format(C.D.parse(d)); } catch { return d; } };
   const fMonth = (m) => { try { return new Intl.DateTimeFormat(lang() === 'ar' ? 'ar-EG-u-nu-latn-ca-gregory' : 'en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(C.D.parse(`${m}-01`)); } catch { return m; } };
@@ -39,16 +39,32 @@
     return `<div class="field-app f-center" data-testid="f-lang"><h1 class="f-h1">🌐 ${FT.ar['lang.title']} · ${FT.en['lang.title']}</h1>
       <div class="f-stack"><button class="f-btn f-big" data-action="f-pick-lang" data-lang="ar" lang="ar" dir="rtl">العربية</button><button class="f-btn f-big" data-action="f-pick-lang" data-lang="en" lang="en" dir="ltr">English</button></div></div>`;
   }
+  /** Simple drawings for the install help (no screenshots: they would show one phone brand only). */
+  const instPic = (os) => {
+    const frame = (inner) => `<svg class="f-inst-pic" viewBox="0 0 120 200" role="img" aria-hidden="true"><rect x="6" y="4" width="108" height="192" rx="16" fill="#fff" stroke="#1f2937" stroke-width="4"/><rect x="16" y="22" width="88" height="150" rx="4" fill="#eef2f7"/>${inner}</svg>`;
+    return os === 'android'
+      ? frame('<rect x="16" y="22" width="88" height="18" fill="#cbd5e1"/><circle cx="96" cy="27" r="2" fill="#1f2937"/><circle cx="96" cy="31" r="2" fill="#1f2937"/><circle cx="96" cy="35" r="2" fill="#1f2937"/><circle cx="96" cy="31" r="9" fill="none" stroke="#d97706" stroke-width="3"/><rect x="40" y="46" width="62" height="56" rx="4" fill="#fff" stroke="#94a3b8"/><rect x="46" y="54" width="50" height="6" rx="2" fill="#94a3b8"/><rect x="46" y="68" width="50" height="10" rx="2" fill="#d97706"/><rect x="46" y="86" width="50" height="6" rx="2" fill="#94a3b8"/>')
+      : frame('<rect x="16" y="154" width="88" height="18" fill="#cbd5e1"/><path d="M60 158v10M55 163l5-5 5 5" stroke="#1f2937" stroke-width="2.5" fill="none"/><circle cx="60" cy="163" r="9" fill="none" stroke="#d97706" stroke-width="3"/><rect x="24" y="92" width="72" height="54" rx="6" fill="#fff" stroke="#94a3b8"/><rect x="30" y="100" width="60" height="6" rx="2" fill="#94a3b8"/><rect x="30" y="114" width="60" height="10" rx="2" fill="#d97706"/><rect x="30" y="132" width="60" height="6" rx="2" fill="#94a3b8"/>');
+  };
+  function fieldInstall(standalone = true) {
+    const card = (os, h, steps) => `<section class="f-card f-inst" data-testid="f-inst-${os}"><h2 class="f-h2">${F(h)}</h2><div class="f-inst-row">${instPic(os)}<ol class="f-inst-steps">${steps.map((k) => `<li>${F(k)}</li>`).join('')}</ol></div></section>`;
+    const body = `<h1 class="f-h1">📲 ${F('inst.title')}</h1><p class="f-sub">${F('inst.sub')}</p>
+      ${card('android', 'inst.android', ['inst.a1', 'inst.a2', 'inst.a3'])}${card('iphone', 'inst.iphone', ['inst.i1', 'inst.i2', 'inst.i3'])}`;
+    if (!standalone) return body;
+    return `<div class="field-app" data-testid="f-install"><header class="field-top"><div class="f-title"><span class="f-brand">${logo()}<span data-brand="name">${esc(L(co().name))}</span></span></div>${langBtn()}</header><main class="field-main">${body}
+      <button class="f-btn f-big f-primary" data-action="f-install-ok" data-testid="f-install-ok">${F('inst.ok')} ✓</button></main></div>`;
+  }
   function fieldLogin() {
     if (!st().prefs.langChosen) return fieldLangScreen();
+    if (ui.f.install) return fieldInstall();
     const f = ui.f, c = co();
     const top = `<header class="field-top"><button class="f-icon" data-action="${f.pinEmp ? 'f-login-back' : 'f-office'}" aria-label="${esc(f.pinEmp ? F('back') : F('login.office'))}">${backArrow()}</button><div class="f-title"><span class="f-brand">${logo()}<span data-brand="name">${esc(L(c.name))}</span></span></div>${langBtn()}</header>`;
     if (!f.pinEmp) {
-      const q = f.q.trim().toLowerCase();
-      const people = data().employees.filter((e) => e.active !== false).filter((e) => !q || String(e.empNo).toLowerCase().includes(q) || String(e.name?.en || '').toLowerCase().includes(q) || String(e.name?.ar || '').includes(f.q.trim()));
+      const all = data().employees.filter((e) => e.active !== false);
+      const people = all.filter((e) => C.personMatches(e, f.q));
       return `<div class="field-app" data-testid="f-login">${top}<main class="field-main"><h1 class="f-h1">${F('login.who')}</h1>
         <label class="f-search"><span class="sr">${F('login.search')}</span><input id="f-q" type="search" inputmode="search" autocomplete="off" placeholder="🔎 ${esc(F('login.search'))}" value="${esc(f.q)}"></label>
-        <ul class="f-list">${people.map((e) => `<li><button class="f-btn f-person" data-action="f-emp" data-f-emp="${esc(e.id)}"><b>${esc(empName(e))}</b><span class="f-mono">${esc(e.empNo)}</span></button></li>`).join('') || `<li class="f-muted">${F('login.none')}</li>`}</ul></main></div>`;
+        <ul class="f-list">${people.map((e) => `<li><button class="f-btn f-person" data-action="f-emp" data-f-emp="${esc(e.id)}"><b>${esc(empName(e))}</b><span class="f-mono">${esc(e.empNo)}</span></button></li>`).join('') || `<li class="f-muted" data-testid="f-login-none">${F(all.length ? 'login.none' : 'login.empty')}</li>`}</ul></main></div>`;
     }
     const e = C.empById(data(), f.pinEmp);
     const dots = Array.from({ length: 4 }, (_, i) => `<span class="f-dot ${i < f.pin.length ? 'on' : ''}"></span>`).join('');
@@ -338,12 +354,19 @@
     return `${Cloud.cfg() ? '' : `<p class="f-note" data-testid="f-not-linked">ℹ ${F('link.none')}</p>`}<ul class="f-tips"><li>▶ ${F('help.tip1')}</li><li>■ ${F('help.tip2')}</li><li>📴 ${F('help.tip3')}</li></ul>
       <div class="f-stack">${num ? `<a class="f-btn f-wide" href="tel:${esc(num)}" data-testid="f-call">📞 ${F('help.call')}</a><a class="f-btn f-wide f-wa" href="https://wa.me/${esc(num.replace(/^\+/, ''))}" target="_blank" rel="noopener" data-testid="f-wa">🟢 ${F('help.wa')}</a>` : ''}
         <button class="f-btn f-wide" data-action="f-lang">🌐 ${F('lang.switch')}</button>
+        <details class="f-card" data-testid="f-help-install"><summary class="f-h2">📲 ${F('inst.help')}</summary>${fieldInstall(false)}</details>
         <button class="f-btn f-wide f-out" data-action="logout" data-testid="f-logout">🚪 ${F('help.out')}</button></div>`;
   }
 
   // ---------------------------------------------------------------- actions
   Object.assign(H, {
-    'f-pick-lang': (el) => { store.dispatch({ type: 'prefs/set', payload: { lang: el.dataset.lang, langChosen: true } }); render(); },
+    'f-pick-lang': (el) => { // first run: language, then how to put the app on the home screen (not when it already runs from there)
+      store.dispatch({ type: 'prefs/set', payload: { lang: el.dataset.lang, langChosen: true } });
+      const installed = window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone;
+      ui.f.install = !installed;
+      render(); setTimeout(() => $('[data-testid=f-install-ok]')?.focus(), 0);
+    },
+    'f-install-ok': () => { ui.f.install = false; render(); },
     'f-lang': () => { store.dispatch({ type: 'prefs/set', payload: { lang: lang() === 'ar' ? 'en' : 'ar', langChosen: true } }); render(); },
     'f-office': () => { ui.loginRole = null; render(); },
     'f-emp': (el) => { ui.f.pinEmp = el.dataset.fEmp; ui.f.pin = ''; ui.f.wrong = false; const e = C.empById(data(), ui.f.pinEmp); if (e && !e.pin) fieldLoginTry(); else { render(); setTimeout(() => $('.f-key')?.focus(), 0); } },

@@ -88,6 +88,7 @@ test('admin connects the company, invites a technician; phone signs in, check-in
   await phone.click('[data-action=cloud-login]');
   await phone.waitForSelector('[data-testid=f-lang]');
   await phone.click('[data-action=f-pick-lang][data-lang=en]');
+  if (await phone.$('[data-testid=f-install]')) await phone.click('[data-testid=f-install-ok]');
   await phone.waitForSelector('.app[data-view=tech]');
   assert.match(await phone.textContent('.field-top [data-brand=name]'), /شركة السحابة|Cloud Co/);
   assert.equal(await phone.$('[data-testid=f-tile-pay]'), null);
