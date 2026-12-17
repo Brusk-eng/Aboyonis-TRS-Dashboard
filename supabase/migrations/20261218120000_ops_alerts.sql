@@ -7,8 +7,7 @@
 -- Writes happen only through the ops-sync Edge Function (service key). It decides who receives an alert (the person's
 -- approver and backup approver, his team's department, HSE for safety, HR for leave and certificates, admins and
 -- management) on every read; see alertSees in supabase/functions/_shared/sync-logic.js.
--- RLS: devices never write. Direct reads: alerts only by full readers (admins / management, like ops_actions);
--- states only one's own.
+-- RLS: devices never write. Direct reads: no alert (only through ops-sync); states only one's own.
 -- Retention: 90 days. ops-sync deletes older alerts now and then; public.ops_alert_prune(90) does it for every company
 -- (e.g. from a nightly pg_cron job: select public.ops_alert_prune(90);).
 
@@ -45,10 +44,9 @@ revoke insert, update, delete on table public.ops_alert_states from public, anon
 grant select, insert, update, delete on table public.ops_alerts to service_role;
 grant select, insert, update, delete on table public.ops_alert_states to service_role;
 
-drop policy if exists ops_alerts_read on public.ops_alerts;
-create policy ops_alerts_read on public.ops_alerts for select to authenticated using (public.ops_is_full_reader(company_id));
+-- No policy on ops_alerts: devices never read it directly (ops-sync decides who receives what).
 drop policy if exists ops_alert_states_read on public.ops_alert_states;
-create policy ops_alert_states_read on public.ops_alert_states for select to authenticated using (user_id = auth.uid());
+create policy ops_alert_states_read on public.ops_alert_states for select to authenticated using (user_id = (select auth.uid()));
 -- No insert/update/delete policies: clients cannot write directly.
 
 -- Set states in one call; "handled" is never turned back into "read".
