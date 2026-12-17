@@ -4,13 +4,13 @@
   const FT = /*@FIELD_I18N*/;
   const F = (k, v) => { const s = (FT[lang()] || FT.en)[k] ?? FT.en[k] ?? k; return v ? s.replace(/\{(\w+)\}/g, (_, x) => (v[x] ?? '')) : s; };
   const FPAGES = ['home', 'job', 'days', 'leave', 'certs', 'help', 'pay'];
-  ui.f = { done: null, q: '', pinEmp: '', pin: '', keep: false, wrong: false, leave: null, days: '', certKind: null, busy: false, up: null, dayEdit: null };
+  ui.f = { install: false, done: null, no: '', err: '', keep: false, leave: null, days: '', certKind: null, busy: false, up: null, dayEdit: null };
   const KEEP = 'ops:keep';
   const fDate = (d, withDay = false) => { if (!d) return '—'; try { return new Intl.DateTimeFormat(lang() === 'ar' ? 'ar-EG-u-nu-latn-ca-gregory' : 'en-GB', { day: 'numeric', month: 'short', ...(withDay ? { weekday: 'short' } : {}), timeZone: 'UTC' }).format(C.D.parse(d)); } catch { return d; } };
   const fMonth = (m) => { try { return new Intl.DateTimeFormat(lang() === 'ar' ? 'ar-EG-u-nu-latn-ca-gregory' : 'en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(C.D.parse(`${m}-01`)); } catch { return m; } };
   const hhmm = () => { const n = new Date(); return `${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}`; };
   const firstName = (e) => String(empName(e) || e?.empNo || '').split(/\s+/).slice(0, 2).join(' ');
-  const fieldPayslip = () => !!co().fieldApp?.payslip;
+  const fieldPayslip = () => false; // sign-in is the employee number only: payslips stay in the office
   const backArrow = () => (lang() === 'ar' ? '→' : '←');
   /** Keep me signed in: the technician's session survives closing the browser on this phone. */
   function keepSession(s) { try { if (s) storage.setItem(KEEP, JSON.stringify({ ...s, co: st().activeId })); else storage.removeItem(KEEP); } catch { /* storage off */ } }
@@ -26,7 +26,7 @@
   function fAct(type, payload, doneKey, sub = '') {
     let r;
     try { r = store.dispatch({ type, payload }, actor()); } catch { r = { ok: false, error: 'storage' }; }
-    if (!r.ok) { toast(F(r.error === 'window' || r.error === 'locked' ? 'err.closed' : r.error === 'forbidden' ? 'err.notAllowed' : 'err.generic'), 'bad'); return false; }
+    if (!r.ok) { toast(F(r.error === 'window' || r.error === 'locked' || r.error === 'closed' ? 'err.closed' : r.error === 'forbidden' ? 'err.notAllowed' : 'err.generic'), 'bad'); return false; }
     queueSync();
     ui.f.done = { text: F(doneKey), sub: !navigator.onLine ? F('offline.later') : sub, hash: location.hash };
     render();
@@ -39,34 +39,67 @@
     return `<div class="field-app f-center" data-testid="f-lang"><h1 class="f-h1">🌐 ${FT.ar['lang.title']} · ${FT.en['lang.title']}</h1>
       <div class="f-stack"><button class="f-btn f-big" data-action="f-pick-lang" data-lang="ar" lang="ar" dir="rtl">العربية</button><button class="f-btn f-big" data-action="f-pick-lang" data-lang="en" lang="en" dir="ltr">English</button></div></div>`;
   }
+  /** Simple drawings for the install help (no screenshots: they would show one phone brand only). */
+  const instPic = (os) => {
+    const frame = (inner) => `<svg class="f-inst-pic" viewBox="0 0 120 200" role="img" aria-hidden="true"><rect x="6" y="4" width="108" height="192" rx="16" fill="#fff" stroke="#1f2937" stroke-width="4"/><rect x="16" y="22" width="88" height="150" rx="4" fill="#eef2f7"/>${inner}</svg>`;
+    return os === 'android'
+      ? frame('<rect x="16" y="22" width="88" height="18" fill="#cbd5e1"/><circle cx="96" cy="27" r="2" fill="#1f2937"/><circle cx="96" cy="31" r="2" fill="#1f2937"/><circle cx="96" cy="35" r="2" fill="#1f2937"/><circle cx="96" cy="31" r="9" fill="none" stroke="#d97706" stroke-width="3"/><rect x="40" y="46" width="62" height="56" rx="4" fill="#fff" stroke="#94a3b8"/><rect x="46" y="54" width="50" height="6" rx="2" fill="#94a3b8"/><rect x="46" y="68" width="50" height="10" rx="2" fill="#d97706"/><rect x="46" y="86" width="50" height="6" rx="2" fill="#94a3b8"/>')
+      : frame('<rect x="16" y="154" width="88" height="18" fill="#cbd5e1"/><path d="M60 158v10M55 163l5-5 5 5" stroke="#1f2937" stroke-width="2.5" fill="none"/><circle cx="60" cy="163" r="9" fill="none" stroke="#d97706" stroke-width="3"/><rect x="24" y="92" width="72" height="54" rx="6" fill="#fff" stroke="#94a3b8"/><rect x="30" y="100" width="60" height="6" rx="2" fill="#94a3b8"/><rect x="30" y="114" width="60" height="10" rx="2" fill="#d97706"/><rect x="30" y="132" width="60" height="6" rx="2" fill="#94a3b8"/>');
+  };
+  function fieldInstall(standalone = true) {
+    const card = (os, h, steps) => `<section class="f-card f-inst" data-testid="f-inst-${os}"><h2 class="f-h2">${F(h)}</h2><div class="f-inst-row">${instPic(os)}<ol class="f-inst-steps">${steps.map((k) => `<li>${F(k)}</li>`).join('')}</ol></div></section>`;
+    const body = `<h1 class="f-h1">📲 ${F('inst.title')}</h1><p class="f-sub">${F('inst.sub')}</p>
+      ${card('android', 'inst.android', ['inst.a1', 'inst.a2', 'inst.a3'])}${card('iphone', 'inst.iphone', ['inst.i1', 'inst.i2', 'inst.i3'])}`;
+    if (!standalone) return body;
+    return `<div class="field-app" data-testid="f-install"><header class="field-top"><div class="f-title"><span class="f-brand">${logo()}<span data-brand="name">${esc(L(co().name))}</span></span></div>${langBtn()}</header><main class="field-main">${body}
+      <button class="f-btn f-big f-primary" data-action="f-install-ok" data-testid="f-install-ok">${F('inst.ok')} ✓</button></main></div>`;
+  }
+  // One company QR / link for everyone: the technician types his employee number and is in. The technician app holds no
+  // salary, bank or other private data (payslips are never shown here), so no PIN is asked. Office staff use the office
+  // sign-in with their employee number and own password.
   function fieldLogin() {
     if (!st().prefs.langChosen) return fieldLangScreen();
+    if (ui.f.install) return fieldInstall();
     const f = ui.f, c = co();
-    const top = `<header class="field-top"><button class="f-icon" data-action="${f.pinEmp ? 'f-login-back' : 'f-office'}" aria-label="${esc(f.pinEmp ? F('back') : F('login.office'))}">${backArrow()}</button><div class="f-title"><span class="f-brand">${logo()}<span data-brand="name">${esc(L(c.name))}</span></span></div>${langBtn()}</header>`;
-    if (!f.pinEmp) {
-      const q = f.q.trim().toLowerCase();
-      const people = data().employees.filter((e) => e.active !== false).filter((e) => !q || String(e.empNo).toLowerCase().includes(q) || String(e.name?.en || '').toLowerCase().includes(q) || String(e.name?.ar || '').includes(f.q.trim()));
-      return `<div class="field-app" data-testid="f-login">${top}<main class="field-main"><h1 class="f-h1">${F('login.who')}</h1>
-        <label class="f-search"><span class="sr">${F('login.search')}</span><input id="f-q" type="search" inputmode="search" autocomplete="off" placeholder="🔎 ${esc(F('login.search'))}" value="${esc(f.q)}"></label>
-        <ul class="f-list">${people.map((e) => `<li><button class="f-btn f-person" data-action="f-emp" data-f-emp="${esc(e.id)}"><b>${esc(empName(e))}</b><span class="f-mono">${esc(e.empNo)}</span></button></li>`).join('') || `<li class="f-muted">${F('login.none')}</li>`}</ul></main></div>`;
-    }
-    const e = C.empById(data(), f.pinEmp);
-    const dots = Array.from({ length: 4 }, (_, i) => `<span class="f-dot ${i < f.pin.length ? 'on' : ''}"></span>`).join('');
-    const key = (d) => `<button class="f-key" data-action="f-key" data-key="${d}" aria-label="${esc(F('login.digit', { d }))}">${d}</button>`;
-    return `<div class="field-app" data-testid="f-pin">${top}<main class="field-main f-center"><h1 class="f-h1">${esc(empName(e))}</h1><p class="f-sub">${F('login.pin')}</p>
-      <div class="f-dots" role="status" aria-live="polite" aria-label="${esc(F('login.dots', { n: f.pin.length }))}">${dots}</div>
-      ${f.wrong ? `<p class="f-error" role="alert">❌ ${F('login.wrong')}</p>` : ''}
-      <div class="f-pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(key).join('')}<button class="f-key f-key-del" data-action="f-key" data-key="del" aria-label="${esc(F('login.del'))}">⌫</button>${key(0)}<span></span></div>
-      <button class="f-btn f-toggle" data-action="f-keep" aria-pressed="${f.keep}" data-testid="f-keep"><span class="f-check" aria-hidden="true">${f.keep ? '✓' : ''}</span>${F('login.keep')}</button></main></div>`;
+    const top = `<header class="field-top"><button class="f-icon" data-action="f-office" aria-label="${esc(F('login.office'))}">${backArrow()}</button><div class="f-title"><span class="f-brand">${logo()}<span data-brand="name">${esc(L(c.name))}</span></span></div>${langBtn()}</header>`;
+    return `<div class="field-app" data-testid="f-login">${top}<main class="field-main"><h1 class="f-h1">🪪 ${F('login.no')}</h1><p class="f-sub">${F('login.noHelp')}</p>
+      <div class="f-stack"><label class="f-label" for="f-empno">${F('login.noLabel')}</label>
+        <input id="f-empno" class="f-input f-empno" dir="ltr" autocomplete="username" autocapitalize="characters" spellcheck="false" enterkeyhint="go" value="${esc(f.no || '')}" data-testid="f-empno" aria-describedby="f-login-msg">
+        <p id="f-login-msg" class="f-error" role="alert" data-testid="f-login-err">${f.err ? `❌ ${esc(f.err)}` : ''}</p>
+        <button class="f-btn f-big f-primary" data-action="f-login-go" data-testid="f-login-go" ${f.busy ? 'disabled aria-busy="true"' : ''}>${f.busy ? '⏳' : `${F('login.go')} ${backArrow() === '→' ? '←' : '→'}`}</button>
+        <button class="f-btn f-toggle" data-action="f-keep" aria-pressed="${f.keep}" data-testid="f-keep"><span class="f-check" aria-hidden="true">${f.keep ? '✓' : ''}</span>${F('login.keep')}</button>
+        <button class="f-btn f-wide" data-action="f-office" data-testid="f-office">🧭 ${F('login.office')}</button></div></main></div>`;
   }
   function fieldLoginTry() {
-    const f = ui.f, e = C.empById(data(), f.pinEmp);
-    if (!e) return;
-    if (e.pin && String(e.pin) !== f.pin) { f.wrong = true; f.pin = ''; render(); return; }
+    const f = ui.f, no = C.normNo($('#f-empno')?.value ?? f.no);
+    f.no = no; f.err = '';
+    if (!no) { f.err = F('login.noEmpty'); return render(); }
+    if (Cloud.cfg()?.pinJoin) return fieldCloudTry(no);
+    const e = C.empByNo(data(), no);
+    if (!e) { f.err = F('login.notFound'); render(); return $('#f-empno')?.focus(); }
+    if ((co().users || []).some((u) => u.emp === e.id)) { f.err = F('login.useOffice'); return render(); }
+    fieldEnter(e);
+  }
+  async function fieldCloudTry(no) {
+    const f = ui.f, c = Cloud.cfg();
+    f.busy = true; render();
+    try {
+      const r = await Cloud.pub('ops-admin', { action: 'emp-login', companyId: c.pinCo, join: c.pinJoin, empNo: no });
+      f.busy = false;
+      if (r.status === 404) { f.err = F('login.notFound'); render(); return $('#f-empno')?.focus(); }
+      if (r.status === 403) { f.err = F(r.body.error === 'office-account' ? 'login.useOffice' : r.body.error === 'bad-join' ? 'login.badLink' : 'err.notAllowed'); return render(); }
+      if (r.status !== 200) throw new Error(r.body.error || `HTTP ${r.status}`);
+      Cloud.saveAuth(r.body.session);
+      ui.f = { ...f, no: '', err: '', busy: false };
+      ui.loginRole = null;
+      await enterCompany(r.body.membership, r.body.session.user);
+    } catch (e) { f.busy = false; f.err = e instanceof TypeError ? F('login.offline') : e.message; render(); }
+  }
+  function fieldEnter(e) {
     const s = { role: 'tech', empId: e.id };
     setSession(s);
-    if (f.keep) keepSession(s);
-    ui.f = { ...ui.f, pinEmp: '', pin: '', wrong: false, q: '', done: null };
+    if (ui.f.keep) keepSession(s);
+    ui.f = { ...ui.f, no: '', err: '', done: null };
     ui.loginRole = null;
     location.hash = '#/t/home';
     render();
@@ -107,8 +140,15 @@
       if (s === 'expired') out.push({ kind: 'bad', text: F('alert.cert.expired', { kind: c.kind }), href: '#/t/certs' });
       else if (s === 'd7' || s === 'd30') out.push({ kind: 'warn', text: F('alert.cert.soon', { kind: c.kind, date: fDate(c.expires) }), href: '#/t/certs' });
     }
-    for (const r of (d.tsRequests || []).filter((x) => x.emp === e.id && ['Approved', 'Rejected'].includes(x.status) && x.decidedAt && !seen.includes(`${x.id}:${x.status}`) && C.D.diff(String(x.decidedAt).slice(0, 10), td) <= 14)) {
-      out.push({ kind: r.status === 'Approved' ? 'good' : 'bad', text: `${F(`alert.tr.${r.status}`, { date: fDate(r.date) })}${r.decisionNote ? ` · ${r.decisionNote}` : ''}`, seen: `${r.id}:${r.status}` });
+    for (const r of (d.tsPeriods || []).filter((x) => x.emp === e.id && ['approved', 'partial', 'returned'].includes(x.status) && x.decidedAt && C.D.diff(String(x.decidedAt).slice(0, 10), td) <= 30)) {
+      const key = `${r.id}:${r.status}:${r.decidedAt}`;
+      if (seen.includes(key)) continue;
+      const v = { from: fDate(r.from), to: fDate(r.to), n: (r.changes || []).length, reason: perReason(r.reason) };
+      out.push({ kind: r.status === 'returned' ? 'bad' : 'good', text: F(`per.alert.${r.status}`, v), seen: key, testid: `f-alert-per-${r.status}` });
+    }
+    { // the reminder: my period ends in 2 days or less and I have not sent it
+      const per = myPeriod(td), st = C.tperStatus(C.tperOf(d, e.id, per.from));
+      if (['draft', 'returned'].includes(st) && td >= C.D.add(per.to, -2)) out.push({ kind: 'warn', text: F('per.remind', { date: fDate(per.to, true) }), href: '#/t/days', testid: 'f-alert-remind' });
     }
     for (const l of (d.leaves || []).filter((x) => x.emp === e.id && ['Approved', 'Rejected'].includes(x.status) && x.decidedAt && !seen.includes(`${x.id}:${x.status}`) && C.D.diff(String(x.decidedAt).slice(0, 10), td) <= 30)) {
       out.push({ kind: l.status === 'Approved' ? 'good' : 'bad', text: `${F(`alert.leave.${l.status}`)} · ${fDate(l.from)} – ${fDate(l.to)}`, seen: `${l.id}:${l.status}` });
@@ -117,7 +157,7 @@
   }
   function fieldHome() {
     const e = me();
-    const alerts = fieldAlerts().map((a) => `<div class="f-alert ${a.kind}" role="status"><span class="grow">${esc(a.text)}</span>${a.seen ? `<button class="f-btn f-small" data-action="f-seen" data-seen="${esc(a.seen)}">${F('alert.ok')}</button>` : a.href ? `<a class="f-btn f-small" href="${a.href}">${backArrow() === '→' ? '←' : '→'}</a>` : ''}</div>`).join('');
+    const alerts = fieldAlerts().map((a) => `<div class="f-alert ${a.kind}" role="status"${a.testid ? ` data-testid="${a.testid}"` : ''}><span class="grow">${esc(a.text)}</span>${a.seen ? `<button class="f-btn f-small" data-action="f-seen" data-seen="${esc(a.seen)}">${F('alert.ok')}</button>` : a.href ? `<a class="f-btn f-small" href="${a.href}">${backArrow() === '→' ? '←' : '→'}</a>` : ''}</div>`).join('');
     const tile = (p, ico, label) => `<a class="f-tile" href="#/t/${p}" data-testid="f-tile-${p}"><span class="f-tile-ico" aria-hidden="true">${ico}</span><span>${label}</span></a>`;
     return `<h1 class="f-h1">👋 ${esc(F('hello', { name: firstName(e) }))}</h1>
       ${alerts ? `<div class="f-alerts" data-testid="f-alerts">${alerts}</div>` : ''}
@@ -162,20 +202,24 @@
       ${active ? fieldUpdButtons(j) : ''}`;
   }
   // ---------------------------------------------------------------- during the job: progress, delay, safety, help (one step per screen)
-  const UP_ICON = { progress: '📈', delay: '⏳', hse: '🦺', help: '🙋' };
+  const UP_ICON = { progress: '📈', delay: '⏳', hse: '🦺', help: '🙋', start: '▶', finish: '■' };
+  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+  let recog = null;
   const myUpdates = (j) => (data().jobUpdates || []).filter((u) => u.jobId === j.id && u.emp === me().id && u.date === today()).sort((a, b) => String(b.at).localeCompare(String(a.at)));
   const durText = (n) => F('up.dur', { h: Math.floor(n / 60), m: n % 60 });
   function upLine(u) {
-    if (u.kind === 'progress') return F('up.jointsN', { n: u.joints });
-    if (u.kind === 'delay') return `${F(`up.dr.${u.reason}`)} · ${durText(u.minutes)}`;
+    const note = u.note ? ` · “${u.note}”` : '';
+    if (u.kind === 'start' || u.kind === 'finish') return F(`up.k.${u.kind}`);
+    if (u.kind === 'progress') return [u.phase ? F(`up.ph.${u.phase}`).replace(/^\S+\s/, '') : '', Number.isInteger(u.joints) ? F('up.jointsN', { n: u.joints }) : '', u.hasPhoto ? '📷' : ''].filter(Boolean).join(' · ') + note;
+    if (u.kind === 'delay') return `${F(`up.dr.${u.reason}`)} · ${durText(u.minutes)}${note}`;
     if (u.kind === 'hse') return `${F(`up.ht.${u.type}`)}${u.hasPhoto ? ' 📷' : ''}`;
     return `${F(`up.it.${u.item}`)} · ${F(u.status === 'Done' ? 'up.st.Done' : 'up.st.Open')}`;
   }
   function fieldUpdButtons(j) {
     const b = (k, cls = '') => `<button class="f-btn f-big f-up ${cls}" data-action="f-up" data-kind="${k}" data-testid="f-up-${k}"><span aria-hidden="true">${UP_ICON[k]}</span> ${F(`up.${k}`)}</button>`;
-    const mine = myUpdates(j).slice(0, 6);
+    const mine = myUpdates(j).slice(0, 3);
     return `<h2 class="f-h2">${F('up.title')}</h2><div class="f-up-grid" data-testid="f-updates">${b('progress')}${b('delay')}${b('hse', 'f-stop')}${b('help')}</div>
-      ${mine.length ? `<h2 class="f-h2">${F('up.mine')}</h2><ul class="f-list" data-testid="f-up-mine">${mine.map((u) => `<li class="f-row" data-up="${esc(u.id)}"><span aria-hidden="true">${UP_ICON[u.kind]}</span><span class="grow">${esc(upLine(u))}</span><span class="f-sub" dir="ltr">${esc(String(u.at || '').slice(11, 16))}</span></li>`).join('')}</ul>` : ''}`;
+      ${mine.length ? `<h2 class="f-h2">${F('up.last')}</h2><ul class="f-list" data-testid="f-up-mine">${mine.map((u) => `<li class="f-row" data-up="${esc(u.id)}"><span aria-hidden="true">${UP_ICON[u.kind]}</span><span class="grow">${esc(upLine(u))}</span><span class="f-sub" dir="ltr">${esc(String(u.at || '').slice(11, 16))}</span></li>`).join('')}</ul>` : ''}`;
   }
   function fieldUpdate(j) {
     const u = ui.f.up, cancel = `<button class="f-btn f-wide" data-action="f-up-cancel" data-testid="f-up-cancel">${F('up.cancel')}</button>`;
@@ -184,22 +228,37 @@
       <output class="f-big-num" aria-live="polite" data-testid="f-up-value">${esc(val)}</output><button class="f-key f-step" data-action="f-up-step" data-d="${plus}" aria-label="${esc(F('up.plus'))}" data-testid="f-up-plus">＋</button></div>`;
     const send = `<button class="f-btn f-primary f-big" data-action="f-up-send" data-testid="f-up-send">📤 ${F('up.send')}</button>`;
     const pick = (list, key, attr) => `<div class="f-stack">${list.map((x) => `<button class="f-btn f-big" data-action="f-up-pick" data-${attr}="${x}" data-testid="f-up-${attr}-${x}">${F(`${key}.${x}`)}</button>`).join('')}</div>`;
-    if (u.kind === 'progress') return `${head(F('up.jointsQ'))}${stepper(u.joints, F('up.jointsQ'), -1, 1)}<div class="f-row f-quick">${[-10, 10].map((d) => `<button class="f-btn" data-action="f-up-step" data-d="${d}">${d > 0 ? '+' : '−'}10</button>`).join('')}</div>${send}${cancel}`;
-    if (u.kind === 'delay') return u.reason ? `${head(F('up.howLong'))}<p class="f-sub">${esc(F(`up.dr.${u.reason}`))}</p>${stepper(durText(u.minutes), F('up.howLong'), -15, 15)}${send}${cancel}` : `${head(F('up.why'))}${pick(C.DELAY_REASONS, 'up.dr', 'reason')}${cancel}`;
+    const note = () => {
+      const mic = SpeechRec ? `<button class="f-btn f-small f-mic ${ui.f.mic ? 'on' : ''}" data-action="f-up-mic" aria-pressed="${!!ui.f.mic}" aria-label="${esc(F(ui.f.mic ? 'up.micOn' : 'up.mic'))}" data-testid="f-up-mic">🎤</button>` : '';
+      return `<label class="f-label" for="f-up-note">${F('up.note')}</label><div class="f-row f-note-row"><textarea id="f-up-note" class="f-input grow" rows="2" maxlength="300" placeholder="${esc(F('up.notePh'))}" data-testid="f-up-note">${esc(u.note || '')}</textarea>${mic}</div>${ui.f.mic ? `<p class="f-sub" role="status">🎙 ${F('up.micOn')}</p>` : ''}`;
+    };
+    if (u.kind === 'progress') {
+      if (!u.phase) return `${head(F('up.phaseQ'))}${pick(C.PHASES, 'up.ph', 'phase')}${cancel}`;
+      const photo = ui.f.busy === 'prog' ? `<p class="f-note">${F('certs.busy')}</p>` : u.photo
+        ? `<div class="f-row"><span class="f-note good grow" data-testid="f-up-photo-ok">${F('up.photoAdded')}</span><button class="f-btn f-small" data-action="f-up-photo-del" aria-label="${esc(F('up.photoDel'))}">✕</button></div>`
+        : `<label class="f-btn f-wide f-photo" data-testid="f-up-photo"><input type="file" accept="image/*" capture="environment" data-f-prog="1" class="sr" aria-label="${esc(F('up.photoOpt'))}">${F('up.photoOpt')}</label>`;
+      return `${head(F(`up.ph.${u.phase}`))}<p class="f-label">${F('up.jointsOpt')}</p>${stepper(u.joints ?? F('up.jointsNone'), F('up.jointsOpt'), -1, 1)}
+        <div class="f-row f-quick">${[-10, 10].map((d) => `<button class="f-btn" data-action="f-up-step" data-d="${d}">${d > 0 ? '+' : '−'}10</button>`).join('')}${u.joints !== null ? `<button class="f-btn" data-action="f-up-nojoints" data-testid="f-up-nojoints">${F('up.jointsClear')}</button>` : ''}</div>
+        ${note()}${photo}${send}${cancel}`;
+    }
+    if (u.kind === 'delay') return u.reason ? `${head(F('up.howLong'))}<p class="f-sub">${esc(F(`up.dr.${u.reason}`))}</p>${stepper(durText(u.minutes), F('up.howLong'), -15, 15)}${note()}${send}${cancel}` : `${head(F('up.why'))}${pick(C.DELAY_REASONS, 'up.dr', 'reason')}${cancel}`;
     if (u.kind === 'hse') {
       if (!u.type) return `${head(F('up.whatHse'))}${pick(C.HSE_TYPES, 'up.ht', 'type')}${cancel}`;
       return `${head(F(`up.ht.${u.type}`))}<p class="f-sub">${F('up.photoQ')}</p>${ui.f.busy === 'hse' ? `<p class="f-note">${F('certs.busy')}</p>` : `<label class="f-btn f-wide f-photo" data-testid="f-up-photo"><input type="file" accept="image/*" capture="environment" data-f-hse="1" class="sr" aria-label="${esc(F('up.photo'))}">📷 ${F('up.photo')}</label>
         <button class="f-btn f-primary f-big" data-action="f-up-send" data-testid="f-up-send">📤 ${F('up.noPhoto')}</button>`}${cancel}`;
     }
     if (!u.need) return `${head(F('up.needQ'))}${pick(Object.keys(C.HELP_ITEMS), 'up.need', 'need')}${cancel}`;
-    return `${head(F(u.need === 'tool' ? 'up.whichTool' : 'up.whichPerson'))}${pick(C.HELP_ITEMS[u.need], 'up.it', 'item')}${cancel}`;
+    return `${head(F({ tool: 'up.whichTool', spare: 'up.whichSpare', person: 'up.whichPerson' }[u.need]))}${pick(C.HELP_ITEMS[u.need], 'up.it', 'item')}${cancel}`;
   }
   function fieldUpSend(extra = {}) {
     const x = fieldJobOf(), u = ui.f.up, e = me();
     if (!x?.active || !u) return;
     const base = { id: C.uid('ju'), jobId: x.job.id, wbs: x.job.wbs, site: x.job.site || '', emp: e.id, date: today(), at: new Date().toISOString(), kind: u.kind };
-    const p = u.kind === 'progress' ? { joints: u.joints } : u.kind === 'delay' ? { reason: u.reason, minutes: u.minutes } : u.kind === 'hse' ? { type: u.type, ...(extra.photo ? { photo: extra.photo } : {}) } : { need: u.need, item: extra.item };
-    if (fAct('jobu/save', { ...base, ...p }, `up.ok.${u.kind}`, u.kind === 'hse' ? F('up.sub.hse') : u.kind === 'help' ? F('up.sub.help') : '')) ui.f.up = null;
+    const text = String($('#f-up-note')?.value ?? u.note ?? '').trim().slice(0, 300);
+    micStop();
+    const p = u.kind === 'progress' ? { phase: u.phase, ...(u.joints !== null ? { joints: u.joints } : {}), ...(u.photo ? { photo: u.photo } : {}) } : u.kind === 'delay' ? { reason: u.reason, minutes: u.minutes } : u.kind === 'hse' ? { type: u.type, ...(extra.photo ? { photo: extra.photo } : {}) } : { need: u.need, item: extra.item };
+    if (text && (u.kind === 'progress' || u.kind === 'delay')) p.note = text;
+    if (fAct('jobu/save', { ...base, ...p }, `up.ok.${u.kind}`, u.kind === 'hse' ? F('up.sub.hse') : u.kind === 'help' ? F('up.sub.help') : '')) { ui.f.up = null; if (ui.f.done) ui.f.done.back = '#/t/job'; }
   }
   function fieldStartFinish(which) {
     const x = fieldJobOf(), e = me(), td = today();
@@ -209,54 +268,95 @@
     const entry = which === 'start'
       ? { ...(keep || {}), c: keep?.c || 'P', b: keep?.b || [], wbs: x.job.wbs, site: x.job.site, start: hhmm() }
       : { ...(en || { c: 'P', b: [], wbs: x.job.wbs, site: x.job.site }), end: hhmm() };
-    fAct('ts/set', { emp: e.id, date: td, entry }, which === 'start' ? 'job.startOk' : 'job.finishOk');
+    const ok = fAct('ts/set', { emp: e.id, date: td, entry }, which === 'start' ? 'job.startOk' : 'job.finishOk');
+    if (ok && ui.f.done) ui.f.done.back = '#/t/job';
+    if (ok) { try { store.dispatch({ type: 'jobu/save', payload: { id: C.uid('ju'), jobId: x.job.id, wbs: x.job.wbs, site: x.job.site || '', emp: e.id, date: td, at: new Date().toISOString(), kind: which } }, actor()); queueSync(); render(); } catch { /* the day is saved; the feed line is optional */ } }
+  }
+  // ---------------------------------------------------------------- dictation (browser speech recognition, when the phone has it)
+  function micStop() { if (recog) { try { recog.stop(); } catch { /* already stopped */ } } recog = null; ui.f.mic = false; }
+  function micToggle() {
+    if (!SpeechRec || !ui.f.up) return;
+    if (recog) { micStop(); return render(); }
+    const u = ui.f.up;
+    u.note = String($('#f-up-note')?.value ?? u.note ?? '');
+    const base = u.note ? `${u.note} ` : '';
+    try {
+      recog = new SpeechRec();
+      recog.lang = lang() === 'ar' ? 'ar-EG' : 'en-GB';
+      recog.interimResults = true; recog.continuous = false;
+      recog.onresult = (ev) => { const said = [...ev.results].map((r) => r[0].transcript).join(' '); u.note = `${base}${said}`.slice(0, 300); const t = $('#f-up-note'); if (t) t.value = u.note; };
+      recog.onend = () => { recog = null; ui.f.mic = false; render(); };
+      recog.onerror = () => { recog = null; ui.f.mic = false; render(); };
+      recog.start(); ui.f.mic = true;
+    } catch { recog = null; ui.f.mic = false; }
+    render();
   }
 
   // ---------------------------------------------------------------- my days: colour calendar (read only)
   const DAY_KIND = { P: 'work', AL: 'leave', UL: 'leave', SL: 'sick', OFF: 'off', AB: 'absent' };
   function dayKind(c, en) { if (!en) return 'empty'; const def = C.codeDef(c, en.c); return DAY_KIND[en.c] || (def?.worked ? 'work' : def?.paid ? 'leave' : 'off'); }
-  // ---------------------------------------------------------------- change one of my days: a request my supervisor approves
-  const TR_CODES = ['P', 'SL', 'OFF', 'AB'];
+  // ---------------------------------------------------------------- my days: my own record of each day, sent once per period
+  // What I tap is MY record ("recorded by me"); it never changes the office timesheet. At the end of the period I send it;
+  // my supervisor approves (the office record takes the agreed values) or returns it with a reason.
+  const TR_ICON = { P: '🛠', AL: '🌴', SL: '🤒', OFF: '🏠', AB: '❌' };
   const trCode = (en) => (en?.c ? (F(`tr.code.${en.c}`) !== `tr.code.${en.c}` ? F(`tr.code.${en.c}`) : en.c) : F('tr.empty'));
+  /** A return reason "#key text" in my language. */
+  const perReason = (r) => { const m = /^#(\w+)\s?([\s\S]*)$/.exec(String(r || '')); return m ? [F(`rs.${m[1]}`) !== `rs.${m[1]}` ? F(`rs.${m[1]}`) : m[1], m[2]].filter(Boolean).join(': ') : String(r || ''); };
+  const myPeriod = (anchor = today()) => C.periodForEmployee(co(), me(), anchor);
   function fieldDayEdit() {
-    const c = co(), x = ui.f.dayEdit, old = data().ts[me().id]?.[x.date] || null;
-    const head = `<p class="f-kicker">${esc(fDate(x.date, true))}</p>`;
-    if (!x.code) {
-      const codes = TR_CODES.filter((k) => C.codeDef(c, k) && k !== old?.c);
-      return `${head}<h2 class="f-h2">${F('tr.pick')}</h2><p class="f-sub">${F('tr.was')}: <b>${esc(trCode(old))}</b></p>
-        <div class="f-stack">${codes.map((k) => `<button class="f-btn f-big" data-action="f-tr-code" data-code="${k}" data-testid="f-tr-code-${k}">${esc(F(`tr.code.${k}`))}</button>`).join('')}</div>
-        <button class="f-btn f-wide" data-action="f-tr-cancel" data-testid="f-tr-cancel">${F('up.cancel')}</button>`;
-    }
-    return `${head}<h2 class="f-h2">${F('tr.check')}</h2><section class="f-card" data-testid="f-tr-review"><p class="f-big-text">${F('tr.was')}: ${esc(trCode(old))}</p><p class="f-big-text">${F('tr.now')}: <b>${esc(trCode({ c: x.code }))}</b></p><p class="f-sub">${F('days.changeHint')}</p></section>
-      <button class="f-btn f-primary f-big" data-action="f-tr-send" data-testid="f-tr-send">📤 ${F('tr.send')}</button>
-      <button class="f-btn f-wide" data-action="f-tr-cancel">${F('up.cancel')}</button>`;
+    const c = co(), x = ui.f.dayEdit, e = me(), off = data().ts[e.id]?.[x.date] || null, mine = data().techTs?.[e.id]?.[x.date] || null;
+    const codes = C.TDAY_CODES.filter((k) => C.codeDef(c, k));
+    return `<p class="f-kicker">${esc(fDate(x.date, true))}</p><h2 class="f-h2">${F('day.q')}</h2>
+      <p class="f-sub" data-testid="f-day-office">${esc(F('day.office', { c: trCode(off) }))}${mine ? ` · ${esc(F('day.mineNow', { c: trCode(mine) }))}` : ''}</p>
+      <label class="f-label" for="f-day-note">${F('day.note')}</label><textarea id="f-day-note" class="f-input" rows="2" maxlength="300" data-testid="f-day-note">${esc(x.note ?? mine?.note ?? '')}</textarea>
+      <div class="f-stack">${codes.map((k) => `<button class="f-btn f-big ${mine?.c === k ? 'f-primary' : ''}" data-action="f-day-code" data-code="${k}" aria-pressed="${mine?.c === k}" data-testid="f-day-code-${k}"><span aria-hidden="true">${TR_ICON[k] || '•'}</span> ${esc(trCode({ c: k }))}</button>`).join('')}</div>
+      ${mine ? `<button class="f-btn f-wide" data-action="f-day-clear" data-testid="f-day-clear">🧹 ${F('day.clear')}</button>` : ''}
+      <button class="f-btn f-wide" data-action="f-tr-cancel" data-testid="f-tr-cancel">${F('up.cancel')}</button>`;
   }
-  function fieldDayChanges() {
-    const e = me(), win = co().techWindowDays ?? 2, td = today(), d = data();
-    const days = Array.from({ length: win + 1 }, (_, i) => C.D.add(td, -i)).filter((day) => !(d.locks || []).some((l) => day >= l.from && day <= l.to)); // a closed period cannot change
-    const pend = (day) => (d.tsRequests || []).find((x) => x.emp === e.id && x.date === day && x.status === 'Pending');
-    const mine = (d.tsRequests || []).filter((x) => x.emp === e.id && x.status !== 'Cancelled').sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 6);
-    const cls = { Pending: 'warn', Approved: 'good', Rejected: 'bad' };
-    return `<section class="f-card" data-testid="f-day-changes"><h2>✏ ${F('days.change')}</h2><p class="f-sub">${F('days.changeHint')}</p>
-      <div class="f-stack">${days.map((day) => { const en = d.ts[e.id]?.[day], p = pend(day); return `<button class="f-btn" data-action="f-tr-day" data-day="${day}" data-testid="f-tr-day-${day}"><span class="grow">${esc(fDate(day, true))}</span><span class="f-pill ${p ? 'warn' : ''}">${p ? `⏳ ${esc(trCode(p.entry))}` : esc(trCode(en))}</span></button>`; }).join('')}</div>
-      ${mine.length ? `<h2 class="f-h2">${F('tr.mine')}</h2><ul class="f-list" data-testid="f-tr-mine">${mine.map((r) => `<li class="f-row" data-tr="${esc(r.id)}" data-status="${esc(r.status)}"><span class="grow"><b>${esc(fDate(r.date, true))}</b> · ${esc(trCode(r.old))} → ${esc(trCode(r.entry))}${r.decisionNote ? `<br><span class="f-sub">${esc(r.decisionNote)}</span>` : ''}</span><span class="f-pill ${cls[r.status] || ''}">${esc(F(`tr.st.${r.status}`))}</span></li>`).join('')}</ul>` : ''}</section>`;
+  /** Status of my period with the reason, the days the office changed and the "send my month" button. */
+  function fieldPeriodCard(per, rec, open) {
+    const st = C.tperStatus(rec), td = today();
+    const tone = { draft: '', submitted: 'warn', approved: 'good', partial: 'good', returned: 'bad' }[st];
+    const ch = (rec?.changes || []).map((x) => `<li class="f-row" data-change="${x.date}"><span class="grow"><b>${esc(fDate(x.date, true))}</b> · ${esc(F('per.changeLine', { mine: trCode({ c: x.tech }), final: trCode({ c: x.final }) }))}${x.note ? `<br><span class="f-sub">${esc(x.note)}</span>` : ''}</span></li>`).join('');
+    const remind = open && td >= C.D.add(per.to, -2) && td <= C.D.add(per.to, 7);
+    return `<section class="f-card" data-testid="f-period" data-status="${st}">
+      <p class="f-kicker">${esc(F('per.range', { from: fDate(per.from), to: fDate(per.to) }))}</p>
+      <p class="f-big-text"><span class="f-pill ${tone}" data-testid="f-period-status">${esc(F(`per.st.${st}`))}</span></p>
+      ${st === 'returned' && rec?.reason ? `<p class="f-note bad" data-testid="f-period-reason">${esc(F('per.reason'))}: ${esc(perReason(rec.reason))}</p>` : ''}
+      ${remind ? `<p class="f-note warn" role="status" data-testid="f-period-remind">⏰ ${esc(F('per.remind', { date: fDate(per.to, true) }))}</p>` : ''}
+      ${ch ? `<h2 class="f-h2">${F('per.changes')}</h2><ul class="f-list" data-testid="f-period-changes">${ch}</ul>` : ''}
+      ${open ? `<p class="f-sub">${F('per.sendHelp')}</p><button class="f-btn f-primary f-big" data-action="f-per-send" data-testid="f-per-send">📤 ${F('per.send')}</button>` : `<p class="f-sub" data-testid="f-period-closed">🔒 ${F(st === 'submitted' ? 'per.waiting' : 'per.locked')}</p>`}</section>`;
+  }
+  /** Save my record of the day right away (an empty code removes it). */
+  function fieldDaySave(code) {
+    const x = ui.f.dayEdit, e = me();
+    if (!x) return;
+    const note = String($('#f-day-note')?.value ?? x.note ?? '').trim();
+    if (fAct('tday/set', { emp: e.id, date: x.date, c: code, ...(note && code ? { note } : {}) }, code ? 'day.savedOk' : 'day.clearedOk')) { ui.f.dayEdit = null; ui.f.done.back = '#/t/days'; }
   }
   function fieldDays() {
     if (ui.f.dayEdit) return fieldDayEdit();
-    const c = co(), e = me(), m = ui.f.days || today().slice(0, 7);
-    const tm = C.techMonth(c, data(), e.id, m);
+    const c = co(), e = me(), d = data(), per = myPeriod(ui.f.days || today());
+    const rec = C.tperOf(d, e.id, per.from), cmp = C.tperCompare(c, d, e.id, per);
+    const open = per.days.some((x) => C.tdayOpen(d, e.id, x));
     const weekStart = c.lists.periods?.weekStart ?? 0;
-    const lead = (C.D.dow(tm.from) - weekStart + 7) % 7;
+    const lead = (C.D.dow(per.from) - weekStart + 7) % 7;
     const count = { work: 0, leave: 0, sick: 0, off: 0, absent: 0 };
-    for (const r of tm.days) { const k = dayKind(c, r.entry); if (k in count) count[k]++; }
+    for (const r of cmp.days) { const k = dayKind(c, r.tech || r.office); if (k in count) count[k]++; }
     const label = { work: F('days.work'), leave: F('days.leave'), sick: F('days.sick'), off: F('days.off'), absent: F('days.absent'), empty: F('days.empty') };
-    const pend = new Set((data().tsRequests || []).filter((x) => x.emp === e.id && x.status === 'Pending').map((x) => x.date));
-    const cell = (r) => { const k = dayKind(c, r.entry), w = pend.has(r.date); return `<div class="f-day k-${k} ${r.date === today() ? 'today' : ''}${w ? ' pending' : ''}" data-day="${r.date}" role="listitem" aria-label="${esc(`${fDate(r.date, true)}: ${label[k]}${r.wbs ? ` · ${r.wbs}` : ''}${w ? ` · ${F('tr.st.Pending')}` : ''}`)}"><b>${Number(r.date.slice(8))}</b><span>${w ? '⏳' : k === 'empty' ? '' : esc(r.entry?.c || '')}</span></div>`; };
-    const dows = Array.from({ length: 7 }, (_, i) => `<div class="f-dow" aria-hidden="true">${esc(new Intl.DateTimeFormat(lang() === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { weekday: 'narrow', timeZone: 'UTC' }).format(C.D.parse(C.D.add(tm.from, i - lead))))}</div>`).join('');
-    const shift = (n) => { const [y, mo] = m.split('-').map(Number); const dt = new Date(Date.UTC(y, mo - 1 + n, 1)); return dt.toISOString().slice(0, 7); };
-    return `<div class="f-month"><button class="f-icon" data-action="f-days" data-m="${shift(-1)}" aria-label="${esc(F('days.prev'))}">${lang() === 'ar' ? '→' : '←'}</button><h2 data-testid="f-month">${esc(fMonth(m))}</h2><button class="f-icon" data-action="f-days" data-m="${shift(1)}" aria-label="${esc(F('days.next'))}">${lang() === 'ar' ? '←' : '→'}</button></div>
-      <div class="f-cal" role="list" data-testid="f-days">${dows}${'<div aria-hidden="true"></div>'.repeat(lead)}${tm.days.map(cell).join('')}</div>
-      ${fieldDayChanges()}
+    const cell = (r) => {
+      const en = r.tech || r.office, k = dayKind(c, en), can = open && C.tdayOpen(d, e.id, r.date);
+      const wbs = r.office?.wbs || '', aria = `${fDate(r.date, true)}: ${label[k]}${wbs ? ` · ${wbs}` : ''}${r.tech ? ` · ${F('per.mine')}` : ''}${r.diff ? ` · ${F('per.differs')}` : ''}`;
+      const inner = `<b>${Number(r.date.slice(8))}</b><span>${k === 'empty' ? '' : esc(en?.c || '')}</span>${r.tech ? '<i class="f-mark mine" aria-hidden="true">✎</i>' : ''}${r.diff ? '<i class="f-mark diff" aria-hidden="true">≠</i>' : ''}`;
+      return can ? `<div role="listitem" class="f-cell"><button class="f-day k-${k} ${r.date === today() ? 'today' : ''}${r.diff ? ' differs' : ''}" data-action="f-day" data-day="${r.date}" aria-label="${esc(aria)}" data-testid="f-day-${r.date}">${inner}</button></div>`
+        : `<div class="f-day k-${k} ${r.date === today() ? 'today' : ''}${r.diff ? ' differs' : ''}" data-day="${r.date}" role="listitem" aria-label="${esc(aria)}">${inner}</div>`;
+    };
+    const dows = Array.from({ length: 7 }, (_, i) => `<div class="f-dow" aria-hidden="true">${esc(new Intl.DateTimeFormat(lang() === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { weekday: 'narrow', timeZone: 'UTC' }).format(C.D.parse(C.D.add(per.from, i - lead))))}</div>`).join('');
+    return `<div class="f-month"><button class="f-icon" data-action="f-days" data-m="${C.D.add(per.from, -1)}" aria-label="${esc(F('per.prev'))}" data-testid="f-per-prev">${lang() === 'ar' ? '→' : '←'}</button><h2 data-testid="f-month">${esc(F('per.range', { from: fDate(per.from), to: fDate(per.to) }))}</h2><button class="f-icon" data-action="f-days" data-m="${C.D.add(per.to, 1)}" aria-label="${esc(F('per.next'))}" data-testid="f-per-next">${lang() === 'ar' ? '←' : '→'}</button></div>
+      ${open ? `<p class="f-sub">${F('per.tapDay')}</p>` : ''}
+      <div class="f-cal" role="list" data-testid="f-days">${dows}${'<div aria-hidden="true"></div>'.repeat(lead)}${cmp.days.map(cell).join('')}</div>
+      <p class="f-sub f-legend"><span>✎ ${F('per.mine')}</span> · <span>≠ ${F('per.differs')}</span></p>
+      ${fieldPeriodCard(per, rec, open)}
       <section class="f-card"><h2>${F('days.total')}</h2><ul class="f-totals" data-testid="f-totals">${Object.keys(count).map((k) => `<li class="k-${k}" data-total="${k}"><span class="f-sw" aria-hidden="true"></span><span class="grow">${label[k]}</span><b>${count[k]}</b></li>`).join('')}</ul></section>`;
   }
 
@@ -327,7 +427,7 @@
 
   // ---------------------------------------------------------------- payslip (only when the company turns it on) and help
   function fieldPay() {
-    if (!fieldPayslip()) return `<p class="f-muted">${F('pay.none')}</p>`;
+    if (!fieldPayslip()) return `<p class="f-muted" data-testid="f-pay-off">${F('pay.off')}</p>`;
     const e = me();
     const runs = (data().payroll || []).filter((r) => ['Approved', 'Paid'].includes(r.status) && r.lines?.some((l) => l.emp === e.id)).sort((a, b) => String(b.from).localeCompare(String(a.from)));
     return `<ul class="f-list" data-testid="f-pay">${runs.map((r) => { const l = r.lines.find((x) => x.emp === e.id); return `<li class="f-card"><div class="f-row"><span class="grow"><b>${esc(fDate(r.from))} – ${esc(fDate(r.to))}</b><br><span class="f-sub">${F('pay.net')}: <b dir="ltr">${Math.round(l.net || 0).toLocaleString('en-US')} ${esc(currency())}</b></span></span></div>
@@ -338,24 +438,24 @@
     return `${Cloud.cfg() ? '' : `<p class="f-note" data-testid="f-not-linked">ℹ ${F('link.none')}</p>`}<ul class="f-tips"><li>▶ ${F('help.tip1')}</li><li>■ ${F('help.tip2')}</li><li>📴 ${F('help.tip3')}</li></ul>
       <div class="f-stack">${num ? `<a class="f-btn f-wide" href="tel:${esc(num)}" data-testid="f-call">📞 ${F('help.call')}</a><a class="f-btn f-wide f-wa" href="https://wa.me/${esc(num.replace(/^\+/, ''))}" target="_blank" rel="noopener" data-testid="f-wa">🟢 ${F('help.wa')}</a>` : ''}
         <button class="f-btn f-wide" data-action="f-lang">🌐 ${F('lang.switch')}</button>
+        <details class="f-card" data-testid="f-help-install"><summary class="f-h2">📲 ${F('inst.help')}</summary>${fieldInstall(false)}</details>
         <button class="f-btn f-wide f-out" data-action="logout" data-testid="f-logout">🚪 ${F('help.out')}</button></div>`;
   }
 
   // ---------------------------------------------------------------- actions
   Object.assign(H, {
-    'f-pick-lang': (el) => { store.dispatch({ type: 'prefs/set', payload: { lang: el.dataset.lang, langChosen: true } }); render(); },
-    'f-lang': () => { store.dispatch({ type: 'prefs/set', payload: { lang: lang() === 'ar' ? 'en' : 'ar', langChosen: true } }); render(); },
-    'f-office': () => { ui.loginRole = null; render(); },
-    'f-emp': (el) => { ui.f.pinEmp = el.dataset.fEmp; ui.f.pin = ''; ui.f.wrong = false; const e = C.empById(data(), ui.f.pinEmp); if (e && !e.pin) fieldLoginTry(); else { render(); setTimeout(() => $('.f-key')?.focus(), 0); } },
-    'f-login-back': () => { ui.f.pinEmp = ''; ui.f.pin = ''; ui.f.wrong = false; render(); },
-    'f-key': (el) => {
-      const k = el.dataset.key, f = ui.f;
-      if (k === 'del') f.pin = f.pin.slice(0, -1); else if (f.pin.length < 4) { f.pin += k; f.wrong = false; }
-      if (f.pin.length === 4) return fieldLoginTry();
-      render(); $(`.f-key[data-key="${k}"]`)?.focus();
+    'f-pick-lang': (el) => { // first run: language, then how to put the app on the home screen (not when it already runs from there)
+      store.dispatch({ type: 'prefs/set', payload: { lang: el.dataset.lang, langChosen: true } });
+      const installed = window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone;
+      ui.f.install = !installed;
+      render(); setTimeout(() => $('[data-testid=f-install-ok]')?.focus(), 0);
     },
+    'f-install-ok': () => { ui.f.install = false; render(); },
+    'f-lang': () => { store.dispatch({ type: 'prefs/set', payload: { lang: lang() === 'ar' ? 'en' : 'ar', langChosen: true } }); render(); },
+    'f-office': () => { ui.loginRole = Cloud.cfg() ? 'mgmt' : null; render(); },
+    'f-login-go': () => fieldLoginTry(),
     'f-keep': () => { ui.f.keep = !ui.f.keep; render(); $('[data-testid=f-keep]')?.focus(); },
-    'f-done-ok': () => { ui.f.done = null; ui.f.leave = null; ui.f.certKind = null; ui.f.up = null; ui.f.dayEdit = null; location.hash = '#/t/home'; render(); },
+    'f-done-ok': () => { const back = ui.f.done?.back || '#/t/home'; ui.f.done = null; ui.f.leave = null; ui.f.certKind = null; ui.f.up = null; ui.f.dayEdit = null; if (location.hash === back) render(); else location.hash = back; },
     'f-seen': (el) => { try { const s = JSON.parse(storage.getItem('ops:fseen') || '[]'); s.push(el.dataset.seen); storage.setItem('ops:fseen', JSON.stringify(s.slice(-100))); } catch { /* ignore */ } render(); },
     'f-start': () => fieldStartFinish('start'),
     'f-finish': () => fieldStartFinish('finish'),
@@ -376,39 +476,40 @@
     'f-up': (el) => {
       const k = el.dataset.kind, x = fieldJobOf();
       const last = x ? myUpdates(x.job).find((u) => u.kind === 'progress') : null;
-      ui.f.up = { kind: k, joints: last?.joints || 0, minutes: 60, reason: '', type: '', need: '' };
+      ui.f.up = { kind: k, joints: Number.isInteger(last?.joints) ? last.joints : null, minutes: 60, reason: '', type: '', need: '', phase: '', note: '', photo: null };
       render(); setTimeout(() => $('.field-main .f-btn, .field-main .f-key')?.focus(), 0);
     },
-    'f-up-cancel': () => { ui.f.up = null; render(); },
+    'f-up-cancel': () => { micStop(); ui.f.up = null; render(); },
+    'f-up-mic': () => micToggle(),
+    'f-up-nojoints': () => { ui.f.up.joints = null; render(); },
+    'f-up-photo-del': () => { ui.f.up.photo = null; render(); },
     'f-up-step': (el) => {
       const u = ui.f.up, d = Number(el.dataset.d);
-      if (u.kind === 'progress') u.joints = Math.max(0, Math.min(9999, u.joints + d)); else u.minutes = Math.max(15, Math.min(1440, u.minutes + d));
+      if (u.kind === 'progress') u.joints = Math.max(0, Math.min(9999, (u.joints ?? 0) + d)); else u.minutes = Math.max(15, Math.min(1440, u.minutes + d));
       render(); $(`[data-action=f-up-step][data-d="${d}"]`)?.focus();
     },
     'f-up-pick': (el) => {
       const u = ui.f.up, ds = el.dataset;
       if (ds.item) return fieldUpSend({ item: ds.item });
-      if (ds.reason) u.reason = ds.reason; else if (ds.type) u.type = ds.type; else if (ds.need) u.need = ds.need;
+      if (ds.reason) u.reason = ds.reason; else if (ds.type) u.type = ds.type; else if (ds.need) u.need = ds.need; else if (ds.phase) u.phase = ds.phase;
       render(); setTimeout(() => $('.field-main .f-btn, .field-main .f-key')?.focus(), 0);
     },
     'f-up-send': () => fieldUpSend(),
-    'f-tr-day': (el) => { ui.f.dayEdit = { date: el.dataset.day, code: '' }; render(); setTimeout(() => $('.field-main .f-btn')?.focus(), 0); },
-    'f-tr-code': (el) => { ui.f.dayEdit.code = el.dataset.code; render(); setTimeout(() => $('[data-testid=f-tr-send]')?.focus(), 0); },
+    'f-day': (el) => { ui.f.dayEdit = { date: el.dataset.day }; render(); setTimeout(() => $('.field-main .f-btn')?.focus(), 0); },
     'f-tr-cancel': () => { ui.f.dayEdit = null; render(); },
-    'f-tr-send': () => {
-      const x = ui.f.dayEdit, e = me();
-      if (!x?.code) return;
-      const old = data().ts[e.id]?.[x.date] || null;
-      const entry = C.codeDef(co(), x.code)?.worked ? { ...(old && C.codeDef(co(), old.c)?.worked ? old : {}), c: x.code, b: (old && C.codeDef(co(), old.c)?.worked ? old.b : []) || [] } : { c: x.code, b: [] };
-      delete entry.at; delete entry.by; delete entry.approvedBy;
-      if (fAct('tsreq/save', { id: C.uid('tr'), emp: e.id, date: x.date, old, entry, at: new Date().toISOString() }, 'tr.sentOk', F('tr.sentSub'))) ui.f.dayEdit = null;
+    'f-day-code': (el) => fieldDaySave(el.dataset.code),
+    'f-day-clear': () => fieldDaySave(''),
+    'f-per-send': () => {
+      const e = me(), per = myPeriod(ui.f.days || today());
+      if (fAct('tper/submit', { id: C.tperId(e.id, per.from), emp: e.id, from: per.from, to: per.to }, 'per.sentOk', F('per.sentSub'))) ui.f.done.back = '#/t/days';
     },
     'f-cert-new': () => { ui.f.certKind = 'pick'; render(); },
     'f-cert-kind': (el) => { ui.f.certKind = el.dataset.kind; render(); },
   });
-  window.addEventListener('hashchange', () => { ui.f.leave = null; ui.f.certKind = null; ui.f.done = null; ui.f.up = null; ui.f.dayEdit = null; });
+  window.addEventListener('hashchange', () => { micStop(); ui.f.leave = null; ui.f.certKind = null; ui.f.done = null; ui.f.up = null; ui.f.dayEdit = null; });
   // typing in the name search and the photo picker
-  document.addEventListener('input', (e) => { if (e.target.id === 'f-q') { ui.f.q = e.target.value; render(); } });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'f-empno') { e.preventDefault(); fieldLoginTry(); } });
+  document.addEventListener('input', (e) => { if (e.target.id === 'f-empno') { ui.f.no = e.target.value; ui.f.err = ''; } else if (e.target.id === 'f-day-note' && ui.f.dayEdit) ui.f.dayEdit.note = e.target.value; else if (e.target.id === 'f-up-note' && ui.f.up) ui.f.up.note = e.target.value; });
   document.addEventListener('change', async (e) => {
     const el = e.target;
     if (el.dataset?.fHse !== undefined && session?.role === 'tech' && ui.f.up?.kind === 'hse') { // safety photo
@@ -420,6 +521,17 @@
       ui.f.busy = false;
       if (!photo) { toast(F('certs.bad'), 'bad'); render(); return; }
       return fieldUpSend({ photo });
+    }
+    if (el.dataset?.fProg !== undefined && session?.role === 'tech' && ui.f.up?.kind === 'progress') { // progress photo (optional)
+      const file = el.files?.[0];
+      if (!file) return;
+      ui.f.up.note = String($('#f-up-note')?.value ?? ui.f.up.note ?? '');
+      ui.f.busy = 'prog'; render();
+      let photo = null;
+      try { photo = await compressPhoto(file); } catch { photo = null; }
+      ui.f.busy = false;
+      if (!photo || !C.certPhotoOk(photo)) { toast(F('up.photoBig'), 'bad'); return render(); }
+      ui.f.up.photo = photo; return render();
     }
     if (el.dataset?.fPhoto === undefined || session?.role !== 'tech') return;
     const file = el.files?.[0];

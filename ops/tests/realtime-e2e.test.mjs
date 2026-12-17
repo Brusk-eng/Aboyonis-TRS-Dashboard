@@ -55,7 +55,7 @@ test('three windows: a change appears within 1 s; online now, feed and toast; th
   const adminErrors = errorsOf(admin);
   await admin.goto(base);
   await admin.click('[data-testid=role-mgmt]');
-  await admin.fill('#login-pin', '1234');
+  await admin.fill('#login-id', 'Admin'); await admin.fill('#login-pass', '1234');
   await admin.click('[data-action=login-mgmt]');
   await go(admin, '#/m/io');
   await admin.selectOption('#sync-target', 'supabase');

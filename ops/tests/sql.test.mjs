@@ -79,6 +79,22 @@ describe('ops cloud sync SQL', () => {
       assert.equal(rows(await db.query("select count(*)::int as n from ops_actions where company_id = 'co_a'"))[0].n, 2, 'own company visible');
     } finally { await db.exec('reset role;'); }
   });
+  test('PIN table: the server counts attempts atomically; no device (not even the admin or the person) reads a hash or calls the function', async () => {
+    await db.query("insert into ops_pins (company_id, emp_id, user_id, emp_no, pin_hash) values ('co_a', 'e9', $1, 'E9', 'p1$s$h')", [U1]);
+    await assert.rejects(db.query("insert into ops_pins (company_id, emp_id, user_id, pin_hash) values ('co_a', 'e8', $1, '4827')", [U1]), 'only hashes');
+    assert.equal(rows(await db.query("select fails from ops_pin_attempt('co_a', 'e9')"))[0].fails, 1);
+    assert.equal(rows(await db.query("select fails from ops_pin_attempt('co_a', 'e9')"))[0].fails, 2);
+    assert.equal(rows(await db.query("select count(*)::int as n from ops_pin_attempt('co_a', 'nobody')"))[0].n, 0);
+    for (const u of [U1, U2]) {
+      await db.exec(`set role authenticated; select set_config('request.jwt.claim.sub', '${u}', false);`);
+      try {
+        const r = await db.query('select count(*)::int as n from ops_pins').then((x) => rows(x)[0].n, () => 0);
+        assert.equal(r, 0, 'no PIN rows for devices');
+        await assert.rejects(db.query("select * from ops_pin_attempt('co_a', 'e9')"));
+        await assert.rejects(db.query("update ops_pins set fails = 0"));
+      } finally { await db.exec('reset role;'); }
+    }
+  });
   test('departments: existing members default to management; department values are restricted', async () => {
     assert.equal(rows(await db.query("select dept from ops_members where company_id = 'co_a' and user_id = $1", [U1]))[0].dept, 'mgmt');
     await assert.rejects(db.query("insert into ops_members (company_id, user_id, role, dept) values ('co_a', $1, 'supervisor', 'sales')", [U3]));

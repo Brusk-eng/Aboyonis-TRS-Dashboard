@@ -54,15 +54,25 @@
       if (!res.ok) throw new Error(j.error || `HTTP ${res.status}`);
       return j;
     },
+    /** A call that needs no account session (PIN sign-in: name list and PIN check). */
+    async pub(name, body) {
+      const res = await fetch(`${Cloud.base()}/functions/v1/${name}`, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: Cloud.cfg().anonKey, Authorization: `Bearer ${Cloud.cfg().anonKey}` }, body: JSON.stringify(body) });
+      return { status: res.status, body: await res.json().catch(() => ({})) };
+    },
     signOut() { storage.removeItem('ops:auth'); },
-    link() { const c = Cloud.cfg(); return c ? `${location.href.split('#')[0]}#connect=${btoa(JSON.stringify({ u: c.url, k: c.anonKey }))}` : ''; },
+    /** Connect link for phones; with the company's join key it opens the PIN sign-in of that company. */
+    link() {
+      const c = Cloud.cfg(); if (!c) return '';
+      const cid = store.get().activeId, j = c.joins?.[cid];
+      return `${location.href.split('#')[0]}#connect=${btoa(JSON.stringify({ u: c.url, k: c.anonKey, ...(j ? { c: cid, j } : {}) }))}`;
+    },
   };
   const sync = C.createSync({ store, deviceId, fetch: (...a) => window.fetch(...a), authHeaders: () => Cloud.headers() });
   // Device connect link: ops.html#connect=<base64 {u, k}> (the anon key is public by design)
   if (location.hash.startsWith('#connect=')) {
     try {
       const c = JSON.parse(atob(decodeURIComponent(location.hash.slice(9))));
-      if (/^https:\/\/|^http:\/\/(localhost|127\.0\.0\.1)/.test(c.u) && c.k) store.dispatch({ type: 'prefs/set', payload: { cloud: { url: c.u, anonKey: c.k } } });
+      if (/^https:\/\/|^http:\/\/(localhost|127\.0\.0\.1)/.test(c.u) && c.k) store.dispatch({ type: 'prefs/set', payload: { cloud: { url: c.u, anonKey: c.k, ...(/^[\w-]{2,64}$/.test(c.c || '') && /^[0-9a-f]{32}$/.test(c.j || '') ? { pinCo: c.c, pinJoin: c.j } : {}) } } });
     } catch { /* ignore malformed link */ }
     history.replaceState(null, '', location.pathname + location.search);
   }
@@ -75,6 +85,7 @@
   const ui = {
     loginRole: null, drawer: false, modal: null, editor: null, sel: null,
     dash: { scope: 'period' },
+    rv: { anchor: today(), team: '', site: '', onlyDiff: false, notSent: false, emp: null, sel: [], dec: {}, reasonKey: '', reason: '', reopen: '' },
     ts: { type: null, anchor: today(), from: '', to: '', role: '', etype: '', site: '', client: '', q: '', brush: 'edit', brushWbs: '' },
     wbsView: sess.getItem('ops:wbsView') || 'board', wbsF: { client: '', site: '', status: '' },
     rng: { emp: '', from: '', to: '', code: 'P', wbs: '', size: '', rev: '', note: '' },
@@ -187,7 +198,7 @@
   function guard() {
     if (!session) return true;
     const r = route();
-    if (isMgmt() && (r.area !== 'm' || !myPages().some(([p]) => p === r.page))) { location.replace(`#/m/${myPages()[0][0]}`); return false; }
+    if (isMgmt() && (r.area !== 'm' || !(myPages().some(([p]) => p === r.page) || (['invite', 'qr'].includes(r.page) && isAdmin())))) { location.replace(`#/m/${myPages()[0][0]}`); return false; }
     if (session.role === 'tech' && (r.area !== 't' || !TECH.some(([p]) => p === r.page))) { location.replace('#/t/home'); return false; }
     return true;
   }
@@ -240,25 +251,30 @@
     return `<div class="role-screen"><div class="role-wrap">
       <div class="row" style="justify-content:flex-end"><button class="btn ghost" data-action="toggle-lang">${T('ui.lang')}</button><button class="btn ghost icon" data-action="toggle-theme" aria-label="${T('ui.theme')}">${st().prefs.theme === 'dark' ? '☀' : '🌙'}</button></div>
       <div class="role-brand" data-slot="role">${logo()}<div><h1 data-brand="name">${esc(L(c.name))}</h1><div class="muted" data-brand="tagline">${esc(L(c.tagline))}</div><div class="small muted">${T('app.sub')}</div></div></div>
-      <div class="login-box stack" data-testid="cloud-login">
+      ${u.np ? `<form class="login-box stack" data-form="newpin" data-testid="cloud-newpw" autocomplete="off"><h2>🔑 ${T('pin.newTitle')}</h2><p class="small muted">${T('pin.newHelp')}</p>
+        <label class="field"><span>${T('pin.new')}</span><input id="np-1" type="password" minlength="6" maxlength="64" autocomplete="new-password"></label>
+        <label class="field"><span>${T('pin.again')}</span><input id="np-2" type="password" minlength="6" maxlength="64" autocomplete="new-password"></label>
+        ${u.np.err ? `<p class="badge bad" role="alert">${T(u.np.err)}</p>` : ''}
+        <button class="btn primary big-cta" type="submit" data-action="cloud-np-save" ${u.busy ? 'disabled' : ''}>${T('pin.save')}</button></form>` : ''}
+      <div class="login-box stack" data-testid="cloud-login" ${u.np ? 'hidden' : ''}>
         <div class="row"><h2 class="grow">☁ ${T('cloud.title')}</h2><span class="badge info mono">${esc(host)}</span></div>
         ${u.memberships && u.memberships.length > 1 ? `<label class="field"><span>${T('cloud.pick')}</span><select id="cloud-company">${u.memberships.map((m) => opt(m.company_id, `${C.L(m.company_name || { en: m.company_id }, lang())} · ${m.role}`)).join('')}</select></label>
           <button class="btn primary big-cta" data-action="cloud-pick">${T('role.enter')}</button>` : `<form class="grid2" data-form="login" autocomplete="on">
-          <label class="field"><span>${T('cloud.email')}</span><input id="cloud-email" type="email" autocomplete="username" value="${fv('cloud-email', a?.user?.email || '')}"></label>
+          <label class="field"><span>${T(cl.pinJoin ? 'cloud.idOrEmail' : 'cloud.email')}</span><input id="cloud-email" dir="ltr" autocomplete="username" autocapitalize="none" spellcheck="false" value="${fv('cloud-email', a?.user?.email?.endsWith('@ops-pin.example.com') ? '' : a?.user?.email || '')}"></label>
           <label class="field"><span>${T('cloud.password')}</span><input id="cloud-password" type="password" autocomplete="current-password" value="${fv('cloud-password')}"></label>
           <div class="span-all"><button class="btn primary big-cta" type="submit" data-action="cloud-login" ${u.busy ? 'disabled' : ''}>${u.busy ? T('cloud.loading') : T('cloud.signin')}</button></div></form>
           ${a?.refresh_token ? `<button class="btn" data-action="cloud-resume" ${u.busy ? 'disabled' : ''}>↻ ${T('cloud.continueAs', { email: esc(a.user?.email || '') })}</button>` : ''}`}
         ${u.error ? `<div class="lock-banner" role="alert">⚠ ${esc(u.error)}</div>` : ''}
+        ${cl.pinJoin ? `<button class="btn big-cta" data-action="pick-role" data-role="tech" data-testid="cloud-pin">👷 ${T('cloud.pinSignin')}</button>` : ''}
         <p class="small muted">🔐 ${T('cloud.notice')}</p>
         <div><button class="btn ghost sm" data-action="cloud-disconnect">⏏ ${T('cloud.disconnect')}</button></div>
       </div>
     </div></div>`;
   }
   function viewRole() {
-    if (Cloud.cfg()) return viewCloudLogin();
+    if (Cloud.cfg()) return Cloud.cfg().pinJoin && (ui.loginRole === 'tech' || (ui.loginRole !== 'mgmt' && !Cloud.auth()?.refresh_token)) ? fieldLogin() : viewCloudLogin();
     if (ui.loginRole === 'tech' || location.hash === '#/field') return fieldLogin();
     const c = co();
-    const techs = data().employees.filter((e) => e.active !== false);
     return `<div class="role-screen"><div class="role-wrap">
       <div class="row" style="justify-content:flex-end">
         <button class="btn ghost" data-action="toggle-lang">${T('ui.lang')}</button>
@@ -270,15 +286,11 @@
         <button class="role-card" data-testid="role-mgmt" data-action="pick-role" data-role="mgmt" aria-pressed="${ui.loginRole === 'mgmt'}"><span class="big">🧭</span><strong>${T('role.mgmt')} · نسخة الإدارة</strong><span class="muted small">${T('role.mgmt.sub')}</span></button>
         <button class="role-card" data-testid="role-tech" data-action="pick-role" data-role="tech" aria-pressed="${ui.loginRole === 'tech'}"><span class="big">👷</span><strong>${T('role.tech')} · نسخة الفنيين</strong><span class="muted small">${T('role.tech.sub')}</span></button>
       </div>
-      ${ui.loginRole === 'mgmt' ? `<form class="login-box grid3" data-form="login" autocomplete="off">
-        <label class="field"><span>${T('role.user')}</span><select id="login-user">${c.users.map((u) => `<option value="${esc(u.id)}">${esc(u.name)} · ${esc(u.level)}</option>`).join('')}</select></label>
-        <label class="field"><span>${T('role.pin')}</span><input id="login-pin" type="password" inputmode="numeric" autocomplete="off"></label>
-        <div class="field"><span>&nbsp;</span><button class="btn primary" type="submit" data-action="login-mgmt">${T('role.enter')}</button></div>
-      </form>` : ''}
-      ${ui.loginRole === 'tech' ? `<form class="login-box grid3" data-form="login" autocomplete="off">
-        <label class="field span2"><span>${T('role.emp')}</span><select id="login-emp">${techs.map((e) => `<option value="${esc(e.id)}">${esc(e.empNo)} · ${esc(empName(e))}</option>`).join('')}</select></label>
-        <label class="field"><span>${T('role.pin')}</span><input id="login-tech-pin" type="password" inputmode="numeric" autocomplete="off"></label>
-        <div class="field span-all"><button class="btn primary big-cta" type="submit" data-action="login-tech">${T('role.enter')}</button></div>
+      ${ui.loginRole === 'mgmt' && ui.newPin ? newPinForm() : ''}
+      ${ui.loginRole === 'mgmt' && !ui.newPin ? `<form class="login-box grid3" data-form="login" autocomplete="on" data-testid="office-login">
+        <label class="field"><span>${T('login.id')}</span><input id="login-id" dir="ltr" autocomplete="username" autocapitalize="characters" spellcheck="false" value="${fv('login-id')}"></label>
+        <label class="field"><span>${T('login.pass')}</span><input id="login-pass" type="password" autocomplete="current-password"></label>
+        <div class="field"><span>&nbsp;</span><button class="btn primary" type="submit" data-action="login-mgmt" data-testid="login-mgmt">${T('role.enter')}</button></div>
       </form>` : ''}
       <p class="muted small">🔐 ${T('role.demo')}</p>
       <details class="login-box"><summary>☁ ${T('cloud.connect')}</summary>
@@ -317,7 +329,7 @@
         <span class="badge role-badge hide-sm">${roleLabel}</span>
         ${liveButton()}
         ${syncPill()}
-        ${mg && C.pageAllowed(dept(), 'smart') ? (() => { const n = C.alertsForDept(C.alerts(co(), data(), today()), dept()).length; return `<a class="btn ghost icon bell" href="#/m/smart" data-testid="alert-bell" title="${esc(T('al.count', { n }))}" aria-label="${esc(T('al.count', { n }))}">🔔${n ? `<span class="bell-n">${n}</span>` : ''}</a>`; })() : ''}
+        ${mg && C.pageAllowed(dept(), 'smart') ? (() => { const n = myAlerts().length; return `<a class="btn ghost icon bell" href="#/m/smart" data-testid="alert-bell" title="${esc(T('al.count', { n }))}" aria-label="${esc(T('al.count', { n }))}">🔔${n ? `<span class="bell-n">${n}</span>` : ''}</a>`; })() : ''}
         <button class="btn ghost icon hide-sm" data-action="share-summary" title="${T('ui.share')}" aria-label="${T('ui.share')}">⤴</button>
         <button class="btn ghost icon hide-sm" data-action="print" title="${T('ui.print')}" aria-label="${T('ui.print')}">🖨</button>
         <button class="btn ghost icon" data-action="pdf" data-testid="pdf-top" title="${T('pdf.title')}" aria-label="${T('pdf.title')}">📄</button>
@@ -327,7 +339,7 @@
       </header>
       ${mg ? `<aside class="sidebar" aria-label="navigation"><div class="side-brand" data-slot="sidebar">${logo()}<div>${brandName()}<div class="small muted" data-brand="tagline">${esc(L(co().tagline))}</div></div></div>
         <nav>${pages.map(link).join('')}</nav>
-        <div class="side-foot"><div><b>${esc(session.name)}</b> · ${esc(level())}</div>${dept() !== 'mgmt' ? `<div class="badge info" data-testid="dept-badge">${T('dept.only', { dept: T(`dept.${dept()}`) })}</div>` : ''}${level() === 'viewer' ? `<div class="badge warn">${T('ui.readonly')}</div>` : ''}</div></aside>
+        <div class="side-foot"><div><b>${esc(session.name)}</b> · ${esc(['admin', 'supervisor', 'viewer'].includes(level()) ? T(`lvl.${level()}`) : level())}</div>${dept() !== 'mgmt' ? `<div class="badge info" data-testid="dept-badge">${T('dept.only', { dept: T(`dept.${dept()}`) })}</div>` : ''}${level() === 'viewer' ? `<div class="badge warn">${T('ui.readonly')}</div>` : ''}</div></aside>
         <div class="drawer-scrim" data-action="drawer"></div>` : ''}
       ${livePanel()}
       <main id="main">
@@ -361,9 +373,12 @@
       <details class="tbl"><summary>${T('ui.table')}</summary><div class="table-wrap"><table><tbody>${rows.map((r) => `<tr><td>${esc(r.label)}</td><td class="num">${esc(fmt(r.value))}</td></tr>`).join('')}</tbody></table></div></details>`;
   };
 
+  // QR codes for the invitation sheet: qrcode-generator (MIT, Kazuhiko Arase), inlined by ops/build.mjs
+  const qrcode = /*@QRCODE*/;
+
   // ================================================================= MANAGEMENT PAGES
   function mgmtPage(p) {
-    return ({ dashboard: viewDashboard, smart: viewSmart, wbs: viewWbs, pob: viewPob, timesheet: viewTimesheet, summary: viewSummary, analytics: viewAnalytics, people: viewPeople, crew: viewCrew, clients: viewClients, finance: viewFinance, payroll: viewPayroll, whatsapp: viewWaMgmt, io: viewIO, settings: viewSettings, equipment: viewEquipment, workshop: viewWorkshop, hse: viewHse, approvals: viewApprovals }[p] || viewDashboard)();
+    return ({ dashboard: viewDashboard, smart: viewSmart, wbs: viewWbs, pob: viewPob, timesheet: viewTimesheet, summary: viewSummary, analytics: viewAnalytics, people: viewPeople, crew: viewCrew, clients: viewClients, finance: viewFinance, payroll: viewPayroll, whatsapp: viewWaMgmt, io: viewIO, settings: viewSettings, equipment: viewEquipment, workshop: viewWorkshop, hse: viewHse, approvals: viewApprovals, invite: viewInvite, qr: viewCompanyQr }[p] || viewDashboard)();
   }
 
   // ---------------- dashboard
@@ -391,10 +406,12 @@
     return `<section class="card setup" data-testid="local-only" role="note"><p>📴 ${T('sync.localOnly')}</p><a class="btn primary sm" href="#/m/io" data-testid="local-only-connect">☁ ${T('sync.connect')}</a></section>`;
   }
   const readsCol = (col) => { const r = C.DEPT_DEF[C.deptOf({ dept: dept() })]?.read; return r === '*' || (r || []).includes(col); };
-  const FU_ICON = { progress: '📈', delay: '⏳', hse: '🦺', help: '🙋' };
+  const FU_ICON = { progress: '📈', delay: '⏳', hse: '🦺', help: '🙋', start: '▶', finish: '■' };
   function fuText(u) {
-    if (u.kind === 'progress') return T('fu.joints', { n: u.joints });
-    if (u.kind === 'delay') return `${T(`fu.dr.${u.reason}`)} · ${T('fu.min', { h: Math.floor(u.minutes / 60), m: u.minutes % 60 })}`;
+    const note = u.note ? ` · “${u.note}”` : '';
+    if (u.kind === 'start' || u.kind === 'finish') return T(`fu.k.${u.kind}`);
+    if (u.kind === 'progress') return [u.phase ? T(`fu.ph.${u.phase}`) : '', Number.isInteger(u.joints) ? T('fu.joints', { n: u.joints }) : ''].filter(Boolean).join(' · ') + note;
+    if (u.kind === 'delay') return `${T(`fu.dr.${u.reason}`)} · ${T('fu.min', { h: Math.floor(u.minutes / 60), m: u.minutes % 60 })}${note}`;
     if (u.kind === 'hse') return `${T(`fu.ht.${u.type}`)}${u.hasPhoto ? ' 📷' : ''}`;
     return `${T(`fu.need.${u.need}`)} — ${T(`fu.it.${u.item}`)}`;
   }
@@ -402,7 +419,7 @@
   function fuList(ups, withJob = true) {
     return `<ul class="crew-list fu-list">${ups.map((u) => {
       const help = u.kind === 'help', done = u.status === 'Done';
-      return `<li data-fu="${esc(u.id)}" data-kind="${esc(u.kind)}"><span>${FU_ICON[u.kind]} ${withJob ? `<span class="mono">${esc(u.wbs || '')}</span> · ` : ''}<b>${esc(T(`fu.k.${u.kind}`))}</b>: ${esc(fuText(u))}<br><span class="small muted">${esc(empName(C.empById(data(), u.emp)) || u.emp)} · <bdi dir="ltr">${esc(String(u.at || '').slice(11, 16))}</bdi>${u.date !== today() ? ` · ${esc(fmtDate(u.date))}` : ''}</span></span>
+      return `<li data-fu="${esc(u.id)}" data-kind="${esc(u.kind)}"><span>${FU_ICON[u.kind]} ${withJob ? `<span class="mono">${esc(u.wbs || '')}</span> · ` : ''}<b>${esc(T(`fu.k.${u.kind}`))}</b>${u.kind === 'start' || u.kind === 'finish' ? '' : `: ${esc(fuText(u))}`}${u.kind === 'progress' && u.photo ? `<br><img class="fu-photo" src="${esc(u.photo)}" alt="${esc(T('fu.photo'))}" loading="lazy" data-testid="fu-photo">` : ''}<br><span class="small muted">${esc(empName(C.empById(data(), u.emp)) || u.emp)} · <bdi dir="ltr">${esc(String(u.at || '').slice(11, 16))}</bdi>${u.date !== today() ? ` · ${esc(fmtDate(u.date))}` : ''}</span></span>
         ${help ? (done ? `<span class="badge good">✓ ${T('fu.done')}</span>` : can('jobu/save', u) ? `<button class="btn sm primary" data-action="fu-done" data-id="${esc(u.id)}" data-testid="fu-done">✓ ${T('fu.markDone')}</button>` : `<span class="badge warn">${T('fu.open')}</span>`) : ''}</li>`;
     }).join('')}</ul>`;
   }
@@ -450,7 +467,7 @@
         ${kpi('jph', T('k.jph'), n1(k.jph), `${k.joints} ${T('f.joints')}`)}
         ${kpi('revenue', T('k.revenue'), money(k.revenue))}
       </section>
-      <section class="grid-cards">${alertsCard(C.alertsForDept(C.alerts(c, d, t), dept()), 5)}${fieldTodayCard()}</section>
+      <section class="grid-cards">${alertsCard(myAlerts(), 5)}${fieldTodayCard()}${tperCard()}</section>
       ${dashCrewFleet()}
       <section class="grid-cards">
         <div class="card"><div class="card-head"><h2>${T('k.byClient')}</h2></div>${bars(k.byClient, money)}</div>
@@ -1386,7 +1403,7 @@
     const list = d.employees.filter((e) => (!q || [e.empNo, e.name.en, e.name.ar, e.role, e.type, e.position, ...(e.skills || []).map((x) => x.skill)].some((x) => String(x || '').toLowerCase().includes(q))) && (!sk || C.skillsMatch(e, [sk]).length))
       .sort((a, b) => (sk ? (LEVEL_RANK[C.skillsMatch(b, [sk])[0]?.level] || 0) - (LEVEL_RANK[C.skillsMatch(a, [sk])[0]?.level] || 0) : 0));
     const imp = canEdit() && can('import/apply') ? `<button class="btn" data-action="imp-open" data-what="people">📥 ${T('pi.title')}</button>` : '';
-    return `${pageHead(T('nav.people'), `${list.length}`, `<input id="people-q" type="search" placeholder="${T('ui.search')}" value="${esc(ui.peopleQ)}">${skills.length ? `<select id="people-skill" aria-label="${T('sk.skill')}">${opt('', T('sk.any'), sk)}${skills.map((x) => opt(x, x, sk)).join('')}</select>` : ''}${imp}${canEdit() ? `<button class="btn primary" data-action="emp-new">＋ ${T('ui.add')}</button>` : ''}`)}
+    return `${pageHead(T('nav.people'), `${list.length}`, `<input id="people-q" type="search" placeholder="${T('ui.search')}" value="${esc(ui.peopleQ)}">${skills.length ? `<select id="people-skill" aria-label="${T('sk.skill')}">${opt('', T('sk.any'), sk)}${skills.map((x) => opt(x, x, sk)).join('')}</select>` : ''}${imp}${isAdmin() ? `<a class="btn" href="#/m/qr" data-testid="qr-open">▦ ${T('qr.open')}</a><button class="btn" data-action="acc-open" data-testid="acc-open">🔑 ${T('acc.open')}</button>` : ''}${canEdit() ? `<button class="btn primary" data-action="emp-new">＋ ${T('ui.add')}</button>` : ''}`)}
       <section class="card flush"><div class="table-wrap"><table><thead><tr><th>${T('f.empNo')}</th><th>${T('f.name')}</th><th>${T('f.role')}</th><th>${T('f.type')}</th><th>${T('f.site')}</th><th>${T('f.client')}</th><th>${T('f.mobile')}</th><th>${T('sk.title')}</th><th>${T('cs.title')}</th><th>${T('ui.period')}</th></tr></thead>
       <tbody>${list.map((e) => `<tr class="${canEdit() ? 'click' : ''}" ${canEdit() ? `data-action="emp-open" data-id="${esc(e.id)}"` : ''}><td class="mono">${esc(e.empNo)}</td><td><b>${esc(e.name.en)}</b><div class="small muted">${esc(e.name.ar)}</div></td><td>${esc(e.role)}</td><td><span class="badge">${esc(e.type)}</span></td><td>${esc(siteName(e.site))}</td><td>${esc(e.client || '—')}</td><td class="mono small">${esc(e.mobile || '')}</td><td class="sk-cell">${skillChips(e.skills, sk ? [sk] : []) || '<span class="muted small">—</span>'}</td><td data-action="noop">${crewCell(e)}</td><td class="small">${T(`p.${c.lists.periods.byType[e.type] || c.lists.periods.default}`)}</td></tr>`).join('')}</tbody></table></div></section>`;
   }
@@ -1404,11 +1421,12 @@
         <label class="field"><span>${T('f.role')}</span><select data-m="role">${c.lists.roles.map((x) => opt(x, x, e.role)).join('')}</select></label>
         <label class="field"><span>${T('f.team')}</span><select data-m="team" data-testid="emp-team">${C.TEAMS.map((x) => opt(x, T(`team.${x}`), C.teamOf(e))).join('')}</select></label>
         <label class="field"><span>${T('f.approver')}</span><select data-m="approver" data-testid="emp-approver">${opt('', '—', e.approver || '')}${data().employees.filter((x) => x.id !== e.id && x.active !== false).map((x) => opt(x.id, `${x.empNo} · ${empName(x)}`, e.approver || '')).join('')}</select></label>
+        <label class="field"><span>${T('f.approver2')}</span><select data-m="approver2" data-testid="emp-approver2">${opt('', '—', e.approver2 || '')}${data().employees.filter((x) => x.id !== e.id && x.active !== false).map((x) => opt(x.id, `${x.empNo} · ${empName(x)}`, e.approver2 || '')).join('')}</select></label>
         <label class="field"><span>${T('f.type')}</span><select data-m="type">${c.lists.employmentTypes.map((x) => opt(x, x, e.type)).join('')}</select></label>
         <label class="field"><span>${T('f.site')}</span><select data-m="site">${c.lists.sites.map((x) => opt(x.id, L(x.name), e.site)).join('')}</select></label>
         <label class="field"><span>${T('f.client')}</span><select data-m="client">${opt('', '—', e.client)}${c.lists.clients.map((x) => opt(x.code, x.code, e.client)).join('')}</select></label>
         ${f('position', T('f.position'))}${f('rotation', T('f.rotation'), 'text', 'placeholder="11/1"')}${f('department', T('f.department'))}${f('area', T('f.area'))}
-        ${f('mobile', T('f.mobile'), 'tel')}${f('nationality', T('f.nationality'))}${f('pin', T('f.pin'), 'text', 'inputmode="numeric"')}${f('leaveDays', T('lv.daysEmp'), 'number', `min="0" placeholder="${esc(c.lists.leaveDays ?? 30)}"`)}
+        ${f('mobile', T('f.mobile'), 'tel')}${f('nationality', T('f.nationality'))}<div class="field"><span>${T('f.pin')}</span><div class="row" data-testid="emp-pin">${!m.isNew && C.accountRoleOf(e) !== 'office' ? `<span class="badge good" data-testid="emp-pin-tech">🪪 ${T('acc.techOk')}</span>` : (Cloud.cfg() ? hasAccount(e) : C.hasPin(e)) ? `<span class="badge good">✓ ${T('acc.has')}</span>` : `<span class="badge">${T('acc.none')}</span>`}${isAdmin() && !m.isNew && C.accountRoleOf(e) === 'office' ? `<button type="button" class="btn sm" data-action="pin-reset" data-testid="pin-reset">🔑 ${T(C.hasPin(e) || hasAccount(e) ? 'pin.reset' : 'acc.createOne')}</button>` : ''}</div></div>${f('leaveDays', T('lv.daysEmp'), 'number', `min="0" placeholder="${esc(c.lists.leaveDays ?? 30)}"`)}
         <label class="field"><span>${T('f.active')}</span><select data-m="active" data-bool>${opt('true', T('ui.yes'), String(e.active !== false))}${opt('false', T('ui.no'), String(e.active !== false))}</select></label></div>
       <fieldset class="stack sk-edit" data-testid="emp-skills"><legend>🎯 ${T('sk.title')}</legend><datalist id="sk-list">${C.skillList(c, data()).map((x) => `<option value="${esc(x)}">`).join('')}</datalist>
         ${(e.skills || []).map((x, i) => `<div class="row sk-row"><input data-m="skills.${i}.skill" list="sk-list" placeholder="${T('sk.skill')}" value="${esc(x.skill || '')}" aria-label="${T('sk.skill')}"><select data-m="skills.${i}.level" aria-label="${T('sk.level')}">${opt('', lvText(''), x.level || '')}${C.SKILL_LEVELS.map((lv) => opt(lv, lvText(lv), x.level || '')).join('')}</select><input class="grow" data-m="skills.${i}.note" placeholder="${T('sk.note')}" value="${esc(x.note || '')}" aria-label="${T('sk.note')}"><button type="button" class="btn ghost icon" data-action="sk-del" data-i="${i}" aria-label="${T('ui.delete')}">✕</button></div>`).join('') || `<p class="small muted">${T('sk.none')}</p>`}
@@ -1416,6 +1434,129 @@
       ${payFieldsHtml(e)}
       ${empCrewSections(m)}
       <div class="row" style="justify-content:space-between">${m.isNew ? '<span></span>' : `<button class="btn danger" data-action="emp-delete">${T('ui.delete')}</button>`}<div class="row"><button class="btn" data-action="modal-close">${T('ui.cancel')}</button><button class="btn primary" data-action="emp-save">${T('ui.save')}</button></div></div></div>`;
+  }
+
+  // ---------------- accounts, PINs and the invitation sheet
+  // PINs are random, shown ONCE on the invitation sheet (print / PDF / CSV / WhatsApp) and only stored hashed.
+  const appLink = () => (Cloud.cfg() ? Cloud.link() : `${location.href.split('#')[0]}#/field`);
+  const hasAccount = (e) => (Cloud.cfg() ? (ui.cloud.pins || []).some((p) => p.empId === e.id) || (ui.cloud.members || []).some((m) => m.emp_id === e.id) : C.hasPin(e));
+  const kindT = (e) => T(C.accountRoleOf(e) === 'office' ? 'acc.kind.office' : 'acc.kind.tech');
+  function accountsModal(m) {
+    const list = data().employees.filter((e) => e.active !== false && C.accountRoleOf(e) === 'office');
+    const n = list.filter((e) => m.sel.includes(e.id)).length;
+    const cloudWait = Cloud.cfg() && !ui.cloud.members;
+    return `<div class="modal wide" role="dialog" aria-labelledby="acc-h" data-testid="acc-modal"><div class="card-head"><h2 id="acc-h">🔑 ${T('acc.title')}</h2><button class="btn ghost icon" data-action="modal-close" aria-label="${T('ui.close')}">✕</button></div>
+      <p class="small muted">${T('acc.help')}</p>
+      <p class="badge info" data-testid="acc-tech-note">👷 ${T('acc.techNote')} <a class="btn sm" href="#/m/qr" data-action="modal-close">▦ ${T('qr.open')}</a></p>
+      ${cloudWait ? `<p class="badge warn">${T('cloud.loading')}</p>` : ''}
+      <div class="row"><button class="btn sm" data-action="acc-all" data-v="new">${T('acc.selNew')}</button><button class="btn sm" data-action="acc-all" data-v="all">${T('acc.selAll')}</button><button class="btn sm" data-action="acc-all" data-v="none">${T('acc.selNone')}</button></div>
+      <div class="table-wrap"><table data-testid="acc-table"><thead><tr><th></th><th>${T('f.empNo')}</th><th>${T('f.name')}</th><th>${T('f.team')}</th><th>${T('acc.kind')}</th><th>${T('acc.state')}</th></tr></thead><tbody>
+      ${list.map((e) => `<tr data-acc-row="${esc(e.id)}"><td><input type="checkbox" data-acc="${esc(e.id)}" ${m.sel.includes(e.id) ? 'checked' : ''} aria-label="${esc(`${e.empNo} ${empName(e)}`)}"></td><td class="mono">${esc(e.empNo)}</td><td>${esc(empName(e))}</td><td>${T(`team.${C.teamOf(e)}`)}</td><td>${kindT(e)}</td>
+        <td>${hasAccount(e) ? `<span class="badge good">✓ ${T('acc.has')}${e.pinMust ? ` · ${T('acc.mustChange')}` : ''}</span>` : `<span class="badge">${T('acc.none')}</span>`}</td></tr>`).join('')}</tbody></table></div>
+      <p class="small muted">⚠ ${T('acc.again')}</p>
+      <div class="row" style="justify-content:flex-end"><button class="btn" data-action="modal-close">${T('ui.cancel')}</button><button class="btn primary" data-action="acc-create" data-testid="acc-create" ${n && !cloudWait ? '' : 'disabled'}>🔑 ${T('acc.create', { n })}</button></div></div>`;
+  }
+  /** New PINs for these people: local devices store the hash in the person's record (and an office user for office
+   *  staff); cloud companies create the accounts on the server (ops-admin), which keeps the hash. */
+  async function createAccounts(ids) {
+    const people = ids.map((id) => C.empById(data(), id)).filter(Boolean);
+    if (!people.length) return;
+    let rows;
+    if (Cloud.cfg()) {
+      try {
+        const r = await Cloud.fn('ops-admin', { action: 'accounts', companyId: co().id, people: people.map((e) => ({ empId: e.id, empNo: e.empNo, name: { en: L(e.name, 'en'), ar: L(e.name, 'ar') }, kind: C.accountRoleOf(e) })) });
+        rows = r.accounts.map((a) => ({ emp: a.empId, pin: a.pin }));
+        const cfg = store.get().prefs.cloud;
+        if (cfg && r.join) store.dispatch({ type: 'prefs/set', payload: { cloud: { ...cfg, joins: { ...(cfg.joins || {}), [co().id]: r.join } } } });
+        ui.cloud.members = null; ui.cloud.pins = null;
+      } catch (e) { return toast(`⚠ ${e.message}`, 'bad'); }
+    } else {
+      const taken = new Set();
+      rows = people.map((e) => ({ emp: e.id, pin: C.newPin(taken) }));
+      const hashes = Object.fromEntries(rows.map((r) => [r.emp, C.pinHash(r.pin)]));
+      if (!act('pin/bulk', { items: rows.map((r) => ({ emp: r.emp, hash: hashes[r.emp], must: true })) }).ok) return;
+      const c = C.clone(co()); let users = false;
+      for (const e of people.filter((x) => C.accountRoleOf(x) === 'office')) { // office staff: an office sign-in linked to the person
+        const u = c.users.find((x) => x.emp === e.id);
+        if (u) { Reflect.deleteProperty(u, 'pin'); u.pinHash = C.pinHash(rows.find((r) => r.emp === e.id).pin); u.pinMust = true; } else c.users.push({ id: C.uid('u'), name: empName(e), level: 'viewer', dept: 'ops', emp: e.id, pinHash: C.pinHash(rows.find((r) => r.emp === e.id).pin), pinMust: true });
+        users = true;
+      }
+      if (users) act('company/save', c);
+    }
+    ui.invite = { rows, at: new Date().toISOString(), link: appLink(), next: 0 };
+    ui.modal = null;
+    location.hash = '#/m/invite';
+    render();
+  }
+  function inviteText(e, pin, lg) {
+    return C.t(lg, 'ivt.wa', { name: L(e.name, lg) || L(e.name), no: e.empNo, pin, link: ui.invite.link, co: L(co().name, lg) });
+  }
+  const waNum = (e) => String(e?.mobile || '').replace(/[^\d]/g, '');
+  const waHref = (e, pin) => `https://wa.me/${waNum(e)}?text=${encodeURIComponent(`${inviteText(e, pin, 'ar')}\n\n${inviteText(e, pin, 'en')}`)}`;
+  function qrSvg(text) {
+    const q = qrcode(0, 'M'); q.addData(unescape(encodeURIComponent(text)), 'Byte'); q.make();
+    return q.createSvgTag({ cellSize: 3, margin: 2, scalable: true }).replace('<svg ', '<svg role="img" aria-label="QR" class="qr" ');
+  }
+  /** The invitation sheet: shown once, right after accounts are created or a PIN is reset. */
+  function viewInvite() {
+    const v = ui.invite;
+    if (!v) return `${pageHead(`🔑 ${T('ivt.title')}`)}<section class="card stack"><p data-testid="inv-gone">${T('ivt.gone')}</p><a class="btn" href="#/m/people">👥 ${T('nav.people')}</a></section>`;
+    const rows = v.rows.map((r) => ({ ...r, e: C.empById(data(), r.emp) })).filter((r) => r.e);
+    const qr = qrSvg(v.link);
+    const withMobile = rows.filter((r) => waNum(r.e));
+    const next = withMobile[v.next];
+    return `${pageHead(`🔑 ${T('ivt.title')}`, `${rows.length}`, `<button class="btn" data-action="inv-csv" data-testid="inv-csv">⤓ CSV</button><button class="btn" data-action="pdf" data-testid="inv-pdf">📄 PDF</button><button class="btn" data-action="print">🖨 ${T('ui.print')}</button>${next ? `<a class="btn wa" href="${esc(waHref(next.e, next.pin))}" target="_blank" rel="noopener" data-action="inv-wa-next" data-testid="inv-wa-all">🟢 ${T('ivt.waAll', { i: v.next + 1, n: withMobile.length })}</a>` : withMobile.length ? `<span class="badge good">✓ ${T('ivt.waDone')}</span>` : ''}<button class="btn danger" data-action="inv-close" data-testid="inv-close">✕ ${T('ivt.close')}</button>`)}
+      <p class="badge warn no-print" data-testid="inv-once">⚠ ${T('ivt.once')}</p>
+      <div class="inv-grid" data-testid="inv-sheet">${rows.map((r) => `<article class="inv-card" data-inv="${esc(r.e.id)}">
+        <div class="inv-head">${logo()}<strong>${esc(L(co().name))}</strong></div>
+        <div class="inv-body"><div class="inv-qr">${qr}</div><dl class="inv-dl">
+          <dt>الاسم · Name</dt><dd><b>${esc(L(r.e.name, 'ar') || empName(r.e))}</b><br>${esc(L(r.e.name, 'en'))}</dd>
+          <dt>الرقم الوظيفي · Employee no.</dt><dd class="mono">${esc(r.e.empNo)}</dd>
+          <dt>الرمز السري · PIN</dt><dd class="mono inv-pin" data-pin="${esc(r.pin)}">${esc(r.pin)}</dd>
+          <dt>التطبيق · App</dt><dd class="mono small inv-link">${esc(v.link.length > 70 ? `${v.link.slice(0, 67)}…` : v.link)}</dd></dl></div>
+        <p class="small inv-note" dir="rtl" lang="ar">${C.t('ar', 'ivt.note')}</p><p class="small inv-note" dir="ltr" lang="en">${C.t('en', 'ivt.note')}</p>
+        ${waNum(r.e) ? `<a class="btn wa sm no-print" href="${esc(waHref(r.e, r.pin))}" target="_blank" rel="noopener" data-testid="inv-wa">🟢 ${T('ivt.wa1')}</a>` : `<span class="small muted no-print">${T('ivt.noMobile')}</span>`}</article>`).join('')}</div>`;
+  }
+  /** One QR for everyone: technicians scan it and type their employee number (cloud: the link carries the company's join key). */
+  function viewCompanyQr() {
+    const cl = Cloud.cfg(), cid = co().id;
+    if (cl && !cl.joins?.[cid]) {
+      if (!ui.qrBusy) {
+        ui.qrBusy = true;
+        Cloud.fn('ops-admin', { action: 'join-key', companyId: cid })
+          .then((r) => { const cfg = store.get().prefs.cloud; store.dispatch({ type: 'prefs/set', payload: { cloud: { ...cfg, joins: { ...(cfg.joins || {}), [cid]: r.join } } } }); })
+          .catch((e) => toast(`⚠ ${e.message}`, 'bad'))
+          .finally(() => { ui.qrBusy = false; render(); });
+      }
+      return `${pageHead(`▦ ${T('qr.title')}`)}<section class="card"><p role="status">⏳ ${T('qr.loading')}</p></section>`;
+    }
+    const link = appLink();
+    const wa = `https://wa.me/?text=${encodeURIComponent(`🏢 ${L(co().name, 'ar')}\n${C.t('ar', 'qr.waText')}\n\n🏢 ${L(co().name, 'en')}\n${C.t('en', 'qr.waText')}\n\n${link}`)}`;
+    const steps = (lg) => `<div><ol class="qr-steps" lang="${lg}" dir="${lg === 'ar' ? 'rtl' : 'ltr'}"><li>${C.t(lg, 'qr.s1')}</li><li>${C.t(lg, 'qr.s2')}</li><li>${C.t(lg, 'qr.s3')}</li></ol><p class="small" lang="${lg}" dir="${lg === 'ar' ? 'rtl' : 'ltr'}">${C.t(lg, 'qr.office')}</p></div>`;
+    return `${pageHead(`▦ ${T('qr.title')}`, '', `<button class="btn" data-action="copy-text" data-text="${esc(link)}" data-testid="qr-copy">⧉ ${T('qr.copy')}</button><a class="btn wa" href="${esc(wa)}" target="_blank" rel="noopener" data-testid="qr-wa">🟢 ${T('qr.wa')}</a><button class="btn" data-action="pdf">📄 PDF</button><button class="btn" data-action="print">🖨 ${T('ui.print')}</button>`)}
+      <p class="small muted no-print">${T('qr.sub')}</p>
+      <article class="qr-poster" data-testid="qr-poster">
+        <div class="inv-head">${logo()}<strong>${esc(L(co().name))}</strong></div>
+        <div class="qr-big">${qrSvg(link).replace('class="qr"', 'class="qr" data-testid="qr-code"')}</div>
+        <div class="qr-cols">${steps('ar')}${steps('en')}</div>
+        <p class="mono small qr-link" data-testid="qr-link">${esc(link.length > 90 ? `${link.slice(0, 87)}…` : link)}</p>
+      </article>
+      <p class="small muted no-print" data-testid="qr-priv">🔐 ${T('qr.priv')}</p>`;
+  }
+  function inviteCsv() {
+    const v = ui.invite;
+    const rows = v.rows.map((r) => ({ ...r, e: C.empById(data(), r.emp) })).filter((r) => r.e);
+    const head = ['Employee no. / الرقم الوظيفي', 'Name (EN)', 'الاسم', 'PIN / الرمز السري', 'App link / رابط التطبيق', 'WhatsApp'];
+    download(`${slug()}_invitations_${today()}.csv`, C.csv([head, ...rows.map((r) => [r.e.empNo, L(r.e.name, 'en'), L(r.e.name, 'ar'), r.pin, v.link, waNum(r.e) ? waHref(r.e, r.pin) : ''])]), 'text/csv;charset=utf-8');
+  }
+  /** Office sign-in (local devices): a new PIN is asked at the first sign-in after an account was created or reset. */
+  function newPinForm() {
+    const x = ui.newPin;
+    return `<form class="login-box stack" data-form="newpin" data-testid="newpin" autocomplete="off"><h2>🔑 ${T('pin.newTitle')}</h2><p class="small muted">${T('pin.newHelp')}</p>
+      <label class="field"><span>${T('pin.new')}</span><input id="np-1" type="password" minlength="6" maxlength="64" autocomplete="new-password"></label>
+      <label class="field"><span>${T('pin.again')}</span><input id="np-2" type="password" minlength="6" maxlength="64" autocomplete="new-password"></label>
+      ${x.err ? `<p class="badge bad" role="alert">${T(x.err)}</p>` : ''}
+      <button class="btn primary big-cta" type="submit" data-action="np-save">${T('pin.save')}</button></form>`;
   }
 
   // ---------------- WhatsApp hub (management → crew)
@@ -1509,9 +1650,12 @@
   const aiCfg = () => { try { return JSON.parse(storage.getItem(AI_KEY) || 'null') || {}; } catch { return {}; } };
   const aiOn = () => /^sk-ant-/.test(aiCfg().key || '');
   const LEVEL_TONE = { bad: 'bad', warn: 'warn', info: 'info' };
+  /** My department's alerts; timesheet periods only of people I may see (the Workshop never sees field technicians). */
+  const myAlerts = () => C.alertsForDept(C.alerts(co(), data(), today()), dept()).filter((a) => a.kind !== 'tper' || (C.empById(data(), a.emp) && rvSees(C.empById(data(), a.emp))));
   function alertRow(a) {
     const act = a.kind === 'missing' && canEdit() ? `<button class="btn sm" data-action="alert-fill" data-emp="${esc(a.emp)}" data-from="${esc(a.dates[0])}" data-to="${esc(a.dates[a.dates.length - 1])}">✍ ${T('al.fill')}</button>`
       : a.kind === 'fleet' ? `<a class="btn sm" href="#/m/wbs" data-action="wbs-view" data-v="fleet">${T('al.open')}</a>`
+        : a.kind === 'tper' ? `<button class="btn sm" data-action="rv-open" data-emp="${esc(a.emp)}" data-from="${esc(a.vars.from)}">${T('rv.open')}</button>`
         : a.kind === 'ccert' || a.kind === 'leave' ? `<button class="btn sm" data-action="crew-goto" data-v="${a.kind === 'ccert' ? 'certs' : 'leave'}">${T('al.open')}</button>`
         : a.kind === 'invoice' ? `<button class="btn sm" data-action="fin-goto" data-v="${a.job ? 'uninvoiced' : 'invoices'}">${T('al.open')}</button>`
         : a.kind === 'contract' || a.kind === 'crm' ? `<button class="btn sm" data-action="cl-goto" data-v="${a.kind === 'crm' ? 'activities' : 'contracts'}">${T('al.open')}</button>`
@@ -1549,7 +1693,7 @@
     </section>`;
   }
   function viewSmart() {
-    const list = C.alertsForDept(C.alerts(co(), data(), today()), dept());
+    const list = myAlerts();
     const opsSide = ['mgmt', 'ops'].includes(dept()); // crew planning and the assistant read rota / timesheet data
     return `${pageHead(`✨ ${T('nav.smart')}`, esc(fmtDate(today())))}${alertsCard(list)}${opsSide ? crewPlanCard() + aiPanel() : ''}`;
   }
@@ -1976,7 +2120,6 @@
           <label class="field"><span>${T('set.wbsPattern')}</span><input data-d="wbsPattern" class="mono" value="${esc(dr.wbsPattern)}" ${dis}></label>
           <label class="field"><span>${T('set.techWindow')}</span><input data-d="techWindowDays" data-num type="number" min="0" max="31" value="${esc(dr.techWindowDays)}" ${dis}></label>
         </div>
-        <label class="check"><input type="checkbox" id="set-field-payslip" data-testid="set-field-payslip" ${dr.fieldApp?.payslip ? 'checked' : ''} ${dis}> 💵 ${T('set.fieldPayslip')}</label>
       </section>
       ${financeSettings(dr, dis)}
       <section class="card stack"><h2>📋 ${T('set.lists')}</h2>
@@ -2018,7 +2161,8 @@
         ${ro ? '' : `<div><button class="btn sm" data-action="combo-add">＋ ${T('set.addCombo')}</button></div>`}
         <label class="field"><span>${T('set.aliases')}</span><textarea data-aliases class="mono" style="min-height:70px" ${dis}>${esc(Object.entries(dr.lists.aliases || {}).map(([k, v]) => `${k} = ${v}`).join('\n'))}</textarea></label>
       </section>
-      ${isAdmin() ? `<section class="card stack"><h2>🔐 ${T('set.users')}</h2><div class="table-wrap"><table><tbody>${dr.users.map((u, i) => `<tr><td><input data-userf="${i}:name" value="${esc(u.name)}"></td><td><select data-userf="${i}:level">${['admin', 'supervisor', 'viewer'].map((l) => opt(l, l, u.level)).join('')}</select></td><td><select data-userf="${i}:dept" aria-label="${T('f.dept')}">${C.DEPTS.map((x) => opt(x, T(`dept.${x}`), C.deptOf(u))).join('')}</select></td><td><input data-userf="${i}:pin" value="${esc(u.pin)}" inputmode="numeric" class="mono"></td><td><select data-userf="${i}:emp" aria-label="${T('f.empLink')}">${opt('', '—', u.emp || '')}${data().employees.map((x) => opt(x.id, `${x.empNo} · ${empName(x)}`, u.emp || '')).join('')}</select></td><td><button class="btn ghost sm" data-action="user-del" data-i="${i}">✕</button></td></tr>`).join('')}</tbody></table></div>
+      ${isAdmin() ? `<section class="card stack"><h2>🔐 ${T('set.users')}</h2><div class="table-wrap"><table><tbody>${dr.users.map((u, i) => `<tr><td><input data-userf="${i}:name" value="${esc(u.name)}"></td><td><select data-userf="${i}:level">${['admin', 'supervisor', 'viewer'].map((l) => opt(l, l, u.level)).join('')}</select></td><td><select data-userf="${i}:dept" aria-label="${T('f.dept')}">${C.DEPTS.map((x) => opt(x, T(`dept.${x}`), C.deptOf(u))).join('')}</select></td><td>${C.hasPin(u) ? `<span class="badge good">✓</span>` : `<span class="badge">—</span>`} <button class="btn sm" data-action="user-pin" data-i="${i}" data-testid="user-pin-${i}">🔑 ${T('pin.reset')}</button></td><td><select data-userf="${i}:emp" aria-label="${T('f.empLink')}">${opt('', '—', u.emp || '')}${data().employees.map((x) => opt(x.id, `${x.empNo} · ${empName(x)}`, u.emp || '')).join('')}</select></td><td><button class="btn ghost sm" data-action="user-del" data-i="${i}">✕</button></td></tr>`).join('')}</tbody></table></div>
+        ${ui.pinOnce ? `<p class="badge warn" role="status" data-testid="pin-once">🔑 ${esc(ui.pinOnce.name)}: <b class="mono" data-pin="${esc(ui.pinOnce.pin)}">${esc(ui.pinOnce.pin)}</b> · ${T('pin.onceNote')} <button class="btn sm" data-action="pin-once-ok">✓</button></p>` : ''}
         <div><button class="btn" data-action="user-add">＋ ${T('ui.add')}</button></div>
         <h3>${T('wa.mgmtNumber')}</h3><div class="row"><input id="wa-mgmt" class="mono grow" value="${esc(d.settings.wa.mgmt)}"><button class="btn" data-action="wa-mgmt-save">💾</button></div>
         <p class="small muted">${T('set.storage', { kb: Math.round(storageKb()) })}</p></section>` : ''}
@@ -2028,7 +2172,7 @@
   }
   function cloudUsersPanel() {
     const u = ui.cloud, d = data();
-    if (!u.members && !u.membersLoading) { u.membersLoading = true; Cloud.fn('ops-admin', { action: 'members', companyId: co().id }).then((r) => { u.members = r.members; }).catch((e) => { u.error = e.message; u.members = []; }).finally(() => { u.membersLoading = false; render(); }); }
+    if (!u.members && !u.membersLoading) { u.membersLoading = true; Cloud.fn('ops-admin', { action: 'members', companyId: co().id }).then((r) => { u.members = r.members; u.pins = r.pins || []; }).catch((e) => { u.error = e.message; u.members = []; }).finally(() => { u.membersLoading = false; render(); }); }
     const emps = d.employees.filter((e) => e.active !== false);
     return `<section class="card stack" data-testid="cloud-users"><h2>☁ ${T('cloud.users')}</h2>
       <label class="field"><span>${T('cloud.link')}</span><div class="row"><input id="connect-link" class="mono grow" readonly value="${esc(Cloud.link())}"><button class="btn" data-action="cloud-copy-link">📋</button><button class="btn wa" data-action="cloud-wa-link">🟢</button></div><span class="small muted">${T('cloud.linkHint')}</span></label>
@@ -2207,24 +2351,130 @@
   }
 
   // ---------------- HSE section
-  /** Day-change requests from the technicians' phones: approve (the day changes) or reject with a reason. */
+  // ---------------- Timesheet review: the technician's record vs the office record, per period
+  // One row per person (period from the company settings, per employment type); open a person to compare both layers
+  // day by day, decide each difference, then approve (values → office record, period locked for him) or return.
+  /** A return reason is stored as "#key free text" so each side shows the preset in its own language. */
+  const rvReason = (r) => { const m = /^#(\w+)\s?([\s\S]*)$/.exec(String(r || '')); return m ? [T(`rv.rs.${m[1]}`) !== `rv.rs.${m[1]}` ? T(`rv.rs.${m[1]}`) : m[1], m[2]].filter(Boolean).join(': ') : String(r || ''); };
+  const rvTone = { draft: '', submitted: 'warn', approved: 'good', partial: 'info', returned: 'bad' };
+  const rvBadge = (st) => `<span class="badge ${rvTone[st] || ''}" data-rv-status="${st}">${esc(T(`rv.st.${st}`))}</span>`;
+  const rvCounts = (o) => (Object.keys(o).length ? Object.entries(o).sort().map(([k, n]) => `<span class="chip mono">${esc(k)} ${n}</span>`).join(' ') : '<span class="muted">—</span>');
+  const rvRO = () => !isMgmt() || level() === 'viewer' || C.pageReadOnly(dept(), 'approvals');
+  const rvSees = (e) => level() === 'admin' || C.seesPerson(actor(), e);
+  function rvRows() {
+    const c = co(), d = data(), f = ui.rv;
+    const onSite = (e, per) => !f.site || d.jobs.some((j) => j.site === f.site && j.status !== 'Cancelled' && (j.crew || []).some((x) => x.emp === e.id) && j.start <= per.to && (j.end || '9999') >= per.from) || per.days.some((x) => d.ts[e.id]?.[x]?.site === f.site);
+    return d.employees.filter((e) => e.active !== false && C.teamOf(e) !== 'office' && rvSees(e) && (!f.team || C.teamOf(e) === f.team))
+      .map((e) => { const per = C.periodForEmployee(c, e, f.anchor); const cmp = C.tperCompare(c, d, e.id, per); return { e, per, cmp, st: C.tperStatus(cmp.rec) }; })
+      .filter((x) => onSite(x.e, x.per) && (!f.onlyDiff || x.cmp.diffs) && (!f.notSent || !C.TPER_CLOSED.includes(x.st)))
+      .sort((a, b) => (b.st === 'submitted') - (a.st === 'submitted') || b.cmp.diffs - a.cmp.diffs || String(empName(a.e)).localeCompare(String(empName(b.e))));
+  }
+  const rvReasonFields = (idp) => `<select id="${idp}-key" class="rv-inline" aria-label="${esc(T('rv.reasonPick'))}">${opt('', T('rv.reasonPick'), ui.rv.reasonKey)}${C.RETURN_REASONS.map((k) => opt(k, T(`rv.rs.${k}`), ui.rv.reasonKey)).join('')}</select>
+    <input id="${idp}-text" class="rv-inline" value="${esc(ui.rv.reason)}" placeholder="${esc(T('rv.reason'))}" aria-label="${esc(T('rv.reason'))}" maxlength="250">`;
+  /** The reason typed for a return (preset + text), or '' when nothing was chosen. */
+  const rvReasonValue = () => { const k = ui.rv.reasonKey, t = String(ui.rv.reason || '').trim(); return k ? `#${k}${t ? ` ${t}` : ''}` : t; };
   function viewApprovals() {
-    const d = data(), a = actor(), list = (d.tsRequests || []).filter((r) => { const e = C.empById(d, r.emp); return e && (a.level === 'admin' || C.seesPerson(a, e)); });
-    const pend = list.filter((r) => r.status === 'Pending').sort((x, y) => String(x.at).localeCompare(String(y.at)));
-    const done = list.filter((r) => r.status !== 'Pending').sort((x, y) => String(y.decidedAt || y.updatedAt).localeCompare(String(x.decidedAt || x.updatedAt))).slice(0, 40);
-    const code = (en) => (en ? `<span class="mono">${esc(en.c)}</span>${en.start || en.end ? ` <span class="small muted" dir="ltr">${esc(en.start || '')}–${esc(en.end || '')}</span>` : ''}` : '<span class="muted">—</span>');
-    const tone = { Pending: 'warn', Approved: 'good', Rejected: 'bad', Cancelled: '' };
-    const person = (e) => `<b>${esc(empName(e))}</b> <span class="mono small muted">${esc(e.empNo)}</span><div class="micro muted">${esc(T(`team.${C.teamOf(e)}`))}${e.approver ? ` · ${T('tr.approver')}: ${esc(empName(C.empById(d, e.approver)) || e.approver)}` : ''}</div>`;
-    const row = (r) => {
-      const e = C.empById(d, r.emp), may = r.status === 'Pending' && C.canDecide(a, e);
-      return `<tr data-tsreq="${esc(r.id)}" data-status="${esc(r.status)}"><td>${person(e)}</td><td class="mono nowrap">${esc(r.date)}</td><td>${code(r.old)}</td><td>${code(r.entry)}</td>
-        <td><span class="badge ${tone[r.status] || ''}">${esc(T(`tr.st.${r.status}`))}</span><div class="micro muted">${esc(String(r.at || '').replace('T', ' ').slice(0, 16))}${r.decidedBy ? ` · ${esc(T('tr.by', { by: r.decidedBy, at: String(r.decidedAt || '').replace('T', ' ').slice(0, 16) }))}` : ''}</div>${r.decisionNote ? `<div class="small">${esc(r.decisionNote)}</div>` : ''}</td>
-        <td>${may ? `<div class="row nowrap"><input data-trnote="${esc(r.id)}" placeholder="${esc(T('tr.note'))}" aria-label="${esc(T('tr.note'))}" style="min-width:140px"><button class="btn sm primary" data-action="tr-decide" data-id="${esc(r.id)}" data-v="Approved" data-testid="tr-approve">✓ ${T('tr.approve')}</button><button class="btn sm danger" data-action="tr-decide" data-id="${esc(r.id)}" data-v="Rejected" data-testid="tr-reject">✕ ${T('tr.reject')}</button></div>` : r.status === 'Pending' ? `<span class="small muted">${esc(T('tr.noRight'))}</span>` : ''}</td></tr>`;
+    if (ui.rv.emp) return viewReviewPerson();
+    const c = co(), f = ui.rv, rows = rvRows(), ro = rvRO();
+    const selectable = (x) => !ro && C.canDecide(actor(), x.e) && !C.TPER_DONE.includes(x.st);
+    const sel = new Set(f.sel.filter((id) => rows.some((x) => x.e.id === id && selectable(x))));
+    const sites = c.lists.sites.filter((s) => s.kind !== 'Base');
+    const per0 = C.period(c.lists.periods.default || 'monthly', f.anchor);
+    const tools = `<button class="btn" data-action="rv-shift" data-d="-1" aria-label="${esc(T('rv.prev'))}">${lang() === 'ar' ? '→' : '←'}</button>
+      <label class="small">${T('rv.period')} <input type="date" id="rv-anchor" value="${esc(f.anchor)}"></label>
+      <button class="btn" data-action="rv-shift" data-d="1" aria-label="${esc(T('rv.next'))}">${lang() === 'ar' ? '←' : '→'}</button>
+      <select id="rv-team" aria-label="${esc(T('rv.team'))}">${opt('', `${T('rv.team')}: ${T('rv.all')}`, f.team)}${['operations', 'workshop'].map((t) => opt(t, T(`team.${t}`), f.team)).join('')}</select>
+      <select id="rv-site" aria-label="${esc(T('rv.rig'))}">${opt('', `${T('rv.rig')}: ${T('rv.all')}`, f.site)}${sites.map((s) => opt(s.id, L(s.name) || s.code, f.site)).join('')}</select>
+      <label class="check"><input type="checkbox" id="rv-diff" ${f.onlyDiff ? 'checked' : ''} data-testid="rv-only-diff"> ${T('rv.onlyDiff')}</label>
+      <label class="check"><input type="checkbox" id="rv-notsent" ${f.notSent ? 'checked' : ''} data-testid="rv-not-sent"> ${T('rv.notSent')}</label>`;
+    const row = (x) => {
+      const { e, per, cmp, st } = x, rec = cmp.rec, can = selectable(x);
+      return `<tr data-rv-emp="${esc(e.id)}" data-status="${st}" class="${cmp.diffs ? 'rv-has-diff' : ''}">
+        <td>${can ? `<input type="checkbox" data-rv-sel="${esc(e.id)}" ${sel.has(e.id) ? 'checked' : ''} aria-label="${esc(empName(e))}">` : ''}</td>
+        <td><b>${esc(empName(e))}</b> <span class="mono small muted">${esc(e.empNo)}</span><div class="micro muted">${esc(T(`team.${C.teamOf(e)}`))}${e.approver ? ` · ${T('tr.approver')}: ${esc(empName(C.empById(data(), e.approver)) || e.approver)}` : ''}</div></td>
+        <td class="mono nowrap small">${esc(per.from)}<br>${esc(per.to)}</td>
+        <td>${rvBadge(st)}${rec?.reason && ['returned'].includes(st) ? `<div class="micro">${esc(rvReason(rec.reason))}</div>` : ''}${rec?.submittedAt ? `<div class="micro muted">${T('rv.sent')} ${esc(String(rec.submittedAt).replace('T', ' ').slice(0, 16))}</div>` : ''}</td>
+        <td data-rv-office>${rvCounts(cmp.officeTotals)}</td><td data-rv-tech>${rvCounts(cmp.techTotals)}</td>
+        <td data-rv-diffs>${cmp.diffs ? `<span class="badge warn">${cmp.diffs}</span>` : '<span class="muted">0</span>'}</td>
+        <td><button class="btn sm ${st === 'submitted' ? 'primary' : ''}" data-action="rv-open" data-emp="${esc(e.id)}" data-testid="rv-open">${T('rv.open')}</button></td></tr>`;
     };
-    const table = (rows, tid) => (rows.length ? `<div class="table-wrap"><table data-testid="${tid}"><thead><tr><th>${T('tr.person')}</th><th>${T('tr.date')}</th><th>${T('tr.old')}</th><th>${T('tr.new')}</th><th>${T('tr.status')}</th><th></th></tr></thead><tbody>${rows.map(row).join('')}</tbody></table></div>` : `<div class="empty">${T('tr.none')}</div>`);
-    return `${pageHead(`📝 ${T('tr.title')}`, T('tr.sub'))}
-      <section class="card flush"><div class="card-head" style="padding:12px 16px"><h2>⏳ ${T('tr.pending')} (${pend.length})</h2></div>${table(pend, 'tr-pending')}</section>
-      <section class="card flush"><div class="card-head" style="padding:12px 16px"><h2>${T('tr.history')}</h2></div>${table(done, 'tr-history')}</section>`;
+    const bulk = ro ? '' : `<div class="row wrap" data-testid="rv-bulk" style="padding:10px 16px;gap:8px;border-bottom:1px solid var(--line)">
+      <label class="check"><input type="checkbox" id="rv-all" ${sel.size && sel.size === rows.filter(selectable).length ? 'checked' : ''} data-testid="rv-all"> ${T('rv.selAll')}</label><span class="small muted" data-testid="rv-sel-n">${T('rv.sel', { n: sel.size })}</span><span class="grow"></span>
+      <button class="btn primary sm" data-action="rv-bulk-approve" data-testid="rv-bulk-approve" ${sel.size ? '' : 'disabled'} title="${esc(T('rv.bulkHelp'))}">✓ ${T('rv.bulkApprove')}</button>
+      ${rvReasonFields('rv-bulk')}<button class="btn danger sm" data-action="rv-bulk-return" data-testid="rv-bulk-return" ${sel.size ? '' : 'disabled'}>↩ ${T('rv.bulkReturn')}</button></div><p class="micro muted" style="padding:4px 16px 0">${T('rv.bulkHelp')}</p>`;
+    return `${pageHead(`📝 ${T('rv.title')}`, `${T('rv.sub')}<br><span class="mono small">${esc(per0.from)} → ${esc(per0.to)}</span>`, tools)}
+      <section class="card flush" data-testid="rv-list">${bulk}
+        ${rows.length ? `<div class="table-wrap"><table data-testid="rv-table"><thead><tr><th></th><th>${T('rv.person')}</th><th>${T('rv.range')}</th><th>${T('rv.status')}</th><th>${T('rv.office')}</th><th>${T('rv.tech')}</th><th>${T('rv.diffs')}</th><th></th></tr></thead><tbody>${rows.map(row).join('')}</tbody></table></div>` : `<div class="empty">${T('rv.none')}</div>`}</section>`;
+  }
+  /** The decisions for one person's differing days → the tper/decide day list (undecided: the office value stays). */
+  function rvDays(cmp) {
+    const out = [];
+    for (const x of cmp.days.filter((y) => y.diff)) {
+      const dd = ui.rv.dec[x.date] || {}, note = String(dd.note || '').trim();
+      const c = dd.src === 'tech' ? x.tech.c : dd.src === 'other' ? dd.c || x.office?.c || '' : x.office?.c || '';
+      if (x.locked) continue; // a company lock (closed payroll) keeps the official record as it is
+      if (c !== (x.office?.c || '') || note) out.push({ date: x.date, c, ...(note ? { note } : {}) }); // undecided / kept without a note: nothing to send
+    }
+    return out;
+  }
+  function viewReviewPerson() {
+    const c = co(), d = data(), e = C.empById(d, ui.rv.emp);
+    if (!e || !rvSees(e)) { ui.rv.emp = null; return viewApprovals(); }
+    const per = C.periodForEmployee(c, e, ui.rv.anchor), cmp = C.tperCompare(c, d, e.id, per), rec = cmp.rec, st = C.tperStatus(rec);
+    const done = C.TPER_DONE.includes(st), may = !rvRO() && C.canDecide(actor(), e) && !done;
+    const codes = c.lists.attendanceCodes.map((x) => x.code);
+    const cell = (en, note) => (en?.c ? `<b class="mono">${esc(en.c)}</b>${en.wbs ? ` <span class="micro muted mono">${esc(en.wbs)}</span>` : ''}${note && en.note ? `<div class="micro">“${esc(en.note)}”</div>` : ''}` : '<span class="muted">—</span>');
+    const undecided = cmp.days.filter((x) => x.diff && !x.locked && !ui.rv.dec[x.date]?.src).length;
+    const decide = (x) => {
+      if (!x.diff) return x.tech ? '<span class="muted" aria-label="=">＝</span>' : '';
+      if (x.locked && may) return `<span class="small muted">🔒 ${T('rv.dayLocked')}</span>`;
+      if (!may) { const ch = (rec?.changes || []).find((y) => y.date === x.date); return ch ? `<span class="mono">${esc(ch.final || '—')}</span>${ch.note ? `<div class="micro">${esc(ch.note)}</div>` : ''}` : ''; }
+      const dd = ui.rv.dec[x.date] || {}, r = (v, label) => `<label class="check"><input type="radio" name="rvd-${x.date}" data-rvd="${x.date}" value="${v}" ${dd.src === v ? 'checked' : ''} data-testid="rvd-${v}-${x.date}"> ${label}</label>`;
+      return `<div class="row wrap" style="gap:6px">${r('tech', `${T('rv.takeTech')} <b class="mono">${esc(x.tech.c)}</b>`)}${r('office', `${T('rv.keepOff')} <b class="mono">${esc(x.office?.c || '—')}</b>`)}${r('other', T('rv.other'))}
+        ${dd.src === 'other' ? `<select data-rvc="${x.date}" aria-label="${esc(T('rv.other'))}" data-testid="rvc-${x.date}">${codes.map((k) => opt(k, k, dd.c || x.office?.c || x.tech.c)).join('')}</select>` : ''}</div>
+        ${dd.src && dd.src !== 'tech' ? `<input data-rvn="${x.date}" value="${esc(dd.note || '')}" placeholder="${esc(T('rv.note'))}" aria-label="${esc(T('rv.note'))}" maxlength="250" style="width:100%;margin-top:4px" data-testid="rvn-${x.date}">` : ''}`;
+    };
+    const rowsH = cmp.days.map((x) => `<tr data-day="${x.date}" class="${x.diff ? 'rv-diff' : ''}"><td class="mono nowrap">${esc(x.date)} <span class="micro muted">${esc(new Intl.DateTimeFormat(lang() === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { weekday: 'short', timeZone: 'UTC' }).format(C.D.parse(x.date)))}</span></td>
+      <td data-col="tech">${cell(x.tech, true)}${x.tech ? `<div class="micro muted">✎ ${T('rv.byMe')}</div>` : ''}</td><td data-col="office">${cell(x.office)}</td><td data-col="final">${decide(x)}</td></tr>`).join('');
+    const log = (rec?.log || []).slice().reverse().map((l) => `<li><b>${esc(T(`rv.act.${l.act}`))}</b> · ${esc(l.by || '')} · <span class="mono">${esc(String(l.at || '').replace('T', ' ').slice(0, 16))}</span>${l.note ? ` — ${esc(rvReason(l.note))}` : ''}</li>`).join('');
+    const isAdmin = level() === 'admin';
+    const actions = may ? `<div class="row wrap" style="gap:8px" data-testid="rv-actions">
+        <button class="btn" data-action="rv-accept-matching" data-testid="rv-accept-matching" title="${esc(T('rv.acceptMatchingHelp'))}">${T('rv.acceptMatching')}</button>
+        <button class="btn" data-action="rv-accept-tech" data-testid="rv-accept-tech">${T('rv.acceptTech')}</button>
+        <button class="btn" data-action="rv-keep-office" data-testid="rv-keep-office">${T('rv.keepOffice')}</button></div>
+      ${undecided ? `<p class="small muted" data-testid="rv-undecided">${T('rv.undecided', { n: undecided })}</p>` : ''}
+      <div class="row wrap" style="gap:8px;margin-top:8px"><button class="btn primary" data-action="rv-approve" data-testid="rv-approve">✓ ${T('rv.approve')}</button><span class="grow"></span>
+        ${st === 'submitted' ? `${rvReasonFields('rv-ret')}<button class="btn danger" data-action="rv-return" data-testid="rv-return">↩ ${T('rv.return')}</button>` : ''}</div>`
+      : done ? `<p class="small">🔒 ${T('rv.locked')}</p>${isAdmin && !rvRO() ? `<div class="row wrap" style="gap:8px"><input id="rv-reopen-text" class="rv-inline" value="${esc(ui.rv.reopen || '')}" placeholder="${esc(T('rv.reopenReason'))}" aria-label="${esc(T('rv.reopenReason'))}" maxlength="250" style="min-width:260px"><button class="btn" data-action="rv-reopen" data-testid="rv-reopen">🔓 ${T('rv.reopen')}</button></div>` : `<p class="micro muted">${T('rv.adminOnly')}</p>`}`
+      : !C.canDecide(actor(), e) ? `<p class="small muted">${esc(T('rv.noRight'))}</p>` : '';
+    return `${pageHead(`📝 ${esc(empName(e))} <span class="mono small muted">${esc(e.empNo)}</span>`, `${esc(T(`team.${C.teamOf(e)}`))} · <span class="mono">${esc(per.from)} → ${esc(per.to)}</span>`, `<button class="btn" data-action="rv-back" data-testid="rv-back">${lang() === 'ar' ? '→' : '←'} ${T('rv.back')}</button>
+        <button class="btn" data-action="rv-shift" data-d="-1" aria-label="${esc(T('rv.prev'))}">${lang() === 'ar' ? '→' : '←'}</button><button class="btn" data-action="rv-shift" data-d="1" aria-label="${esc(T('rv.next'))}">${lang() === 'ar' ? '←' : '→'}</button>`)}
+      <section class="card" data-testid="rv-person" data-status="${st}"><div class="row wrap" style="gap:12px;align-items:center">${rvBadge(st)}
+        ${rec?.reason ? `<span class="small" data-testid="rv-reason">${esc(rvReason(rec.reason))}</span>` : ''}<span class="grow"></span>
+        <span class="small">${T('rv.office')}: ${rvCounts(cmp.officeTotals)}</span><span class="small">${T('rv.tech')}: ${rvCounts(cmp.techTotals)}</span><span class="badge ${cmp.diffs ? 'warn' : 'good'}" data-testid="rv-diff-n">${T('rv.diffs')}: ${cmp.diffs}</span></div>
+        <div style="margin-top:10px">${actions}</div></section>
+      <section class="card flush"><div class="table-wrap"><table data-testid="rv-days"><thead><tr><th>${T('rv.day')}</th><th>${T('rv.tech')}</th><th>${T('rv.office')}</th><th>${T('rv.final')}</th></tr></thead><tbody>${rowsH}</tbody></table></div></section>
+      ${log ? `<section class="card"><h2>${T('rv.log')}</h2><ul class="small" data-testid="rv-log">${log}</ul></section>` : ''}`;
+  }
+  const rvPerson = () => { const c = co(), e = ui.rv.emp && C.empById(data(), ui.rv.emp); if (!e) return null; const per = C.periodForEmployee(c, e, ui.rv.anchor); return { e, per, cmp: C.tperCompare(c, data(), e.id, per) }; };
+  /** Decide every differing day at once: fn(day) → 'tech' | 'office' | null (leave as it is). */
+  function rvDecideAll(fn) {
+    const x = rvPerson();
+    if (!x) return;
+    for (const y of x.cmp.days.filter((z) => z.diff && !z.locked)) { const src = fn(y); if (src) ui.rv.dec[y.date] = { ...(ui.rv.dec[y.date] || {}), src }; }
+    render();
+  }
+  /** Dashboard: periods waiting, people late to send, differing days this period (people I may see). */
+  function tperCard() {
+    if (!isMgmt() || !C.pageAllowed(dept(), 'approvals')) return '';
+    const c = co(), d = data(), t = today();
+    const vis = d.employees.filter((e) => e.active !== false && C.teamOf(e) !== 'office' && rvSees(e)), ids = new Set(vis.map((e) => e.id));
+    const pend = C.pendingPeriods(d).filter((r) => ids.has(r.emp)).length;
+    const late = C.lateSubmitters(c, d, t, vis).length;
+    const diffs = vis.reduce((n, e) => n + C.tperCompare(c, d, e.id, C.periodForEmployee(c, e, t)).diffs, 0);
+    const box = (k, n, label, tone) => `<a class="kpi" href="#/m/approvals" data-wid="${k}" data-action="rv-goto" data-v="${k}"><div class="kpi-label">${label}</div><div class="kpi-value ${n && tone ? tone : ''}">${n}</div></a>`;
+    return `<div class="card" data-testid="tper-card"><div class="card-head"><h2>📝 ${T('wid.title')}</h2><a class="small" href="#/m/approvals">${T('al.open')}</a></div>
+      <div class="kpis" style="grid-template-columns:repeat(3,minmax(0,1fr))">${box('pending', pend, T('wid.pending'), 'warn')}${box('late', late, T('wid.late'), 'bad')}${box('diffs', diffs, T('wid.diffs'), 'warn')}</div></div>`;
   }
   function viewHse() {
     const d = data(), t = today(), cfg = C.smartCfg(co());
@@ -2249,7 +2499,7 @@
     const m = ui.modal;
     if (!m || !session) { root.innerHTML = ''; return; }
     const c = capture();
-    const body = { job: jobModal, emp: empModal, fleet: fleetModal, tbm: tbmModal, report: reportModal, asset: assetModal, cert: certModal, maint: maintModal, prep: prepModal, imp: importModal, leave: leaveModal, ccert: ccertModal, contract: contractModal, contact: contactModal, activity: activityModal, invoice: invoiceModal }[m.kind] || empModal;
+    const body = { job: jobModal, emp: empModal, fleet: fleetModal, tbm: tbmModal, report: reportModal, asset: assetModal, cert: certModal, maint: maintModal, prep: prepModal, imp: importModal, leave: leaveModal, ccert: ccertModal, contract: contractModal, contact: contactModal, activity: activityModal, invoice: invoiceModal, accounts: accountsModal }[m.kind] || empModal;
     root.innerHTML = `<div class="modal-bg" data-action="modal-bg">${body(m)}</div>`;
     if (Live.modalObj !== m) { Live.modalObj = m; Live.conflict = null; }
     const note = liveEditNote();
@@ -2259,20 +2509,15 @@
 
   // ================================================================= EVENTS
   const H = {
-    'pick-role': (el) => { ui.loginRole = el.dataset.role; render(); setTimeout(() => $(ui.loginRole === 'mgmt' ? '#login-pin' : '#login-tech-pin')?.focus(), 0); },
+    'pick-role': (el) => { ui.loginRole = el.dataset.role; render(); setTimeout(() => $(ui.loginRole === 'mgmt' ? '#login-id' : '#f-empno')?.focus(), 0); },
     'login-mgmt': () => {
-      const u = co().users.find((x) => x.id === $('#login-user').value);
-      if (!u || String(u.pin) !== $('#login-pin').value) return toast(T('role.badpin'), 'bad');
+      const u = C.officeUserByLogin(co(), data(), $('#login-id').value);
+      if (!u || !C.pinCheck(u, $('#login-pass').value)) { $('#login-pass').value = ''; return toast(T('role.badpin'), 'bad'); }
+      if (u.pinMust) { ui.newPin = { user: u.id, err: '' }; render(); setTimeout(() => $('#np-1')?.focus(), 0); return; }
       setSession({ role: 'mgmt', level: u.level, name: u.name, userId: u.id, dept: C.deptOf(u), empId: u.emp || null });
       ui.loginRole = null; location.hash = `#/m/${myPages()[0][0]}`; render();
     },
-    'login-tech': () => {
-      const e = C.empById(data(), $('#login-emp').value);
-      if (!e || (e.pin && String(e.pin) !== $('#login-tech-pin').value)) return toast(T('role.badpin'), 'bad');
-      setSession({ role: 'tech', empId: e.id });
-      ui.loginRole = null; ui.ci = { date: today(), draft: null, forDate: null }; ui.waT.dirty = false; location.hash = '#/t/home'; render();
-    },
-    logout: () => { keepSession(null); ui.f.done = null; if (Live.sharing) Live.h?.broadcast('follow-end', { key: Live.key }); liveStop(); if (session?.cloud) Cloud.signOut(); ui.cloud = { memberships: null, busy: false, members: null, membersLoading: false, error: '' }; setSession(null); ui.modal = null; ui.editor = null; ui.sel = null; ui.coDraft = null; history.replaceState(null, '', location.pathname + location.search); render(); },
+    logout: () => { keepSession(null); ui.f.done = null; ui.pinOnce = null; ui.newPin = null; if (Live.sharing) Live.h?.broadcast('follow-end', { key: Live.key }); liveStop(); if (session?.cloud) Cloud.signOut(); ui.cloud = { memberships: null, busy: false, members: null, membersLoading: false, error: '' }; setSession(null); ui.modal = null; ui.editor = null; ui.sel = null; ui.coDraft = null; history.replaceState(null, '', location.pathname + location.search); render(); },
     'toggle-lang': () => { ui.wa.dirty = false; ui.waT.dirty = false; act('prefs/set', { lang: lang() === 'ar' ? 'en' : 'ar' }); },
     'toggle-theme': () => act('prefs/set', { theme: st().prefs.theme === 'dark' ? 'light' : 'dark' }),
     drawer: () => { ui.drawer = !ui.drawer; render(); },
@@ -2311,13 +2556,29 @@
       act('prefs/set', { cloud: { url: url.replace(/\/+$/, ''), anonKey } });
     },
     'cloud-disconnect': () => { if (!confirm(`${T('cloud.disconnect')}?`)) return; Cloud.signOut(); setSession(null); ui.cloud.memberships = null; act('prefs/set', { cloud: null }); },
-    'cloud-login': () => { const email = String(ui.form['cloud-email'] ?? $('#cloud-email').value).trim(), pw = String(ui.form['cloud-password'] ?? ''); cloudLogin(async () => Cloud.signIn(email, pw)); },
+    'cloud-login': () => {
+      const id = String(ui.form['cloud-email'] ?? $('#cloud-email').value).trim(), pw = String(ui.form['cloud-password'] ?? $('#cloud-password')?.value ?? '');
+      if (id.includes('@')) return cloudLogin(async () => Cloud.signIn(id, pw));
+      cloudOfficeLogin(id, pw);
+    },
+    'cloud-np-save': async () => {
+      const a = $('#np-1').value, b = $('#np-2').value, np = ui.cloud.np;
+      np.err = C.passWeak(a, np.empNo) ? 'pin.weak' : a !== b ? 'pin.mismatch' : '';
+      if (np.err) return render();
+      ui.cloud.busy = true; render();
+      try {
+        await Cloud.fn('ops-admin', { action: 'pin-change', companyId: np.m.company_id, password: a });
+        ui.cloud.np = null; ui.cloud.busy = false;
+        await enterCompany(np.m, np.user);
+      } catch (e) { ui.cloud.busy = false; np.err = ''; ui.cloud.error = e.message === 'weak-password' ? T('pin.weak') : e.message; render(); }
+    },
     'cloud-resume': () => cloudLogin(async () => Cloud.auth().user),
     'cloud-pick': () => { const m = ui.cloud.memberships.find((x) => x.company_id === $('#cloud-company').value); cloudLogin(async () => Cloud.auth().user, m); },
     'cloud-setup': () => cloudSetup(false),
     'cloud-signup': () => cloudSetup(true),
     'cloud-reload': async () => { act('sync/reset', { keepOutbox: true, cloudUser: data().cloudUser }); await runSync(true); },
     'cloud-copy-link': () => copy(Cloud.link()),
+    'copy-text': (el) => copy(el.dataset.text),
     'cloud-wa-link': () => window.open(`https://wa.me/?text=${encodeURIComponent(`🏢 ${L(co().name)}\n☁ ${T('cloud.linkHint')}\n${Cloud.link()}`)}`, '_blank', 'noopener'),
     'cloud-invite': async () => {
       const f = ui.form;
@@ -2411,7 +2672,7 @@
     'tm-shift': (el) => { ui.tm.month = C.D.add(`${ui.tm.month}-${Number(el.dataset.dir) > 0 ? '28' : '01'}`, Number(el.dataset.dir) > 0 ? 7 : -1).slice(0, 7); render(); },
     'modal-bg': (el, e) => { if (e.target === el) { ui.modal = null; renderModal(); } },
     // people
-    'emp-new': () => { const c = co(); ui.modal = { kind: 'emp', isNew: true, draft: { id: C.uid('emp'), empNo: '', name: { en: '', ar: '' }, role: c.lists.roles[c.lists.roles.length - 1], type: c.lists.employmentTypes[0], site: c.lists.sites[0]?.id, client: '', mobile: '', nationality: '', pin: '0000', active: true } }; renderModal(); },
+    'emp-new': () => { const c = co(); ui.modal = { kind: 'emp', isNew: true, draft: { id: C.uid('emp'), empNo: '', name: { en: '', ar: '' }, role: c.lists.roles[c.lists.roles.length - 1], type: c.lists.employmentTypes[0], site: c.lists.sites[0]?.id, client: '', mobile: '', nationality: '', active: true } }; renderModal(); },
     'emp-open': (el) => { const e = C.empById(data(), el.dataset.id); if (e) { ui.modal = { kind: 'emp', draft: C.clone(e) }; renderModal(); } },
     'emp-save': () => {
       const e = ui.modal.draft;
@@ -2607,12 +2868,65 @@
       const l = C.WA.link(e.mobile || '', crewBrief(j, e));
       window.open(l.missing ? `https://wa.me/?text=${encodeURIComponent(crewBrief(j, e))}` : l.url, '_blank', 'noopener');
     },
-    'tr-decide': (el) => {
-      const r = (data().tsRequests || []).find((x) => x.id === el.dataset.id);
-      if (!r) return;
-      const note = String($(`[data-trnote="${CSS.escape(r.id)}"]`)?.value || '').trim();
-      if (el.dataset.v === 'Rejected' && !note) { toast(T('tr.rejectNeedsNote'), 'bad'); $(`[data-trnote="${CSS.escape(r.id)}"]`)?.focus(); return; }
-      act('tsreq/decide', { id: r.id, emp: r.emp, date: r.date, status: el.dataset.v, ...(note ? { note } : {}) });
+    'rv-shift': (el) => {
+      const c = co(), e = ui.rv.emp && C.empById(data(), ui.rv.emp);
+      const per = e ? C.periodForEmployee(c, e, ui.rv.anchor) : C.period(c.lists.periods.default || 'monthly', ui.rv.anchor);
+      Object.assign(ui.rv, { anchor: Number(el.dataset.d) > 0 ? C.D.add(per.to, 1) : C.D.add(per.from, -1), dec: {}, sel: [] });
+      render();
+    },
+    'rv-open': (el) => {
+      Object.assign(ui.rv, { emp: el.dataset.emp, dec: {}, reasonKey: '', reason: '', reopen: '' });
+      if (el.dataset.from) ui.rv.anchor = el.dataset.from;
+      if (route().page !== 'approvals') location.hash = '#/m/approvals'; else render();
+      window.scrollTo?.(0, 0);
+    },
+    'rv-back': () => { Object.assign(ui.rv, { emp: null, dec: {}, reasonKey: '', reason: '' }); render(); },
+    'rv-goto': (el) => {
+      const c = co(), v = el.dataset.v;
+      Object.assign(ui.rv, { emp: null, sel: [], notSent: v === 'late', onlyDiff: v === 'diffs', anchor: v === 'late' ? C.D.add(C.period(c.lists.periods.default || 'monthly', today()).from, -1) : today() });
+    },
+    'rv-accept-matching': () => rvDecideAll((x) => (!x.office ? 'tech' : null)),
+    'rv-accept-tech': () => rvDecideAll(() => 'tech'),
+    'rv-keep-office': () => rvDecideAll(() => 'office'),
+    'rv-approve': () => {
+      const x = rvPerson();
+      if (!x) return;
+      const r = act('tper/decide', { id: C.tperId(x.e.id, x.per.from), emp: x.e.id, from: x.per.from, to: x.per.to, decision: 'approve', days: rvDays(x.cmp) });
+      if (r.ok) { ui.rv.dec = {}; toast(`✓ ${T('rv.approved')}`); render(); }
+    },
+    'rv-return': () => {
+      const x = rvPerson(), reason = rvReasonValue();
+      if (!x) return;
+      if (!reason) { toast(T('rv.needReason'), 'bad'); $('#rv-ret-key')?.focus(); return; }
+      const r = act('tper/decide', { id: C.tperId(x.e.id, x.per.from), emp: x.e.id, from: x.per.from, to: x.per.to, decision: 'return', reason });
+      if (r.ok) { Object.assign(ui.rv, { dec: {}, reasonKey: '', reason: '' }); toast(`↩ ${T('rv.returned')}`); render(); }
+    },
+    'rv-reopen': () => {
+      const x = rvPerson(), reason = String(ui.rv.reopen || '').trim();
+      if (!x) return;
+      if (!reason) { toast(T('rv.needReason'), 'bad'); $('#rv-reopen-text')?.focus(); return; }
+      if (!window.confirm(T('rv.confirmReopen'))) return;
+      const r = act('tper/reopen', { id: C.tperId(x.e.id, x.per.from), emp: x.e.id, from: x.per.from, to: x.per.to, reason });
+      if (r.ok) { ui.rv.reopen = ''; toast(`🔓 ${T('rv.reopened')}`); render(); }
+    },
+    'rv-bulk-approve': () => {
+      const rows = rvRows().filter((x) => ui.rv.sel.includes(x.e.id) && C.canDecide(actor(), x.e) && !C.TPER_DONE.includes(x.st));
+      if (!rows.length || !window.confirm(T('rv.confirmBulk', { n: rows.length }))) return;
+      let n = 0;
+      for (const x of rows) if (act('tper/decide', { id: C.tperId(x.e.id, x.per.from), emp: x.e.id, from: x.per.from, to: x.per.to, decision: 'approve', days: C.tperQuickDays(x.cmp) }).ok) n++;
+      ui.rv.sel = [];
+      if (n) toast(`✓ ${T('rv.approved')} (${n})`);
+      render();
+    },
+    'rv-bulk-return': () => {
+      const reason = rvReasonValue();
+      if (!reason) { toast(T('rv.needReason'), 'bad'); $('#rv-bulk-key')?.focus(); return; }
+      const rows = rvRows().filter((x) => ui.rv.sel.includes(x.e.id) && x.st === 'submitted' && C.canDecide(actor(), x.e));
+      let n = 0;
+      for (const x of rows) if (act('tper/decide', { id: C.tperId(x.e.id, x.per.from), emp: x.e.id, from: x.per.from, to: x.per.to, decision: 'return', reason }).ok) n++;
+      Object.assign(ui.rv, { sel: [], reasonKey: '', reason: '' });
+      if (n) toast(`↩ ${T('rv.returned')} (${n})`);
+      render();
     },
     'fu-done': (el) => { const u = (data().jobUpdates || []).find((x) => x.id === el.dataset.id); if (u) act('jobu/save', { ...u, status: 'Done' }); },
     'hsr-review': (el) => act('hsr/save', { id: el.dataset.id, status: 'Reviewed' }),
@@ -2780,7 +3094,28 @@
     'logo-svg': () => { const s = C.Brand.sanitizeSvg($('#co-logo-svg').value); if (!/^<svg/i.test(s.trim())) return toast('⚠ SVG', 'bad'); draft().logo = { kind: 'svg', src: s }; refreshLogoPreview(); },
     'logo-none': () => { draft().logo = { kind: 'monogram', src: '' }; refreshLogoPreview(); },
     'reset-colors': () => { const dr = draft(); dr.colors = { ...C.DEFAULT_COLORS }; $('#co-primary').value = dr.colors.primary; $('#co-accent').value = dr.colors.accent; updateContrast(); },
-    'user-add': () => { draft().users.push({ id: C.uid('u'), name: 'User', level: 'supervisor', dept: 'mgmt', pin: '0000' }); render(); },
+    'user-add': () => { const pin = C.newPin(); draft().users.push({ id: C.uid('u'), name: 'User', level: 'supervisor', dept: 'mgmt', pinHash: C.pinHash(pin), pinMust: true }); ui.pinOnce = { name: 'User', pin }; render(); },
+    'user-pin': (el) => { const u = draft().users[Number(el.dataset.i)], pin = C.newPin(); Reflect.deleteProperty(u, 'pin'); u.pinHash = C.pinHash(pin); u.pinMust = true; ui.pinOnce = { name: u.name, pin }; render(); },
+    'pin-once-ok': () => { ui.pinOnce = null; render(); },
+    'acc-open': () => { ui.modal = { kind: 'accounts', sel: data().employees.filter((e) => e.active !== false && C.accountRoleOf(e) === 'office' && !hasAccount(e)).map((e) => e.id) }; if (Cloud.cfg() && !ui.cloud.members) Cloud.fn('ops-admin', { action: 'members', companyId: co().id }).then((r) => { ui.cloud.members = r.members; ui.cloud.pins = r.pins || []; if (ui.modal?.kind === 'accounts') ui.modal.sel = ui.modal.sel.filter((id) => !hasAccount(C.empById(data(), id))); renderModal(); }).catch((e) => toast(`⚠ ${e.message}`, 'bad')); renderModal(); },
+    'acc-all': (el) => { const v = el.dataset.v, list = data().employees.filter((e) => e.active !== false && C.accountRoleOf(e) === 'office'); ui.modal.sel = v === 'none' ? [] : list.filter((e) => v === 'all' || !hasAccount(e)).map((e) => e.id); renderModal(); },
+    'acc-create': () => { const ids = ui.modal.sel.slice(); if (ids.some((id) => hasAccount(C.empById(data(), id))) && !confirm(T('acc.confirmReset'))) return; createAccounts(ids); },
+    'pin-reset': () => { const e = ui.modal.draft; if (C.hasPin(e) && !confirm(T('acc.confirmReset'))) return; createAccounts([e.id]); },
+    'inv-csv': () => inviteCsv(),
+    'inv-wa-next': () => { setTimeout(() => { if (ui.invite) { ui.invite.next++; render(); } }, 50); return 'pass'; },
+    'inv-close': () => { if (!confirm(T('ivt.closeAsk'))) return; ui.invite = null; render(); },
+    'np-save': () => {
+      const a = $('#np-1').value, b = $('#np-2').value, x = ui.newPin;
+      const c = C.clone(co()), u = c.users.find((y) => y.id === x.user);
+      x.err = C.passWeak(a, C.empById(data(), u?.emp)?.empNo) ? 'pin.weak' : a !== b ? 'pin.mismatch' : '';
+      if (x.err) return render();
+      Reflect.deleteProperty(u, 'pin'); u.pinHash = C.pinHash(a); u.pinMust = false;
+      store.dispatch({ type: 'company/save', payload: c });
+      ui.newPin = null;
+      setSession({ role: 'mgmt', level: u.level, name: u.name, userId: u.id, dept: C.deptOf(u), empId: u.emp || null });
+      queueSync();
+      ui.loginRole = null; location.hash = `#/m/${myPages()[0][0]}`; render();
+    },
     'user-del': (el) => { const dr = draft(); if (dr.users.filter((u) => u.level === 'admin').length <= 1 && dr.users[el.dataset.i].level === 'admin') return toast('⚠ admin', 'bad'); dr.users.splice(Number(el.dataset.i), 1); render(); },
     'allow-add': () => {
       const L0 = draft().lists; let n = 1;
@@ -2851,6 +3186,7 @@
     const id = el.id;
     const v = el.type === 'checkbox' ? el.checked : el.value;
     const live = e.type === 'input';
+    if (el.dataset.acc !== undefined && ui.modal?.kind === 'accounts') { const sel = new Set(ui.modal.sel); if (v) sel.add(el.dataset.acc); else sel.delete(el.dataset.acc); ui.modal.sel = [...sel]; if (!live) renderModal(); return; }
     if (el.dataset.prepCheck !== undefined && ui.modal?.kind === 'prep') { ui.modal.draft.checklist[Number(el.dataset.prepCheck)].done = !!v; return; }
     // modal draft binding
     if (el.dataset.m && ui.modal) { let val = el.dataset.num !== undefined ? (v === '' ? undefined : Number(v)) : el.dataset.bool !== undefined ? v === 'true' : v; setPath(ui.modal.draft, el.dataset.m, val); if (el.dataset.m === 'client' && !ERP_MODALS.has(ui.modal.kind)) { const cl = co().lists.clients.find((x) => x.code === v); ui.modal.draft.contract = cl?.contracts?.[0]?.code || ''; } if (el.dataset.rerender !== undefined && !live) renderModal(); return; }
@@ -2858,7 +3194,6 @@
     if (el.dataset.crewRole !== undefined && ui.modal) { ui.modal.draft.crew[Number(el.dataset.crewRole)].role = v; return; }
     if (el.dataset.move && !live) { const j = data().jobs.find((x) => x.id === el.dataset.move); if (j) act('job/save', { ...j, status: v }); return; }
     // settings draft binding
-    if (id === 'set-field-payslip') { const dr = draft(); dr.fieldApp = { ...(dr.fieldApp || {}), payslip: !!v }; return; }
     if (el.dataset.d) { setPath(draft(), el.dataset.d, el.dataset.num !== undefined ? Number(v) : el.dataset.d === 'homeCountry' || el.dataset.d === 'currency' ? v.toUpperCase() : v); return; }
     if (el.dataset.list && !live) { const dr = draft(); dr.lists[el.dataset.list] = el.dataset.list === 'clients' ? parseClients(v, dr.lists.clients) : el.dataset.list === 'sites' ? parseSites(v, dr.lists.sites) : v.split('\n').map((s) => s.trim()).filter(Boolean); return; }
     if (el.dataset.period && !live) { const dr = draft(); if (el.dataset.period === '__default') dr.lists.periods.default = v; else dr.lists.periods.byType[el.dataset.period] = v; return; }
@@ -2886,7 +3221,19 @@
     if (el.dataset.userf) { const [i, k] = el.dataset.userf.split(':'); draft().users[Number(i)][k] = v; return; }
     if (el.dataset.check && !live) { const [jid, i] = el.dataset.check.split(':'); const checks = C.clone(st().prefs.checks || {}); (checks[jid] ??= {})[i] = el.checked; act('prefs/set', { checks }); return; }
     if (/^(cloud-(email|password|url|key)|sync-(url|anon)|inv-(email|password|role|emp))$/.test(id)) { ui.form[id] = v; return; }
+    if (el.dataset.rvSel !== undefined) { const sel = new Set(ui.rv.sel); if (v) sel.add(el.dataset.rvSel); else sel.delete(el.dataset.rvSel); ui.rv.sel = [...sel]; if (!live) render(); return; }
+    if (el.dataset.rvd !== undefined) { if (!live && v) { ui.rv.dec[el.dataset.rvd] = { ...(ui.rv.dec[el.dataset.rvd] || {}), src: v }; render(); } return; }
+    if (el.dataset.rvc !== undefined) { ui.rv.dec[el.dataset.rvc] = { ...(ui.rv.dec[el.dataset.rvc] || {}), c: v }; return; }
+    if (el.dataset.rvn !== undefined) { ui.rv.dec[el.dataset.rvn] = { ...(ui.rv.dec[el.dataset.rvn] || {}), note: v }; return; }
     switch (id) {
+      case 'rv-anchor': if (live || !v) return; ui.rv.anchor = v; ui.rv.sel = []; ui.rv.dec = {}; return render();
+      case 'rv-team': case 'rv-site': if (live) return; ui.rv[id.slice(3)] = v; ui.rv.sel = []; return render();
+      case 'rv-diff': if (live) return; ui.rv.onlyDiff = !!v; return render();
+      case 'rv-notsent': if (live) return; ui.rv.notSent = !!v; return render();
+      case 'rv-all': if (live) return; ui.rv.sel = v ? rvRows().filter((x) => !rvRO() && C.canDecide(actor(), x.e) && !C.TPER_DONE.includes(x.st)).map((x) => x.e.id) : []; return render();
+      case 'rv-bulk-key': case 'rv-ret-key': ui.rv.reasonKey = v; return;
+      case 'rv-bulk-text': case 'rv-ret-text': ui.rv.reason = v; return;
+      case 'rv-reopen-text': ui.rv.reopen = v; return;
       case 'co-primary': case 'co-accent': draft().colors[id === 'co-primary' ? 'primary' : 'accent'] = v.toUpperCase(); updateContrast(); return;
       case 'co-logo-file': if (!live && el.files[0]) readLogoFile(el.files[0]).then((lg) => { draft().logo = lg; refreshLogoPreview(); }).catch(() => toast('⚠ image', 'bad')); return;
       case 'dash-scope': ui.dash.scope = v; return render();
@@ -3008,6 +3355,25 @@
     if (m.role === 'tech') keepSession(session); // a technician's phone stays signed in (the server account is kept on it anyway)
     location.hash = m.role === 'tech' ? '#/t/home' : `#/m/${myPages()[0][0]}`;
     render();
+  }
+  /** Office staff on a cloud company: employee number + own password (needs the company link on this device). */
+  async function cloudOfficeLogin(no, password) {
+    const cl = Cloud.cfg();
+    if (!cl.pinJoin) { ui.cloud.error = T('cloud.needLink'); return render(); }
+    ui.cloud.busy = true; ui.cloud.error = ''; render();
+    try {
+      const r = await Cloud.pub('ops-admin', { action: 'pin-login', companyId: cl.pinCo, join: cl.pinJoin, empNo: C.normNo(no), password });
+      delete ui.form['cloud-password'];
+      if (r.status === 423) throw new Error(T('cloud.locked'));
+      if (r.status === 401) throw new Error(`${T('role.badpin')} · ${T('cloud.left', { n: r.body.left })}`);
+      if (r.status === 404) throw new Error(T('role.badpin'));
+      if (r.status === 403) throw new Error(r.body.error === 'use-number' ? T('cloud.useNumber') : r.body.error === 'bad-join' ? T('cloud.needLink') : T('cloud.noAccess'));
+      if (r.status !== 200) throw new Error(r.body.error || `HTTP ${r.status}`);
+      Cloud.saveAuth(r.body.session);
+      if (r.body.mustChange) { ui.cloud.np = { m: r.body.membership, user: r.body.session.user, empNo: C.normNo(no), err: '' }; ui.cloud.busy = false; render(); setTimeout(() => $('#np-1')?.focus(), 0); return; }
+      await enterCompany(r.body.membership, r.body.session.user);
+    } catch (e) { ui.cloud.error = e instanceof TypeError ? F('login.offline') : e.message; }
+    ui.cloud.busy = false; render();
   }
   async function cloudLogin(getUser, chosen) {
     ui.cloud.busy = true; ui.cloud.error = ''; render();
@@ -3147,8 +3513,8 @@
       const after = C.liveRecord(data(), sig);
       const ev = C.liveEvent(sig, before, after, td);
       Live.feed.unshift({ sig, ev, area: C.liveArea(sig) });
-      if (ev && !isMgmt()) { if (ev.kind === 'leave' && ['Approved', 'Rejected'].includes(ev.status)) toast(F(`alert.leave.${ev.status}`), ev.status === 'Approved' ? '' : 'bad'); else if (ev.kind === 'tsreqd') toast(F(`alert.tr.${ev.status}`, { date: ev.ref }), ev.status === 'Approved' ? '' : 'bad'); else if (ev.kind === 'cert') toast(F(ev.state === 'expired' ? 'alert.cert.expired' : 'alert.cert.soon', { kind: after?.kind || '', date: after?.expires || '' }), 'bad'); }
-      else if (ev && liveShows({ sig, ev, area: C.liveArea(sig) }, 'important')) toast(T(`live.ev.${ev.kind}`, { ref: ev.ref || '', by: sig.by || '', status: ev.status ? T(`lv.st.${ev.status}`) : '' }), ev.kind === 'hse' ? 'bad' : '');
+      if (ev && !isMgmt()) { if (ev.kind === 'tperd') toast(F(`per.toast.${ev.status}`), ['approved', 'partial'].includes(ev.status) ? '' : 'bad'); else if (ev.kind === 'leave' && ['Approved', 'Rejected'].includes(ev.status)) toast(F(`alert.leave.${ev.status}`), ev.status === 'Approved' ? '' : 'bad'); else if (ev.kind === 'cert') toast(F(ev.state === 'expired' ? 'alert.cert.expired' : 'alert.cert.soon', { kind: after?.kind || '', date: after?.expires || '' }), 'bad'); }
+      else if (ev && liveShows({ sig, ev, area: C.liveArea(sig) }, 'important')) toast(T(`live.ev.${ev.kind}`, { ref: ev.ref || '', by: sig.by || '', status: ev.status ? T(ev.kind === 'tperd' ? `rv.st.${ev.status}` : `lv.st.${ev.status}`) : '' }), ev.kind === 'hse' ? 'bad' : '');
       if (ed && sameRef(ed, sig)) Live.conflict = { ...sig };
     }
     Live.feed.length = Math.min(Live.feed.length, 100);

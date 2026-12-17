@@ -39,7 +39,7 @@ test('admin connects the company, invites a technician; phone signs in, check-in
   const adminErrors = errorsOf(admin);
   await admin.goto(base);
   await admin.click('[data-testid=role-mgmt]');
-  await admin.fill('#login-pin', '1234');
+  await admin.fill('#login-id', 'Admin'); await admin.fill('#login-pass', '1234');
   await admin.click('[data-action=login-mgmt]');
   await go(admin, '#/m/io');
   await admin.selectOption('#sync-target', 'supabase');
@@ -88,6 +88,7 @@ test('admin connects the company, invites a technician; phone signs in, check-in
   await phone.click('[data-action=cloud-login]');
   await phone.waitForSelector('[data-testid=f-lang]');
   await phone.click('[data-action=f-pick-lang][data-lang=en]');
+  if (await phone.$('[data-testid=f-install]')) await phone.click('[data-testid=f-install-ok]');
   await phone.waitForSelector('.app[data-view=tech]');
   assert.match(await phone.textContent('.field-top [data-brand=name]'), /شركة السحابة|Cloud Co/);
   assert.equal(await phone.$('[data-testid=f-tile-pay]'), null);

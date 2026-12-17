@@ -13,7 +13,7 @@
     "license:issue": "node scripts/license.mjs issue",
     "cap:sync": "npm run build && npx cap sync",
     "build:ops": "node ops/build.mjs",
-    "test:ops": "node ops/build.mjs && node --test ops/tests/core.test.mjs ops/tests/cloud.test.mjs ops/tests/sql.test.mjs ops/tests/e2e.test.mjs ops/tests/cloud-e2e.test.mjs ops/tests/realtime.test.mjs ops/tests/realtime-e2e.test.mjs ops/tests/field-e2e.test.mjs ops/tests/field-live-e2e.test.mjs",
+    "test:ops": "node ops/build.mjs && node --test ops/tests/core.test.mjs ops/tests/cloud.test.mjs ops/tests/sql.test.mjs ops/tests/e2e.test.mjs ops/tests/cloud-e2e.test.mjs ops/tests/realtime.test.mjs ops/tests/realtime-e2e.test.mjs ops/tests/field-e2e.test.mjs ops/tests/field-live-e2e.test.mjs ops/tests/accounts-e2e.test.mjs ops/tests/roles-e2e.test.mjs",
     "deploy:supabase": "node scripts/deploy-supabase.mjs"
   },
   "dependencies": {
@@ -34,6 +34,7 @@
     "axe-core": "^4.10.2",
     "html2pdf.js": "0.14.0",
     "pdfjs-dist": "6.5.438",
+    "qrcode-generator": "^1.4.4",
     "tesseract.js": "7.0.0",
     "tesseract.js-core": "7.0.0",
     "typescript": "^5.6.3",

@@ -48,8 +48,8 @@ const OpsCore = (() => {
       'app.title': 'Operations Management', 'app.sub': 'Integrated Operations Management System',
       'role.pick': 'Choose your workspace', 'role.mgmt': 'Management', 'role.mgmt.sub': 'KPIs, WBS, POB, timesheets, export & sync',
       'role.tech': 'Technicians', 'role.tech.sub': 'My job brief, daily check-in, WhatsApp report',
-      'role.pin': 'PIN', 'role.enter': 'Enter', 'role.badpin': 'Wrong user or PIN', 'role.user': 'User',
-      'role.emp': 'Your name / employee ID', 'role.switch': 'Switch workspace', 'role.demo': 'Demo PINs: admin 1234 · supervisor 2222 · viewer 3333 · technicians 0000',
+      'role.pin': 'PIN', 'role.enter': 'Enter', 'role.badpin': "Wrong employee number or password", 'role.user': 'User',
+      'role.emp': 'Your name / employee ID', 'role.switch': 'Switch workspace', 'role.demo': "Demo: office Admin / 1234 · Supervisor / 2222 · Viewer / 3333 · technicians type their employee number only (e.g. E1001)",
       'nav.dashboard': 'Dashboard', 'nav.wbs': 'WBS & Jobs', 'nav.pob': 'POB', 'nav.timesheet': 'Timesheet', 'nav.summary': 'Summary',
       'nav.people': 'People', 'nav.whatsapp': 'WhatsApp', 'nav.io': 'Import / Export', 'nav.settings': 'Settings',
       'nav.home': 'My Job', 'nav.checkin': 'Check-in', 'nav.history': 'History', 'nav.report': 'Report',
@@ -136,7 +136,28 @@ const OpsCore = (() => {
       'live.saved': 'saved', 'live.deleted': 'deleted', 'live.changed': 'changed',
       'live.follow': 'Follow', 'live.following': 'Following {name}', 'live.stop': 'Stop following', 'live.share': 'Follow me (share my screen)', 'live.sharing': 'Others can follow your screen', 'live.shareStop': 'Stop sharing', 'live.ended': '{name} stopped sharing', 'live.sharingBadge': 'sharing',
       'live.editing': '{name} is editing this record too', 'live.conflict': '{name} changed this record while you were editing it ({at}). Saving will replace their change.', 'live.reloadRec': 'Load their version',
-      'fu.title': "Field updates", 'fu.k.progress': "Progress", 'fu.k.delay': "Delay", 'fu.k.hse': "Safety", 'fu.k.help': "Help needed", 'fu.joints': "{n} joints", 'fu.min': "{h} h {m} min", 'fu.dr.weather': "Weather", 'fu.dr.rig': "Rig not ready", 'fu.dr.equipment': "Equipment problem", 'fu.dr.client': "Client decision", 'fu.dr.waiting': "Waiting on materials", 'fu.dr.other': "Other reason", 'fu.ht.incident': "Incident", 'fu.ht.nearMiss': "Near miss", 'fu.ht.observation': "Observation", 'fu.need.tool': "Tool", 'fu.need.person': "Person", 'fu.it.tongs': "Power tongs", 'fu.it.elevator': "Elevator", 'fu.it.slips': "Slips", 'fu.it.torque': "Torque gauge", 'fu.it.spares': "Spare parts", 'fu.it.other': "Something else", 'fu.it.supervisor': "Supervisor", 'fu.it.operator': "Operator", 'fu.it.mechanic': "Mechanic", 'fu.it.medic': "Medic", 'fu.open': "Open", 'fu.done': "Done", 'fu.markDone': "Mark done", 'fu.none': "No field updates today", 'fu.today': "Today from the field", 'fu.hse': "Safety reports from the field", 'fu.hseNone': "No open safety reports", 'fu.review': "Reviewed ✓", 'fu.st.Open': "Open", 'fu.st.Reviewed': "Reviewed", 'fu.st.Closed': "Closed", 'fu.photo': "Photo", 'nav.approvals': "Day approvals", 'al.k.tsreq': "Day change", 'al.tsreq': "{name} asks to change {date}: {from} → {to}", 'rep.tsreq': "Day changes waiting for approval: {n}", 'live.ev.tsreq': "📝 Day change request · {ref} · {by}", 'live.ev.tsreqd': "📝 Day change {status} · {ref}", 'live.mod.tsRequests': "day request", 'tr.title': "Day change approvals", 'tr.sub': "Technicians' changes to their own days wait here until their approver or team supervisor decides.", 'tr.person': "Person", 'tr.date': "Day", 'tr.old': "Was", 'tr.new': "Asks for", 'tr.status': "Status", 'tr.approve': "Approve", 'tr.reject': "Reject", 'tr.note': "Reason (shown to the technician)", 'tr.none': "No requests", 'tr.pending': "Waiting", 'tr.history': "Decided", 'tr.st.Pending': "Waiting", 'tr.st.Approved': "Approved", 'tr.st.Rejected': "Rejected", 'tr.st.Cancelled': "Replaced", 'tr.by': "{by} · {at}", 'tr.noRight': "Only {name}'s approver or team supervisor", 'tr.approver': "Approver", 'f.team': "Team", 'f.approver': "Direct approver", 'f.empLink': "Linked employee (approver)", 'team.operations': "Operations", 'team.workshop': "Workshop (+ Operations)", 'team.office': "Office", 'tr.rejectNeedsNote': "Write a reason for the technician", 'live.ev.help': "🙋 Help needed · {ref} · {by}", 'live.mod.jobUpdates': "field update", 'live.mod.hseReports': "HSE report", 'rep.field': "Field updates (last 24 h)", 'rep.fieldNone': "No field updates", 'sync.localOnly': "This computer is not connected to the cloud: technicians on their own phones will not see changes made here, and you will not see theirs.", 'sync.connect': "Connect to cloud",
+      'fu.k.start': "Work started", 'fu.k.finish': "Work finished", 'fu.ph.rigup': "Rig up", 'fu.ph.pickup': "Picking up", 'fu.ph.running': "Running", 'fu.ph.cementing': "Cementing", 'fu.ph.rigdown': "Rig down", 'fu.ph.other': "Other work", 'fu.need.spare': "Spare part", 'fu.it.dies': "Dies", 'fu.it.seals': "Seals", 'fu.it.couplings': "Couplings", 'fu.it.hoses': "Hoses", 'fu.note': "Note",
+      'live.ev.jstart': "▶ Work started · {ref} · {by}", 'live.ev.jfinish': "■ Work finished · {ref} · {by}", 'live.ev.jprog': "📈 Progress · {ref} · {by}",
+      'fu.title': "Field updates", 'fu.k.progress': "Progress", 'fu.k.delay': "Delay", 'fu.k.hse': "Safety", 'fu.k.help': "Help needed", 'fu.joints': "{n} joints", 'fu.min': "{h} h {m} min", 'fu.dr.weather': "Weather", 'fu.dr.rig': "Rig not ready", 'fu.dr.equipment': "Equipment problem", 'fu.dr.client': "Client decision", 'fu.dr.waiting': "Waiting on materials", 'fu.dr.other': "Other reason", 'fu.ht.incident': "Incident", 'fu.ht.nearMiss': "Near miss", 'fu.ht.observation': "Observation", 'fu.need.tool': "Tool", 'fu.need.person': "Person", 'fu.it.tongs': "Power tongs", 'fu.it.elevator': "Elevator", 'fu.it.slips': "Slips", 'fu.it.torque': "Torque gauge", 'fu.it.spares': "Spare parts", 'fu.it.other': "Something else", 'fu.it.supervisor': "Supervisor", 'fu.it.operator': "Operator", 'fu.it.mechanic': "Mechanic", 'fu.it.medic': "Medic", 'fu.open': "Open", 'fu.done': "Done", 'fu.markDone': "Mark done", 'fu.none': "No field updates today", 'fu.today': "Today from the field", 'fu.hse': "Safety reports from the field", 'fu.hseNone': "No open safety reports", 'fu.review': "Reviewed ✓", 'fu.st.Open': "Open", 'fu.st.Reviewed': "Reviewed", 'fu.st.Closed': "Closed", 'fu.photo': "Photo", 'al.k.tsreq': "Day change", 'al.k.tper': "Timesheet", 'al.tsreq': "{name} asks to change {date}: {from} → {to}", 'rep.tsreq': "Day changes waiting for approval: {n}", 'live.ev.tsreq': "📝 Day change request · {ref} · {by}", 'live.ev.tsreqd': "📝 Day change {status} · {ref}", 'live.mod.tsRequests': "day request", 'tr.title': "Day change approvals", 'tr.sub': "Technicians' changes to their own days wait here until their approver or team supervisor decides.", 'tr.person': "Person", 'tr.date': "Day", 'tr.old': "Was", 'tr.new': "Asks for", 'tr.status': "Status", 'tr.approve': "Approve", 'tr.reject': "Reject", 'tr.note': "Reason (shown to the technician)", 'tr.none': "No requests", 'tr.pending': "Waiting", 'tr.history': "Decided", 'tr.st.Pending': "Waiting", 'tr.st.Approved': "Approved", 'tr.st.Rejected': "Rejected", 'tr.st.Cancelled': "Replaced", 'tr.by': "{by} · {at}", 'tr.noRight': "Only {name}'s approver or team supervisor", 'tr.approver': "Approver", 'f.team': "Team", 'f.approver': "Direct approver", 'f.approver2': "Backup approver", 'login.id': "Employee no. (or user name)", 'login.pass': "Password", 'cloud.idOrEmail': "Employee no. or email", 'cloud.needLink': "Open the company link (QR) on this device first, then sign in with your employee number.", 'cloud.useNumber': "Technicians sign in with the employee number only: press “Technician sign-in”.", 'cloud.locked': "Locked after 5 wrong passwords. Ask the admin for a new temporary password.", 'cloud.left': "{n} tries left",
+      'acc.techNote': "Technicians need no account: they scan the company QR and type their employee number.", 'acc.techOk': "Employee no. is enough",
+      'qr.open': "Company QR", 'qr.title': "Company QR for the technician app", 'qr.sub': "One QR for everyone. Print it or send it on WhatsApp.", 'qr.s1': "Scan the QR with the phone camera", 'qr.s2': "Choose your language", 'qr.s3': "Type your employee number", 'qr.office': "Office staff: choose Office and use your employee number and password.", 'qr.loading': "Preparing the company link…", 'qr.copy': "Copy link", 'qr.wa': "Send on WhatsApp", 'qr.waText': "Our team app: open the link and type your employee number.", 'qr.priv': "The technician app shows no salary or bank data. Anyone with the link and an employee number can open that person's technician app.",
+      'acc.open': "Office accounts", 'acc.title': "Office sign-in accounts", 'acc.help': "Office staff sign in with their employee number and their own password. Each selected person gets a temporary password, shown once on the invitation sheet; they choose their own password the first time. Technicians need no account.", 'acc.selNew': "Everyone without an account", 'acc.selAll': "Everyone", 'acc.selNone': "Nobody", 'acc.kind': "Account", 'acc.kind.office': "Office", 'acc.kind.tech': "Technician app", 'acc.state': "Now", 'acc.has': "Has an account", 'acc.none': "No account yet", 'acc.mustChange': "must choose a password", 'acc.again': "Selecting someone who already has an account gives them a new temporary password; the old password stops working.", 'acc.create': "Create {n} accounts", 'acc.createOne': "Create account", 'acc.confirmReset': "The old password will stop working. Continue?", 'ivt.title': "Invitation sheet", 'ivt.gone': "The invitation sheet is closed. Temporary passwords are shown only once; to give someone a new one, open the person and press “New temporary password”.", 'ivt.waAll': "Send on WhatsApp ({i} of {n})", 'ivt.waDone': "All sent", 'ivt.close': "Close (temporary passwords disappear)", 'ivt.closeAsk': "After closing, these temporary passwords cannot be shown again. Did you print, save or send them?", 'ivt.once': "These temporary passwords are shown only now. Print, save as PDF/CSV or send them before closing this page.", 'ivt.note': "Open the link, choose Office, type your employee number and this temporary password. You will choose your own password the first time.", 'ivt.wa1': "Send on WhatsApp", 'ivt.noMobile': "No mobile number", 'ivt.wa': "Hello {name}, your {co} office account is ready.\nEmployee no.: {no}\nTemporary password: {pin}\nApp: {link}\nYou will choose your own password the first time.", 'pin.newTitle': "Choose your own password", 'pin.newHelp': "This is your first sign-in. Choose a password of at least 6 characters that only you know (not your employee number).", 'pin.new': "New password", 'pin.again': "Type it again", 'pin.save': "Save and enter", 'pin.weak': "Too easy to guess: use at least 6 characters, not 123456 and not your employee number.", 'pin.mismatch': "The two passwords are not the same", 'pin.reset': "New temporary password", 'cloud.pinSignin': "Sign in with my PIN", 'pin.onceNote': "Write it down now: it is shown only once. Press Save to keep it; the user chooses a new password at the first sign-in.", 'pin.locked': "Locked after 5 wrong passwords. Ask the admin for a new temporary password.", 'f.empLink': "Linked employee (approver)", 'team.operations': "Operations", 'team.workshop': "Workshop (+ Operations)", 'team.office': "Office", 'tr.rejectNeedsNote': "Write a reason for the technician", 'nav.approvals': "Timesheet review", 'al.tper': "{name} sent the timesheet {from} → {to}", 'rep.tper': "Timesheets waiting for review: {n}",
+      'live.ev.tpers': "📝 Timesheet sent · {ref} · {by}", 'live.ev.tperd': "📝 Timesheet {status} · {ref}", 'live.mod.techTs': "technician day", 'live.mod.tsPeriods': "timesheet period",
+      'rv.title': "Timesheet review", 'rv.sub': "Each day has the technician's record (from his phone) and the office record (official: payroll, invoices, dashboards). Compare, decide, then approve or return the period.",
+      'rv.period': "Period of", 'rv.prev': "Previous period", 'rv.next': "Next period", 'rv.team': "Team", 'rv.rig': "Rig / site", 'rv.all': "All", 'rv.onlyDiff': "Only differences", 'rv.notSent': "Not submitted",
+      'rv.person': "Person", 'rv.range': "Period", 'rv.status': "Status", 'rv.office': "Office record", 'rv.tech': "Technician record", 'rv.diffs': "Differences", 'rv.sent': "Submitted",
+      'rv.open': "Review", 'rv.approve': "Approve", 'rv.return': "Return", 'rv.reopen': "Reopen", 'rv.none': "Nobody matches these filters", 'rv.sel': "{n} selected", 'rv.selAll': "Select all",
+      'rv.bulkApprove': "Approve selected", 'rv.bulkReturn': "Return selected", 'rv.bulkHelp': "Approving from the list keeps the office value where both records differ and fills empty office days from the technician record.",
+      'rv.st.draft': "Draft", 'rv.st.submitted': "Submitted", 'rv.st.approved': "Approved", 'rv.st.partial': "Partly approved", 'rv.st.returned': "Returned",
+      'rv.reason': "Reason (shown to the technician)", 'rv.reasonPick': "Choose a reason", 'rv.rs.missing': "Days are missing", 'rv.rs.wrongCode': "Wrong day type", 'rv.rs.noNote': "Add a note for the changed days", 'rv.rs.dates': "Check the job dates", 'rv.rs.other': "Other",
+      'rv.needReason': "Choose or write a reason", 'rv.noRight': "Only the person's approver or team supervisor", 'rv.locked': "Approved and locked", 'rv.adminOnly': "Only an admin can reopen an approved period",
+      'rv.acceptMatching': "Accept all matching", 'rv.acceptMatchingHelp': "Technician days the office has not filled, and days where both agree", 'rv.acceptTech': "Accept all technician entries", 'rv.keepOffice': "Keep office for all differences",
+      'rv.takeTech': "Technician", 'rv.keepOff': "Office", 'rv.other': "Other", 'rv.note': "Note for the technician", 'rv.undecided': "{n} differences not decided (the office value stays)",
+      'rv.day': "Day", 'rv.final': "Decision", 'rv.empty': "—", 'rv.byMe': "recorded by the technician", 'rv.changes': "Changed by the office", 'rv.log': "History",
+      'rv.act.submit': "Submitted", 'rv.act.return': "Returned", 'rv.act.approved': "Approved", 'rv.act.partial': "Partly approved", 'rv.act.reopen': "Reopened",
+      'rv.approved': "Approved — the office record is updated and the period is locked", 'rv.returned': "Returned to the technician", 'rv.reopened': "Reopened", 'rv.confirmBulk': "Approve {n} periods?", 'rv.confirmReopen': "Reopen this approved period? The lock is removed.",
+      'rv.reopenReason': "Why reopen? (shown to the technician)", 'rv.back': "Back to the list", 'rv.dayLocked': "Closed period: the office value stays", 'rv.counts': "{code} {n}",
+      'wid.title': "Timesheets", 'wid.pending': "Waiting for review", 'wid.late': "Late (not sent)", 'wid.diffs': "Differing days", 'live.ev.help': "🙋 Help needed · {ref} · {by}", 'live.mod.jobUpdates': "field update", 'live.mod.hseReports': "HSE report", 'rep.field': "Field updates (last 24 h)", 'rep.fieldNone': "No field updates", 'sync.localOnly': "This computer is not connected to the cloud: technicians on their own phones will not see changes made here, and you will not see theirs.", 'sync.connect': "Connect to cloud",
       'live.ev.hse': '🚨 HSE incident · {ref} · {by}', 'live.ev.crew': '👷 Crew change · {ref} · {by}', 'live.ev.delay': '⏳ Job delayed · {ref} · {by}', 'live.ev.cert': '🪪 Certificate expiring · {ref}', 'live.ev.leave': '🌴 Leave {status} · {by}',
       'live.hse': 'Report HSE incident', 'live.hseBadge': 'HSE incident',
       'live.mod.employees': 'person', 'live.mod.jobs': 'job', 'live.mod.ts': 'timesheet', 'live.mod.fleet': 'rig', 'live.mod.crewStatus': 'crew status', 'live.mod.locks': 'period lock', 'live.mod.assets': 'equipment', 'live.mod.certs': 'equipment certificate', 'live.mod.maint': 'maintenance', 'live.mod.preps': 'job preparation', 'live.mod.crewCerts': 'crew certificate', 'live.mod.leaves': 'leave', 'live.mod.contracts': 'contract', 'live.mod.contacts': 'contact', 'live.mod.activities': 'client activity', 'live.mod.invoices': 'invoice', 'live.mod.payroll': 'payroll', 'live.mod.import': 'import', 'live.mod.company': 'company settings',
@@ -171,7 +192,7 @@ const OpsCore = (() => {
       'jm.days': 'Timesheet days', 'jm.kept': 'Days already filled (kept)', 'jm.warn': 'Warnings', 'jm.rows': 'Rows', 'jm.headerRow': 'Header row', 'jm.template': 'Jobs template (.xlsx)',
       'jm.adminOnly': 'Unknown sites and clients are added only when an admin imports; they are listed as warnings.', 'jm.merge': 'Rows with the same WBS become one job; a WBS that already exists updates that job (crew and sizes are added).',
       'nav.equipment': 'Equipment', 'nav.workshop': 'Workshop', 'nav.hse': 'HSE', 'nav.month': 'My month',
-      'dept.ops': 'Operations', 'dept.workshop': 'Workshop', 'dept.hse': 'HSE', 'dept.hr': 'Admin / HR', 'dept.finance': 'Finance', 'dept.mgmt': 'Management (all)', 'f.dept': 'Department', 'dept.only': 'Your section: {dept}',
+      'dept.ops': 'Operations', 'dept.workshop': 'Workshop', 'dept.hse': 'HSE', 'dept.hr': 'Admin / HR', 'dept.finance': 'Finance', 'dept.mgmt': 'Management (all)', 'f.dept': 'Department', 'dept.only': 'Your section: {dept}', 'lvl.admin': 'admin', 'lvl.supervisor': 'supervisor', 'lvl.viewer': 'viewer',
       'al.k.cert': 'Certificates', 'al.k.maint': 'Maintenance', 'al.certExpired': '{asset}: {kind} certificate expired {n} days ago ({date})', 'al.certSoon': '{asset}: {kind} certificate expires in {n} days ({date})', 'al.maintOver': '{asset}: preventive maintenance overdue by {n} days ({date})', 'al.maintDue': '{asset}: preventive maintenance due in {n} days ({date})',
       'ws.assets': 'Asset register', 'ws.certs': 'Certificates & inspections', 'ws.maint': 'Maintenance', 'ws.schedule': 'Preventive schedule', 'ws.preps': 'Workshop prep per job',
       'ws.assetNo': 'Asset no.', 'ws.type': 'Type', 'ws.serial': 'Serial no.', 'ws.size': 'Size', 'ws.maker': 'Maker', 'ws.model': 'Model', 'ws.location': 'Location', 'ws.status': 'Status', 'ws.every': 'PM every (days)', 'ws.inService': 'In service since', 'ws.job': 'Job',
@@ -200,8 +221,8 @@ const OpsCore = (() => {
       'app.title': 'إدارة العمليات', 'app.sub': 'نظام إدارة العمليات المتكامل',
       'role.pick': 'اختر مساحة العمل', 'role.mgmt': 'الإدارة', 'role.mgmt.sub': 'المؤشرات، هيكل العمل، الأفراد بالموقع، الدوام، التصدير والمزامنة',
       'role.tech': 'الفنيون', 'role.tech.sub': 'مهمتي، تسجيل الحضور اليومي، تقرير واتساب',
-      'role.pin': 'الرمز السري', 'role.enter': 'دخول', 'role.badpin': 'المستخدم أو الرمز غير صحيح', 'role.user': 'المستخدم',
-      'role.emp': 'اسمك / رقمك الوظيفي', 'role.switch': 'تبديل مساحة العمل', 'role.demo': 'رموز تجريبية: المدير 1234 · المشرف 2222 · المشاهد 3333 · الفنيون 0000',
+      'role.pin': 'الرمز السري', 'role.enter': 'دخول', 'role.badpin': "الرقم الوظيفي أو كلمة المرور غير صحيحة", 'role.user': 'المستخدم',
+      'role.emp': 'اسمك / رقمك الوظيفي', 'role.switch': 'تبديل مساحة العمل', 'role.demo': "تجريبي: المكتب Admin / 1234 · Supervisor / 2222 · Viewer / 3333 · الفنيون يكتبون رقمهم الوظيفي فقط (مثل E1001)",
       'nav.dashboard': 'لوحة المؤشرات', 'nav.wbs': 'هيكل العمل والمهام', 'nav.pob': 'الأفراد بالموقع', 'nav.timesheet': 'سجل الدوام', 'nav.summary': 'الملخص',
       'nav.people': 'الموظفون', 'nav.whatsapp': 'واتساب', 'nav.io': 'استيراد / تصدير', 'nav.settings': 'الإعدادات',
       'nav.home': 'مهمتي', 'nav.checkin': 'تسجيل الحضور', 'nav.history': 'السجل', 'nav.report': 'تقرير',
@@ -288,7 +309,28 @@ const OpsCore = (() => {
       'live.saved': 'حفظ', 'live.deleted': 'حذف', 'live.changed': 'عدّل',
       'live.follow': 'متابعة', 'live.following': 'تتابع شاشة {name}', 'live.stop': 'إيقاف المتابعة', 'live.share': 'تابعني (مشاركة شاشتي)', 'live.sharing': 'يمكن للآخرين متابعة شاشتك', 'live.shareStop': 'إيقاف المشاركة', 'live.ended': 'أوقف {name} المشاركة', 'live.sharingBadge': 'يشارك',
       'live.editing': '{name} يعدّل هذا السجل أيضًا', 'live.conflict': 'عدّل {name} هذا السجل أثناء تعديلك له ({at}). الحفظ سيستبدل تعديله.', 'live.reloadRec': 'تحميل نسخته',
-      'fu.title': "تحديثات الموقع", 'fu.k.progress': "التقدم", 'fu.k.delay': "تأخير", 'fu.k.hse': "سلامة", 'fu.k.help': "طلب مساعدة", 'fu.joints': "{n} وصلة", 'fu.min': "{h} س {m} د", 'fu.dr.weather': "الطقس", 'fu.dr.rig': "الحفار غير جاهز", 'fu.dr.equipment': "مشكلة معدات", 'fu.dr.client': "قرار العميل", 'fu.dr.waiting': "انتظار مواد", 'fu.dr.other': "سبب آخر", 'fu.ht.incident': "حادثة", 'fu.ht.nearMiss': "شبه حادثة", 'fu.ht.observation': "ملاحظة", 'fu.need.tool': "أداة", 'fu.need.person': "شخص", 'fu.it.tongs': "مفتاح هيدروليكي", 'fu.it.elevator': "رافعة الأنابيب", 'fu.it.slips': "السلبس", 'fu.it.torque': "مقياس العزم", 'fu.it.spares': "قطع غيار", 'fu.it.other': "شيء آخر", 'fu.it.supervisor': "مشرف", 'fu.it.operator': "مشغّل", 'fu.it.mechanic': "ميكانيكي", 'fu.it.medic': "مسعف", 'fu.open': "مفتوح", 'fu.done': "تم", 'fu.markDone': "تم التنفيذ", 'fu.none': "لا توجد تحديثات من الموقع اليوم", 'fu.today': "اليوم من الموقع", 'fu.hse': "بلاغات السلامة من الموقع", 'fu.hseNone': "لا توجد بلاغات سلامة مفتوحة", 'fu.review': "تمت المراجعة ✓", 'fu.st.Open': "مفتوح", 'fu.st.Reviewed': "تمت المراجعة", 'fu.st.Closed': "مغلق", 'fu.photo': "صورة", 'nav.approvals': "اعتماد الأيام", 'al.k.tsreq': "تعديل يوم", 'al.tsreq': "{name} يطلب تعديل {date}: {from} ← {to}", 'rep.tsreq': "تعديلات أيام بانتظار الاعتماد: {n}", 'live.ev.tsreq': "📝 طلب تعديل يوم · {ref} · {by}", 'live.ev.tsreqd': "📝 تعديل اليوم {status} · {ref}", 'live.mod.tsRequests': "طلب تعديل يوم", 'tr.title': "اعتماد تعديلات الأيام", 'tr.sub': "تعديلات الفنيين على أيامهم تنتظر هنا حتى يقرر المعتمِد المباشر أو مشرف الفريق.", 'tr.person': "الموظف", 'tr.date': "اليوم", 'tr.old': "كان", 'tr.new': "المطلوب", 'tr.status': "الحالة", 'tr.approve': "اعتماد", 'tr.reject': "رفض", 'tr.note': "السبب (يظهر للفني)", 'tr.none': "لا توجد طلبات", 'tr.pending': "بانتظار القرار", 'tr.history': "تم البت فيها", 'tr.st.Pending': "بانتظار القرار", 'tr.st.Approved': "معتمد", 'tr.st.Rejected': "مرفوض", 'tr.st.Cancelled': "استُبدل", 'tr.by': "{by} · {at}", 'tr.noRight': "فقط المعتمِد المباشر أو مشرف الفريق", 'tr.approver': "المعتمِد", 'f.team': "الفريق", 'f.approver': "المعتمِد المباشر", 'f.empLink': "الموظف المرتبط (للاعتماد)", 'team.operations': "العمليات", 'team.workshop': "الورشة (+ العمليات)", 'team.office': "المكتب", 'tr.rejectNeedsNote': "اكتب سببًا للفني", 'live.ev.help': "🙋 طلب مساعدة · {ref} · {by}", 'live.mod.jobUpdates': "تحديث من الموقع", 'live.mod.hseReports': "بلاغ سلامة", 'rep.field': "تحديثات الموقع (آخر 24 ساعة)", 'rep.fieldNone': "لا توجد تحديثات", 'sync.localOnly': "هذا الجهاز غير متصل بالسحابة: الفنيون على هواتفهم لن يروا التغييرات التي تتم هنا، ولن ترى تغييراتهم.", 'sync.connect': "الاتصال بالسحابة",
+      'fu.k.start': "بدأ العمل", 'fu.k.finish': "انتهى العمل", 'fu.ph.rigup': "تركيب المعدات", 'fu.ph.pickup': "رفع الأنابيب", 'fu.ph.running': "إنزال الأنابيب", 'fu.ph.cementing': "التسميت", 'fu.ph.rigdown': "فك المعدات", 'fu.ph.other': "عمل آخر", 'fu.need.spare': "قطعة غيار", 'fu.it.dies': "أسنان الفك", 'fu.it.seals': "جوانات", 'fu.it.couplings': "وصلات", 'fu.it.hoses': "خراطيم", 'fu.note': "ملاحظة",
+      'live.ev.jstart': "▶ بدأ العمل · {ref} · {by}", 'live.ev.jfinish': "■ انتهى العمل · {ref} · {by}", 'live.ev.jprog': "📈 تقدم · {ref} · {by}",
+      'fu.title': "تحديثات الموقع", 'fu.k.progress': "التقدم", 'fu.k.delay': "تأخير", 'fu.k.hse': "سلامة", 'fu.k.help': "طلب مساعدة", 'fu.joints': "{n} وصلة", 'fu.min': "{h} س {m} د", 'fu.dr.weather': "الطقس", 'fu.dr.rig': "الحفار غير جاهز", 'fu.dr.equipment': "مشكلة معدات", 'fu.dr.client': "قرار العميل", 'fu.dr.waiting': "انتظار مواد", 'fu.dr.other': "سبب آخر", 'fu.ht.incident': "حادثة", 'fu.ht.nearMiss': "شبه حادثة", 'fu.ht.observation': "ملاحظة", 'fu.need.tool': "أداة", 'fu.need.person': "شخص", 'fu.it.tongs': "مفتاح هيدروليكي", 'fu.it.elevator': "رافعة الأنابيب", 'fu.it.slips': "السلبس", 'fu.it.torque': "مقياس العزم", 'fu.it.spares': "قطع غيار", 'fu.it.other': "شيء آخر", 'fu.it.supervisor': "مشرف", 'fu.it.operator': "مشغّل", 'fu.it.mechanic': "ميكانيكي", 'fu.it.medic': "مسعف", 'fu.open': "مفتوح", 'fu.done': "تم", 'fu.markDone': "تم التنفيذ", 'fu.none': "لا توجد تحديثات من الموقع اليوم", 'fu.today': "اليوم من الموقع", 'fu.hse': "بلاغات السلامة من الموقع", 'fu.hseNone': "لا توجد بلاغات سلامة مفتوحة", 'fu.review': "تمت المراجعة ✓", 'fu.st.Open': "مفتوح", 'fu.st.Reviewed': "تمت المراجعة", 'fu.st.Closed': "مغلق", 'fu.photo': "صورة", 'al.k.tsreq': "تعديل يوم", 'al.k.tper': "كشف دوام", 'al.tsreq': "{name} يطلب تعديل {date}: {from} ← {to}", 'rep.tsreq': "تعديلات أيام بانتظار الاعتماد: {n}", 'live.ev.tsreq': "📝 طلب تعديل يوم · {ref} · {by}", 'live.ev.tsreqd': "📝 تعديل اليوم {status} · {ref}", 'live.mod.tsRequests': "طلب تعديل يوم", 'tr.title': "اعتماد تعديلات الأيام", 'tr.sub': "تعديلات الفنيين على أيامهم تنتظر هنا حتى يقرر المعتمِد المباشر أو مشرف الفريق.", 'tr.person': "الموظف", 'tr.date': "اليوم", 'tr.old': "كان", 'tr.new': "المطلوب", 'tr.status': "الحالة", 'tr.approve': "اعتماد", 'tr.reject': "رفض", 'tr.note': "السبب (يظهر للفني)", 'tr.none': "لا توجد طلبات", 'tr.pending': "بانتظار القرار", 'tr.history': "تم البت فيها", 'tr.st.Pending': "بانتظار القرار", 'tr.st.Approved': "معتمد", 'tr.st.Rejected': "مرفوض", 'tr.st.Cancelled': "استُبدل", 'tr.by': "{by} · {at}", 'tr.noRight': "فقط المعتمِد المباشر أو مشرف الفريق", 'tr.approver': "المعتمِد", 'f.team': "الفريق", 'f.approver': "المعتمِد المباشر", 'f.approver2': "المعتمِد البديل", 'login.id': "الرقم الوظيفي (أو اسم المستخدم)", 'login.pass': "كلمة المرور", 'cloud.idOrEmail': "الرقم الوظيفي أو البريد", 'cloud.needLink': "افتح رابط الشركة (الباركود) على هذا الجهاز أولًا، ثم ادخل برقمك الوظيفي.", 'cloud.useNumber': "الفنيون يدخلون بالرقم الوظيفي فقط: اضغط «دخول الفنيين».", 'cloud.locked': "مقفل بعد 5 محاولات خاطئة. اطلب من المدير كلمة مرور مؤقتة جديدة.", 'cloud.left': "متبقي {n} محاولات",
+      'acc.techNote': "الفنيون لا يحتاجون حسابًا: يمسحون باركود الشركة ويكتبون رقمهم الوظيفي.", 'acc.techOk': "يكفي الرقم الوظيفي",
+      'qr.open': "باركود الشركة", 'qr.title': "باركود الشركة لتطبيق الفنيين", 'qr.sub': "باركود واحد للجميع. اطبعه أو أرسله على واتساب.", 'qr.s1': "امسح الباركود بكاميرا الجوال", 'qr.s2': "اختر اللغة", 'qr.s3': "اكتب رقمك الوظيفي", 'qr.office': "موظفو المكتب: اختر «المكتب» وادخل برقمك الوظيفي وكلمة مرورك.", 'qr.loading': "جاري تجهيز رابط الشركة…", 'qr.copy': "نسخ الرابط", 'qr.wa': "إرسال على واتساب", 'qr.waText': "تطبيق فريقنا: افتح الرابط واكتب رقمك الوظيفي.", 'qr.priv': "تطبيق الفني لا يعرض أي راتب أو بيانات بنكية. أي شخص لديه الرابط ورقم وظيفي يستطيع فتح تطبيق الفني لهذا الشخص.",
+      'acc.open': "حسابات المكتب", 'acc.title': "حسابات دخول المكتب", 'acc.help': "موظفو المكتب يدخلون برقمهم الوظيفي وكلمة مرور يختارونها بأنفسهم. كل شخص تختاره يحصل على كلمة مرور مؤقتة تظهر مرة واحدة في ورقة الدعوات، ويختار كلمته الخاصة في أول دخول. الفنيون لا يحتاجون حسابًا.", 'acc.selNew': "كل من ليس لديه حساب", 'acc.selAll': "الجميع", 'acc.selNone': "لا أحد", 'acc.kind': "الحساب", 'acc.kind.office': "المكتب", 'acc.kind.tech': "تطبيق الفني", 'acc.state': "الحالة", 'acc.has': "لديه حساب", 'acc.none': "لا يوجد حساب", 'acc.mustChange': "يجب أن يختار كلمة مرور", 'acc.again': "اختيار شخص لديه حساب يعطيه كلمة مرور مؤقتة جديدة وتتوقف كلمته القديمة.", 'acc.create': "إنشاء {n} حساب", 'acc.createOne': "إنشاء حساب", 'acc.confirmReset': "ستتوقف كلمة المرور القديمة عن العمل. متابعة؟", 'ivt.title': "ورقة الدعوات", 'ivt.gone': "أُغلقت ورقة الدعوات. كلمات المرور المؤقتة تظهر مرة واحدة فقط؛ لإعطاء شخص كلمة جديدة افتح بياناته واضغط «كلمة مرور مؤقتة جديدة».", 'ivt.waAll': "إرسال عبر واتساب ({i} من {n})", 'ivt.waDone': "تم الإرسال للجميع", 'ivt.close': "إغلاق (تختفي كلمات المرور المؤقتة)", 'ivt.closeAsk': "بعد الإغلاق لا يمكن عرض كلمات المرور المؤقتة مرة أخرى. هل طبعتها أو حفظتها أو أرسلتها؟", 'ivt.once': "كلمات المرور المؤقتة تظهر الآن فقط. اطبعها أو احفظها PDF/CSV أو أرسلها قبل إغلاق الصفحة.", 'ivt.note': "افتح الرابط، اختر «المكتب»، اكتب رقمك الوظيفي وكلمة المرور المؤقتة. ستختار كلمة مرورك الخاصة في أول مرة.", 'ivt.wa1': "إرسال عبر واتساب", 'ivt.noMobile': "لا يوجد رقم جوال", 'ivt.wa': "مرحبًا {name}، حسابك في مكتب {co} جاهز.\nالرقم الوظيفي: {no}\nكلمة المرور المؤقتة: {pin}\nالتطبيق: {link}\nستختار كلمة مرورك الخاصة في أول دخول.", 'pin.newTitle': "اختر كلمة مرورك", 'pin.newHelp': "هذا أول دخول لك. اختر كلمة مرور من 6 خانات على الأقل لا يعرفها غيرك (ليست رقمك الوظيفي).", 'pin.new': "كلمة المرور الجديدة", 'pin.again': "اكتبها مرة أخرى", 'pin.save': "حفظ ودخول", 'pin.weak': "سهلة التخمين: استخدم 6 خانات على الأقل، ليست 123456 وليست رقمك الوظيفي.", 'pin.mismatch': "كلمتا المرور غير متطابقتين", 'pin.reset': "كلمة مرور مؤقتة جديدة", 'cloud.pinSignin': "الدخول برمزي السري", 'pin.onceNote': "اكتبها الآن: تظهر مرة واحدة فقط. اضغط حفظ لاعتمادها، وسيختار المستخدم كلمة مرور جديدة عند أول دخول.", 'pin.locked': "مقفل بعد 5 محاولات خاطئة. اطلب من المدير كلمة مرور مؤقتة جديدة.", 'f.empLink': "الموظف المرتبط (للاعتماد)", 'team.operations': "العمليات", 'team.workshop': "الورشة (+ العمليات)", 'team.office': "المكتب", 'tr.rejectNeedsNote': "اكتب سببًا للفني", 'nav.approvals': "مراجعة الدوام", 'al.tper': "{name} أرسل كشف الدوام {from} ← {to}", 'rep.tper': "كشوف دوام بانتظار المراجعة: {n}",
+      'live.ev.tpers': "📝 أُرسل كشف دوام · {ref} · {by}", 'live.ev.tperd': "📝 كشف الدوام {status} · {ref}", 'live.mod.techTs': "يوم من الفني", 'live.mod.tsPeriods': "فترة دوام",
+      'rv.title': "مراجعة الدوام", 'rv.sub': "لكل يوم سجلّان: سجل الفني (من هاتفه) وسجل المكتب (الرسمي: الرواتب والفواتير ولوحات المتابعة). قارن وقرّر، ثم اعتمد الفترة أو أعِدها.",
+      'rv.period': "فترة يوم", 'rv.prev': "الفترة السابقة", 'rv.next': "الفترة التالية", 'rv.team': "الفريق", 'rv.rig': "الحفار / الموقع", 'rv.all': "الكل", 'rv.onlyDiff': "الاختلافات فقط", 'rv.notSent': "لم يُرسل",
+      'rv.person': "الموظف", 'rv.range': "الفترة", 'rv.status': "الحالة", 'rv.office': "سجل المكتب", 'rv.tech': "سجل الفني", 'rv.diffs': "الاختلافات", 'rv.sent': "أُرسل",
+      'rv.open': "مراجعة", 'rv.approve': "اعتماد", 'rv.return': "إعادة", 'rv.reopen': "إعادة فتح", 'rv.none': "لا أحد يطابق هذه الفلاتر", 'rv.sel': "المحدد: {n}", 'rv.selAll': "تحديد الكل",
+      'rv.bulkApprove': "اعتماد المحدد", 'rv.bulkReturn': "إعادة المحدد", 'rv.bulkHelp': "الاعتماد من القائمة يُبقي قيمة المكتب عند الاختلاف، ويملأ أيام المكتب الفارغة من سجل الفني.",
+      'rv.st.draft': "مسودة", 'rv.st.submitted': "مُرسل", 'rv.st.approved': "معتمد", 'rv.st.partial': "معتمد جزئيًا", 'rv.st.returned': "مُعاد",
+      'rv.reason': "السبب (يظهر للفني)", 'rv.reasonPick': "اختر سببًا", 'rv.rs.missing': "أيام ناقصة", 'rv.rs.wrongCode': "نوع اليوم غير صحيح", 'rv.rs.noNote': "أضف ملاحظة للأيام المعدلة", 'rv.rs.dates': "راجع تواريخ العمل", 'rv.rs.other': "أخرى",
+      'rv.needReason': "اختر سببًا أو اكتبه", 'rv.noRight': "فقط المعتمِد المباشر أو مشرف الفريق", 'rv.locked': "معتمد ومقفل", 'rv.adminOnly': "إعادة فتح فترة معتمدة للمدير فقط",
+      'rv.acceptMatching': "قبول كل المتطابق", 'rv.acceptMatchingHelp': "أيام سجلها الفني ولم يملأها المكتب، والأيام المتفق عليها", 'rv.acceptTech': "قبول كل إدخالات الفني", 'rv.keepOffice': "إبقاء المكتب لكل الاختلافات",
+      'rv.takeTech': "الفني", 'rv.keepOff': "المكتب", 'rv.other': "قيمة أخرى", 'rv.note': "ملاحظة للفني", 'rv.undecided': "{n} اختلافات بلا قرار (تبقى قيمة المكتب)",
+      'rv.day': "اليوم", 'rv.final': "القرار", 'rv.empty': "—", 'rv.byMe': "سجّله الفني", 'rv.changes': "عدّلها المكتب", 'rv.log': "السجل",
+      'rv.act.submit': "أُرسل", 'rv.act.return': "أُعيد", 'rv.act.approved': "اعتُمد", 'rv.act.partial': "اعتُمد جزئيًا", 'rv.act.reopen': "أُعيد فتحه",
+      'rv.approved': "تم الاعتماد — حُدّث سجل المكتب وقُفلت الفترة", 'rv.returned': "أُعيد إلى الفني", 'rv.reopened': "أُعيد فتح الفترة", 'rv.confirmBulk': "اعتماد {n} فترات؟", 'rv.confirmReopen': "إعادة فتح هذه الفترة المعتمدة؟ سيُزال القفل.",
+      'rv.reopenReason': "لماذا إعادة الفتح؟ (يظهر للفني)", 'rv.back': "العودة للقائمة", 'rv.dayLocked': "فترة مقفلة: تبقى قيمة المكتب", 'rv.counts': "{code} {n}",
+      'wid.title': "كشوف الدوام", 'wid.pending': "بانتظار المراجعة", 'wid.late': "متأخر (لم يُرسل)", 'wid.diffs': "أيام مختلفة", 'live.ev.help': "🙋 طلب مساعدة · {ref} · {by}", 'live.mod.jobUpdates': "تحديث من الموقع", 'live.mod.hseReports': "بلاغ سلامة", 'rep.field': "تحديثات الموقع (آخر 24 ساعة)", 'rep.fieldNone': "لا توجد تحديثات", 'sync.localOnly': "هذا الجهاز غير متصل بالسحابة: الفنيون على هواتفهم لن يروا التغييرات التي تتم هنا، ولن ترى تغييراتهم.", 'sync.connect': "الاتصال بالسحابة",
       'live.ev.hse': '🚨 حادث سلامة · {ref} · {by}', 'live.ev.crew': '👷 تغيير طاقم · {ref} · {by}', 'live.ev.delay': '⏳ تأخير عمل · {ref} · {by}', 'live.ev.cert': '🪪 شهادة قاربت على الانتهاء · {ref}', 'live.ev.leave': '🌴 الإجازة {status} · {by}',
       'live.hse': 'إبلاغ عن حادث سلامة', 'live.hseBadge': 'حادث سلامة',
       'live.mod.employees': 'موظف', 'live.mod.jobs': 'عمل', 'live.mod.ts': 'سجل الدوام', 'live.mod.fleet': 'حفار', 'live.mod.crewStatus': 'حالة الطاقم', 'live.mod.locks': 'قفل فترة', 'live.mod.assets': 'معدة', 'live.mod.certs': 'شهادة معدة', 'live.mod.maint': 'صيانة', 'live.mod.preps': 'تجهيز عمل', 'live.mod.crewCerts': 'شهادة موظف', 'live.mod.leaves': 'إجازة', 'live.mod.contracts': 'عقد', 'live.mod.contacts': 'جهة اتصال', 'live.mod.activities': 'نشاط عميل', 'live.mod.invoices': 'فاتورة', 'live.mod.payroll': 'رواتب', 'live.mod.import': 'استيراد', 'live.mod.company': 'إعدادات الشركة',
@@ -323,7 +365,7 @@ const OpsCore = (() => {
       'jm.days': 'أيام الدوام', 'jm.kept': 'أيام معبأة مسبقاً (بقيت كما هي)', 'jm.warn': 'تنبيهات', 'jm.rows': 'الصفوف', 'jm.headerRow': 'صف العناوين', 'jm.template': 'قالب الأعمال (.xlsx)',
       'jm.adminOnly': 'المواقع والعملاء غير المعروفين يضيفهم المدير فقط عند الاستيراد؛ تظهر هنا كتنبيهات.', 'jm.merge': 'الصفوف بنفس رقم WBS تصبح عملاً واحداً؛ ورقم WBS الموجود يحدّث ذلك العمل (يُضاف الطاقم والمقاسات).',
       'nav.equipment': 'المعدات', 'nav.workshop': 'الورشة', 'nav.hse': 'السلامة', 'nav.month': 'شهري',
-      'dept.ops': 'العمليات', 'dept.workshop': 'الورشة', 'dept.hse': 'السلامة (HSE)', 'dept.hr': 'الإدارة / الموارد البشرية', 'dept.finance': 'المالية', 'dept.mgmt': 'الإدارة العليا (الكل)', 'f.dept': 'القسم', 'dept.only': 'قسمك: {dept}',
+      'dept.ops': 'العمليات', 'dept.workshop': 'الورشة', 'dept.hse': 'السلامة (HSE)', 'dept.hr': 'الإدارة / الموارد البشرية', 'dept.finance': 'المالية', 'dept.mgmt': 'الإدارة العليا (الكل)', 'f.dept': 'القسم', 'dept.only': 'قسمك: {dept}', 'lvl.admin': 'مدير النظام', 'lvl.supervisor': 'مشرف', 'lvl.viewer': 'اطلاع فقط',
       'al.k.cert': 'الشهادات', 'al.k.maint': 'الصيانة', 'al.certExpired': '{asset}: شهادة {kind} منتهية منذ {n} يوم ({date})', 'al.certSoon': '{asset}: شهادة {kind} تنتهي بعد {n} يوم ({date})', 'al.maintOver': '{asset}: الصيانة الوقائية متأخرة {n} يوم ({date})', 'al.maintDue': '{asset}: الصيانة الوقائية مستحقة بعد {n} يوم ({date})',
       'ws.assets': 'سجل الأصول', 'ws.certs': 'الشهادات والفحوصات', 'ws.maint': 'الصيانة', 'ws.schedule': 'جدول الصيانة الوقائية', 'ws.preps': 'تجهيز الورشة لكل مهمة',
       'ws.assetNo': 'رقم الأصل', 'ws.type': 'النوع', 'ws.serial': 'الرقم التسلسلي', 'ws.size': 'المقاس', 'ws.maker': 'الصانع', 'ws.model': 'الموديل', 'ws.location': 'الموقع', 'ws.status': 'الحالة', 'ws.every': 'صيانة كل (يوم)', 'ws.inService': 'في الخدمة منذ', 'ws.job': 'المهمة',
@@ -509,7 +551,7 @@ const OpsCore = (() => {
   }
 
   function emptyData() {
-    return { employees: [], jobs: [], ts: {}, assets: [], certs: [], maint: [], preps: [], crewCerts: [], leaves: [], contracts: [], contacts: [], activities: [], invoices: [], payroll: [], jobUpdates: [], hseReports: [], tsRequests: [], fleet: {}, crewStatus: {}, locks: [], outbox: [], audit: [], settings: { sync: { enabled: false, target: 'rest', url: '', token: '' }, wa: { mgmt: '', crew: {} } }, lastSync: null, syncCursor: null, syncRejected: [], cloudUser: null };
+    return { employees: [], jobs: [], ts: {}, assets: [], certs: [], maint: [], preps: [], crewCerts: [], leaves: [], contracts: [], contacts: [], activities: [], invoices: [], payroll: [], jobUpdates: [], hseReports: [], tsRequests: [], techTs: {}, tsPeriods: [], fleet: {}, crewStatus: {}, locks: [], outbox: [], audit: [], settings: { sync: { enabled: false, target: 'rest', url: '', token: '' }, wa: { mgmt: '', crew: {} } }, lastSync: null, syncCursor: null, syncRejected: [], cloudUser: null };
   }
   const emptyDataWith = (employees) => ({ ...emptyData(), employees: clone(employees) });
   function initialState(company, data) {
@@ -898,7 +940,7 @@ const OpsCore = (() => {
       ...(tbms.length ? ['', `🦺 *${tl('rep.tbm')}*`, ...tbms.map(({ j, x }) => `• WBS ${iso2(j.wbs)}: ${x.topic} (${(x.attendees || []).length})`)] : []),
       ...(leave.length ? ['', `🏖 *${tl('rep.leave')}*`, ...leave.map((e) => `• ${nm(e)} — ${tl(`cs.${crewStatusOf(co, data, e, today).status}`)}`)] : []),
       ...(field.length ? ['', `📲 *${tl('rep.field')}*`, ...field] : []),
-      ...(pendingTsRequests(data).length ? ['', `📝 *${tl('rep.tsreq', { n: pendingTsRequests(data).length })}*`, ...pendingTsRequests(data).map((r) => `• ${(() => { const e = empById(data, r.emp); return e ? nm(e) : r.emp; })()} · ${iso2(r.date)}: ${r.old?.c || '—'} → ${r.entry.c}`)] : []),
+      ...(pendingPeriods(data).length ? ['', `📝 *${tl('rep.tper', { n: pendingPeriods(data).length })}*`, ...pendingPeriods(data).map((r) => `• ${(() => { const e = empById(data, r.emp); return e ? nm(e) : r.emp; })()} · ${iso2(r.from)} → ${iso2(r.to)}`)] : []),
     ].join('\n');
   }
   const fmtMin = (lang, n) => t(lang, 'fu.min', { h: Math.floor(n / 60), m: n % 60 });
@@ -909,8 +951,14 @@ const OpsCore = (() => {
     const who = (id) => { const e = (data.employees || []).find((x) => x.id === id); return e ? L(e.name, lang) : id; };
     const out = [], ref = (u) => `WBS ${iso2(u.wbs || u.jobId)}`;
     const groups = new Map();
-    for (const u of ups.filter((x) => x.kind === 'progress')) { const g = groups.get(u.jobId) || { u, emps: new Map() }; g.emps.set(u.emp, u.joints); groups.set(u.jobId, g); } // latest count per person
-    for (const { u, emps } of groups.values()) out.push(`📈 ${ref(u)}: ${tl('fu.joints', { n: [...emps.values()].reduce((a, b) => a + b, 0) })}`);
+    for (const u of ups.filter((x) => x.kind === 'progress')) { // latest phase, latest count per person
+      const g = groups.get(u.jobId) || { u, emps: new Map(), phase: '' };
+      if (Number.isInteger(u.joints)) g.emps.set(u.emp, u.joints);
+      if (u.phase) g.phase = u.phase;
+      groups.set(u.jobId, g);
+    }
+    for (const { u, emps, phase } of groups.values()) out.push(`📈 ${ref(u)}: ${[phase ? tl(`fu.ph.${phase}`) : '', emps.size ? tl('fu.joints', { n: [...emps.values()].reduce((a, b) => a + b, 0) }) : ''].filter(Boolean).join(' · ')}`);
+    for (const u of ups.filter((x) => x.kind === 'start' || x.kind === 'finish')) out.push(`${u.kind === 'start' ? '▶' : '■'} ${ref(u)}: ${tl(`fu.k.${u.kind}`)} · ${who(u.emp)} · ${String(u.at).slice(11, 16)}`);
     const delays = new Map();
     for (const u of ups.filter((x) => x.kind === 'delay')) { const k = `${u.jobId}|${u.reason}`; const g = delays.get(k) || { u, min: 0 }; g.min += u.minutes; delays.set(k, g); }
     for (const { u, min } of delays.values()) out.push(`⏳ ${ref(u)}: ${tl(`fu.dr.${u.reason}`)} · ${fmtMin(lang, min)}`);
@@ -1048,13 +1096,13 @@ const OpsCore = (() => {
       if (l.status === 'Pending') out.push({ id: `leave:${l.id}`, kind: 'leave', level: 'warn', key: 'al.leavePending', vars: { name: e.name, emp: e.empNo, from: l.from, to: l.to, n: leaveDays(l) }, emp: e.id, leave: l.id });
       for (const j of leaveClashes(co, data, l)) out.push({ id: `leaveclash:${l.id}:${j.id}`, kind: 'leave', level: 'bad', key: 'al.leaveClash', vars: { name: e.name, emp: e.empNo, from: l.from, to: l.to, wbs: j.wbs }, emp: e.id, leave: l.id, job: j.id });
     }
-    // day-edit requests waiting for a decision
-    for (const r of pendingTsRequests(data)) {
+    // timesheet periods sent and waiting for a decision
+    for (const r of pendingPeriods(data)) {
       const e = empById(data, r.emp);
-      if (e) out.push({ id: `tsreq:${r.id}`, kind: 'tsreq', level: 'warn', key: 'al.tsreq', vars: { name: e.name, emp: e.empNo, date: r.date, from: r.old?.c || '—', to: r.entry.c }, emp: e.id, tsreq: r.id });
+      if (e) out.push({ id: `tper:${r.id}`, kind: 'tper', level: 'warn', key: 'al.tper', vars: { name: e.name, emp: e.empNo, from: r.from, to: r.to }, emp: e.id, tper: r.id });
     }
     out.push(...erpAlerts(co, data, today)); // invoices, contracts, CRM follow-ups
-    const rank = { bad: 0, warn: 1, info: 2 }, kinds = { fleet: 0, rotation: 1, missing: 2, cert: 3, maint: 4, ccert: 5, leave: 6, invoice: 7, contract: 8, crm: 9 };
+    const rank = { bad: 0, warn: 1, info: 2 }, kinds = { fleet: 0, rotation: 1, missing: 2, cert: 3, maint: 4, ccert: 5, leave: 6, invoice: 7, contract: 8, crm: 9, tper: 10 };
     return out.sort((a, b) => rank[a.level] - rank[b.level] || kinds[a.kind] - kinds[b.kind] || String(a.id).localeCompare(String(b.id)));
   }
   function alertText(a, lang = 'en') {
@@ -1384,16 +1432,25 @@ const OpsCore = (() => {
   const CRM_ACTIONS = ['contact/save', 'contact/delete', 'contact/import', 'activity/save', 'activity/delete'];
   // Field updates from the job (technician app → office): progress, delay, safety, help. Safety ones open an HSE report.
   const FIELD_ACTIONS = ['jobu/save', 'hsr/save'];
-  const JOBU_KINDS = ['progress', 'delay', 'hse', 'help'];
+  const JOBU_KINDS = ['progress', 'delay', 'hse', 'help', 'start', 'finish'];
+  /** Job phases a technician reports with his progress. */
+  const PHASES = ['rigup', 'pickup', 'running', 'cementing', 'rigdown', 'other'];
   const DELAY_REASONS = ['weather', 'rig', 'equipment', 'client', 'waiting', 'other'];
   const HSE_TYPES = ['incident', 'nearMiss', 'observation'];
-  const HELP_ITEMS = { tool: ['tongs', 'elevator', 'slips', 'torque', 'spares', 'other'], person: ['supervisor', 'operator', 'mechanic', 'medic', 'other'] };
+  const HELP_ITEMS = { tool: ['tongs', 'elevator', 'slips', 'torque', 'spares', 'other'], spare: ['dies', 'seals', 'couplings', 'hoses', 'other'], person: ['supervisor', 'operator', 'mechanic', 'medic', 'other'] };
   const HSR_STATUSES = ['Open', 'Reviewed', 'Closed'];
   /** Same check as jobUpdateOk in supabase/functions/_shared/sync-logic.js. */
   function jobUpdateOk(p) {
     if (!p || typeof p.id !== 'string' || !p.id || typeof p.jobId !== 'string' || !p.jobId || typeof p.emp !== 'string' || !p.emp || !/^\d{4}-\d{2}-\d{2}$/.test(p.date || '') || !JOBU_KINDS.includes(p.kind)) return false;
     if (p.status !== undefined && !['Open', 'Done'].includes(p.status)) return false;
-    if (p.kind === 'progress') return Number.isInteger(p.joints) && p.joints >= 0 && p.joints <= 9999;
+    if (p.note !== undefined && p.note !== null && (typeof p.note !== 'string' || p.note.length > 300)) return false;
+    if (p.kind === 'start' || p.kind === 'finish') return true;
+    if (p.kind === 'progress') {
+      const joints = p.joints === undefined || p.joints === null || (Number.isInteger(p.joints) && p.joints >= 0 && p.joints <= 9999);
+      const phase = p.phase === undefined || PHASES.includes(p.phase);
+      const photo = p.photo === undefined || p.photo === null || certPhotoOk(p.photo);
+      return joints && phase && photo && (p.phase !== undefined || Number.isInteger(p.joints));
+    }
     if (p.kind === 'delay') return DELAY_REASONS.includes(p.reason) && Number.isInteger(p.minutes) && p.minutes >= 15 && p.minutes <= 1440;
     if (p.kind === 'hse') return HSE_TYPES.includes(p.type) && (p.photo === undefined || p.photo === null || certPhotoOk(p.photo));
     return Object.hasOwn(HELP_ITEMS, p.need) && HELP_ITEMS[p.need].includes(p.item);
@@ -1428,17 +1485,146 @@ const OpsCore = (() => {
     if (actor.level === 'admin') return true;
     if (actor.level !== 'supervisor') return false;
     if (deptOf(actor) === 'mgmt') return true;
-    if (e.approver && actor.empId && e.approver === actor.empId) return true;
+    if (actor.empId && (e.approver === actor.empId || e.approver2 === actor.empId)) return true; // direct or backup approver
     const team = DEPT_TEAM[deptOf(actor)];
-    return !!team && teamsOf(teamOf(e)).includes(team);
+    return !!team && teamOf(e) === team; // Operations approves field technicians, the Workshop its own staff
   }
+  // ---------------------------------------------------------------- PINs (sign-in codes)
+  // A PIN is never stored in clear: only "p1$<salt>$<sha256(salt:pin)>". New PINs are random, 4 digits, unique in the
+  // company, never trivial (0000, 1234, all equal, ascending / descending runs). The first sign-in asks for a new PIN.
+  const SHA_K = [0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070, 0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2];
+  function sha256(str) {
+    const bytes = [...unescape(encodeURIComponent(String(str)))].map((ch) => ch.charCodeAt(0));
+    const l = bytes.length * 8;
+    bytes.push(0x80); while (bytes.length % 64 !== 56) bytes.push(0);
+    for (let i = 7; i >= 0; i--) bytes.push(i > 3 ? 0 : (l >>> (i * 8)) & 0xff);
+    const H = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19], w = new Array(64);
+    const r = (x, n) => (x >>> n) | (x << (32 - n));
+    for (let o = 0; o < bytes.length; o += 64) {
+      for (let i = 0; i < 16; i++) w[i] = (bytes[o + i * 4] << 24) | (bytes[o + i * 4 + 1] << 16) | (bytes[o + i * 4 + 2] << 8) | bytes[o + i * 4 + 3];
+      for (let i = 16; i < 64; i++) { const s0 = r(w[i - 15], 7) ^ r(w[i - 15], 18) ^ (w[i - 15] >>> 3), s1 = r(w[i - 2], 17) ^ r(w[i - 2], 19) ^ (w[i - 2] >>> 10); w[i] = (w[i - 16] + s0 + w[i - 7] + s1) | 0; }
+      let [a, b, c, d, e, f, g, h] = H;
+      for (let i = 0; i < 64; i++) {
+        const t1 = (h + (r(e, 6) ^ r(e, 11) ^ r(e, 25)) + ((e & f) ^ (~e & g)) + SHA_K[i] + w[i]) | 0, t2 = ((r(a, 2) ^ r(a, 13) ^ r(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+        h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+      }
+      [a, b, c, d, e, f, g, h].forEach((x, i) => { H[i] = (H[i] + x) | 0; });
+    }
+    return H.map((x) => (x >>> 0).toString(16).padStart(8, '0')).join('');
+  }
+  const randInt = (n) => { const c = globalThis.crypto; if (c?.getRandomValues) { const a = new Uint32Array(1); c.getRandomValues(a); return a[0] % n; } return Math.floor(Math.random() * n); };
+  /** A PIN nobody should use: all digits equal, 0000 / 1234, or a run going up or down by one (0123, 9876, 8901 ...). */
+  function pinWeak(pin) {
+    const s = String(pin ?? '');
+    if (!/^\d{4}$/.test(s)) return true;
+    const d = [...s].map(Number), steps = d.slice(1).map((x, i) => (x - d[i] + 10) % 10);
+    return steps.every((x) => x === 0) || steps.every((x) => x === 1) || steps.every((x) => x === 9);
+  }
+  /** A new random PIN, not weak and not in `taken`. */
+  function newPin(taken = new Set()) {
+    for (let i = 0; i < 1000; i++) { const p = String(randInt(10000)).padStart(4, '0'); if (!pinWeak(p) && !taken.has(p)) { taken.add(p); return p; } }
+    throw new Error('no-pin');
+  }
+  const pinHash = (pin, salt = Array.from({ length: 8 }, () => randInt(36).toString(36)).join('')) => `p1$${salt}$${sha256(`${salt}:${pin}`)}`;
+  /** Does `pin` open this record? Accepts the hashed form and, for data saved by older releases, a clear `pin`. */
+  function pinCheck(rec, pin) {
+    if (!rec) return false;
+    if (typeof rec.pinHash === 'string' && rec.pinHash.startsWith('p1$')) { const [, salt, h] = rec.pinHash.split('$'); return sha256(`${salt}:${pin}`) === h; }
+    return rec.pin != null && rec.pin !== '' && String(rec.pin) === String(pin);
+  }
+  const hasPin = (rec) => !!rec && ((typeof rec.pinHash === 'string' && rec.pinHash.startsWith('p1$')) || (rec.pin != null && rec.pin !== ''));
+  /** Older releases kept the PIN in clear: hash it and ask for a new one at the next sign-in. */
+  function hidePin(rec, must = true) {
+    if (!rec || rec.pin == null) return rec;
+    if (rec.pin !== '' && !rec.pinHash) { rec.pinHash = pinHash(String(rec.pin)); rec.pinMust = must; }
+    Reflect.deleteProperty(rec, 'pin');
+    return rec;
+  }
+  /** Sign-in fields that never leave the office (not to departments, not to phones). */
+  const PIN_FIELDS = ['pin', 'pinHash'];
+  const PIN_FAILS_MAX = 5;
+  /** Kind of a new account from the person's team: office staff get the office app, everyone else the technician app. */
+  const accountRoleOf = (e) => (teamOf(e) === 'office' ? 'office' : 'tech');
+  /** An employee number as typed on a phone: Arabic digits to Western, no spaces, upper case (same as the server). */
+  const normNo = (s) => String(s ?? '').replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x660)).replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x6F0)).replace(/\s+/g, '').toUpperCase();
+  /** The active person with this employee number, or null. */
+  const empByNo = (data, no) => { const n = normNo(no); return n ? (data.employees || []).find((e) => e.active !== false && normNo(e.empNo) === n) || null : null; };
+  /** Office passwords: 6 to 64 characters, not one repeated character, not the employee number, not a well-known sequence. */
+  function passWeak(pw, empNo = '') {
+    const s = String(pw ?? '');
+    if (s.length < 6 || s.length > 64 || /^(.)\1+$/.test(s)) return true;
+    if (empNo && normNo(s) === normNo(empNo)) return true;
+    return ['123456', '1234567', '12345678', '123456789', '654321', 'password', 'qwerty', '111111', '000000'].includes(s.toLowerCase());
+  }
+  /** The office user for an office sign-in: by the person's employee number, else by the user name. */
+  function officeUserByLogin(company, data, id) {
+    const e = empByNo(data, id), users = company.users || [];
+    return (e && users.find((u) => u.emp === e.id)) || users.find((u) => normNo(u.name) === normNo(id)) || null;
+  }
+
+
+  // ---------------------------------------------------------------- period timesheet: technician record vs office record
+  // Each person-day has two layers. The OFFICE record (data.ts) is the official one: payroll, invoices and dashboards
+  // read it. The TECHNICIAN record (data.techTs[emp][date] = { c, note, at, by }) is what the person says on his phone;
+  // it never changes the official record by itself. At the end of his period (company settings: monthly, 16–15 …, per
+  // employment type) he sends it (tper/submit). His approver compares both layers day by day and approves (the chosen
+  // values go to the official record, the period is locked for him, the decision is logged) or returns it with a
+  // reason. An approved period reopens only by an admin, with a reason (tper/reopen). This replaces the per-day
+  // requests of earlier releases (tsreq/*; still read from older phones, see the reducer and migrate()).
+  // Same rules on the server (supabase/functions/_shared/sync-logic.js).
+  const TDAY_CODES = ['P', 'AL', 'SL', 'OFF', 'AB']; // the phone's five big buttons: work, leave, sick, off, absent
+  const TPER_ACTIONS = ['tday/set', 'tper/submit', 'tper/decide', 'tper/reopen'];
+  const TPER_STATUSES = ['draft', 'submitted', 'approved', 'partial', 'returned'];
+  const TPER_CLOSED = ['submitted', 'approved', 'partial']; // the technician cannot change his days
+  const TPER_DONE = ['approved', 'partial'];
+  const RETURN_REASONS = ['missing', 'wrongCode', 'noNote', 'dates', 'other'];
+  const tperId = (emp, from) => `${emp}:${from}`;
+  const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+  const txtOk = (x, n = 300) => x === undefined || (typeof x === 'string' && x.length <= n);
+  const tdayOk = (p) => !!p && typeof p.emp === 'string' && !!p.emp && ISO_DAY.test(p.date || '') && typeof p.c === 'string' && p.c.length <= 12 && txtOk(p.note);
+  const tperOk = (p) => !!p && typeof p.id === 'string' && typeof p.emp === 'string' && !!p.emp && ISO_DAY.test(p.from || '') && ISO_DAY.test(p.to || '') && p.from <= p.to && p.id === tperId(p.emp, p.from) && D.diff(p.from, p.to) <= 62;
+  function tperDecideOk(p) {
+    if (!tperOk(p) || !['approve', 'return'].includes(p.decision) || !txtOk(p.reason)) return false;
+    if (p.decision === 'return' && !String(p.reason || '').trim()) return false;
+    if (p.days !== undefined && (!Array.isArray(p.days) || p.days.length > 63)) return false;
+    return (p.days || []).every((x) => x && ISO_DAY.test(x.date || '') && x.date >= p.from && x.date <= p.to && typeof x.c === 'string' && x.c.length <= 12 && txtOk(x.note));
+  }
+  const tperReopenOk = (p) => tperOk(p) && typeof p.reason === 'string' && !!p.reason.trim() && p.reason.length <= 300;
+  /** The period record of one person (null = draft: nothing sent yet). */
+  const tperOf = (data, emp, from) => (data.tsPeriods || []).find((r) => r.emp === emp && r.from === from) || null;
+  /** The record of the period that holds this day for this person. */
+  const tperAt = (data, emp, date) => (data.tsPeriods || []).find((r) => r.emp === emp && date >= r.from && date <= r.to) || null;
+  const tperStatus = (r) => (r && TPER_STATUSES.includes(r.status) ? r.status : 'draft');
+  /** May the technician still change this day? Not once his period is sent, approved or locked. */
+  const tdayOpen = (data, emp, date) => !TPER_CLOSED.includes(tperStatus(tperAt(data, emp, date))) && !isLocked(data, date, emp);
+  /** Both layers of one person's period, day by day. diff = the technician recorded the day otherwise than the office. */
+  function tperCompare(co, data, emp, per) {
+    const tech = data.techTs?.[emp] || {}, off = data.ts?.[emp] || {};
+    const days = per.days.map((date) => { const t = tech[date] || null, o = off[date] || null; return { date, tech: t, office: o, diff: !!t && t.c !== (o?.c || ''), locked: isLocked(data, date) }; });
+    const count = (pick) => days.reduce((m, x) => { const c = pick(x); if (c) m[c] = (m[c] || 0) + 1; return m; }, {});
+    return { from: per.from, to: per.to, days, diffs: days.filter((x) => x.diff).length, recorded: days.filter((x) => x.tech).length, techTotals: count((x) => x.tech?.c), officeTotals: count((x) => x.office?.c), rec: tperOf(data, per.emp || emp, per.from) };
+  }
+  /** The values "approve from the list" writes: office kept where both differ, empty office days filled from the technician
+   *  (never inside a company lock: a closed payroll period keeps its official record). */
+  const tperQuickDays = (cmp) => cmp.days.filter((x) => x.tech && !x.office && !x.locked).map((x) => ({ date: x.date, c: x.tech.c }));
+  /** Periods waiting for a decision. */
+  const pendingPeriods = (data) => (data.tsPeriods || []).filter((r) => r.status === 'submitted');
+  /** People who use the phone app (a PIN, a technician record or a period) and whose last ended period was not sent. */
+  function lateSubmitters(co, data, today, people = data.employees) {
+    const uses = (e) => hasPin(e) || !!Object.keys(data.techTs?.[e.id] || {}).length || (data.tsPeriods || []).some((r) => r.emp === e.id);
+    return people.filter((e) => e.active !== false && teamOf(e) !== 'office' && uses(e)).map((e) => {
+      const cur = periodForEmployee(co, e, today), prev = periodForEmployee(co, e, D.add(cur.from, -1));
+      return { e, per: prev, status: tperStatus(tperOf(data, e.id, prev.from)) };
+    }).filter((x) => ['draft', 'returned'].includes(x.status) && !x.per.days.every((d) => isLocked(data, d, x.e.id)));
+  }
+
   const pendingTsRequests = (data) => (data.tsRequests || []).filter((r) => r.status === 'Pending');
   const DEPT_DEF = {
-    ops: { pages: ['dashboard', 'smart', 'wbs', 'pob', 'timesheet', 'approvals', 'summary', 'analytics', 'whatsapp', 'io', 'crew', 'clients', 'settings'], readOnly: ['crew'], write: ['job/save', 'job/delete', 'job/thread', 'job/tbm', 'fleet/set', 'crew/status', 'ts/set', 'ts/bulk', 'lock/add', 'lock/remove', 'import/apply', 'wa/save', ...CRM_ACTIONS, 'jobu/save'], read: ['employees', 'jobs', 'ts', 'fleet', 'crewStatus', 'locks', 'preps', 'crewCerts', 'leaves', 'contracts', 'contacts', 'activities', 'jobUpdates', 'hseReports', 'tsRequests'], limited: { crewCerts: ['id', 'emp', 'kind', 'expires'], leaves: ['id', 'emp', 'type', 'from', 'to', 'status'], contracts: ['id', 'client', 'code', 'name', 'start', 'end', 'status'] }, alerts: ['fleet', 'rotation', 'missing', 'ccert', 'leave', 'contract', 'crm', 'tsreq'] },
-    workshop: { pages: ['equipment', 'workshop', 'approvals', 'smart', 'settings'], readOnly: [], write: [...WS_ACTIONS, 'jobu/save'], read: ['employees', 'jobs', 'locks', 'assets', 'certs', 'maint', 'preps', 'jobUpdates', 'tsRequests'], alerts: ['cert', 'maint', 'tsreq'] },
+    ops: { pages: ['dashboard', 'smart', 'wbs', 'pob', 'timesheet', 'approvals', 'summary', 'analytics', 'whatsapp', 'io', 'crew', 'clients', 'settings'], readOnly: ['crew'], write: ['job/save', 'job/delete', 'job/thread', 'job/tbm', 'fleet/set', 'crew/status', 'ts/set', 'ts/bulk', 'lock/add', 'lock/remove', 'import/apply', 'wa/save', ...CRM_ACTIONS, 'jobu/save'], read: ['employees', 'jobs', 'ts', 'fleet', 'crewStatus', 'locks', 'preps', 'crewCerts', 'leaves', 'contracts', 'contacts', 'activities', 'jobUpdates', 'hseReports', 'tsRequests', 'techTs', 'tsPeriods'], limited: { crewCerts: ['id', 'emp', 'kind', 'expires'], leaves: ['id', 'emp', 'type', 'from', 'to', 'status'], contracts: ['id', 'client', 'code', 'name', 'start', 'end', 'status'] }, alerts: ['fleet', 'rotation', 'missing', 'ccert', 'leave', 'contract', 'crm', 'tper'] },
+    workshop: { pages: ['equipment', 'workshop', 'approvals', 'smart', 'settings'], readOnly: [], write: [...WS_ACTIONS, 'jobu/save'], read: ['employees', 'jobs', 'locks', 'assets', 'certs', 'maint', 'preps', 'jobUpdates', 'tsRequests', 'techTs', 'tsPeriods'], alerts: ['cert', 'maint', 'tper'] },
     hse: { pages: ['hse', 'equipment', 'crew', 'smart', 'settings'], readOnly: ['equipment'], write: ['cert/save', 'cert/delete', 'job/tbm', 'ccert/save', 'ccert/import', 'hsr/save'], read: ['employees', 'jobs', 'locks', 'assets', 'certs', 'maint', 'preps', 'crewCerts', 'jobUpdates', 'hseReports'], alerts: ['cert', 'ccert'] },
-    hr: { pages: ['people', 'crew', 'payroll', 'timesheet', 'approvals', 'summary', 'settings'], readOnly: ['timesheet', 'summary', 'approvals'], write: ['emp/save', 'emp/delete', 'crew/status', 'import/apply', ...CREW_ACTIONS, 'payroll/save', 'payroll/delete', 'pay/import'], read: ['employees', 'jobs', 'ts', 'crewStatus', 'locks', 'crewCerts', 'leaves', 'payroll', 'tsRequests'], alerts: ['ccert', 'leave'] },
-    finance: { pages: ['finance', 'clients', 'payroll', 'summary', 'analytics', 'timesheet', 'approvals', 'settings'], readOnly: ['summary', 'analytics', 'approvals'], write: ['lock/add', 'lock/remove', ...FIN_ACTIONS, ...CRM_ACTIONS], read: ['employees', 'jobs', 'ts', 'locks', 'contracts', 'invoices', 'payroll', 'contacts', 'activities', 'tsRequests'], alerts: ['invoice', 'contract', 'crm'] },
+    hr: { pages: ['people', 'crew', 'payroll', 'timesheet', 'approvals', 'summary', 'settings'], readOnly: ['timesheet', 'summary', 'approvals'], write: ['emp/save', 'emp/delete', 'crew/status', 'import/apply', ...CREW_ACTIONS, 'payroll/save', 'payroll/delete', 'pay/import'], read: ['employees', 'jobs', 'ts', 'crewStatus', 'locks', 'crewCerts', 'leaves', 'payroll', 'tsRequests', 'techTs', 'tsPeriods'], alerts: ['ccert', 'leave'] },
+    finance: { pages: ['finance', 'clients', 'payroll', 'summary', 'analytics', 'timesheet', 'approvals', 'settings'], readOnly: ['summary', 'analytics', 'approvals'], write: ['lock/add', 'lock/remove', ...FIN_ACTIONS, ...CRM_ACTIONS], read: ['employees', 'jobs', 'ts', 'locks', 'contracts', 'invoices', 'payroll', 'contacts', 'activities', 'tsRequests', 'techTs', 'tsPeriods'], alerts: ['invoice', 'contract', 'crm'] },
     mgmt: { pages: '*', readOnly: [], write: '*', read: '*', alerts: '*' },
   };
   const deptOf = (x) => (DEPTS.includes(x?.dept) ? x.dept : 'mgmt');
@@ -1459,8 +1645,9 @@ const OpsCore = (() => {
   /** An import carries employees, jobs and day entries; each part needs its own right. */
   const importAllowed = (list, p = {}) => (!(p.employees || []).length || list.includes('emp/save')) && (!(p.jobs || []).length || list.includes('job/save')) && (!(p.entries || []).length || list.includes('ts/set') || list.includes('ts/bulk'));
   const canDo = (actor, type, payload) => {
-    if (actor?.role === 'tech') return ['ts/set', 'tsreq/save', 'leave/request', 'ccert/submit', 'jobu/save'].includes(type) && (!payload || payload.emp === actor.empId);
-    if (type === 'tsreq/decide') return actor?.role === 'mgmt' && (actor.level === 'admin' || actor.level === 'supervisor'); // per person: canDecide
+    if (actor?.role === 'tech') return ['ts/set', 'tsreq/save', 'tday/set', 'tper/submit', 'leave/request', 'ccert/submit', 'jobu/save'].includes(type) && (!payload || payload.emp === actor.empId);
+    if (type === 'tsreq/decide' || type === 'tper/decide') return actor?.role === 'mgmt' && (actor.level === 'admin' || actor.level === 'supervisor'); // per person: canDecide
+    if (type === 'tper/reopen') return actor?.role === 'mgmt' && actor.level === 'admin';
     const list = writeList(actor);
     if (list === null) return true;
     return list.includes(type) && (type !== 'import/apply' || !payload || importAllowed(list, payload));
@@ -1565,14 +1752,24 @@ const OpsCore = (() => {
   // ---------------------------------------------------------------- authorization
   const MGMT_WRITE = { supervisor: ['emp/save', 'emp/delete', 'job/save', 'job/delete', 'ts/set', 'ts/bulk', 'lock/add', 'lock/remove', 'import/apply', 'wa/save', 'job/thread', 'fleet/set', 'crew/status', 'job/tbm'], admin: '*' };
   const LOCAL = new Set(['prefs/set', 'outbox/ack', 'sync/status', 'sync/reset']);
+  // PIN changes stay in this device's store (cloud accounts keep their PIN on the server, never in the shared data)
+  const PIN_ACTIONS = ['pin/set', 'pin/bulk'];
   function authorize(state, action, actor, today) {
     if (!actor || LOCAL.has(action.type)) return { ok: true };
+    if (PIN_ACTIONS.includes(action.type)) { // a technician changes his own PIN; admins create and reset PINs
+      if (actor.role === 'tech') return action.type === 'pin/set' && action.payload?.emp === actor.empId && !action.payload.must ? { ok: true } : { ok: false, error: 'forbidden' };
+      return actor.role === 'mgmt' && actor.level === 'admin' ? { ok: true } : { ok: false, error: 'forbidden' };
+    }
+    if (actor.role === 'mgmt' && action.type === 'tper/decide') return canDecide(actor, empById(state.data[state.activeId], action.payload?.emp)) ? { ok: true } : { ok: false, error: 'forbidden' };
+    if (actor.role === 'mgmt' && action.type === 'tper/reopen') return actor.level === 'admin' ? { ok: true } : { ok: false, error: 'forbidden' };
     if (actor.role === 'mgmt' && action.type === 'tsreq/decide') return canDecide(actor, empById(state.data[state.activeId], action.payload?.emp)) ? { ok: true } : { ok: false, error: 'forbidden' };
     if (actor.role === 'mgmt') return canDo(actor, action.type, action.payload) ? { ok: true } : { ok: false, error: 'forbidden' };
     if (actor.role === 'tech') {
       if (action.type === 'leave/request') return action.payload?.emp === actor.empId && (!action.payload.status || action.payload.status === 'Pending') ? { ok: true } : { ok: false, error: 'forbidden' };
       if (action.type === 'ccert/submit') return action.payload?.emp === actor.empId ? { ok: true } : { ok: false, error: 'forbidden' };
       if (action.type === 'jobu/save') return action.payload?.emp === actor.empId && (!action.payload.status || action.payload.status === 'Open') ? { ok: true } : { ok: false, error: 'forbidden' };
+      // his own record of his days, and sending his period (never the office record, never a decision)
+      if (action.type === 'tday/set' || action.type === 'tper/submit') return action.payload?.emp === actor.empId ? { ok: true } : { ok: false, error: 'forbidden' };
       const co = state.companies[state.activeId];
       if (action.type === 'tsreq/save') { // a change to one of his days is a request his supervisor or approver decides
         if (action.payload?.emp !== actor.empId) return { ok: false, error: 'forbidden' };
@@ -1588,7 +1785,8 @@ const OpsCore = (() => {
     }
     return { ok: false, error: 'forbidden' };
   }
-  const isLocked = (data, date) => data.locks.some((l) => date >= l.from && date <= l.to);
+  /** Is this day closed? Company locks close everyone; an approved period (lock with emp) closes that person only. */
+  const isLocked = (data, date, emp) => data.locks.some((l) => (!l.emp || l.emp === emp) && date >= l.from && date <= l.to);
 
   // ---------------------------------------------------------------- reducer
   function reduce(state, action) {
@@ -1602,6 +1800,7 @@ const OpsCore = (() => {
     switch (action.type) {
       case 'company/save': {
         const co = { ...p, updatedAt: at };
+        if (Array.isArray(co.users)) co.users = co.users.map((u) => hidePin({ ...u }, false)); // office PINs are kept hashed only
         s.companies[co.id] = co;
         s.data[co.id] ??= emptyData();
         return { ok: true };
@@ -1615,7 +1814,17 @@ const OpsCore = (() => {
         if (s.activeId === p.id) s.activeId = Object.keys(s.companies)[0];
         return { ok: true };
       case 'prefs/set': Object.assign(s.prefs, p); return { ok: true };
-      case 'emp/save': upsert(data.employees, { ...p, updatedAt: at }); return { ok: true };
+      case 'emp/save': { // the sign-in PIN stays as it is on this device (set with pin/set, never through the employee form)
+        const old = data.employees.find((e) => e.id === p.id), rec = hidePin({ ...p, updatedAt: at });
+        if (!('pinHash' in p) && old?.pinHash) { rec.pinHash = old.pinHash; rec.pinMust = old.pinMust; }
+        upsert(data.employees, rec); return { ok: true };
+      }
+      case 'pin/set': case 'pin/bulk': { // { emp, hash, must } or { items: [...] }: new PINs (hashed); must = change it at the next sign-in
+        const items = action.type === 'pin/bulk' ? p.items || [] : [p];
+        if (!items.every((it) => data.employees.some((x) => x.id === it?.emp) && typeof it.hash === 'string' && it.hash.startsWith('p1$'))) return { ok: false, error: 'invalid' };
+        for (const it of items) { const e = data.employees.find((x) => x.id === it.emp); Reflect.deleteProperty(e, 'pin'); e.pinHash = it.hash; e.pinMust = !!it.must; e.pinAt = at; }
+        return { ok: true };
+      }
       case 'emp/delete': data.employees = data.employees.filter((e) => e.id !== p.id); delete data.ts[p.id]; return { ok: true };
       case 'job/save':
         // WBS is unique for planned jobs; FTS dispatch tickets (with a schedule) may repeat a rig's WBS
@@ -1653,7 +1862,7 @@ const OpsCore = (() => {
         return { ok: true };
       }
       case 'ts/set': {
-        if (isLocked(data, p.date)) return { ok: false, error: 'locked' };
+        if (isLocked(data, p.date, p.emp)) return { ok: false, error: 'locked' };
         const row = (data.ts[p.emp] ??= {});
         if (!p.entry) delete row[p.date];
         else row[p.date] = { ...p.entry, b: normAllow(p.entry.b), at, by: action.by };
@@ -1662,15 +1871,15 @@ const OpsCore = (() => {
       case 'ts/bulk': {
         let n = 0;
         for (const it of p.items) {
-          if (isLocked(data, it.date)) continue;
+          if (isLocked(data, it.date, it.emp)) continue;
           const row = (data.ts[it.emp] ??= {});
           if (!it.entry) delete row[it.date]; else row[it.date] = { ...it.entry, b: normAllow(it.entry.b), at, by: action.by };
           n++;
         }
         return { ok: true, n };
       }
-      case 'lock/add': if (!data.locks.some((l) => l.from === p.from && l.to === p.to)) data.locks.push({ from: p.from, to: p.to, by: action.by, at }); return { ok: true };
-      case 'lock/remove': data.locks = data.locks.filter((l) => !(l.from === p.from && l.to === p.to)); return { ok: true };
+      case 'lock/add': if (!data.locks.some((l) => !l.emp && l.from === p.from && l.to === p.to)) data.locks.push({ from: p.from, to: p.to, by: action.by, at }); return { ok: true };
+      case 'lock/remove': data.locks = data.locks.filter((l) => l.emp || !(l.from === p.from && l.to === p.to)); return { ok: true }; // a person's approved period stays locked
       case 'settings/save':
         data.settings = { ...data.settings, ...p, sync: { ...data.settings.sync, ...(p.sync || {}) }, wa: { ...data.settings.wa, ...(p.wa || {}), crew: { ...data.settings.wa.crew, ...(p.wa?.crew || {}) } } };
         return { ok: true };
@@ -1696,7 +1905,7 @@ const OpsCore = (() => {
         for (const j of p.jobs || []) upsert(data.jobs, { crew: [], sizes: [], equipment: [], ...j, updatedAt: at });
         let n = (p.employees || []).length + (p.jobs || []).length;
         for (const it of p.entries || []) {
-          if (isLocked(data, it.date)) continue;
+          if (isLocked(data, it.date, it.emp)) continue;
           (data.ts[it.emp] ??= {})[it.date] = { ...it.entry, b: normAllow(it.entry.b), at, by: action.by }; n++;
         }
         return { ok: true, n };
@@ -1723,13 +1932,71 @@ const OpsCore = (() => {
         return { ok: true };
       }
       case 'ccert/delete': data.crewCerts = (data.crewCerts || []).filter((c) => c.id !== p.id); return { ok: true };
-      case 'tsreq/save': { // a technician asks to change one of his days; an open request for the same day is replaced
+      case 'tsreq/save': { // older phones: a day request becomes the technician's own record of that day
         if (!tsReqOk(p)) return { ok: false, error: 'invalid' };
-        if (isLocked(data, p.date)) return { ok: false, error: 'locked' };
-        const list = (data.tsRequests ??= []);
-        if (list.some((r) => r.id === p.id)) return { ok: true };
-        for (const r of list) if (r.emp === p.emp && r.date === p.date && r.status === 'Pending') Object.assign(r, { status: 'Cancelled', updatedAt: at });
-        list.push({ id: p.id, emp: p.emp, date: p.date, old: p.old || null, entry: { ...p.entry, b: normAllow(p.entry.b) }, note: String(p.note || '').slice(0, 300), status: 'Pending', at: p.at || at, by: action.by, updatedAt: at });
+        if (!tdayOpen(data, p.emp, p.date)) return { ok: false, error: 'closed' };
+        ((data.techTs ??= {})[p.emp] ??= {})[p.date] = { c: p.entry.c, ...(p.note ? { note: String(p.note).slice(0, 300) } : {}), at: p.at || at, by: action.by };
+        return { ok: true };
+      }
+      case 'tday/set': { // the technician's own record of one day — never the official record
+        if (!tdayOk(p) || (p.c && !codeDef(co0(), p.c))) return { ok: false, error: 'invalid' };
+        if (!tdayOpen(data, p.emp, p.date)) return { ok: false, error: 'closed' };
+        const row = ((data.techTs ??= {})[p.emp] ??= {});
+        if (!p.c) delete row[p.date];
+        else row[p.date] = { c: p.c, ...(String(p.note || '').trim() ? { note: String(p.note).trim().slice(0, 300) } : {}), at, by: action.by };
+        return { ok: true };
+      }
+      case 'tper/submit': { // "send my month": his days wait for his approver and he cannot change them
+        if (!tperOk(p)) return { ok: false, error: 'invalid' };
+        const list = (data.tsPeriods ??= []);
+        let r = list.find((x) => x.id === p.id);
+        if (TPER_CLOSED.includes(tperStatus(r))) return { ok: false, error: 'closed' };
+        if (!r) { r = { id: p.id, emp: p.emp, from: p.from, to: p.to, status: 'draft', log: [] }; list.push(r); }
+        Object.assign(r, { to: p.to, status: 'submitted', submittedAt: at, submittedBy: action.by, updatedAt: at });
+        r.log = [...(r.log || []), { at, by: action.by, act: 'submit' }].slice(-50);
+        return { ok: true };
+      }
+      case 'tper/decide': { // approve (chosen values → official record, period locked for him) or return with a reason
+        if (!tperDecideOk(p)) return { ok: false, error: 'invalid' };
+        const list = (data.tsPeriods ??= []);
+        let r = list.find((x) => x.id === p.id);
+        if (TPER_DONE.includes(tperStatus(r))) return { ok: false, error: 'stale' };
+        if (p.decision === 'return' && tperStatus(r) !== 'submitted') return { ok: false, error: 'stale' };
+        if (!r) { r = { id: p.id, emp: p.emp, from: p.from, to: p.to, status: 'draft', log: [] }; list.push(r); }
+        const reason = String(p.reason || '').trim().slice(0, 300);
+        if (p.decision === 'return') {
+          Object.assign(r, { status: 'returned', reason, decidedAt: at, decidedBy: action.by, updatedAt: at });
+          r.log = [...(r.log || []), { at, by: action.by, act: 'return', note: reason }].slice(-50);
+          return { ok: true };
+        }
+        const c0 = co0(), tech = data.techTs?.[p.emp] || {}, row = (data.ts[p.emp] ??= {});
+        const pick = new Map((p.days || []).map((x) => [x.date, x]));
+        const changes = [];
+        for (const date of D.range(p.from, p.to)) {
+          const t = tech[date] || null, o = row[date] || null, x = pick.get(date), final = x ? x.c : o?.c || '';
+          if (x && final !== (o?.c || '')) {
+            if (isLocked(data, date, p.emp)) return { ok: false, error: 'locked' };
+            if (final && !codeDef(c0, final)) return { ok: false, error: 'invalid' };
+            const keep = final && o && codeDef(c0, final)?.worked && codeDef(c0, o.c)?.worked; // work → other work code: keep rig, WBS, times
+            if (!final) delete row[date];
+            else row[date] = { ...(keep ? o : {}), c: final, b: normAllow(keep ? o.b : []), at, by: action.by, approvedBy: action.by };
+          }
+          if (t && t.c !== final) changes.push({ date, tech: t.c, office: o?.c || '', final, note: String(x?.note || '').trim().slice(0, 300) });
+        }
+        const status = changes.length ? 'partial' : 'approved';
+        Object.assign(r, { to: p.to, status, reason, changes, decidedAt: at, decidedBy: action.by, updatedAt: at });
+        r.log = [...(r.log || []), { at, by: action.by, act: status, n: changes.length, ...(reason ? { note: reason } : {}) }].slice(-50);
+        if (!data.locks.some((l) => l.emp === p.emp && l.from === p.from && l.to === p.to)) data.locks.push({ from: p.from, to: p.to, emp: p.emp, by: action.by, at });
+        return { ok: true };
+      }
+      case 'tper/reopen': { // admin only, with a reason: the lock goes, the technician may correct and send again
+        if (!tperReopenOk(p)) return { ok: false, error: 'invalid' };
+        const r = (data.tsPeriods || []).find((x) => x.id === p.id);
+        if (!r || !TPER_DONE.includes(r.status)) return { ok: false, error: 'stale' };
+        const reason = p.reason.trim().slice(0, 300);
+        data.locks = data.locks.filter((l) => !(l.emp === r.emp && l.from === r.from && l.to === r.to));
+        Object.assign(r, { status: 'returned', reason, reopened: true, decidedAt: at, decidedBy: action.by, updatedAt: at });
+        r.log = [...(r.log || []), { at, by: action.by, act: 'reopen', note: reason }].slice(-50);
         return { ok: true };
       }
       case 'tsreq/decide': { // approve (the day changes) or reject (it stays as it was)
@@ -1750,7 +2017,7 @@ const OpsCore = (() => {
         if (old && old.emp !== p.emp) return { ok: false, error: 'forbidden' };
         const { photo, ...rest } = p;
         const u = old ? { ...old, status: p.status || old.status, doneBy: p.status === 'Done' ? action.by : old.doneBy, doneAt: p.status === 'Done' ? at : old.doneAt, updatedAt: at }
-          : { ...rest, hasPhoto: !!photo, status: p.status || 'Open', at: p.at || at, by: action.by, updatedAt: at };
+          : { ...rest, ...(p.kind === 'progress' && photo ? { photo } : {}), hasPhoto: !!photo, status: p.status || 'Open', at: p.at || at, by: action.by, updatedAt: at };
         upsert(list, u);
         if (!old && p.kind === 'hse' && !(data.hseReports ??= []).some((r) => r.upd === p.id)) {
           data.hseReports.push({ id: `hsr_${p.id}`, upd: p.id, jobId: p.jobId, wbs: p.wbs || '', site: p.site || '', emp: p.emp, type: p.type, photo: photo || null, at: u.at, by: action.by, status: 'Open', updatedAt: at });
@@ -1943,7 +2210,7 @@ const OpsCore = (() => {
   // ---------------------------------------------------------------- store (localStorage-compatible + broadcast)
   const KEY_GLOBAL = 'ops:v1:global';
   const keyCo = (id) => `ops:v1:co:${id}`;
-  const SYNCED = new Set(['emp/save', 'emp/delete', 'job/save', 'job/delete', 'job/thread', 'fleet/set', 'crew/status', 'job/tbm', 'ts/set', 'ts/bulk', 'lock/add', 'lock/remove', 'import/apply', 'company/save', ...WS_ACTIONS, ...CREW_ACTIONS, ...FIN_ACTIONS, ...CRM_ACTIONS, ...FIELD_ACTIONS, ...TSREQ_ACTIONS]);
+  const SYNCED = new Set([...TPER_ACTIONS, 'emp/save', 'emp/delete', 'job/save', 'job/delete', 'job/thread', 'fleet/set', 'crew/status', 'job/tbm', 'ts/set', 'ts/bulk', 'lock/add', 'lock/remove', 'import/apply', 'company/save', ...WS_ACTIONS, ...CREW_ACTIONS, ...FIN_ACTIONS, ...CRM_ACTIONS, ...FIELD_ACTIONS, ...TSREQ_ACTIONS]);
 
   function readState(storage) {
     const g = storage.getItem(KEY_GLOBAL);
@@ -1977,6 +2244,7 @@ const OpsCore = (() => {
     if (!Number.isFinite(Number(L0.leaveDays))) L0.leaveDays = 30;
     co.finance = { ...DEFAULT_FINANCE(), ...(co.finance && typeof co.finance === 'object' ? co.finance : {}) };
     L0.attendanceCodes.forEach((c) => { c.symbol ??= c.code; });
+    for (const u of co.users || []) hidePin(u, false); // office PINs saved in clear by older releases (no forced change)
     return co;
   }
   function migrate(st) {
@@ -1987,11 +2255,18 @@ const OpsCore = (() => {
       st.schema = 2;
     }
     for (const co of Object.values(st.companies || {})) migrateCompany(co); // fills new fields on partially-shaped profiles
+    for (const d of Object.values(st.data || {})) for (const e of d?.employees || []) hidePin(e); // PINs saved in clear by older releases
+    for (const d of Object.values(st.data || {})) { // per-day requests still waiting (older releases) become the technician's own records
+      if (!d || d.tsreqMoved) continue;
+      d.techTs ??= {}; d.tsPeriods ??= [];
+      for (const r of d.tsRequests || []) if (r?.status === 'Pending' && typeof r.emp === 'string' && r.date && r.entry?.c) ((d.techTs[r.emp] ??= {})[r.date] ??= { c: r.entry.c, ...(r.note ? { note: r.note } : {}), at: r.at || '', by: r.by || '' });
+      d.tsreqMoved = true;
+    }
     return st;
   }
 
   function createStore({ storage, channel, deviceId = uid('dev'), now = () => new Date(), initial = () => seed(now()) } = {}) {
-    let state = (storage && readState(storage)) || initial();
+    let state = (storage && readState(storage)) || migrate(initial()); // a fresh demo is stored like any saved data (PINs hashed)
     const tab = uid('tab'); // tabs of one browser share the device id
     if (storage && !storage.getItem(KEY_GLOBAL)) writeState(storage, state);
     const subs = new Set();
@@ -2028,7 +2303,7 @@ const OpsCore = (() => {
       for (const a of actions) {
         if (a.type === 'ts/set') {
           const cur = data.ts[a.payload.emp]?.[a.payload.date];
-          if (isLocked(data, a.payload.date)) { conflictsOut.push({ action: a, reason: 'locked' }); continue; }
+          if (isLocked(data, a.payload.date, a.payload.emp)) { conflictsOut.push({ action: a, reason: 'locked' }); continue; }
           if (cur && cur.at && cur.at >= a.at) continue;
           const r = reduce(next, a); if (r.ok) applied++;
         } else if (['emp/save', 'job/save'].includes(a.type)) {
@@ -2353,6 +2628,12 @@ const OpsCore = (() => {
 
   // exports — all built from the same Calc functions as the screens
   const empName = (e, lang) => L(e.name, lang);
+  /** Search key: case, extra spaces, Arabic letter forms (أ إ آ ٱ ا, ة ه, ى ي), diacritics, tatweel and Arabic digits ignored. */
+  const searchKey = (s) => arDigits(String(s ?? '')).normalize('NFKC').toLowerCase()
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي')
+    .replace(/\s+/g, ' ').trim();
+  /** Does an employee match a sign-in search (Arabic or English name, or employee number)? */
+  const personMatches = (e, q) => { const k = searchKey(q); if (!k) return true; return [e?.name?.en, e?.name?.ar, e?.empNo, typeof e?.name === 'string' ? e.name : ''].some((x) => searchKey(x).includes(k)); };
   function employeesTable(co, data, lang = 'en') {
     const H = lang === 'ar'
       ? ['رقم الموظف', 'الاسم (إنجليزي)', 'الاسم (عربي)', 'المسمى الوظيفي', 'الدور', 'نوع التوظيف', 'الروتيشن', 'القسم', 'المنطقة', 'الموقع', 'العميل', 'الجوال', 'الجنسية', 'نشط']
@@ -2545,7 +2826,7 @@ const OpsCore = (() => {
         for (const c of job.crew) for (const date of days) {
           const k = `${c.emp}|${date}`;
           if (filled.has(k)) continue;
-          if (data.ts?.[c.emp]?.[date] || isLocked(data, date)) { pv.skippedDays++; continue; }
+          if (data.ts?.[c.emp]?.[date] || isLocked(data, date, c.emp)) { pv.skippedDays++; continue; }
           filled.add(k);
           pv.entries.push({ emp: c.emp, date, entry: compact({ c: tsParsed.c, b: [...tsParsed.b], wbs: job.wbs, site: job.site, size: (job.sizes || [])[0] }) });
         }
@@ -3789,8 +4070,9 @@ const OpsCore = (() => {
         const r = (cur.ts[emp] ??= {});
         for (const [d, e] of Object.entries(row)) if (!r[d] || (e.at || '') > (r[d].at || '')) r[d] = e;
       }
-      for (const l of incoming.locks) if (!cur.locks.some((x) => x.from === l.from && x.to === l.to)) cur.locks.push(l);
-      for (const k of ['assets', 'certs', 'maint', 'preps', 'crewCerts', 'leaves', 'contracts', 'contacts', 'activities', 'invoices', 'payroll', 'jobUpdates', 'hseReports', 'tsRequests']) cur[k] = mergeArr(cur[k] || [], incoming[k] || []);
+      for (const l of incoming.locks) if (!cur.locks.some((x) => x.from === l.from && x.to === l.to && (x.emp || '') === (l.emp || ''))) cur.locks.push(l);
+      for (const [emp, row] of Object.entries(incoming.techTs || {})) { const r = ((cur.techTs ??= {})[emp] ??= {}); for (const [d, e] of Object.entries(row)) if (!r[d] || (e.at || '') > (r[d].at || '')) r[d] = e; }
+      for (const k of ['assets', 'certs', 'maint', 'preps', 'crewCerts', 'leaves', 'contracts', 'contacts', 'activities', 'invoices', 'payroll', 'jobUpdates', 'hseReports', 'tsRequests', 'tsPeriods']) cur[k] = mergeArr(cur[k] || [], incoming[k] || []);
       for (const k of ['fleet', 'crewStatus']) cur[k] = { ...(incoming[k] || {}), ...(cur[k] || {}) };
     }
     s.activeId = id;
@@ -3963,7 +4245,7 @@ const OpsCore = (() => {
       ['E1014', 'Mohamed Aboyonis', 'محمد أبويونس', 'Office', 'Direct', 'st_base', '', 'Egyptian'],
     ];
     data.employees = people.map(([empNo, en, ar, role, type, site, client, nat], i) => ({
-      id: `emp_${empNo}`, empNo, name: { en, ar }, role, type, site, client, nationality: nat, mobile: `+9665${String(50000000 + i * 1234567).slice(0, 8)}`, pin: '0000', active: true,
+      id: `emp_${empNo}`, empNo, name: { en, ar }, role, type, site, client, nationality: nat, mobile: `+9665${String(50000000 + i * 1234567).slice(0, 8)}`, pinHash: pinHash('0000'), active: true, // demo PIN (fictional demo company only)
       position: role === 'Field' ? ['Tong Operator', 'CRT Operator', 'Stabber'][i % 3] : role === 'Workshop' ? 'Mechanic' : 'Coordinator', rotation: type === 'Consultant' ? '2/1' : '11/1', department: `TRS - ${client || 'BASE'}`, area: 'KSA',
       skills: role === 'Field' ? [{ skill: ['Tong operator', 'CRT operator', 'Stabber'][i % 3], level: SKILL_LEVELS[(i * 2 + 1) % 3], note: '' }, ...(i % 2 ? [{ skill: 'Torque-turn operator', level: 'Competent', note: '' }] : []), ...(i === 0 ? [{ skill: 'Supervisor', level: 'Expert', note: '' }] : [])] : [],
     }));
@@ -4013,11 +4295,23 @@ const OpsCore = (() => {
     put('E1009', -15, 4, { c: 'UL', cty: 'OUT' });   // unpaid leave abroad
     put('E1012', -4, 1, { c: 'UL', cty: 'IN' });
     put('E1005', -7, 1, { c: 'AB' });
-    // today: some crew already checked in so POB today > 0
+    // today: some crew already checked in so POB today > 0 (never stamped later than "now": a later stamp would win over a real check-in)
+    const seedAt = [`${today}T05:30:00.000Z`, new Date(now.getTime() - 60000).toISOString()].sort()[0];
     for (const no of ['E1001', 'E1002', 'E1004', 'E1005', 'E1010', 'E1013']) {
       const e = data.employees.find((x) => x.empNo === no);
-      data.ts[e.id][today] = { c: 'P', site: e.site, b: e.role === 'Field' ? ['BONUS', 'FOOD'] : [], at: `${today}T05:30:00.000Z`, by: 'seed' };
+      data.ts[e.id][today] = { c: 'P', site: e.site, b: e.role === 'Field' ? ['BONUS', 'FOOD'] : [], at: seedAt, by: 'seed' };
     }
+    // period timesheet demo: three technicians recorded their own days on the phone (fictional); two of them sent the
+    // period, with a few days that differ from the office record
+    data.techTs = {}; data.tsPeriods = [];
+    for (const [no, diffs, send] of [['E1001', [[-3, 'SL', 'Clinic visit, paper with me']], true], ['E1004', [[-6, 'P', 'Worked the night move'], [-2, 'OFF', '']], true], ['E1002', [[-4, 'AL', '']], false]]) {
+      const e = data.employees.find((x) => x.empNo === no), per = periodForEmployee(co, e, today), row = (data.techTs[e.id] = {});
+      for (const d of per.days.filter((x) => x < today)) { const o = data.ts[e.id][d]; if (o) row[d] = { c: o.c, at: `${d}T19:00:00.000Z`, by: L(e.name, 'en') }; }
+      const past = per.days.filter((x) => x < today), pool = past.length >= 7 ? past : per.days.slice(0, 7); // early in a period: days ahead
+      for (const [k, c, note] of diffs) { const d = pool[pool.length + k]; row[d] = { c, ...(note ? { note } : {}), at: `${d}T19:00:00.000Z`, by: L(e.name, 'en') }; }
+      if (send) data.tsPeriods.push({ id: `${e.id}:${per.from}`, emp: e.id, from: per.from, to: per.to, status: 'submitted', submittedAt: `${D.add(today, -1)}T17:00:00.000Z`, submittedBy: L(e.name, 'en'), updatedAt: `${D.add(today, -1)}T17:00:00.000Z`, log: [{ at: `${D.add(today, -1)}T17:00:00.000Z`, by: L(e.name, 'en'), act: 'submit' }] });
+    }
+    data.tsreqMoved = true;
     data.locks = [{ from: prev.from, to: prev.to, by: 'Admin', at: `${D.add(prev.to, 2)}T08:00:00.000Z` }];
     // a rig asking for a crew soon, so Smart ops has something to plan in the demo
     data.fleet = {
@@ -4102,12 +4396,12 @@ const OpsCore = (() => {
   // The channel carries signals only: { module, id, action, by, at, dev, seq }. After a signal a device pulls through
   // ops-sync (cloud) or reloads its own storage (local), so each person still receives only what they may read and pay,
   // bank and IBAN never travel over the channel. Presence and follow-me use the office room (non-technicians only).
-  const LIVE_COLLECTION = { tsreq: 'tsRequests', jobu: 'jobUpdates', hsr: 'hseReports', emp: 'employees', job: 'jobs', ts: 'ts', fleet: 'fleet', crew: 'crewStatus', lock: 'locks', eq: 'assets', cert: 'certs', maint: 'maint', prep: 'preps', ccert: 'crewCerts', leave: 'leaves', contract: 'contracts', contact: 'contacts', activity: 'activities', invoice: 'invoices', payroll: 'payroll' };
-  const LIVE_AREA = { tsRequests: 'ops', jobUpdates: 'ops', hseReports: 'hse', employees: 'hr', jobs: 'ops', ts: 'ops', fleet: 'ops', crewStatus: 'ops', locks: 'hr', assets: 'workshop', certs: 'workshop', maint: 'workshop', preps: 'workshop', crewCerts: 'hse', leaves: 'hr', contracts: 'finance', contacts: 'ops', activities: 'ops', invoices: 'finance', payroll: 'hr' };
+  const LIVE_COLLECTION = { tday: 'techTs', tper: 'tsPeriods', tsreq: 'tsRequests', jobu: 'jobUpdates', hsr: 'hseReports', emp: 'employees', job: 'jobs', ts: 'ts', fleet: 'fleet', crew: 'crewStatus', lock: 'locks', eq: 'assets', cert: 'certs', maint: 'maint', prep: 'preps', ccert: 'crewCerts', leave: 'leaves', contract: 'contracts', contact: 'contacts', activity: 'activities', invoice: 'invoices', payroll: 'payroll' };
+  const LIVE_AREA = { techTs: 'ops', tsPeriods: 'ops', tsRequests: 'ops', jobUpdates: 'ops', hseReports: 'hse', employees: 'hr', jobs: 'ops', ts: 'ops', fleet: 'ops', crewStatus: 'ops', locks: 'hr', assets: 'workshop', certs: 'workshop', maint: 'workshop', preps: 'workshop', crewCerts: 'hse', leaves: 'hr', contracts: 'finance', contacts: 'ops', activities: 'ops', invoices: 'finance', payroll: 'hr' };
   /** The signal for a local action (same shape the server sends; no payload). */
   function liveSignal(a, dev = '') {
     const p = a.payload || {}, head = String(a.type).split('/')[0];
-    const id = a.type === 'ts/set' ? `${p.emp || ''}:${p.date || ''}` : a.type === 'fleet/set' ? p.site || '' : a.type === 'crew/status' ? p.emp || ''
+    const id = a.type === 'ts/set' || a.type === 'tday/set' ? `${p.emp || ''}:${p.date || ''}` : a.type === 'fleet/set' ? p.site || '' : a.type === 'crew/status' ? p.emp || ''
       : a.type === 'job/tbm' || a.type === 'job/thread' ? p.jobId || '' : a.type.startsWith('lock/') ? `${p.from || ''}:${p.to || ''}` : typeof p.id === 'string' ? p.id : '';
     return { module: LIVE_COLLECTION[head] || head, id, action: a.type, by: String(a.by || '').slice(0, 80), at: a.at || '', dev: String(dev || a.deviceId || '') };
   }
@@ -4117,7 +4411,7 @@ const OpsCore = (() => {
   function liveRecord(data, sig) {
     if (!data || !sig) return null;
     const pick = (x) => (x == null ? null : clone(x));
-    if (sig.module === 'ts') { const [emp, date] = String(sig.id).split(':'); return pick(data.ts?.[emp]?.[date]); }
+    if (sig.module === 'ts' || sig.module === 'techTs') { const [emp, date] = String(sig.id).split(':'); return pick(data[sig.module]?.[emp]?.[date]); }
     if (sig.module === 'fleet') return pick(data.fleet?.[sig.id]);
     if (sig.module === 'crewStatus') return pick(data.crewStatus?.[sig.id]);
     const arr = data[sig.module];
@@ -4133,6 +4427,8 @@ const OpsCore = (() => {
       return m ? { kind: 'hse', ref: after.wbs || after.id, text: m.text } : null;
     }
     if (sig.action === 'crew/status') return { kind: 'crew', ref: sig.id };
+    if (sig.action === 'tper/submit') return after.status === 'submitted' && before?.status !== 'submitted' ? { kind: 'tpers', ref: `${after.from} → ${after.to}`, emp: after.emp } : null;
+    if ((sig.action === 'tper/decide' || sig.action === 'tper/reopen') && before?.status !== after.status) return { kind: 'tperd', ref: `${after.from} → ${after.to}`, status: after.status, reason: after.reason || '', n: (after.changes || []).length, emp: after.emp };
     if (sig.action === 'tsreq/save') return before ? null : { kind: 'tsreq', ref: after.date, emp: after.emp };
     if (sig.action === 'tsreq/decide' && before?.status !== after.status) return { kind: 'tsreqd', ref: after.date, status: after.status, emp: after.emp };
     if (sig.action === 'jobu/save') { // a new field update (a status change is not news)
@@ -4140,6 +4436,8 @@ const OpsCore = (() => {
       if (after.kind === 'delay') return { kind: 'delay', ref: after.wbs || after.jobId, text: after.reason, minutes: after.minutes };
       if (after.kind === 'hse') return { kind: 'hse', ref: after.wbs || after.jobId, text: after.type };
       if (after.kind === 'help') return { kind: 'help', ref: after.wbs || after.jobId, text: `${after.need}:${after.item}` };
+      if (after.kind === 'start' || after.kind === 'finish') return { kind: `j${after.kind}`, ref: after.wbs || after.jobId, emp: after.emp };
+      if (after.kind === 'progress') return { kind: 'jprog', ref: after.wbs || after.jobId, text: after.phase || '', joints: after.joints ?? null, emp: after.emp };
       return null;
     }
     if (sig.action === 'job/save') {
@@ -4273,7 +4571,7 @@ const OpsCore = (() => {
   }
 
   return {
-    SCHEMA, D, I18N, t, L, clone, uid, JOB_STATUSES, SIZES, DEFAULT_COLORS,
+    SCHEMA, D, I18N, t, L, clone, uid, searchKey, personMatches, sha256, pinWeak, newPin, pinHash, pinCheck, hasPin, hidePin, normNo, empByNo, passWeak, officeUserByLogin, PIN_FIELDS, PIN_FAILS_MAX, PIN_ACTIONS, accountRoleOf, JOB_STATUSES, SIZES, DEFAULT_COLORS,
     defaultCompany, emptyData, emptyDataWith, initialState, emptyState, siteOf, empById, codeDef,
     period, shiftPeriod, periodForEmployee, totals, bonusEligible, entryCountry, pob, pobRange,
     defaultScheme, newAllowance, companyCode, parseCompanyCode, parseAllowance, checkScheme, symbolColumns, statusSym, allowSym, migrate, normAllow,
@@ -4292,8 +4590,8 @@ const OpsCore = (() => {
     invoiceTotals, invoiceState, nextInvoiceNo, uninvoicedJobs, invoiceDraft, receivables, dayCost, jobProfit, payLine, payCalc, payrollLines, payrollTotals, runsOverlap, followUps, erpAlerts,
     CONTRACT_COLUMNS, CONTACT_COLUMNS, INVOICE_COLUMNS, PAY_COLUMNS, unitOf, importContracts, importContacts, importInvoices, importPay, erpTemplate,
     liveSignal, liveArea, liveRecord, liveEvent, createLive, createLocalLive, certPhotoOk, CERT_PHOTO_MAX,
-    TSREQ_ACTIONS, TSREQ_STATUSES, TEAMS, teamOf, teamsOf, tsReqOk, tsDecideOk, seesPerson, canDecide, pendingTsRequests,
-    FIELD_ACTIONS, JOBU_KINDS, DELAY_REASONS, HSE_TYPES, HELP_ITEMS, HSR_STATUSES, jobUpdateOk, fieldReportLines,
+    TSREQ_ACTIONS, TSREQ_STATUSES, TDAY_CODES, TPER_ACTIONS, TPER_STATUSES, TPER_CLOSED, TPER_DONE, RETURN_REASONS, tperId, tdayOk, tperOk, tperDecideOk, tperReopenOk, tperOf, tperAt, tperStatus, tdayOpen, tperCompare, tperQuickDays, pendingPeriods, lateSubmitters, TEAMS, teamOf, teamsOf, tsReqOk, tsDecideOk, seesPerson, canDecide, pendingTsRequests,
+    FIELD_ACTIONS, JOBU_KINDS, PHASES, DELAY_REASONS, HSE_TYPES, HELP_ITEMS, HSR_STATUSES, jobUpdateOk, fieldReportLines,
   };
 })();
 if (typeof window !== 'undefined') window.OpsCore = OpsCore;

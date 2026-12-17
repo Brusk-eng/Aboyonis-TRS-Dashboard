@@ -7,15 +7,15 @@ A white-label, bilingual (Arabic RTL / English LTR) operations system in **one H
 ## Quick start
 
 1. Open `ops/ops.html` (double-click, or serve the `ops/` folder over http(s) to get the PWA and offline cache).
-2. Pick a workspace and sign in with a demo PIN:
+2. Pick a workspace and sign in. Office: user name or employee number + password. Technicians: employee number only.
 
-| Workspace | User | PIN |
+| Workspace | User | Password |
 |---|---|---|
 | Management · نسخة الإدارة | Admin (everything) | `1234` |
 | | Supervisor (operations + timesheets + WhatsApp numbers, no branding or sync) | `2222` |
 | | Viewer (read-only + export) | `3333` |
 | | Department users (one section each): Operations `4441` · Workshop `4442` · HSE `4443` · Admin / HR `4444` · Finance `4445` | |
-| Technicians · نسخة الفنيين | any employee (e.g. `E1001 · Employee 1`) | `0000` |
+| Technicians · نسخة الفنيين | type the employee number (e.g. `E1001`) | none |
 
 **Demo data.** The demo workspace ships with fictional data, generated relative to today's date:
 - company *Aboyonis TRS*,

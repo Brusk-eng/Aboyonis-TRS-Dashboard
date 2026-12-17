@@ -458,21 +458,33 @@ describe('Finance, payroll and CRM — server rules (ERP stage 3)', () => {
     assert.equal(fin.employees[0].iban, 'SA00DEMO'); assert.equal(fin.invoices.length, 1); assert.equal(fin.contracts[0].value, 900000);
     assert.deepEqual(viewSnapshot({ role: 'supervisor' }, snap), snap);
   });
-  test('a technician receives only his own line of approved or paid payroll runs — no salary, bank, IBAN or job revenue, not even his own', () => {
+  test('a technician receives no payroll at all (he signs in with the employee number only) — no salary, bank, IBAN or job revenue, not even his own', () => {
     const me = { role: 'tech', emp_id: 'e1' };
     const v = viewSnapshot(me, snap).data;
-    assert.deepEqual(v.payroll.map((r) => [r.id, r.lines.map((l) => l.emp)]), [['r1', ['e1']]]);
+    assert.deepEqual(v.payroll, []);
     for (const k of ['salary', 'dayRate', 'fixedAllow', 'bank', 'iban']) assert.ok(!(k in v.employees.find((e) => e.id === 'e1')), k);
     assert.ok(!('salary' in v.employees.find((e) => e.id === 'e2')));
     assert.deepEqual(v.invoices, []); assert.deepEqual(v.contracts, []); assert.deepEqual(v.contacts, []);
-    const st = viewAction(me, act('payroll/status', { id: 'r2', status: 'Approved', run: run('Draft') }));
-    assert.deepEqual(st.payload.run.lines, [{ emp: 'e1', net: 100 }]); assert.equal(st.payload.run.status, 'Approved');
-    assert.equal(viewAction(me, act('payroll/status', { id: 'r3', status: 'Paid', run: run('Approved', [{ emp: 'e2', net: 5 }]) })), null);
-    assert.deepEqual(viewAction(me, act('payroll/status', { id: 'r2', status: 'Draft', run: run('Approved') })).payload, { id: 'r2', status: 'Draft' });
+    assert.equal(viewAction(me, act('payroll/status', { id: 'r2', status: 'Approved', run: run('Draft') })), null);
+    assert.equal(viewAction(me, act('payroll/status', { id: 'r2', status: 'Draft', run: run('Approved') })), null);
     for (const t of ['payroll/save', 'payroll/delete', 'invoice/save', 'contract/save', 'activity/save']) assert.equal(viewAction(me, act(t, { id: 'x', lines: [{ emp: 'e1' }] })), null, t);
     assert.equal(viewAction(me, act('pay/import', { items: [{ emp: 'e1', salary: 1 }, { emp: 'e2', salary: 2 }] })), null);
     assert.ok(!('salary' in viewAction(me, act('emp/save', emp('e1'))).payload));
     assert.ok(!('revenue' in viewAction(me, act('job/save', { id: 'j1', wbs: 'W1', revenue: 5000, crew: [{ emp: 'e1' }] })).payload));
+  });
+  test('the company bank account, IBAN and VAT (finance settings) reach finance, HR and management only — not technicians, Operations or the Workshop', () => {
+    const fin = { taxRate: 15, bank: 'Demo Bank · IBAN SA00 0000', monthDays: 30 };
+    const s2 = { ...snap, company: { id: 'co', name: 'Demo', finance: fin, users: [] } };
+    const co = { id: 'co', name: 'Demo', finance: fin, users: [] };
+    for (const m of [{ role: 'tech', emp_id: 'e1' }, sup('ops'), sup('workshop'), sup('hse')]) {
+      assert.ok(!('finance' in viewSnapshot(m, s2).company), `${m.role}/${m.dept || ''} snapshot`);
+      assert.ok(!('finance' in viewAction(m, act('company/save', co)).payload), `${m.role}/${m.dept || ''} company/save`);
+      assert.ok(!/IBAN/.test(JSON.stringify(viewSnapshot(m, s2))), 'no IBAN text anywhere');
+    }
+    for (const m of [sup('finance'), sup('hr'), sup('mgmt'), { role: 'admin' }]) {
+      assert.deepEqual(viewSnapshot(m, s2).company.finance, fin, `${m.role}/${m.dept || ''} keeps it`);
+      assert.deepEqual(viewAction(m, act('company/save', co)).payload.finance, fin);
+    }
   });
   test('logged actions: pay fields stripped for ops, payroll and invoices hidden, contract prices hidden', () => {
     const ops = sup('ops');
@@ -516,11 +528,12 @@ describe('Teams and day-change approvals — server rules', () => {
     assert.equal(seesPerson(sup('workshop'), 'w1', dir), true);
     assert.equal(seesPerson(sup('workshop'), 'x1', dir), true);
   });
-  test('who decides: admins, management, the direct approver, a supervisor of one of the person\'s teams — not viewers or other departments', () => {
+  test('who decides: admins, management, the direct approver, a supervisor of the person\'s own team — not viewers or other departments', () => {
     assert.equal(canDecide({ role: 'admin' }, 'f1', dir), true);
     assert.equal(canDecide(sup('mgmt'), 'f1', dir), true);
     assert.equal(canDecide(sup('ops'), 'f1', dir), true);
-    assert.equal(canDecide(sup('ops'), 'w1', dir), true, 'workshop technicians are also Operations');
+    assert.equal(canDecide(sup('ops'), 'w1', dir), false, 'workshop staff: the Workshop decides, Operations only sees them');
+    assert.equal(seesPerson(sup('ops'), 'w1', dir), true);
     assert.equal(canDecide(sup('workshop'), 'w1', dir), true);
     assert.equal(canDecide(sup('workshop'), 'f1', dir), false);
     assert.equal(canDecide(sup('hr'), 'f1', dir), false);
@@ -679,5 +692,190 @@ describe('Real-time signals and rooms (PART A)', () => {
     const r2 = await call('ops-sync', admin.token, { companyId: 'co_demo', deviceId: 'devA', since: r.body.cursor, actions: [ts('emp_E1002', TODAY)] });
     assert.equal(r2.status, 200);
     assert.equal(r2.body.accepted.length, 1);
+  });
+});
+
+describe('Sign-in PINs never leave the office', () => {
+  const H = 'p1$abcd$' + 'f'.repeat(64);
+  const emp = { id: 'e1', empNo: 'E1', name: { en: 'A', ar: 'أ' }, pinHash: H, pinMust: true, team: 'workshop' };
+  const company = { id: 'co', users: [{ id: 'u1', name: 'Admin', level: 'admin', pinHash: H }, { id: 'u2', name: 'Old', level: 'viewer', pin: '2468' }] };
+  const members = [{ role: 'tech', emp_id: 'e1' }, { role: 'supervisor', dept: 'hr' }, { role: 'supervisor', dept: 'ops' }, { role: 'supervisor', dept: 'workshop' }, { role: 'viewer', dept: 'finance' }];
+  test('people and office users reach non-admins without PIN fields (actions and snapshots)', () => {
+    for (const m of members) {
+      const wire = JSON.stringify([
+        viewAction(m, { type: 'emp/save', payload: emp }), viewAction(m, { type: 'import/apply', payload: { employees: [emp] } }),
+        viewAction(m, { type: 'company/save', payload: company }), viewSnapshot(m, { app: 'ops', company, data: { employees: [emp], ts: {} } }),
+      ]);
+      assert.ok(!wire.includes(H) && !wire.includes('2468') && !wire.includes('pinHash'), JSON.stringify(m));
+    }
+    assert.equal(viewAction({ role: 'admin' }, { type: 'emp/save', payload: emp }).payload.pinHash, H); // the admin's office keeps them
+  });
+  test('the backup approver may decide like the direct approver', () => {
+    const teams = teamsFromEmployees([{ id: 'f1', role: 'Operator', approver: 'b1', approver2: 'b2' }]);
+    assert.deepEqual(teams.f1, ['operations', 'b1', 'b2']);
+    assert.ok(canDecide({ role: 'supervisor', dept: 'hr', emp_id: 'b2' }, 'f1', teams));
+    assert.ok(!canDecide({ role: 'supervisor', dept: 'hr', emp_id: 'b3' }, 'f1', teams));
+  });
+});
+
+describe('Sign-in with one company link: technicians by employee number, office by employee number + own password', () => {
+  const office = [{ empId: 'emp_E1020', empNo: 'E1020', name: { en: 'Office One', ar: 'مكتب' }, kind: 'office' }];
+  const accounts = async (call, token, list = office) => call('ops-admin', token, { action: 'accounts', companyId: 'co_demo', people: list });
+  /** The company with three people on the server (logged by the admin) and its join key. */
+  async function company() {
+    const x = await setup();
+    const emps = [{ id: 'emp_E1001', empNo: 'E1001', name: { en: 'Field One', ar: 'فني واحد' }, role: 'Operator' }, { id: 'emp_E1020', empNo: 'E1020', name: { en: 'Office One', ar: 'مكتب' }, role: 'Office' }, { id: 'emp_E1030', empNo: 'E1030', name: { en: 'Gone', ar: 'غادر' }, role: 'Operator', active: false }];
+    const s = await x.call('ops-sync', x.admin.token, { companyId: 'co_demo', deviceId: 'pc', since: 0, actions: emps.map((e) => act('emp/save', e)) });
+    assert.equal(s.status, 200, JSON.stringify(s.body));
+    const j = await x.call('ops-admin', x.admin.token, { action: 'join-key', companyId: 'co_demo' });
+    assert.equal(j.status, 200); assert.match(j.body.join, /^[0-9a-f]{32}$/);
+    assert.equal((await x.call('ops-admin', x.admin.token, { action: 'join-key', companyId: 'co_demo' })).body.join, j.body.join, 'one key, kept');
+    return { ...x, join: j.body.join };
+  }
+  const empLogin = (call, join, empNo) => call('ops-admin', null, { action: 'emp-login', companyId: 'co_demo', join, empNo });
+  test('a technician types his employee number (Arabic digits, spaces and case do not matter) and gets his own account only', async () => {
+    const { db, admin, call, join } = await company();
+    assert.equal((await empLogin(call, 'wrong', 'E1001')).status, 403, 'needs the company link');
+    assert.equal((await empLogin(call, join, 'E9999')).status, 404);
+    assert.equal((await empLogin(call, join, 'E1030')).status, 404, 'inactive people cannot sign in');
+    assert.equal((await empLogin(call, join, '')).status, 400);
+    const r = await empLogin(call, join, ' e١٠٠١ ');
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.equal(r.body.membership.role, 'tech'); assert.equal(r.body.membership.emp_id, 'emp_E1001');
+    const again = await empLogin(call, join, 'E1001');
+    assert.equal(again.body.session.user.id, r.body.session.user.id, 'the same account every time');
+    assert.equal((await call('ops-admin', admin.token, { action: 'members', companyId: 'co_demo' })).body.members.filter((m) => m.emp_id === 'emp_E1001').length, 1);
+    assert.ok(db.pinRow('co_demo', 'emp_E1001').pin_hash.startsWith('p1$'), 'an unknown secret, never a PIN he could type');
+    // his session syncs as himself only, and cannot make accounts, approve or read others
+    const tok = again.body.session.access_token;
+    const s = await call('ops-sync', tok, { companyId: 'co_demo', deviceId: 'ph', since: 0, actions: [] });
+    assert.equal(s.status, 200); assert.equal(s.body.role, 'tech'); assert.equal(s.body.empId, 'emp_E1001');
+    assert.equal((await accounts(call, tok)).status, 403);
+    assert.equal((await call('ops-admin', tok, { action: 'join-key', companyId: 'co_demo' })).status, 403);
+    assert.equal((await call('ops-admin', null, { action: 'pin-roster', companyId: 'co_demo', join })).status, 401, 'no public name list any more');
+  });
+  test('an office account is never opened by the number alone; office staff use their password and choose their own the first time', async () => {
+    const { admin, call, join } = await company();
+    const r = await accounts(call, admin.token);
+    assert.equal(r.status, 200); const temp = r.body.accounts[0].pin;
+    assert.equal((await empLogin(call, join, 'E1020')).status, 403, 'office account: number only is refused');
+    const pl = (empNo, password, j = join) => call('ops-admin', null, { action: 'pin-login', companyId: 'co_demo', join: j, empNo, password });
+    assert.equal((await pl('E1020', temp, 'nope')).status, 403);
+    const ok = await pl('e1020', temp);
+    assert.equal(ok.status, 200, JSON.stringify(ok.body)); assert.equal(ok.body.mustChange, true); assert.equal(ok.body.membership.role, 'viewer');
+    const tok = ok.body.session.access_token;
+    for (const weak of ['12345', '123456', 'aaaaaaa', 'E1020', 'e 1020']) assert.equal((await call('ops-admin', tok, { action: 'pin-change', companyId: 'co_demo', password: weak })).status, 400, weak);
+    assert.equal((await call('ops-admin', tok, { action: 'pin-change', companyId: 'co_demo', password: 'Rig-Ready 77' })).status, 200);
+    assert.equal((await pl('E1020', temp)).status, 401, 'the temporary password stops working');
+    const again = await pl('E1020', 'Rig-Ready 77');
+    assert.equal(again.status, 200); assert.equal(again.body.mustChange, false);
+    // a technician cannot use the password door
+    await empLogin(call, join, 'E1001');
+    assert.equal((await pl('E1001', 'anything')).status, 403);
+  });
+  test('5 wrong passwords lock the office account (even the right one then fails) until the admin gives a new temporary password', async () => {
+    const { admin, call, join } = await company();
+    const temp = (await accounts(call, admin.token)).body.accounts[0].pin;
+    const pl = (password) => call('ops-admin', null, { action: 'pin-login', companyId: 'co_demo', join, empNo: 'E1020', password });
+    const lefts = [];
+    for (let i = 0; i < 5; i++) { const r = await pl('wrong-pass'); lefts.push([r.status, r.body.left]); }
+    assert.deepEqual(lefts, [[401, 4], [401, 3], [401, 2], [401, 1], [423, 0]]);
+    assert.equal((await pl(temp)).status, 423);
+    assert.equal((await call('ops-admin', admin.token, { action: 'members', companyId: 'co_demo' })).body.pins.find((p) => p.empId === 'emp_E1020').locked, true);
+    const fresh = (await accounts(call, admin.token)).body.accounts[0].pin;
+    assert.equal((await pl(fresh)).status, 200);
+  });
+  test('removing the member removes the office sign-in', async () => {
+    const { admin, call, join } = await company();
+    const temp = (await accounts(call, admin.token)).body.accounts[0].pin;
+    const m = (await call('ops-admin', admin.token, { action: 'members', companyId: 'co_demo' })).body.members.find((x) => x.emp_id === 'emp_E1020');
+    assert.equal((await call('ops-admin', admin.token, { action: 'remove', companyId: 'co_demo', userId: m.user_id })).status, 200);
+    assert.equal((await call('ops-admin', null, { action: 'pin-login', companyId: 'co_demo', join, empNo: 'E1020', password: temp })).status, 404);
+  });
+});
+
+describe('Period timesheet — server rules', () => {
+  const emps = [{ id: 'f1', empNo: 'F1', role: 'Field', approver2: 'bk1' }, { id: 'w1', empNo: 'W1', role: 'Workshop' }, { id: 'bk1', empNo: 'B1', role: 'Office' }];
+  const dir = teamsFromEmployees(emps);
+  const tech = { role: 'tech', emp_id: 'f1' };
+  const sup = (dept, extra = {}) => ({ role: 'supervisor', dept, ...extra });
+  const tday = (emp, date, c = 'SL') => act('tday/set', { emp, date, c });
+  const per = (type, emp, extra = {}) => act(type, { id: `${emp}:2026-11-16`, emp, from: '2026-11-16', to: '2026-12-15', ...extra });
+  const o = (m, a, periods = {}) => authorizeAction(m, a, { today: TODAY, teams: dir, periods });
+  test('a technician records and sends only his own period; nobody else writes his record', () => {
+    assert.equal(o(tech, tday('f1', '2026-11-30')).ok, true);
+    assert.equal(o(tech, tday('w1', '2026-11-30')).reason, 'forbidden');
+    assert.equal(o(tech, per('tper/submit', 'f1')).ok, true);
+    assert.equal(o(tech, per('tper/submit', 'w1')).reason, 'forbidden');
+    assert.equal(o(tech, per('tper/decide', 'f1', { decision: 'approve' })).reason, 'forbidden', 'a technician cannot approve');
+    assert.equal(o({ role: 'admin' }, tday('f1', '2026-11-30')).reason, 'forbidden', 'his record is his own');
+    assert.equal(o(sup('ops'), tday('f1', '2026-11-30')).reason, 'forbidden');
+    assert.equal(o(tech, act('tper/submit', { id: 'bad', emp: 'f1', from: '2026-11-16', to: '2026-12-15' })).reason, 'invalid', 'id must be emp:from');
+    assert.equal(o(tech, tday('f1', '2025-01-01')).reason, 'window');
+  });
+  test('routing: Operations decides field technicians, the Workshop its staff, the backup approver too; reopen is admin only', () => {
+    const dec = (emp, extra = {}) => per('tper/decide', emp, { decision: 'approve', ...extra });
+    assert.equal(o(sup('ops'), dec('f1')).ok, true);
+    assert.equal(o(sup('workshop'), dec('f1')).reason, 'forbidden');
+    assert.equal(o(sup('workshop'), dec('w1')).ok, true);
+    assert.equal(o(sup('ops'), dec('w1')).reason, 'forbidden');
+    assert.equal(o(sup('hr', { emp_id: 'bk1' }), dec('f1')).ok, true, 'backup approver');
+    assert.equal(o(sup('ops'), dec('f1', { decision: 'return', reason: '' })).reason, 'invalid', 'a return needs a reason');
+    assert.equal(o(sup('ops'), dec('f1', { decision: 'return', reason: 'missing' })).reason, 'stale', 'nothing sent yet');
+    const done = { f1: { '2026-11-16': ['approved', '2026-12-15'] } };
+    assert.equal(o(sup('ops'), dec('f1'), done).reason, 'stale', 'already approved');
+    assert.equal(o(sup('ops'), per('tper/reopen', 'f1', { reason: 'fix' }), done).reason, 'forbidden');
+    assert.equal(o({ role: 'admin' }, per('tper/reopen', 'f1', { reason: '' }), done).reason, 'invalid');
+    assert.equal(o({ role: 'admin' }, per('tper/reopen', 'f1', { reason: 'fix' }), done).ok, true);
+    assert.equal(o({ role: 'admin' }, per('tper/reopen', 'f1', { reason: 'fix' })).reason, 'stale');
+  });
+  test('planBatch: sent → closed for the technician; approved → locked for that person only; reopen opens again', () => {
+    const p1 = planBatch({ member: tech, actions: [tday('f1', '2026-11-30'), per('tper/submit', 'f1'), tday('f1', '2026-12-01')], locks: [], today: TODAY, teams: dir });
+    assert.deepEqual([p1.accepted.length, p1.rejected.map((x) => x.reason)], [2, ['closed']]);
+    assert.deepEqual(p1.periods.f1['2026-11-16'], ['submitted', '2026-12-15']);
+    const p2 = planBatch({ member: sup('ops'), actions: [per('tper/decide', 'f1', { decision: 'approve', days: [{ date: '2026-11-30', c: 'SL' }] }), act('ts/set', { emp: 'f1', date: '2026-11-20', entry: { c: 'AB' } }), act('ts/set', { emp: 'w1', date: '2026-11-20', entry: { c: 'AB' } }), act('ts/bulk', { items: [{ emp: 'f1', date: '2026-11-21', entry: { c: 'P' } }, { emp: 'w1', date: '2026-11-21', entry: { c: 'P' } }] })], locks: [], today: TODAY, teams: dir, periods: p1.periods });
+    assert.deepEqual(p2.rejected.map((x) => x.reason), ['locked']);
+    assert.deepEqual(p2.accepted.find((a) => a.type === 'ts/bulk').payload.items.map((x) => x.emp), ['w1']);
+    assert.equal(p2.periods.f1['2026-11-16'][0], 'approved');
+    const p3 = planBatch({ member: { role: 'admin' }, actions: [per('tper/reopen', 'f1', { reason: 'payroll fix' }), act('ts/set', { emp: 'f1', date: '2026-11-20', entry: { c: 'AB' } })], locks: [], today: TODAY, teams: dir, periods: p2.periods });
+    assert.deepEqual([p3.accepted.length, p3.periods.f1['2026-11-16'][0]], [2, 'returned']);
+    const p4 = planBatch({ member: sup('ops'), actions: [per('tper/decide', 'f1', { decision: 'approve', days: [{ date: '2026-11-30', c: 'SL' }] })], locks: [{ from: '2026-11-16', to: '2026-11-30' }], today: TODAY, teams: dir, periods: p1.periods });
+    assert.deepEqual(p4.rejected.map((x) => x.reason), ['locked'], 'a company lock blocks writing an approved value');
+  });
+  test('reads: a technician gets only his own records and periods; the workshop does not see field technicians', () => {
+    const snap = { app: 'ops', company: { id: 'co' }, data: { employees: emps, techTs: { f1: { '2026-11-30': { c: 'SL' } }, w1: { '2026-11-30': { c: 'P' } } }, tsPeriods: [{ id: 'f1:2026-11-16', emp: 'f1', from: '2026-11-16', to: '2026-12-15', status: 'submitted' }, { id: 'w1:2026-11-16', emp: 'w1', from: '2026-11-16', to: '2026-12-15', status: 'draft' }], locks: [{ from: '2026-11-16', to: '2026-12-15', emp: 'w1' }, { from: '2026-10-01', to: '2026-10-31' }] } };
+    const t = viewSnapshot(tech, snap).data;
+    assert.deepEqual(Object.keys(t.techTs), ['f1']);
+    assert.deepEqual(t.tsPeriods.map((r) => r.emp), ['f1']);
+    assert.deepEqual(t.locks.map((l) => l.emp || ''), [''], 'another person\'s lock is not his business');
+    const w = viewSnapshot(sup('workshop'), snap).data;
+    assert.deepEqual([Object.keys(w.techTs), w.tsPeriods.map((r) => r.emp)], [['w1'], ['w1']]);
+    const opsV = viewSnapshot(sup('ops'), snap).data;
+    assert.deepEqual(Object.keys(opsV.techTs).sort(), ['f1', 'w1']);
+    assert.equal(viewSnapshot(sup('hse'), snap).data.tsPeriods.length, 0, 'safety does not read timesheets');
+    assert.equal(viewAction(tech, tday('w1', '2026-11-30')), null);
+    assert.ok(viewAction(tech, per('tper/decide', 'f1', { decision: 'approve' })));
+    assert.equal(viewAction(sup('workshop'), per('tper/submit', 'f1')), null);
+    assert.ok(viewAction(sup('workshop'), per('tper/submit', 'w1'), { teams: dir }));
+    const rooms = rtRoomsFor('co', per('tper/decide', 'f1', { decision: 'return', reason: 'x' }), { teams: dir });
+    assert.ok(rooms.includes('ops:co:emp:f1') && rooms.includes('ops:co:dept:ops') && !rooms.includes('ops:co:dept:workshop') && !rooms.includes('ops:co:dept:hse'));
+    for (const k of ['techTs', 'tsPeriods']) assert.ok(COLLECTIONS.includes(k), k);
+  });
+  test('ops-sync keeps the period states: a sent period refuses later edits from the phone', async () => {
+    const { db, admin, call } = await setup();
+    await call('ops-admin', admin.token, { action: 'invite', companyId: 'co_demo', email: 'tech1@example.test', password: 'pw123456', role: 'tech', empId: 'f1' });
+    await call('ops-admin', admin.token, { action: 'invite', companyId: 'co_demo', email: 'sup1@example.test', password: 'pw123456', role: 'supervisor', dept: 'ops' });
+    const t = db.signIn('tech1@example.test', 'pw123456'), s = db.signIn('sup1@example.test', 'pw123456');
+    const r1 = await call('ops-sync', t.token, { companyId: 'co_demo', deviceId: 'ph', since: 0, actions: [tday('f1', '2026-11-30'), per('tper/submit', 'f1')] });
+    assert.equal(r1.body.accepted.length, 2, JSON.stringify(r1.body.rejected));
+    assert.deepEqual((await db.getCompany('co_demo')).settings.periods.f1['2026-11-16'], ['submitted', '2026-12-15']);
+    const r2 = await call('ops-sync', t.token, { companyId: 'co_demo', deviceId: 'ph', since: r1.body.cursor, actions: [tday('f1', '2026-12-01')] });
+    assert.deepEqual(r2.body.rejected.map((x) => x.reason), ['closed']);
+    const r3 = await call('ops-sync', s.token, { companyId: 'co_demo', deviceId: 'pc', since: 0, actions: [per('tper/decide', 'f1', { decision: 'return', reason: 'Days are missing' })] });
+    assert.equal(r3.body.accepted.length, 1, JSON.stringify(r3.body.rejected));
+    assert.ok(r3.body.actions.some((a) => a.type === 'tper/submit'), 'the supervisor receives the submission');
+    const r4 = await call('ops-sync', t.token, { companyId: 'co_demo', deviceId: 'ph', since: r2.body.cursor, actions: [tday('f1', '2026-12-01')] });
+    assert.equal(r4.body.accepted.length, 1, 'returned: he may correct');
+    assert.ok(r4.body.actions.some((a) => a.type === 'tper/decide' && a.payload.reason === 'Days are missing'), 'he receives the reason');
   });
 });

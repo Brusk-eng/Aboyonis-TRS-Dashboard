@@ -27,6 +27,22 @@ export function pgAdapter(env = Deno.env) {
       if (error) throw new Error(error.message);
       return { id: data.user.id, created: true };
     },
+    getPin: async (cid, emp) => must(await sb.from('ops_pins').select('*').eq('company_id', cid).eq('emp_id', emp).maybeSingle()),
+    listPins: async (cid) => must(await sb.from('ops_pins').select('*').eq('company_id', cid).order('emp_no')) || [],
+    putPin: async (row) => must(await sb.from('ops_pins').upsert(row, { onConflict: 'company_id,emp_id' })),
+    deletePin: async (cid, emp) => must(await sb.from('ops_pins').delete().eq('company_id', cid).eq('emp_id', emp)),
+    pinAttempt: async (cid, emp) => (must(await sb.rpc('ops_pin_attempt', { p_company: cid, p_emp: emp })) || [])[0] || null,
+    /** A fresh session for a PIN account: a new random password (never stored or shown), then a normal password sign-in. */
+    async pinSession(uid) {
+      const pw = `${Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => b.toString(16).padStart(2, '0')).join('')}Aa1!`;
+      const { data: u, error: e1 } = await sb.auth.admin.updateUserById(uid, { password: pw });
+      if (e1) throw new Error(e1.message);
+      const anon = createClient(env.get('SUPABASE_URL'), env.get('SUPABASE_ANON_KEY'), { auth: { persistSession: false, autoRefreshToken: false } });
+      const { data, error } = await anon.auth.signInWithPassword({ email: u.user.email, password: pw });
+      if (error) throw new Error(error.message);
+      const ss = data.session;
+      return { access_token: ss.access_token, refresh_token: ss.refresh_token, token_type: 'bearer', expires_in: ss.expires_in, user: { id: ss.user.id, email: ss.user.email } };
+    },
     getLocks: async (cid) => (must(await sb.from('ops_locks').select('from_date,to_date').eq('company_id', cid)) || []).map((l) => ({ from: l.from_date, to: l.to_date })),
     setLocks: async (cid, locks) => must(await sb.rpc('ops_set_locks', { p_company: cid, p_locks: locks })),
     insertActions: async (cid, rows) => must(await sb.rpc('ops_insert_actions', { p_company: cid, p_rows: rows })),

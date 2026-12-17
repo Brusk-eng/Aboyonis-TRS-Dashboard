@@ -594,3 +594,63 @@ ul.plain { list-style: none; padding: 0; margin: 6px 0; display: grid; gap: 4px;
 @media print { .field-top, .f-btn, .f-tiles { display: none !important; } }
 .cc-photo { margin: 0; display: grid; gap: 6px; }
 .cc-photo img { max-width: 100%; max-height: 320px; object-fit: contain; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-bg); }
+/* install help (field app) */
+.f-inst-row { display: flex; gap: 14px; align-items: center; }
+.f-inst-pic { width: 86px; flex: none; }
+.f-inst-steps { margin: 0; padding-inline-start: 22px; display: grid; gap: 8px; font-size: 18px; line-height: 1.4; }
+
+/* sign-in accounts: phone screens and the invitation sheet */
+.f-big-icon { font-size: 3.5rem; margin: .5rem 0; }
+.inv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+.inv-card { border: 1px solid var(--line, #ccd); border-radius: 12px; padding: 12px; background: var(--card, #fff); break-inside: avoid; page-break-inside: avoid; display: flex; flex-direction: column; gap: 6px; }
+.inv-head { display: flex; align-items: center; gap: 8px; }
+.inv-head .logo-plate { max-height: 32px; }
+.inv-body { display: flex; gap: 12px; align-items: flex-start; }
+.inv-qr { flex: 0 0 110px; background: #fff; border-radius: 6px; }
+.inv-qr .qr { width: 110px; height: 110px; display: block; }
+.inv-dl { margin: 0; display: block; flex: 1 1 auto; min-width: 0; font-size: .92rem; }
+.inv-dl dt { display: block; color: var(--muted, #667); font-size: .75rem; margin: 0; }
+.inv-dl dd { display: block; margin: 0 0 6px; overflow-wrap: anywhere; word-break: normal; }
+.inv-pin { font-size: 1.5rem; font-weight: 700; letter-spacing: .2em; }
+.inv-note { margin: 0; }
+@media print {
+  .inv-grid { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .inv-card { border-color: #999; background: #fff; color: #000; }
+}
+/* timesheet review: technician record vs office record */
+tr.rv-diff > td { background: var(--warn-bg); }
+tr.rv-diff > td:first-child { box-shadow: inset 4px 0 0 var(--warn, #b45309); }
+[dir="rtl"] tr.rv-diff > td:first-child { box-shadow: inset -4px 0 0 var(--warn, #b45309); }
+[data-testid="tper-card"] a.kpi { text-decoration: none; color: inherit; }
+[data-testid="tper-card"] .kpi-value.warn { color: var(--warn, #b45309); }
+[data-testid="tper-card"] .kpi-value.bad { color: var(--bad, #b91c1c); }
+.chip.mono { width: auto; padding: 0 6px; background: var(--surface-raised); border-color: var(--line); }
+/* my days: my record vs the office record */
+button.f-day { font: inherit; cursor: pointer; position: relative; padding: 0; }
+.f-day { position: relative; }
+.f-day .f-mark { position: absolute; top: 2px; inset-inline-end: 4px; font: 900 12px/1 system-ui, sans-serif; font-style: normal; }
+.f-day .f-mark.diff { top: auto; bottom: 2px; color: var(--bad); }
+.f-day.differs { border-color: var(--bad); border-style: dashed; }
+.f-note.warn { background: var(--warn-bg); color: var(--warn); }
+.f-note.bad { background: var(--bad-bg); color: var(--bad); }
+.f-legend { text-align: center; }
+.f-label { display: block; font-weight: 700; margin: 8px 0 4px; }
+.f-input { width: 100%; box-sizing: border-box; font: inherit; font-size: 18px; padding: 12px; border-radius: 12px; border: 2px solid var(--border); background: var(--surface-card); color: inherit; }
+.f-cell { display: grid; }
+.f-cell > .f-day { width: 100%; }
+.rv-inline { width: auto; min-width: 180px; flex: 0 1 260px; }
+
+/* company QR poster (one QR for everyone) */
+.qr-poster { max-width: 640px; margin: 0 auto; border: 2px solid var(--line, #ccd); border-radius: 16px; padding: 20px; background: #fff; color: #111; display: flex; flex-direction: column; gap: 14px; align-items: center; break-inside: avoid; }
+.qr-big { width: min(320px, 80vw); background: #fff; }
+.qr-big .qr { width: 100%; height: auto; display: block; }
+.qr-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; width: 100%; }
+.qr-steps { font-size: 1.1rem; font-weight: 600; margin: 0; padding-inline-start: 1.4em; display: grid; gap: 4px; }
+.qr-link { word-break: break-all; text-align: center; color: #444; }
+@media (max-width: 560px) { .qr-cols { grid-template-columns: 1fr; } }
+.f-empno { font-size: 1.6rem; text-align: center; letter-spacing: .08em; font-family: ui-monospace, monospace; padding: 14px; }
+
+.fu-photo { max-width: 160px; max-height: 120px; border-radius: 8px; margin-top: 4px; display: block; }
+.f-note-row { gap: 8px; align-items: stretch; }
+.f-mic { min-width: 56px; font-size: 1.4rem; }
+.f-mic.on { background: var(--bad, #b91c1c); color: #fff; }

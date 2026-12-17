@@ -1,5 +1,53 @@
 # Changelog
 
+## Unreleased: four-role tests, privacy fix, release notes
+
+- **New test file `ops/tests/roles-e2e.test.mjs`** runs four roles in Arabic and English on the stand-in cloud, which uses the real server code:
+  - a technician on a phone;
+  - an Operations supervisor, a Workshop manager and an admin on desktop.
+
+  It checks what each role sees. It also checks that progress from the phone reaches Operations within 1 s, and what a modified phone app could get from `ops-sync`:
+  - no one else's data;
+  - no pay fields;
+  - no approving;
+  - no change to a closed period.
+- **Privacy fix:** the company's finance settings (its bank account and IBAN printed on invoices, VAT and salary month days) used to reach every member. They now reach only finance, HR, management and admins; technicians, Operations and the Workshop no longer receive them.
+- **Arabic role label:** the role in the sidebar footer (admin, supervisor, view only) is now translated.
+- **Docs:** `docs/release-notes.md` covers what changed in S1–S6, maps each scenario to its test, adds migration notes and links the screenshots in both languages (`docs/screenshots/s6/`).
+
+## Unreleased: My job (technician)
+
+- **Start of work / Finished** buttons: they save the day's start and end times, and each also shows as a field update in the live feed, the dashboard, the job card and the morning report.
+- **Progress:**
+  - Pick the phase: rig up, picking up, running, cementing, rig down or other work.
+  - Joints are optional (+ / − and ±10, or "No joints").
+  - An optional note can be typed or spoken with 🎤; dictation uses the phone's speech recognition where available.
+  - An optional photo. Several updates a day are allowed.
+- **Delay:** reason, duration and an optional note.
+- **I need something:** a tool, a spare part (new: dies, seals, couplings, hoses) or a person.
+- **Safety:** as before; it opens an HSE report with the photo.
+- **The phone:** shows "Done ✓" after each update, then returns to My job and its last 3 updates. Everything works offline and syncs later.
+- **The office:** phase, joints and note in the field updates; progress photos on the board and the job card; live toasts for work started, finished and progress; the morning report shows the latest phase per job plus start and finish lines.
+- **Server:** same checks as the app (`jobu/save` kinds `start` / `finish`, `phase`, optional `joints`, `note` ≤ 300, progress `photo`). Progress photos reach job readers; safety photos still go only to HSE. There is no database migration.
+
+## Unreleased: one company QR, simple sign-in
+
+- **One QR for everyone:** People → **Company QR**. It's a printable poster in Arabic and English with copy and WhatsApp buttons. On a cloud company the link carries the company's join key (new `ops-admin` action `join-key`, admin only).
+- **Technicians:** they type their employee number only. Arabic digits, spaces and letter case are ignored. There is no PIN and no public name list. On a cloud company the server makes the technician account on the first sign-in (`emp-login`). An office account is never opened by the number alone.
+- **Office staff:** they sign in with their employee number and their own password.
+  - The admin gives a temporary password on the invitation sheet.
+  - The person chooses their own password at the first sign-in: at least 6 characters, not 123456 and not the employee number.
+  - 5 wrong passwords lock the account.
+  - Local users can still use their user name.
+- **Privacy:** payslips are no longer shown in the technician app, and the server sends no payroll to technicians. The Settings switch for this is removed.
+- **Server:** the public `pin-roster` action is removed. `pin-login` now takes the employee number and password. `pin-change` takes the new password. There is no database migration.
+
+## Unreleased: period timesheet
+
+- Two layers per day, the technician's record and the office record (the official one).
+- Technicians send their month from the phone. The office reviews it, approves or returns it with a reason, and approval locks the person's period.
+- A dashboard widget and live notifications in both directions. The old per-day requests move into the new record.
+
 ## Unreleased: day-change approvals and teams
 
 - **Technician app:** My days → **Change a day** (inside the edit window, outside closed periods) sends a request; the day changes only after approval. Waiting requests show ⏳; decisions appear on Home with the reason. Start / Finish of today stay direct.
