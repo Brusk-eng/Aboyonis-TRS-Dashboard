@@ -868,7 +868,7 @@ const OpsCore = (() => {
       'jm.days': 'Timesheet days', 'jm.kept': 'Days already filled (kept)', 'jm.warn': 'Warnings', 'jm.rows': 'Rows', 'jm.headerRow': 'Header row', 'jm.template': 'Jobs template (.xlsx)',
       'jm.adminOnly': 'Unknown sites and clients are added only when an admin imports; they are listed as warnings.', 'jm.merge': 'Rows with the same WBS become one job; a WBS that already exists updates that job (crew and sizes are added).',
       'nav.equipment': 'Equipment', 'nav.workshop': 'Workshop', 'nav.hse': 'HSE', 'nav.month': 'My month',
-      'dept.ops': 'Operations', 'dept.workshop': 'Workshop', 'dept.hse': 'HSE', 'dept.hr': 'Admin / HR', 'dept.finance': 'Finance', 'dept.mgmt': 'Management (all)', 'f.dept': 'Department', 'dept.only': 'Your section: {dept}',
+      'dept.ops': 'Operations', 'dept.workshop': 'Workshop', 'dept.hse': 'HSE', 'dept.hr': 'Admin / HR', 'dept.finance': 'Finance', 'dept.mgmt': 'Management (all)', 'f.dept': 'Department', 'dept.only': 'Your section: {dept}', 'lvl.admin': 'admin', 'lvl.supervisor': 'supervisor', 'lvl.viewer': 'viewer',
       'al.k.cert': 'Certificates', 'al.k.maint': 'Maintenance', 'al.certExpired': '{asset}: {kind} certificate expired {n} days ago ({date})', 'al.certSoon': '{asset}: {kind} certificate expires in {n} days ({date})', 'al.maintOver': '{asset}: preventive maintenance overdue by {n} days ({date})', 'al.maintDue': '{asset}: preventive maintenance due in {n} days ({date})',
       'ws.assets': 'Asset register', 'ws.certs': 'Certificates & inspections', 'ws.maint': 'Maintenance', 'ws.schedule': 'Preventive schedule', 'ws.preps': 'Workshop prep per job',
       'ws.assetNo': 'Asset no.', 'ws.type': 'Type', 'ws.serial': 'Serial no.', 'ws.size': 'Size', 'ws.maker': 'Maker', 'ws.model': 'Model', 'ws.location': 'Location', 'ws.status': 'Status', 'ws.every': 'PM every (days)', 'ws.inService': 'In service since', 'ws.job': 'Job',
@@ -1041,7 +1041,7 @@ const OpsCore = (() => {
       'jm.days': 'أيام الدوام', 'jm.kept': 'أيام معبأة مسبقاً (بقيت كما هي)', 'jm.warn': 'تنبيهات', 'jm.rows': 'الصفوف', 'jm.headerRow': 'صف العناوين', 'jm.template': 'قالب الأعمال (.xlsx)',
       'jm.adminOnly': 'المواقع والعملاء غير المعروفين يضيفهم المدير فقط عند الاستيراد؛ تظهر هنا كتنبيهات.', 'jm.merge': 'الصفوف بنفس رقم WBS تصبح عملاً واحداً؛ ورقم WBS الموجود يحدّث ذلك العمل (يُضاف الطاقم والمقاسات).',
       'nav.equipment': 'المعدات', 'nav.workshop': 'الورشة', 'nav.hse': 'السلامة', 'nav.month': 'شهري',
-      'dept.ops': 'العمليات', 'dept.workshop': 'الورشة', 'dept.hse': 'السلامة (HSE)', 'dept.hr': 'الإدارة / الموارد البشرية', 'dept.finance': 'المالية', 'dept.mgmt': 'الإدارة العليا (الكل)', 'f.dept': 'القسم', 'dept.only': 'قسمك: {dept}',
+      'dept.ops': 'العمليات', 'dept.workshop': 'الورشة', 'dept.hse': 'السلامة (HSE)', 'dept.hr': 'الإدارة / الموارد البشرية', 'dept.finance': 'المالية', 'dept.mgmt': 'الإدارة العليا (الكل)', 'f.dept': 'القسم', 'dept.only': 'قسمك: {dept}', 'lvl.admin': 'مدير النظام', 'lvl.supervisor': 'مشرف', 'lvl.viewer': 'اطلاع فقط',
       'al.k.cert': 'الشهادات', 'al.k.maint': 'الصيانة', 'al.certExpired': '{asset}: شهادة {kind} منتهية منذ {n} يوم ({date})', 'al.certSoon': '{asset}: شهادة {kind} تنتهي بعد {n} يوم ({date})', 'al.maintOver': '{asset}: الصيانة الوقائية متأخرة {n} يوم ({date})', 'al.maintDue': '{asset}: الصيانة الوقائية مستحقة بعد {n} يوم ({date})',
       'ws.assets': 'سجل الأصول', 'ws.certs': 'الشهادات والفحوصات', 'ws.maint': 'الصيانة', 'ws.schedule': 'جدول الصيانة الوقائية', 'ws.preps': 'تجهيز الورشة لكل مهمة',
       'ws.assetNo': 'رقم الأصل', 'ws.type': 'النوع', 'ws.serial': 'الرقم التسلسلي', 'ws.size': 'المقاس', 'ws.maker': 'الصانع', 'ws.model': 'الموديل', 'ws.location': 'الموقع', 'ws.status': 'الحالة', 'ws.every': 'صيانة كل (يوم)', 'ws.inService': 'في الخدمة منذ', 'ws.job': 'المهمة',
@@ -5614,7 +5614,7 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
       </header>
       ${mg ? `<aside class="sidebar" aria-label="navigation"><div class="side-brand" data-slot="sidebar">${logo()}<div>${brandName()}<div class="small muted" data-brand="tagline">${esc(L(co().tagline))}</div></div></div>
         <nav>${pages.map(link).join('')}</nav>
-        <div class="side-foot"><div><b>${esc(session.name)}</b> · ${esc(level())}</div>${dept() !== 'mgmt' ? `<div class="badge info" data-testid="dept-badge">${T('dept.only', { dept: T(`dept.${dept()}`) })}</div>` : ''}${level() === 'viewer' ? `<div class="badge warn">${T('ui.readonly')}</div>` : ''}</div></aside>
+        <div class="side-foot"><div><b>${esc(session.name)}</b> · ${esc(['admin', 'supervisor', 'viewer'].includes(level()) ? T(`lvl.${level()}`) : level())}</div>${dept() !== 'mgmt' ? `<div class="badge info" data-testid="dept-badge">${T('dept.only', { dept: T(`dept.${dept()}`) })}</div>` : ''}${level() === 'viewer' ? `<div class="badge warn">${T('ui.readonly')}</div>` : ''}</div></aside>
         <div class="drawer-scrim" data-action="drawer"></div>` : ''}
       ${livePanel()}
       <main id="main">

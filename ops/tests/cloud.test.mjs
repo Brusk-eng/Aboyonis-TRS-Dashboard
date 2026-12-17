@@ -472,6 +472,20 @@ describe('Finance, payroll and CRM — server rules (ERP stage 3)', () => {
     assert.ok(!('salary' in viewAction(me, act('emp/save', emp('e1'))).payload));
     assert.ok(!('revenue' in viewAction(me, act('job/save', { id: 'j1', wbs: 'W1', revenue: 5000, crew: [{ emp: 'e1' }] })).payload));
   });
+  test('the company bank account, IBAN and VAT (finance settings) reach finance, HR and management only — not technicians, Operations or the Workshop', () => {
+    const fin = { taxRate: 15, bank: 'Demo Bank · IBAN SA00 0000', monthDays: 30 };
+    const s2 = { ...snap, company: { id: 'co', name: 'Demo', finance: fin, users: [] } };
+    const co = { id: 'co', name: 'Demo', finance: fin, users: [] };
+    for (const m of [{ role: 'tech', emp_id: 'e1' }, sup('ops'), sup('workshop'), sup('hse')]) {
+      assert.ok(!('finance' in viewSnapshot(m, s2).company), `${m.role}/${m.dept || ''} snapshot`);
+      assert.ok(!('finance' in viewAction(m, act('company/save', co)).payload), `${m.role}/${m.dept || ''} company/save`);
+      assert.ok(!/IBAN/.test(JSON.stringify(viewSnapshot(m, s2))), 'no IBAN text anywhere');
+    }
+    for (const m of [sup('finance'), sup('hr'), sup('mgmt'), { role: 'admin' }]) {
+      assert.deepEqual(viewSnapshot(m, s2).company.finance, fin, `${m.role}/${m.dept || ''} keeps it`);
+      assert.deepEqual(viewAction(m, act('company/save', co)).payload.finance, fin);
+    }
+  });
   test('logged actions: pay fields stripped for ops, payroll and invoices hidden, contract prices hidden', () => {
     const ops = sup('ops');
     const es = viewAction(ops, act('emp/save', emp('e1')));

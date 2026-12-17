@@ -339,7 +339,7 @@
       </header>
       ${mg ? `<aside class="sidebar" aria-label="navigation"><div class="side-brand" data-slot="sidebar">${logo()}<div>${brandName()}<div class="small muted" data-brand="tagline">${esc(L(co().tagline))}</div></div></div>
         <nav>${pages.map(link).join('')}</nav>
-        <div class="side-foot"><div><b>${esc(session.name)}</b> · ${esc(level())}</div>${dept() !== 'mgmt' ? `<div class="badge info" data-testid="dept-badge">${T('dept.only', { dept: T(`dept.${dept()}`) })}</div>` : ''}${level() === 'viewer' ? `<div class="badge warn">${T('ui.readonly')}</div>` : ''}</div></aside>
+        <div class="side-foot"><div><b>${esc(session.name)}</b> · ${esc(['admin', 'supervisor', 'viewer'].includes(level()) ? T(`lvl.${level()}`) : level())}</div>${dept() !== 'mgmt' ? `<div class="badge info" data-testid="dept-badge">${T('dept.only', { dept: T(`dept.${dept()}`) })}</div>` : ''}${level() === 'viewer' ? `<div class="badge warn">${T('ui.readonly')}</div>` : ''}</div></aside>
         <div class="drawer-scrim" data-action="drawer"></div>` : ''}
       ${livePanel()}
       <main id="main">

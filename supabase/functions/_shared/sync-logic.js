@@ -271,17 +271,21 @@ const techJob = (j) => { if (!j || typeof j !== 'object') return j; const { reve
 export const PIN_FIELDS = ['pin', 'pinHash'];
 const noPin = (o) => (o && typeof o === 'object' && !Array.isArray(o) ? Object.fromEntries(Object.entries(o).filter(([k]) => !PIN_FIELDS.includes(k))) : o);
 const coNoPins = (c) => (c && Array.isArray(c.users) ? { ...c, users: c.users.map(noPin) } : c);
-function scrubPins(a) {
+// The company's finance settings (its bank account and IBAN for invoices, VAT, salary month days) reach only
+// members who read invoices or payroll — never technicians, Operations or the Workshop.
+const readsMoney = (member) => member?.role !== 'tech' && ['invoices', 'payroll'].some((k) => (DEPT_READ[deptOf(member)] || []).includes(k));
+const coView = (member, c) => { const x = coNoPins(c); if (!x || typeof x !== 'object' || readsMoney(member) || !('finance' in x)) return x; const out = { ...x }; Reflect.deleteProperty(out, 'finance'); return out; };
+function scrubPins(a, member) {
   if (!a) return a;
   const p = a.payload || {};
   if (a.type === 'emp/save') return { ...a, payload: noPin(p) };
   if (a.type === 'import/apply' && Array.isArray(p.employees)) return { ...a, payload: { ...p, employees: p.employees.map(noPin) } };
-  if (a.type === 'company/save') return { ...a, payload: coNoPins(p) };
+  if (a.type === 'company/save') return { ...a, payload: member ? coView(member, p) : coNoPins(p) };
   return a;
 }
 export function viewAction(member, a, ctx = {}) {
   if (!a || isFullReader(member)) return a;
-  return scrubPins(viewActionOf(member, a, ctx));
+  return scrubPins(viewActionOf(member, a, ctx), member);
 }
 function viewActionOf(member, a, ctx) {
   const p = a.payload || {};
@@ -348,7 +352,7 @@ function viewActionOf(member, a, ctx) {
 export function viewSnapshot(member, snap) {
   if (!snap || isFullReader(member)) return snap;
   const v = viewSnapshotOf(member, snap);
-  return { ...v, company: coNoPins(v.company), data: { ...v.data, employees: Array.isArray(v.data?.employees) ? v.data.employees.map(noPin) : v.data?.employees } };
+  return { ...v, company: coView(member, v.company), data: { ...v.data, employees: Array.isArray(v.data?.employees) ? v.data.employees.map(noPin) : v.data?.employees } };
 }
 function viewSnapshotOf(member, snap) {
   const d = snap.data || {};

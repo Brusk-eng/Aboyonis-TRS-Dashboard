@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased: four-role tests, privacy fix, release notes
+
+- **New test file `ops/tests/roles-e2e.test.mjs`** runs four roles in Arabic and English on the stand-in cloud, which uses the real server code:
+  - a technician on a phone;
+  - an Operations supervisor, a Workshop manager and an admin on desktop.
+
+  It checks what each role sees. It also checks that progress from the phone reaches Operations within 1 s, and what a modified phone app could get from `ops-sync`:
+  - no one else's data;
+  - no pay fields;
+  - no approving;
+  - no change to a closed period.
+- **Privacy fix:** the company's finance settings (its bank account and IBAN printed on invoices, VAT and salary month days) used to reach every member. They now reach only finance, HR, management and admins; technicians, Operations and the Workshop no longer receive them.
+- **Arabic role label:** the role in the sidebar footer (admin, supervisor, view only) is now translated.
+- **Docs:** `docs/release-notes.md` covers what changed in S1–S6, maps each scenario to its test, adds migration notes and links the screenshots in both languages (`docs/screenshots/s6/`).
+
 ## Unreleased: My job (technician)
 
 - **Start of work / Finished** buttons: they save the day's start and end times, and each also shows as a field update in the live feed, the dashboard, the job card and the morning report.
