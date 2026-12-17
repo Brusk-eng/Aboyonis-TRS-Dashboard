@@ -4,7 +4,7 @@
   const FT = /*@FIELD_I18N*/;
   const F = (k, v) => { const s = (FT[lang()] || FT.en)[k] ?? FT.en[k] ?? k; return v ? s.replace(/\{(\w+)\}/g, (_, x) => (v[x] ?? '')) : s; };
   const FPAGES = ['home', 'job', 'days', 'leave', 'certs', 'help', 'pay'];
-  ui.f = { install: false, done: null, q: '', pinEmp: '', pin: '', keep: false, wrong: false, leave: null, days: '', certKind: null, busy: false, up: null, dayEdit: null };
+  ui.f = { install: false, done: null, q: '', pinEmp: '', pin: '', keep: false, wrong: false, np: null, npErr: '', leave: null, days: '', certKind: null, busy: false, up: null, dayEdit: null };
   const KEEP = 'ops:keep';
   const fDate = (d, withDay = false) => { if (!d) return '—'; try { return new Intl.DateTimeFormat(lang() === 'ar' ? 'ar-EG-u-nu-latn-ca-gregory' : 'en-GB', { day: 'numeric', month: 'short', ...(withDay ? { weekday: 'short' } : {}), timeZone: 'UTC' }).format(C.D.parse(d)); } catch { return d; } };
   const fMonth = (m) => { try { return new Intl.DateTimeFormat(lang() === 'ar' ? 'ar-EG-u-nu-latn-ca-gregory' : 'en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(C.D.parse(`${m}-01`)); } catch { return m; } };
@@ -54,6 +54,17 @@
     return `<div class="field-app" data-testid="f-install"><header class="field-top"><div class="f-title"><span class="f-brand">${logo()}<span data-brand="name">${esc(L(co().name))}</span></span></div>${langBtn()}</header><main class="field-main">${body}
       <button class="f-btn f-big f-primary" data-action="f-install-ok" data-testid="f-install-ok">${F('inst.ok')} ✓</button></main></div>`;
   }
+  // Wrong PINs are counted on this phone per person and PIN (a new PIN from the office starts again at zero).
+  const FAILS_KEY = 'ops.pinFails';
+  const failKey = (e) => `${e.id}:${String(e.pinHash || e.pin || '').slice(-8)}`;
+  const failsAll = () => { try { return JSON.parse(localStorage.getItem(FAILS_KEY) || '{}') || {}; } catch { return {}; } };
+  const failsOf = (e) => Number(failsAll()[failKey(e)] || 0);
+  const failsSet = (e, n) => { try { const all = failsAll(); if (n) all[failKey(e)] = n; else Reflect.deleteProperty(all, failKey(e)); localStorage.setItem(FAILS_KEY, JSON.stringify(all)); } catch { /* private mode: nothing kept */ } };
+  const pinPad = () => {
+    const key = (d) => `<button class="f-key" data-action="f-key" data-key="${d}" aria-label="${esc(F('login.digit', { d }))}">${d}</button>`;
+    return `<div class="f-pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(key).join('')}<button class="f-key f-key-del" data-action="f-key" data-key="del" aria-label="${esc(F('login.del'))}">⌫</button>${key(0)}<span></span></div>`;
+  };
+  const pinDots = (n) => `<div class="f-dots" role="status" aria-live="polite" aria-label="${esc(F('login.dots', { n }))}">${Array.from({ length: 4 }, (_, i) => `<span class="f-dot ${i < n ? 'on' : ''}"></span>`).join('')}</div>`;
   function fieldLogin() {
     if (!st().prefs.langChosen) return fieldLangScreen();
     if (ui.f.install) return fieldInstall();
@@ -67,22 +78,50 @@
         <ul class="f-list">${people.map((e) => `<li><button class="f-btn f-person" data-action="f-emp" data-f-emp="${esc(e.id)}"><b>${esc(empName(e))}</b><span class="f-mono">${esc(e.empNo)}</span></button></li>`).join('') || `<li class="f-muted" data-testid="f-login-none">${F(all.length ? 'login.none' : 'login.empty')}</li>`}</ul></main></div>`;
     }
     const e = C.empById(data(), f.pinEmp);
+    if (!e) { f.pinEmp = ''; return fieldLogin(); }
+    if (!C.hasPin(e)) return `<div class="field-app" data-testid="f-noacc">${top}<main class="field-main f-center"><h1 class="f-h1">${esc(empName(e))}</h1><p class="f-big-icon" aria-hidden="true">🔑</p><p class="f-sub">${F('pin.noAccount')}</p></main></div>`;
+    if (failsOf(e) >= C.PIN_FAILS_MAX) return `<div class="field-app" data-testid="f-locked">${top}<main class="field-main f-center"><h1 class="f-h1">${esc(empName(e))}</h1><p class="f-big-icon" aria-hidden="true">🔒</p><p class="f-error" role="alert">${F('pin.locked')}</p></main></div>`;
+    if (f.np) return `<div class="field-app" data-testid="f-newpin">${top}<main class="field-main f-center"><h1 class="f-h1">${F(f.np.step === 'new' ? 'pin.newTitle' : 'pin.again')}</h1><p class="f-sub">${F(f.np.step === 'new' ? 'pin.newHelp' : 'pin.againHelp')}</p>
+      ${pinDots(f.pin.length)}
+      ${f.npErr ? `<p class="f-error" role="alert">❌ ${F(f.npErr)}</p>` : ''}
+      ${pinPad()}</main></div>`;
     const dots = Array.from({ length: 4 }, (_, i) => `<span class="f-dot ${i < f.pin.length ? 'on' : ''}"></span>`).join('');
     const key = (d) => `<button class="f-key" data-action="f-key" data-key="${d}" aria-label="${esc(F('login.digit', { d }))}">${d}</button>`;
     return `<div class="field-app" data-testid="f-pin">${top}<main class="field-main f-center"><h1 class="f-h1">${esc(empName(e))}</h1><p class="f-sub">${F('login.pin')}</p>
       <div class="f-dots" role="status" aria-live="polite" aria-label="${esc(F('login.dots', { n: f.pin.length }))}">${dots}</div>
-      ${f.wrong ? `<p class="f-error" role="alert">❌ ${F('login.wrong')}</p>` : ''}
+      ${f.wrong ? `<p class="f-error" role="alert">❌ ${F('login.wrong')} · ${F('pin.left', { n: C.PIN_FAILS_MAX - failsOf(e) })}</p>` : ''}
       <div class="f-pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(key).join('')}<button class="f-key f-key-del" data-action="f-key" data-key="del" aria-label="${esc(F('login.del'))}">⌫</button>${key(0)}<span></span></div>
       <button class="f-btn f-toggle" data-action="f-keep" aria-pressed="${f.keep}" data-testid="f-keep"><span class="f-check" aria-hidden="true">${f.keep ? '✓' : ''}</span>${F('login.keep')}</button></main></div>`;
   }
   function fieldLoginTry() {
     const f = ui.f, e = C.empById(data(), f.pinEmp);
     if (!e) return;
-    if (e.pin && String(e.pin) !== f.pin) { f.wrong = true; f.pin = ''; render(); return; }
+    if (!C.pinCheck(e, f.pin)) { failsSet(e, failsOf(e) + 1); f.wrong = true; f.pin = ''; render(); return; }
+    failsSet(e, 0);
+    if (e.pinMust) { f.np = { step: 'new', first: '' }; f.npErr = ''; f.pin = ''; f.wrong = false; render(); setTimeout(() => $('.f-key')?.focus(), 0); return; }
+    fieldEnter(e);
+  }
+  /** The first sign-in with a PIN from the office: the technician chooses his own (twice), saved hashed on this phone. */
+  function fieldNewPinKey() {
+    const f = ui.f, e = C.empById(data(), f.pinEmp);
+    if (f.np.step === 'new') {
+      if (C.pinWeak(f.pin)) { f.npErr = 'pin.weak'; f.pin = ''; return render(); }
+      f.np = { step: 'again', first: f.pin }; f.pin = ''; f.npErr = ''; return render();
+    }
+    if (f.pin !== f.np.first) { f.np = { step: 'new', first: '' }; f.npErr = 'pin.mismatch'; f.pin = ''; return render(); }
     const s = { role: 'tech', empId: e.id };
     setSession(s);
+    const r = act('pin/set', { emp: e.id, hash: C.pinHash(f.pin) });
+    if (!r?.ok) { setSession(null); f.np = { step: 'new', first: '' }; f.npErr = 'pin.weak'; f.pin = ''; return render(); }
+    f.np = null; f.npErr = '';
+    fieldEnter(e, true);
+  }
+  function fieldEnter(e, already) {
+    const f = ui.f;
+    const s = { role: 'tech', empId: e.id };
+    if (!already) setSession(s);
     if (f.keep) keepSession(s);
-    ui.f = { ...ui.f, pinEmp: '', pin: '', wrong: false, q: '', done: null };
+    ui.f = { ...ui.f, pinEmp: '', pin: '', wrong: false, q: '', done: null, np: null, npErr: '' };
     ui.loginRole = null;
     location.hash = '#/t/home';
     render();
@@ -369,12 +408,12 @@
     'f-install-ok': () => { ui.f.install = false; render(); },
     'f-lang': () => { store.dispatch({ type: 'prefs/set', payload: { lang: lang() === 'ar' ? 'en' : 'ar', langChosen: true } }); render(); },
     'f-office': () => { ui.loginRole = null; render(); },
-    'f-emp': (el) => { ui.f.pinEmp = el.dataset.fEmp; ui.f.pin = ''; ui.f.wrong = false; const e = C.empById(data(), ui.f.pinEmp); if (e && !e.pin) fieldLoginTry(); else { render(); setTimeout(() => $('.f-key')?.focus(), 0); } },
-    'f-login-back': () => { ui.f.pinEmp = ''; ui.f.pin = ''; ui.f.wrong = false; render(); },
+    'f-emp': (el) => { ui.f.pinEmp = el.dataset.fEmp; ui.f.pin = ''; ui.f.wrong = false; render(); setTimeout(() => $('.f-key')?.focus(), 0); },
+    'f-login-back': () => { ui.f.pinEmp = ''; ui.f.pin = ''; ui.f.wrong = false; ui.f.np = null; ui.f.npErr = ''; render(); },
     'f-key': (el) => {
       const k = el.dataset.key, f = ui.f;
       if (k === 'del') f.pin = f.pin.slice(0, -1); else if (f.pin.length < 4) { f.pin += k; f.wrong = false; }
-      if (f.pin.length === 4) return fieldLoginTry();
+      if (f.pin.length === 4) return f.np ? fieldNewPinKey() : fieldLoginTry();
       render(); $(`.f-key[data-key="${k}"]`)?.focus();
     },
     'f-keep': () => { ui.f.keep = !ui.f.keep; render(); $('[data-testid=f-keep]')?.focus(); },

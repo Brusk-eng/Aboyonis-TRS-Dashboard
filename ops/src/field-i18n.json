@@ -208,7 +208,16 @@
     "inst.i2": "اختر «إضافة إلى الشاشة الرئيسية»",
     "inst.i3": "اضغط «إضافة» أعلى اليمين",
     "inst.ok": "فهمت، تابع",
-    "inst.help": "ضع التطبيق على شاشتك"
+    "inst.help": "ضع التطبيق على شاشتك",
+    "pin.noAccount": "ليس لديك حساب بعد. اطلب من المكتب إنشاء حسابك.",
+    "pin.locked": "مقفل بعد 5 محاولات خاطئة. اطلب من المكتب رمزًا جديدًا.",
+    "pin.left": "باقي {n} محاولات",
+    "pin.newTitle": "اختر رمزك الخاص",
+    "pin.newHelp": "4 أرقام لا يعرفها غيرك",
+    "pin.again": "اكتب الرمز مرة أخرى",
+    "pin.againHelp": "للتأكد",
+    "pin.weak": "سهل التخمين. اختر رمزًا آخر",
+    "pin.mismatch": "الرمزان مختلفان. ابدأ من جديد"
   },
   "en": {
     "lang.title": "Choose language",
@@ -419,6 +428,15 @@
     "inst.i2": "Choose “Add to Home Screen”",
     "inst.i3": "Tap “Add” at the top right",
     "inst.ok": "Got it, continue",
-    "inst.help": "Put the app on your screen"
+    "inst.help": "Put the app on your screen",
+    "pin.noAccount": "You have no account yet. Ask the office to create it.",
+    "pin.locked": "Locked after 5 wrong PINs. Ask the office for a new PIN.",
+    "pin.left": "{n} tries left",
+    "pin.newTitle": "Choose your own PIN",
+    "pin.newHelp": "4 digits only you know",
+    "pin.again": "Type it again",
+    "pin.againHelp": "To be sure",
+    "pin.weak": "Too easy to guess. Choose another",
+    "pin.mismatch": "Not the same. Start again"
   }
 }

@@ -681,3 +681,26 @@ describe('Real-time signals and rooms (PART A)', () => {
     assert.equal(r2.body.accepted.length, 1);
   });
 });
+
+describe('Sign-in PINs never leave the office', () => {
+  const H = 'p1$abcd$' + 'f'.repeat(64);
+  const emp = { id: 'e1', empNo: 'E1', name: { en: 'A', ar: 'أ' }, pinHash: H, pinMust: true, team: 'workshop' };
+  const company = { id: 'co', users: [{ id: 'u1', name: 'Admin', level: 'admin', pinHash: H }, { id: 'u2', name: 'Old', level: 'viewer', pin: '2468' }] };
+  const members = [{ role: 'tech', emp_id: 'e1' }, { role: 'supervisor', dept: 'hr' }, { role: 'supervisor', dept: 'ops' }, { role: 'supervisor', dept: 'workshop' }, { role: 'viewer', dept: 'finance' }];
+  test('people and office users reach non-admins without PIN fields (actions and snapshots)', () => {
+    for (const m of members) {
+      const wire = JSON.stringify([
+        viewAction(m, { type: 'emp/save', payload: emp }), viewAction(m, { type: 'import/apply', payload: { employees: [emp] } }),
+        viewAction(m, { type: 'company/save', payload: company }), viewSnapshot(m, { app: 'ops', company, data: { employees: [emp], ts: {} } }),
+      ]);
+      assert.ok(!wire.includes(H) && !wire.includes('2468') && !wire.includes('pinHash'), JSON.stringify(m));
+    }
+    assert.equal(viewAction({ role: 'admin' }, { type: 'emp/save', payload: emp }).payload.pinHash, H); // the admin's office keeps them
+  });
+  test('the backup approver may decide like the direct approver', () => {
+    const teams = teamsFromEmployees([{ id: 'f1', role: 'Operator', approver: 'b1', approver2: 'b2' }]);
+    assert.deepEqual(teams.f1, ['operations', 'b1', 'b2']);
+    assert.ok(canDecide({ role: 'supervisor', dept: 'hr', emp_id: 'b2' }, 'f1', teams));
+    assert.ok(!canDecide({ role: 'supervisor', dept: 'hr', emp_id: 'b3' }, 'f1', teams));
+  });
+});

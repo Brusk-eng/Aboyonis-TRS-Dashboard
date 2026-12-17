@@ -136,7 +136,7 @@ const OpsCore = (() => {
       'live.saved': 'saved', 'live.deleted': 'deleted', 'live.changed': 'changed',
       'live.follow': 'Follow', 'live.following': 'Following {name}', 'live.stop': 'Stop following', 'live.share': 'Follow me (share my screen)', 'live.sharing': 'Others can follow your screen', 'live.shareStop': 'Stop sharing', 'live.ended': '{name} stopped sharing', 'live.sharingBadge': 'sharing',
       'live.editing': '{name} is editing this record too', 'live.conflict': '{name} changed this record while you were editing it ({at}). Saving will replace their change.', 'live.reloadRec': 'Load their version',
-      'fu.title': "Field updates", 'fu.k.progress': "Progress", 'fu.k.delay': "Delay", 'fu.k.hse': "Safety", 'fu.k.help': "Help needed", 'fu.joints': "{n} joints", 'fu.min': "{h} h {m} min", 'fu.dr.weather': "Weather", 'fu.dr.rig': "Rig not ready", 'fu.dr.equipment': "Equipment problem", 'fu.dr.client': "Client decision", 'fu.dr.waiting': "Waiting on materials", 'fu.dr.other': "Other reason", 'fu.ht.incident': "Incident", 'fu.ht.nearMiss': "Near miss", 'fu.ht.observation': "Observation", 'fu.need.tool': "Tool", 'fu.need.person': "Person", 'fu.it.tongs': "Power tongs", 'fu.it.elevator': "Elevator", 'fu.it.slips': "Slips", 'fu.it.torque': "Torque gauge", 'fu.it.spares': "Spare parts", 'fu.it.other': "Something else", 'fu.it.supervisor': "Supervisor", 'fu.it.operator': "Operator", 'fu.it.mechanic': "Mechanic", 'fu.it.medic': "Medic", 'fu.open': "Open", 'fu.done': "Done", 'fu.markDone': "Mark done", 'fu.none': "No field updates today", 'fu.today': "Today from the field", 'fu.hse': "Safety reports from the field", 'fu.hseNone': "No open safety reports", 'fu.review': "Reviewed ✓", 'fu.st.Open': "Open", 'fu.st.Reviewed': "Reviewed", 'fu.st.Closed': "Closed", 'fu.photo': "Photo", 'nav.approvals': "Day approvals", 'al.k.tsreq': "Day change", 'al.tsreq': "{name} asks to change {date}: {from} → {to}", 'rep.tsreq': "Day changes waiting for approval: {n}", 'live.ev.tsreq': "📝 Day change request · {ref} · {by}", 'live.ev.tsreqd': "📝 Day change {status} · {ref}", 'live.mod.tsRequests': "day request", 'tr.title': "Day change approvals", 'tr.sub': "Technicians' changes to their own days wait here until their approver or team supervisor decides.", 'tr.person': "Person", 'tr.date': "Day", 'tr.old': "Was", 'tr.new': "Asks for", 'tr.status': "Status", 'tr.approve': "Approve", 'tr.reject': "Reject", 'tr.note': "Reason (shown to the technician)", 'tr.none': "No requests", 'tr.pending': "Waiting", 'tr.history': "Decided", 'tr.st.Pending': "Waiting", 'tr.st.Approved': "Approved", 'tr.st.Rejected': "Rejected", 'tr.st.Cancelled': "Replaced", 'tr.by': "{by} · {at}", 'tr.noRight': "Only {name}'s approver or team supervisor", 'tr.approver': "Approver", 'f.team': "Team", 'f.approver': "Direct approver", 'f.empLink': "Linked employee (approver)", 'team.operations': "Operations", 'team.workshop': "Workshop (+ Operations)", 'team.office': "Office", 'tr.rejectNeedsNote': "Write a reason for the technician", 'live.ev.help': "🙋 Help needed · {ref} · {by}", 'live.mod.jobUpdates': "field update", 'live.mod.hseReports': "HSE report", 'rep.field': "Field updates (last 24 h)", 'rep.fieldNone': "No field updates", 'sync.localOnly': "This computer is not connected to the cloud: technicians on their own phones will not see changes made here, and you will not see theirs.", 'sync.connect': "Connect to cloud",
+      'fu.title': "Field updates", 'fu.k.progress': "Progress", 'fu.k.delay': "Delay", 'fu.k.hse': "Safety", 'fu.k.help': "Help needed", 'fu.joints': "{n} joints", 'fu.min': "{h} h {m} min", 'fu.dr.weather': "Weather", 'fu.dr.rig': "Rig not ready", 'fu.dr.equipment': "Equipment problem", 'fu.dr.client': "Client decision", 'fu.dr.waiting': "Waiting on materials", 'fu.dr.other': "Other reason", 'fu.ht.incident': "Incident", 'fu.ht.nearMiss': "Near miss", 'fu.ht.observation': "Observation", 'fu.need.tool': "Tool", 'fu.need.person': "Person", 'fu.it.tongs': "Power tongs", 'fu.it.elevator': "Elevator", 'fu.it.slips': "Slips", 'fu.it.torque': "Torque gauge", 'fu.it.spares': "Spare parts", 'fu.it.other': "Something else", 'fu.it.supervisor': "Supervisor", 'fu.it.operator': "Operator", 'fu.it.mechanic': "Mechanic", 'fu.it.medic': "Medic", 'fu.open': "Open", 'fu.done': "Done", 'fu.markDone': "Mark done", 'fu.none': "No field updates today", 'fu.today': "Today from the field", 'fu.hse': "Safety reports from the field", 'fu.hseNone': "No open safety reports", 'fu.review': "Reviewed ✓", 'fu.st.Open': "Open", 'fu.st.Reviewed': "Reviewed", 'fu.st.Closed': "Closed", 'fu.photo': "Photo", 'nav.approvals': "Day approvals", 'al.k.tsreq': "Day change", 'al.tsreq': "{name} asks to change {date}: {from} → {to}", 'rep.tsreq': "Day changes waiting for approval: {n}", 'live.ev.tsreq': "📝 Day change request · {ref} · {by}", 'live.ev.tsreqd': "📝 Day change {status} · {ref}", 'live.mod.tsRequests': "day request", 'tr.title': "Day change approvals", 'tr.sub': "Technicians' changes to their own days wait here until their approver or team supervisor decides.", 'tr.person': "Person", 'tr.date': "Day", 'tr.old': "Was", 'tr.new': "Asks for", 'tr.status': "Status", 'tr.approve': "Approve", 'tr.reject': "Reject", 'tr.note': "Reason (shown to the technician)", 'tr.none': "No requests", 'tr.pending': "Waiting", 'tr.history': "Decided", 'tr.st.Pending': "Waiting", 'tr.st.Approved': "Approved", 'tr.st.Rejected': "Rejected", 'tr.st.Cancelled': "Replaced", 'tr.by': "{by} · {at}", 'tr.noRight': "Only {name}'s approver or team supervisor", 'tr.approver': "Approver", 'f.team': "Team", 'f.approver': "Direct approver", 'f.approver2': "Backup approver", 'acc.open': "Create accounts", 'acc.title': "Create sign-in accounts", 'acc.help': "Each selected person gets a new random 4-digit PIN. Field and workshop staff sign in to the technician app; office staff get an office sign-in. The PINs are shown once, on the invitation sheet.", 'acc.selNew': "Everyone without an account", 'acc.selAll': "Everyone", 'acc.selNone': "Nobody", 'acc.kind': "Account", 'acc.kind.office': "Office", 'acc.kind.tech': "Technician app", 'acc.state': "Now", 'acc.has': "Has an account", 'acc.none': "No account yet", 'acc.mustChange': "must choose a PIN", 'acc.again': "Selecting someone who already has an account gives them a new PIN; the old PIN stops working.", 'acc.create': "Create {n} accounts", 'acc.createOne': "Create account", 'acc.confirmReset': "The old PIN will stop working. Continue?", 'ivt.title': "Invitation sheet", 'ivt.gone': "The invitation sheet is closed. PINs are shown only once; to give someone a new PIN, open the person and press “New PIN”.", 'ivt.waAll': "Send on WhatsApp ({i} of {n})", 'ivt.waDone': "All sent", 'ivt.close': "Close (PINs disappear)", 'ivt.closeAsk': "After closing, these PINs cannot be shown again. Did you print, save or send them?", 'ivt.once': "These PINs are shown only now. Print, save as PDF/CSV or send them before closing this page.", 'ivt.note': "Open the link, find your name, type the PIN. You will choose your own PIN the first time.", 'ivt.wa1': "Send on WhatsApp", 'ivt.noMobile': "No mobile number", 'ivt.wa': "Hello {name}, your {co} app account is ready.\nEmployee no.: {no}\nPIN: {pin}\nApp: {link}\nYou will choose your own PIN the first time.", 'pin.newTitle': "Choose your own PIN", 'pin.newHelp': "This is your first sign-in with this PIN. Choose 4 digits that only you know.", 'pin.new': "New PIN", 'pin.again': "Type it again", 'pin.save': "Save and enter", 'pin.weak': "Too easy to guess (like 1234 or 0000). Choose another.", 'pin.mismatch': "The two PINs are not the same", 'pin.reset': "New PIN", 'pin.onceNote': "Write it down now: it is shown only once. Press Save to keep it; the user chooses a new PIN at the first sign-in.", 'pin.locked': "Locked after 5 wrong PINs. Ask the office for a new PIN.", 'f.empLink': "Linked employee (approver)", 'team.operations': "Operations", 'team.workshop': "Workshop (+ Operations)", 'team.office': "Office", 'tr.rejectNeedsNote': "Write a reason for the technician", 'live.ev.help': "🙋 Help needed · {ref} · {by}", 'live.mod.jobUpdates': "field update", 'live.mod.hseReports': "HSE report", 'rep.field': "Field updates (last 24 h)", 'rep.fieldNone': "No field updates", 'sync.localOnly': "This computer is not connected to the cloud: technicians on their own phones will not see changes made here, and you will not see theirs.", 'sync.connect': "Connect to cloud",
       'live.ev.hse': '🚨 HSE incident · {ref} · {by}', 'live.ev.crew': '👷 Crew change · {ref} · {by}', 'live.ev.delay': '⏳ Job delayed · {ref} · {by}', 'live.ev.cert': '🪪 Certificate expiring · {ref}', 'live.ev.leave': '🌴 Leave {status} · {by}',
       'live.hse': 'Report HSE incident', 'live.hseBadge': 'HSE incident',
       'live.mod.employees': 'person', 'live.mod.jobs': 'job', 'live.mod.ts': 'timesheet', 'live.mod.fleet': 'rig', 'live.mod.crewStatus': 'crew status', 'live.mod.locks': 'period lock', 'live.mod.assets': 'equipment', 'live.mod.certs': 'equipment certificate', 'live.mod.maint': 'maintenance', 'live.mod.preps': 'job preparation', 'live.mod.crewCerts': 'crew certificate', 'live.mod.leaves': 'leave', 'live.mod.contracts': 'contract', 'live.mod.contacts': 'contact', 'live.mod.activities': 'client activity', 'live.mod.invoices': 'invoice', 'live.mod.payroll': 'payroll', 'live.mod.import': 'import', 'live.mod.company': 'company settings',
@@ -288,7 +288,7 @@ const OpsCore = (() => {
       'live.saved': 'حفظ', 'live.deleted': 'حذف', 'live.changed': 'عدّل',
       'live.follow': 'متابعة', 'live.following': 'تتابع شاشة {name}', 'live.stop': 'إيقاف المتابعة', 'live.share': 'تابعني (مشاركة شاشتي)', 'live.sharing': 'يمكن للآخرين متابعة شاشتك', 'live.shareStop': 'إيقاف المشاركة', 'live.ended': 'أوقف {name} المشاركة', 'live.sharingBadge': 'يشارك',
       'live.editing': '{name} يعدّل هذا السجل أيضًا', 'live.conflict': 'عدّل {name} هذا السجل أثناء تعديلك له ({at}). الحفظ سيستبدل تعديله.', 'live.reloadRec': 'تحميل نسخته',
-      'fu.title': "تحديثات الموقع", 'fu.k.progress': "التقدم", 'fu.k.delay': "تأخير", 'fu.k.hse': "سلامة", 'fu.k.help': "طلب مساعدة", 'fu.joints': "{n} وصلة", 'fu.min': "{h} س {m} د", 'fu.dr.weather': "الطقس", 'fu.dr.rig': "الحفار غير جاهز", 'fu.dr.equipment': "مشكلة معدات", 'fu.dr.client': "قرار العميل", 'fu.dr.waiting': "انتظار مواد", 'fu.dr.other': "سبب آخر", 'fu.ht.incident': "حادثة", 'fu.ht.nearMiss': "شبه حادثة", 'fu.ht.observation': "ملاحظة", 'fu.need.tool': "أداة", 'fu.need.person': "شخص", 'fu.it.tongs': "مفتاح هيدروليكي", 'fu.it.elevator': "رافعة الأنابيب", 'fu.it.slips': "السلبس", 'fu.it.torque': "مقياس العزم", 'fu.it.spares': "قطع غيار", 'fu.it.other': "شيء آخر", 'fu.it.supervisor': "مشرف", 'fu.it.operator': "مشغّل", 'fu.it.mechanic': "ميكانيكي", 'fu.it.medic': "مسعف", 'fu.open': "مفتوح", 'fu.done': "تم", 'fu.markDone': "تم التنفيذ", 'fu.none': "لا توجد تحديثات من الموقع اليوم", 'fu.today': "اليوم من الموقع", 'fu.hse': "بلاغات السلامة من الموقع", 'fu.hseNone': "لا توجد بلاغات سلامة مفتوحة", 'fu.review': "تمت المراجعة ✓", 'fu.st.Open': "مفتوح", 'fu.st.Reviewed': "تمت المراجعة", 'fu.st.Closed': "مغلق", 'fu.photo': "صورة", 'nav.approvals': "اعتماد الأيام", 'al.k.tsreq': "تعديل يوم", 'al.tsreq': "{name} يطلب تعديل {date}: {from} ← {to}", 'rep.tsreq': "تعديلات أيام بانتظار الاعتماد: {n}", 'live.ev.tsreq': "📝 طلب تعديل يوم · {ref} · {by}", 'live.ev.tsreqd': "📝 تعديل اليوم {status} · {ref}", 'live.mod.tsRequests': "طلب تعديل يوم", 'tr.title': "اعتماد تعديلات الأيام", 'tr.sub': "تعديلات الفنيين على أيامهم تنتظر هنا حتى يقرر المعتمِد المباشر أو مشرف الفريق.", 'tr.person': "الموظف", 'tr.date': "اليوم", 'tr.old': "كان", 'tr.new': "المطلوب", 'tr.status': "الحالة", 'tr.approve': "اعتماد", 'tr.reject': "رفض", 'tr.note': "السبب (يظهر للفني)", 'tr.none': "لا توجد طلبات", 'tr.pending': "بانتظار القرار", 'tr.history': "تم البت فيها", 'tr.st.Pending': "بانتظار القرار", 'tr.st.Approved': "معتمد", 'tr.st.Rejected': "مرفوض", 'tr.st.Cancelled': "استُبدل", 'tr.by': "{by} · {at}", 'tr.noRight': "فقط المعتمِد المباشر أو مشرف الفريق", 'tr.approver': "المعتمِد", 'f.team': "الفريق", 'f.approver': "المعتمِد المباشر", 'f.empLink': "الموظف المرتبط (للاعتماد)", 'team.operations': "العمليات", 'team.workshop': "الورشة (+ العمليات)", 'team.office': "المكتب", 'tr.rejectNeedsNote': "اكتب سببًا للفني", 'live.ev.help': "🙋 طلب مساعدة · {ref} · {by}", 'live.mod.jobUpdates': "تحديث من الموقع", 'live.mod.hseReports': "بلاغ سلامة", 'rep.field': "تحديثات الموقع (آخر 24 ساعة)", 'rep.fieldNone': "لا توجد تحديثات", 'sync.localOnly': "هذا الجهاز غير متصل بالسحابة: الفنيون على هواتفهم لن يروا التغييرات التي تتم هنا، ولن ترى تغييراتهم.", 'sync.connect': "الاتصال بالسحابة",
+      'fu.title': "تحديثات الموقع", 'fu.k.progress': "التقدم", 'fu.k.delay': "تأخير", 'fu.k.hse': "سلامة", 'fu.k.help': "طلب مساعدة", 'fu.joints': "{n} وصلة", 'fu.min': "{h} س {m} د", 'fu.dr.weather': "الطقس", 'fu.dr.rig': "الحفار غير جاهز", 'fu.dr.equipment': "مشكلة معدات", 'fu.dr.client': "قرار العميل", 'fu.dr.waiting': "انتظار مواد", 'fu.dr.other': "سبب آخر", 'fu.ht.incident': "حادثة", 'fu.ht.nearMiss': "شبه حادثة", 'fu.ht.observation': "ملاحظة", 'fu.need.tool': "أداة", 'fu.need.person': "شخص", 'fu.it.tongs': "مفتاح هيدروليكي", 'fu.it.elevator': "رافعة الأنابيب", 'fu.it.slips': "السلبس", 'fu.it.torque': "مقياس العزم", 'fu.it.spares': "قطع غيار", 'fu.it.other': "شيء آخر", 'fu.it.supervisor': "مشرف", 'fu.it.operator': "مشغّل", 'fu.it.mechanic': "ميكانيكي", 'fu.it.medic': "مسعف", 'fu.open': "مفتوح", 'fu.done': "تم", 'fu.markDone': "تم التنفيذ", 'fu.none': "لا توجد تحديثات من الموقع اليوم", 'fu.today': "اليوم من الموقع", 'fu.hse': "بلاغات السلامة من الموقع", 'fu.hseNone': "لا توجد بلاغات سلامة مفتوحة", 'fu.review': "تمت المراجعة ✓", 'fu.st.Open': "مفتوح", 'fu.st.Reviewed': "تمت المراجعة", 'fu.st.Closed': "مغلق", 'fu.photo': "صورة", 'nav.approvals': "اعتماد الأيام", 'al.k.tsreq': "تعديل يوم", 'al.tsreq': "{name} يطلب تعديل {date}: {from} ← {to}", 'rep.tsreq': "تعديلات أيام بانتظار الاعتماد: {n}", 'live.ev.tsreq': "📝 طلب تعديل يوم · {ref} · {by}", 'live.ev.tsreqd': "📝 تعديل اليوم {status} · {ref}", 'live.mod.tsRequests': "طلب تعديل يوم", 'tr.title': "اعتماد تعديلات الأيام", 'tr.sub': "تعديلات الفنيين على أيامهم تنتظر هنا حتى يقرر المعتمِد المباشر أو مشرف الفريق.", 'tr.person': "الموظف", 'tr.date': "اليوم", 'tr.old': "كان", 'tr.new': "المطلوب", 'tr.status': "الحالة", 'tr.approve': "اعتماد", 'tr.reject': "رفض", 'tr.note': "السبب (يظهر للفني)", 'tr.none': "لا توجد طلبات", 'tr.pending': "بانتظار القرار", 'tr.history': "تم البت فيها", 'tr.st.Pending': "بانتظار القرار", 'tr.st.Approved': "معتمد", 'tr.st.Rejected': "مرفوض", 'tr.st.Cancelled': "استُبدل", 'tr.by': "{by} · {at}", 'tr.noRight': "فقط المعتمِد المباشر أو مشرف الفريق", 'tr.approver': "المعتمِد", 'f.team': "الفريق", 'f.approver': "المعتمِد المباشر", 'f.approver2': "المعتمِد البديل", 'acc.open': "إنشاء الحسابات", 'acc.title': "إنشاء حسابات الدخول", 'acc.help': "كل شخص تختاره يحصل على رمز سري عشوائي جديد من 4 أرقام. فريق الموقع والورشة يدخلون تطبيق الفني، وموظفو المكتب يحصلون على دخول المكتب. تظهر الرموز مرة واحدة فقط في ورقة الدعوات.", 'acc.selNew': "كل من ليس لديه حساب", 'acc.selAll': "الجميع", 'acc.selNone': "لا أحد", 'acc.kind': "الحساب", 'acc.kind.office': "المكتب", 'acc.kind.tech': "تطبيق الفني", 'acc.state': "الحالة", 'acc.has': "لديه حساب", 'acc.none': "لا يوجد حساب", 'acc.mustChange': "يجب أن يختار رمزه", 'acc.again': "اختيار شخص لديه حساب يعطيه رمزًا جديدًا ويتوقف الرمز القديم.", 'acc.create': "إنشاء {n} حساب", 'acc.createOne': "إنشاء حساب", 'acc.confirmReset': "سيتوقف الرمز القديم عن العمل. متابعة؟", 'ivt.title': "ورقة الدعوات", 'ivt.gone': "أُغلقت ورقة الدعوات. الرموز تظهر مرة واحدة فقط؛ لإعطاء شخص رمزًا جديدًا افتح بياناته واضغط «رمز جديد».", 'ivt.waAll': "إرسال عبر واتساب ({i} من {n})", 'ivt.waDone': "تم الإرسال للجميع", 'ivt.close': "إغلاق (تختفي الرموز)", 'ivt.closeAsk': "بعد الإغلاق لا يمكن عرض هذه الرموز مرة أخرى. هل طبعتها أو حفظتها أو أرسلتها؟", 'ivt.once': "هذه الرموز تظهر الآن فقط. اطبعها أو احفظها PDF/CSV أو أرسلها قبل إغلاق الصفحة.", 'ivt.note': "افتح الرابط، ابحث عن اسمك، واكتب الرمز. ستختار رمزك الخاص في أول مرة.", 'ivt.wa1': "إرسال عبر واتساب", 'ivt.noMobile': "لا يوجد رقم جوال", 'ivt.wa': "مرحبًا {name}، حسابك في تطبيق {co} جاهز.\nالرقم الوظيفي: {no}\nالرمز السري: {pin}\nالتطبيق: {link}\nستختار رمزك الخاص في أول دخول.", 'pin.newTitle': "اختر رمزك الخاص", 'pin.newHelp': "هذا أول دخول بهذا الرمز. اختر 4 أرقام لا يعرفها غيرك.", 'pin.new': "الرمز الجديد", 'pin.again': "اكتبه مرة أخرى", 'pin.save': "حفظ ودخول", 'pin.weak': "سهل التخمين (مثل 1234 أو 0000). اختر غيره.", 'pin.mismatch': "الرمزان غير متطابقين", 'pin.reset': "رمز جديد", 'pin.onceNote': "اكتبه الآن: يظهر مرة واحدة فقط. اضغط حفظ لاعتماده، وسيختار المستخدم رمزًا جديدًا عند أول دخول.", 'pin.locked': "مقفل بعد 5 محاولات خاطئة. اطلب من المكتب رمزًا جديدًا.", 'f.empLink': "الموظف المرتبط (للاعتماد)", 'team.operations': "العمليات", 'team.workshop': "الورشة (+ العمليات)", 'team.office': "المكتب", 'tr.rejectNeedsNote': "اكتب سببًا للفني", 'live.ev.help': "🙋 طلب مساعدة · {ref} · {by}", 'live.mod.jobUpdates': "تحديث من الموقع", 'live.mod.hseReports': "بلاغ سلامة", 'rep.field': "تحديثات الموقع (آخر 24 ساعة)", 'rep.fieldNone': "لا توجد تحديثات", 'sync.localOnly': "هذا الجهاز غير متصل بالسحابة: الفنيون على هواتفهم لن يروا التغييرات التي تتم هنا، ولن ترى تغييراتهم.", 'sync.connect': "الاتصال بالسحابة",
       'live.ev.hse': '🚨 حادث سلامة · {ref} · {by}', 'live.ev.crew': '👷 تغيير طاقم · {ref} · {by}', 'live.ev.delay': '⏳ تأخير عمل · {ref} · {by}', 'live.ev.cert': '🪪 شهادة قاربت على الانتهاء · {ref}', 'live.ev.leave': '🌴 الإجازة {status} · {by}',
       'live.hse': 'إبلاغ عن حادث سلامة', 'live.hseBadge': 'حادث سلامة',
       'live.mod.employees': 'موظف', 'live.mod.jobs': 'عمل', 'live.mod.ts': 'سجل الدوام', 'live.mod.fleet': 'حفار', 'live.mod.crewStatus': 'حالة الطاقم', 'live.mod.locks': 'قفل فترة', 'live.mod.assets': 'معدة', 'live.mod.certs': 'شهادة معدة', 'live.mod.maint': 'صيانة', 'live.mod.preps': 'تجهيز عمل', 'live.mod.crewCerts': 'شهادة موظف', 'live.mod.leaves': 'إجازة', 'live.mod.contracts': 'عقد', 'live.mod.contacts': 'جهة اتصال', 'live.mod.activities': 'نشاط عميل', 'live.mod.invoices': 'فاتورة', 'live.mod.payroll': 'رواتب', 'live.mod.import': 'استيراد', 'live.mod.company': 'إعدادات الشركة',
@@ -1428,10 +1428,67 @@ const OpsCore = (() => {
     if (actor.level === 'admin') return true;
     if (actor.level !== 'supervisor') return false;
     if (deptOf(actor) === 'mgmt') return true;
-    if (e.approver && actor.empId && e.approver === actor.empId) return true;
+    if (actor.empId && (e.approver === actor.empId || e.approver2 === actor.empId)) return true; // direct or backup approver
     const team = DEPT_TEAM[deptOf(actor)];
     return !!team && teamsOf(teamOf(e)).includes(team);
   }
+  // ---------------------------------------------------------------- PINs (sign-in codes)
+  // A PIN is never stored in clear: only "p1$<salt>$<sha256(salt:pin)>". New PINs are random, 4 digits, unique in the
+  // company, never trivial (0000, 1234, all equal, ascending / descending runs). The first sign-in asks for a new PIN.
+  const SHA_K = [0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070, 0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2];
+  function sha256(str) {
+    const bytes = [...unescape(encodeURIComponent(String(str)))].map((ch) => ch.charCodeAt(0));
+    const l = bytes.length * 8;
+    bytes.push(0x80); while (bytes.length % 64 !== 56) bytes.push(0);
+    for (let i = 7; i >= 0; i--) bytes.push(i > 3 ? 0 : (l >>> (i * 8)) & 0xff);
+    const H = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19], w = new Array(64);
+    const r = (x, n) => (x >>> n) | (x << (32 - n));
+    for (let o = 0; o < bytes.length; o += 64) {
+      for (let i = 0; i < 16; i++) w[i] = (bytes[o + i * 4] << 24) | (bytes[o + i * 4 + 1] << 16) | (bytes[o + i * 4 + 2] << 8) | bytes[o + i * 4 + 3];
+      for (let i = 16; i < 64; i++) { const s0 = r(w[i - 15], 7) ^ r(w[i - 15], 18) ^ (w[i - 15] >>> 3), s1 = r(w[i - 2], 17) ^ r(w[i - 2], 19) ^ (w[i - 2] >>> 10); w[i] = (w[i - 16] + s0 + w[i - 7] + s1) | 0; }
+      let [a, b, c, d, e, f, g, h] = H;
+      for (let i = 0; i < 64; i++) {
+        const t1 = (h + (r(e, 6) ^ r(e, 11) ^ r(e, 25)) + ((e & f) ^ (~e & g)) + SHA_K[i] + w[i]) | 0, t2 = ((r(a, 2) ^ r(a, 13) ^ r(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+        h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+      }
+      [a, b, c, d, e, f, g, h].forEach((x, i) => { H[i] = (H[i] + x) | 0; });
+    }
+    return H.map((x) => (x >>> 0).toString(16).padStart(8, '0')).join('');
+  }
+  const randInt = (n) => { const c = globalThis.crypto; if (c?.getRandomValues) { const a = new Uint32Array(1); c.getRandomValues(a); return a[0] % n; } return Math.floor(Math.random() * n); };
+  /** A PIN nobody should use: all digits equal, 0000 / 1234, or a run going up or down by one (0123, 9876, 8901 ...). */
+  function pinWeak(pin) {
+    const s = String(pin ?? '');
+    if (!/^\d{4}$/.test(s)) return true;
+    const d = [...s].map(Number), steps = d.slice(1).map((x, i) => (x - d[i] + 10) % 10);
+    return steps.every((x) => x === 0) || steps.every((x) => x === 1) || steps.every((x) => x === 9);
+  }
+  /** A new random PIN, not weak and not in `taken`. */
+  function newPin(taken = new Set()) {
+    for (let i = 0; i < 1000; i++) { const p = String(randInt(10000)).padStart(4, '0'); if (!pinWeak(p) && !taken.has(p)) { taken.add(p); return p; } }
+    throw new Error('no-pin');
+  }
+  const pinHash = (pin, salt = Array.from({ length: 8 }, () => randInt(36).toString(36)).join('')) => `p1$${salt}$${sha256(`${salt}:${pin}`)}`;
+  /** Does `pin` open this record? Accepts the hashed form and, for data saved by older releases, a clear `pin`. */
+  function pinCheck(rec, pin) {
+    if (!rec) return false;
+    if (typeof rec.pinHash === 'string' && rec.pinHash.startsWith('p1$')) { const [, salt, h] = rec.pinHash.split('$'); return sha256(`${salt}:${pin}`) === h; }
+    return rec.pin != null && rec.pin !== '' && String(rec.pin) === String(pin);
+  }
+  const hasPin = (rec) => !!rec && ((typeof rec.pinHash === 'string' && rec.pinHash.startsWith('p1$')) || (rec.pin != null && rec.pin !== ''));
+  /** Older releases kept the PIN in clear: hash it and ask for a new one at the next sign-in. */
+  function hidePin(rec, must = true) {
+    if (!rec || rec.pin == null) return rec;
+    if (rec.pin !== '' && !rec.pinHash) { rec.pinHash = pinHash(String(rec.pin)); rec.pinMust = must; }
+    Reflect.deleteProperty(rec, 'pin');
+    return rec;
+  }
+  /** Sign-in fields that never leave the office (not to departments, not to phones). */
+  const PIN_FIELDS = ['pin', 'pinHash'];
+  const PIN_FAILS_MAX = 5;
+  /** Kind of a new account from the person's team: office staff get the office app, everyone else the technician app. */
+  const accountRoleOf = (e) => (teamOf(e) === 'office' ? 'office' : 'tech');
+
   const pendingTsRequests = (data) => (data.tsRequests || []).filter((r) => r.status === 'Pending');
   const DEPT_DEF = {
     ops: { pages: ['dashboard', 'smart', 'wbs', 'pob', 'timesheet', 'approvals', 'summary', 'analytics', 'whatsapp', 'io', 'crew', 'clients', 'settings'], readOnly: ['crew'], write: ['job/save', 'job/delete', 'job/thread', 'job/tbm', 'fleet/set', 'crew/status', 'ts/set', 'ts/bulk', 'lock/add', 'lock/remove', 'import/apply', 'wa/save', ...CRM_ACTIONS, 'jobu/save'], read: ['employees', 'jobs', 'ts', 'fleet', 'crewStatus', 'locks', 'preps', 'crewCerts', 'leaves', 'contracts', 'contacts', 'activities', 'jobUpdates', 'hseReports', 'tsRequests'], limited: { crewCerts: ['id', 'emp', 'kind', 'expires'], leaves: ['id', 'emp', 'type', 'from', 'to', 'status'], contracts: ['id', 'client', 'code', 'name', 'start', 'end', 'status'] }, alerts: ['fleet', 'rotation', 'missing', 'ccert', 'leave', 'contract', 'crm', 'tsreq'] },
@@ -1565,8 +1622,14 @@ const OpsCore = (() => {
   // ---------------------------------------------------------------- authorization
   const MGMT_WRITE = { supervisor: ['emp/save', 'emp/delete', 'job/save', 'job/delete', 'ts/set', 'ts/bulk', 'lock/add', 'lock/remove', 'import/apply', 'wa/save', 'job/thread', 'fleet/set', 'crew/status', 'job/tbm'], admin: '*' };
   const LOCAL = new Set(['prefs/set', 'outbox/ack', 'sync/status', 'sync/reset']);
+  // PIN changes stay in this device's store (cloud accounts keep their PIN on the server, never in the shared data)
+  const PIN_ACTIONS = ['pin/set', 'pin/bulk'];
   function authorize(state, action, actor, today) {
     if (!actor || LOCAL.has(action.type)) return { ok: true };
+    if (PIN_ACTIONS.includes(action.type)) { // a technician changes his own PIN; admins create and reset PINs
+      if (actor.role === 'tech') return action.type === 'pin/set' && action.payload?.emp === actor.empId && !action.payload.must ? { ok: true } : { ok: false, error: 'forbidden' };
+      return actor.role === 'mgmt' && actor.level === 'admin' ? { ok: true } : { ok: false, error: 'forbidden' };
+    }
     if (actor.role === 'mgmt' && action.type === 'tsreq/decide') return canDecide(actor, empById(state.data[state.activeId], action.payload?.emp)) ? { ok: true } : { ok: false, error: 'forbidden' };
     if (actor.role === 'mgmt') return canDo(actor, action.type, action.payload) ? { ok: true } : { ok: false, error: 'forbidden' };
     if (actor.role === 'tech') {
@@ -1602,6 +1665,7 @@ const OpsCore = (() => {
     switch (action.type) {
       case 'company/save': {
         const co = { ...p, updatedAt: at };
+        if (Array.isArray(co.users)) co.users = co.users.map((u) => hidePin({ ...u }, false)); // office PINs are kept hashed only
         s.companies[co.id] = co;
         s.data[co.id] ??= emptyData();
         return { ok: true };
@@ -1615,7 +1679,17 @@ const OpsCore = (() => {
         if (s.activeId === p.id) s.activeId = Object.keys(s.companies)[0];
         return { ok: true };
       case 'prefs/set': Object.assign(s.prefs, p); return { ok: true };
-      case 'emp/save': upsert(data.employees, { ...p, updatedAt: at }); return { ok: true };
+      case 'emp/save': { // the sign-in PIN stays as it is on this device (set with pin/set, never through the employee form)
+        const old = data.employees.find((e) => e.id === p.id), rec = hidePin({ ...p, updatedAt: at });
+        if (!('pinHash' in p) && old?.pinHash) { rec.pinHash = old.pinHash; rec.pinMust = old.pinMust; }
+        upsert(data.employees, rec); return { ok: true };
+      }
+      case 'pin/set': case 'pin/bulk': { // { emp, hash, must } or { items: [...] }: new PINs (hashed); must = change it at the next sign-in
+        const items = action.type === 'pin/bulk' ? p.items || [] : [p];
+        if (!items.every((it) => data.employees.some((x) => x.id === it?.emp) && typeof it.hash === 'string' && it.hash.startsWith('p1$'))) return { ok: false, error: 'invalid' };
+        for (const it of items) { const e = data.employees.find((x) => x.id === it.emp); Reflect.deleteProperty(e, 'pin'); e.pinHash = it.hash; e.pinMust = !!it.must; e.pinAt = at; }
+        return { ok: true };
+      }
       case 'emp/delete': data.employees = data.employees.filter((e) => e.id !== p.id); delete data.ts[p.id]; return { ok: true };
       case 'job/save':
         // WBS is unique for planned jobs; FTS dispatch tickets (with a schedule) may repeat a rig's WBS
@@ -1977,6 +2051,7 @@ const OpsCore = (() => {
     if (!Number.isFinite(Number(L0.leaveDays))) L0.leaveDays = 30;
     co.finance = { ...DEFAULT_FINANCE(), ...(co.finance && typeof co.finance === 'object' ? co.finance : {}) };
     L0.attendanceCodes.forEach((c) => { c.symbol ??= c.code; });
+    for (const u of co.users || []) hidePin(u, false); // office PINs saved in clear by older releases (no forced change)
     return co;
   }
   function migrate(st) {
@@ -1987,11 +2062,12 @@ const OpsCore = (() => {
       st.schema = 2;
     }
     for (const co of Object.values(st.companies || {})) migrateCompany(co); // fills new fields on partially-shaped profiles
+    for (const d of Object.values(st.data || {})) for (const e of d?.employees || []) hidePin(e); // PINs saved in clear by older releases
     return st;
   }
 
   function createStore({ storage, channel, deviceId = uid('dev'), now = () => new Date(), initial = () => seed(now()) } = {}) {
-    let state = (storage && readState(storage)) || initial();
+    let state = (storage && readState(storage)) || migrate(initial()); // a fresh demo is stored like any saved data (PINs hashed)
     const tab = uid('tab'); // tabs of one browser share the device id
     if (storage && !storage.getItem(KEY_GLOBAL)) writeState(storage, state);
     const subs = new Set();
@@ -3969,7 +4045,7 @@ const OpsCore = (() => {
       ['E1014', 'Mohamed Aboyonis', 'محمد أبويونس', 'Office', 'Direct', 'st_base', '', 'Egyptian'],
     ];
     data.employees = people.map(([empNo, en, ar, role, type, site, client, nat], i) => ({
-      id: `emp_${empNo}`, empNo, name: { en, ar }, role, type, site, client, nationality: nat, mobile: `+9665${String(50000000 + i * 1234567).slice(0, 8)}`, pin: '0000', active: true,
+      id: `emp_${empNo}`, empNo, name: { en, ar }, role, type, site, client, nationality: nat, mobile: `+9665${String(50000000 + i * 1234567).slice(0, 8)}`, pinHash: pinHash('0000'), active: true, // demo PIN (fictional demo company only)
       position: role === 'Field' ? ['Tong Operator', 'CRT Operator', 'Stabber'][i % 3] : role === 'Workshop' ? 'Mechanic' : 'Coordinator', rotation: type === 'Consultant' ? '2/1' : '11/1', department: `TRS - ${client || 'BASE'}`, area: 'KSA',
       skills: role === 'Field' ? [{ skill: ['Tong operator', 'CRT operator', 'Stabber'][i % 3], level: SKILL_LEVELS[(i * 2 + 1) % 3], note: '' }, ...(i % 2 ? [{ skill: 'Torque-turn operator', level: 'Competent', note: '' }] : []), ...(i === 0 ? [{ skill: 'Supervisor', level: 'Expert', note: '' }] : [])] : [],
     }));
@@ -4280,7 +4356,7 @@ const OpsCore = (() => {
   }
 
   return {
-    SCHEMA, D, I18N, t, L, clone, uid, searchKey, personMatches, JOB_STATUSES, SIZES, DEFAULT_COLORS,
+    SCHEMA, D, I18N, t, L, clone, uid, searchKey, personMatches, sha256, pinWeak, newPin, pinHash, pinCheck, hasPin, hidePin, PIN_FIELDS, PIN_FAILS_MAX, PIN_ACTIONS, accountRoleOf, JOB_STATUSES, SIZES, DEFAULT_COLORS,
     defaultCompany, emptyData, emptyDataWith, initialState, emptyState, siteOf, empById, codeDef,
     period, shiftPeriod, periodForEmployee, totals, bonusEligible, entryCountry, pob, pobRange,
     defaultScheme, newAllowance, companyCode, parseCompanyCode, parseAllowance, checkScheme, symbolColumns, statusSym, allowSym, migrate, normAllow,

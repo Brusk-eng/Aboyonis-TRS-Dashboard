@@ -611,6 +611,25 @@ ul.plain { list-style: none; padding: 0; margin: 6px 0; display: grid; gap: 4px;
 .f-inst-row { display: flex; gap: 14px; align-items: center; }
 .f-inst-pic { width: 86px; flex: none; }
 .f-inst-steps { margin: 0; padding-inline-start: 22px; display: grid; gap: 8px; font-size: 18px; line-height: 1.4; }
+
+/* sign-in accounts: phone screens and the invitation sheet */
+.f-big-icon { font-size: 3.5rem; margin: .5rem 0; }
+.inv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+.inv-card { border: 1px solid var(--line, #ccd); border-radius: 12px; padding: 12px; background: var(--card, #fff); break-inside: avoid; page-break-inside: avoid; display: flex; flex-direction: column; gap: 6px; }
+.inv-head { display: flex; align-items: center; gap: 8px; }
+.inv-head .logo-plate { max-height: 32px; }
+.inv-body { display: flex; gap: 12px; align-items: flex-start; }
+.inv-qr { flex: 0 0 110px; background: #fff; border-radius: 6px; }
+.inv-qr .qr { width: 110px; height: 110px; display: block; }
+.inv-dl { margin: 0; display: block; flex: 1 1 auto; min-width: 0; font-size: .92rem; }
+.inv-dl dt { display: block; color: var(--muted, #667); font-size: .75rem; margin: 0; }
+.inv-dl dd { display: block; margin: 0 0 6px; overflow-wrap: anywhere; word-break: normal; }
+.inv-pin { font-size: 1.5rem; font-weight: 700; letter-spacing: .2em; }
+.inv-note { margin: 0; }
+@media print {
+  .inv-grid { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .inv-card { border-color: #999; background: #fff; color: #000; }
+}
 </style>
 </head>
 <body>
@@ -756,7 +775,7 @@ const OpsCore = (() => {
       'live.saved': 'saved', 'live.deleted': 'deleted', 'live.changed': 'changed',
       'live.follow': 'Follow', 'live.following': 'Following {name}', 'live.stop': 'Stop following', 'live.share': 'Follow me (share my screen)', 'live.sharing': 'Others can follow your screen', 'live.shareStop': 'Stop sharing', 'live.ended': '{name} stopped sharing', 'live.sharingBadge': 'sharing',
       'live.editing': '{name} is editing this record too', 'live.conflict': '{name} changed this record while you were editing it ({at}). Saving will replace their change.', 'live.reloadRec': 'Load their version',
-      'fu.title': "Field updates", 'fu.k.progress': "Progress", 'fu.k.delay': "Delay", 'fu.k.hse': "Safety", 'fu.k.help': "Help needed", 'fu.joints': "{n} joints", 'fu.min': "{h} h {m} min", 'fu.dr.weather': "Weather", 'fu.dr.rig': "Rig not ready", 'fu.dr.equipment': "Equipment problem", 'fu.dr.client': "Client decision", 'fu.dr.waiting': "Waiting on materials", 'fu.dr.other': "Other reason", 'fu.ht.incident': "Incident", 'fu.ht.nearMiss': "Near miss", 'fu.ht.observation': "Observation", 'fu.need.tool': "Tool", 'fu.need.person': "Person", 'fu.it.tongs': "Power tongs", 'fu.it.elevator': "Elevator", 'fu.it.slips': "Slips", 'fu.it.torque': "Torque gauge", 'fu.it.spares': "Spare parts", 'fu.it.other': "Something else", 'fu.it.supervisor': "Supervisor", 'fu.it.operator': "Operator", 'fu.it.mechanic': "Mechanic", 'fu.it.medic': "Medic", 'fu.open': "Open", 'fu.done': "Done", 'fu.markDone': "Mark done", 'fu.none': "No field updates today", 'fu.today': "Today from the field", 'fu.hse': "Safety reports from the field", 'fu.hseNone': "No open safety reports", 'fu.review': "Reviewed ✓", 'fu.st.Open': "Open", 'fu.st.Reviewed': "Reviewed", 'fu.st.Closed': "Closed", 'fu.photo': "Photo", 'nav.approvals': "Day approvals", 'al.k.tsreq': "Day change", 'al.tsreq': "{name} asks to change {date}: {from} → {to}", 'rep.tsreq': "Day changes waiting for approval: {n}", 'live.ev.tsreq': "📝 Day change request · {ref} · {by}", 'live.ev.tsreqd': "📝 Day change {status} · {ref}", 'live.mod.tsRequests': "day request", 'tr.title': "Day change approvals", 'tr.sub': "Technicians' changes to their own days wait here until their approver or team supervisor decides.", 'tr.person': "Person", 'tr.date': "Day", 'tr.old': "Was", 'tr.new': "Asks for", 'tr.status': "Status", 'tr.approve': "Approve", 'tr.reject': "Reject", 'tr.note': "Reason (shown to the technician)", 'tr.none': "No requests", 'tr.pending': "Waiting", 'tr.history': "Decided", 'tr.st.Pending': "Waiting", 'tr.st.Approved': "Approved", 'tr.st.Rejected': "Rejected", 'tr.st.Cancelled': "Replaced", 'tr.by': "{by} · {at}", 'tr.noRight': "Only {name}'s approver or team supervisor", 'tr.approver': "Approver", 'f.team': "Team", 'f.approver': "Direct approver", 'f.empLink': "Linked employee (approver)", 'team.operations': "Operations", 'team.workshop': "Workshop (+ Operations)", 'team.office': "Office", 'tr.rejectNeedsNote': "Write a reason for the technician", 'live.ev.help': "🙋 Help needed · {ref} · {by}", 'live.mod.jobUpdates': "field update", 'live.mod.hseReports': "HSE report", 'rep.field': "Field updates (last 24 h)", 'rep.fieldNone': "No field updates", 'sync.localOnly': "This computer is not connected to the cloud: technicians on their own phones will not see changes made here, and you will not see theirs.", 'sync.connect': "Connect to cloud",
+      'fu.title': "Field updates", 'fu.k.progress': "Progress", 'fu.k.delay': "Delay", 'fu.k.hse': "Safety", 'fu.k.help': "Help needed", 'fu.joints': "{n} joints", 'fu.min': "{h} h {m} min", 'fu.dr.weather': "Weather", 'fu.dr.rig': "Rig not ready", 'fu.dr.equipment': "Equipment problem", 'fu.dr.client': "Client decision", 'fu.dr.waiting': "Waiting on materials", 'fu.dr.other': "Other reason", 'fu.ht.incident': "Incident", 'fu.ht.nearMiss': "Near miss", 'fu.ht.observation': "Observation", 'fu.need.tool': "Tool", 'fu.need.person': "Person", 'fu.it.tongs': "Power tongs", 'fu.it.elevator': "Elevator", 'fu.it.slips': "Slips", 'fu.it.torque': "Torque gauge", 'fu.it.spares': "Spare parts", 'fu.it.other': "Something else", 'fu.it.supervisor': "Supervisor", 'fu.it.operator': "Operator", 'fu.it.mechanic': "Mechanic", 'fu.it.medic': "Medic", 'fu.open': "Open", 'fu.done': "Done", 'fu.markDone': "Mark done", 'fu.none': "No field updates today", 'fu.today': "Today from the field", 'fu.hse': "Safety reports from the field", 'fu.hseNone': "No open safety reports", 'fu.review': "Reviewed ✓", 'fu.st.Open': "Open", 'fu.st.Reviewed': "Reviewed", 'fu.st.Closed': "Closed", 'fu.photo': "Photo", 'nav.approvals': "Day approvals", 'al.k.tsreq': "Day change", 'al.tsreq': "{name} asks to change {date}: {from} → {to}", 'rep.tsreq': "Day changes waiting for approval: {n}", 'live.ev.tsreq': "📝 Day change request · {ref} · {by}", 'live.ev.tsreqd': "📝 Day change {status} · {ref}", 'live.mod.tsRequests': "day request", 'tr.title': "Day change approvals", 'tr.sub': "Technicians' changes to their own days wait here until their approver or team supervisor decides.", 'tr.person': "Person", 'tr.date': "Day", 'tr.old': "Was", 'tr.new': "Asks for", 'tr.status': "Status", 'tr.approve': "Approve", 'tr.reject': "Reject", 'tr.note': "Reason (shown to the technician)", 'tr.none': "No requests", 'tr.pending': "Waiting", 'tr.history': "Decided", 'tr.st.Pending': "Waiting", 'tr.st.Approved': "Approved", 'tr.st.Rejected': "Rejected", 'tr.st.Cancelled': "Replaced", 'tr.by': "{by} · {at}", 'tr.noRight': "Only {name}'s approver or team supervisor", 'tr.approver': "Approver", 'f.team': "Team", 'f.approver': "Direct approver", 'f.approver2': "Backup approver", 'acc.open': "Create accounts", 'acc.title': "Create sign-in accounts", 'acc.help': "Each selected person gets a new random 4-digit PIN. Field and workshop staff sign in to the technician app; office staff get an office sign-in. The PINs are shown once, on the invitation sheet.", 'acc.selNew': "Everyone without an account", 'acc.selAll': "Everyone", 'acc.selNone': "Nobody", 'acc.kind': "Account", 'acc.kind.office': "Office", 'acc.kind.tech': "Technician app", 'acc.state': "Now", 'acc.has': "Has an account", 'acc.none': "No account yet", 'acc.mustChange': "must choose a PIN", 'acc.again': "Selecting someone who already has an account gives them a new PIN; the old PIN stops working.", 'acc.create': "Create {n} accounts", 'acc.createOne': "Create account", 'acc.confirmReset': "The old PIN will stop working. Continue?", 'ivt.title': "Invitation sheet", 'ivt.gone': "The invitation sheet is closed. PINs are shown only once; to give someone a new PIN, open the person and press “New PIN”.", 'ivt.waAll': "Send on WhatsApp ({i} of {n})", 'ivt.waDone': "All sent", 'ivt.close': "Close (PINs disappear)", 'ivt.closeAsk': "After closing, these PINs cannot be shown again. Did you print, save or send them?", 'ivt.once': "These PINs are shown only now. Print, save as PDF/CSV or send them before closing this page.", 'ivt.note': "Open the link, find your name, type the PIN. You will choose your own PIN the first time.", 'ivt.wa1': "Send on WhatsApp", 'ivt.noMobile': "No mobile number", 'ivt.wa': "Hello {name}, your {co} app account is ready.\nEmployee no.: {no}\nPIN: {pin}\nApp: {link}\nYou will choose your own PIN the first time.", 'pin.newTitle': "Choose your own PIN", 'pin.newHelp': "This is your first sign-in with this PIN. Choose 4 digits that only you know.", 'pin.new': "New PIN", 'pin.again': "Type it again", 'pin.save': "Save and enter", 'pin.weak': "Too easy to guess (like 1234 or 0000). Choose another.", 'pin.mismatch': "The two PINs are not the same", 'pin.reset': "New PIN", 'pin.onceNote': "Write it down now: it is shown only once. Press Save to keep it; the user chooses a new PIN at the first sign-in.", 'pin.locked': "Locked after 5 wrong PINs. Ask the office for a new PIN.", 'f.empLink': "Linked employee (approver)", 'team.operations': "Operations", 'team.workshop': "Workshop (+ Operations)", 'team.office': "Office", 'tr.rejectNeedsNote': "Write a reason for the technician", 'live.ev.help': "🙋 Help needed · {ref} · {by}", 'live.mod.jobUpdates': "field update", 'live.mod.hseReports': "HSE report", 'rep.field': "Field updates (last 24 h)", 'rep.fieldNone': "No field updates", 'sync.localOnly': "This computer is not connected to the cloud: technicians on their own phones will not see changes made here, and you will not see theirs.", 'sync.connect': "Connect to cloud",
       'live.ev.hse': '🚨 HSE incident · {ref} · {by}', 'live.ev.crew': '👷 Crew change · {ref} · {by}', 'live.ev.delay': '⏳ Job delayed · {ref} · {by}', 'live.ev.cert': '🪪 Certificate expiring · {ref}', 'live.ev.leave': '🌴 Leave {status} · {by}',
       'live.hse': 'Report HSE incident', 'live.hseBadge': 'HSE incident',
       'live.mod.employees': 'person', 'live.mod.jobs': 'job', 'live.mod.ts': 'timesheet', 'live.mod.fleet': 'rig', 'live.mod.crewStatus': 'crew status', 'live.mod.locks': 'period lock', 'live.mod.assets': 'equipment', 'live.mod.certs': 'equipment certificate', 'live.mod.maint': 'maintenance', 'live.mod.preps': 'job preparation', 'live.mod.crewCerts': 'crew certificate', 'live.mod.leaves': 'leave', 'live.mod.contracts': 'contract', 'live.mod.contacts': 'contact', 'live.mod.activities': 'client activity', 'live.mod.invoices': 'invoice', 'live.mod.payroll': 'payroll', 'live.mod.import': 'import', 'live.mod.company': 'company settings',
@@ -908,7 +927,7 @@ const OpsCore = (() => {
       'live.saved': 'حفظ', 'live.deleted': 'حذف', 'live.changed': 'عدّل',
       'live.follow': 'متابعة', 'live.following': 'تتابع شاشة {name}', 'live.stop': 'إيقاف المتابعة', 'live.share': 'تابعني (مشاركة شاشتي)', 'live.sharing': 'يمكن للآخرين متابعة شاشتك', 'live.shareStop': 'إيقاف المشاركة', 'live.ended': 'أوقف {name} المشاركة', 'live.sharingBadge': 'يشارك',
       'live.editing': '{name} يعدّل هذا السجل أيضًا', 'live.conflict': 'عدّل {name} هذا السجل أثناء تعديلك له ({at}). الحفظ سيستبدل تعديله.', 'live.reloadRec': 'تحميل نسخته',
-      'fu.title': "تحديثات الموقع", 'fu.k.progress': "التقدم", 'fu.k.delay': "تأخير", 'fu.k.hse': "سلامة", 'fu.k.help': "طلب مساعدة", 'fu.joints': "{n} وصلة", 'fu.min': "{h} س {m} د", 'fu.dr.weather': "الطقس", 'fu.dr.rig': "الحفار غير جاهز", 'fu.dr.equipment': "مشكلة معدات", 'fu.dr.client': "قرار العميل", 'fu.dr.waiting': "انتظار مواد", 'fu.dr.other': "سبب آخر", 'fu.ht.incident': "حادثة", 'fu.ht.nearMiss': "شبه حادثة", 'fu.ht.observation': "ملاحظة", 'fu.need.tool': "أداة", 'fu.need.person': "شخص", 'fu.it.tongs': "مفتاح هيدروليكي", 'fu.it.elevator': "رافعة الأنابيب", 'fu.it.slips': "السلبس", 'fu.it.torque': "مقياس العزم", 'fu.it.spares': "قطع غيار", 'fu.it.other': "شيء آخر", 'fu.it.supervisor': "مشرف", 'fu.it.operator': "مشغّل", 'fu.it.mechanic': "ميكانيكي", 'fu.it.medic': "مسعف", 'fu.open': "مفتوح", 'fu.done': "تم", 'fu.markDone': "تم التنفيذ", 'fu.none': "لا توجد تحديثات من الموقع اليوم", 'fu.today': "اليوم من الموقع", 'fu.hse': "بلاغات السلامة من الموقع", 'fu.hseNone': "لا توجد بلاغات سلامة مفتوحة", 'fu.review': "تمت المراجعة ✓", 'fu.st.Open': "مفتوح", 'fu.st.Reviewed': "تمت المراجعة", 'fu.st.Closed': "مغلق", 'fu.photo': "صورة", 'nav.approvals': "اعتماد الأيام", 'al.k.tsreq': "تعديل يوم", 'al.tsreq': "{name} يطلب تعديل {date}: {from} ← {to}", 'rep.tsreq': "تعديلات أيام بانتظار الاعتماد: {n}", 'live.ev.tsreq': "📝 طلب تعديل يوم · {ref} · {by}", 'live.ev.tsreqd': "📝 تعديل اليوم {status} · {ref}", 'live.mod.tsRequests': "طلب تعديل يوم", 'tr.title': "اعتماد تعديلات الأيام", 'tr.sub': "تعديلات الفنيين على أيامهم تنتظر هنا حتى يقرر المعتمِد المباشر أو مشرف الفريق.", 'tr.person': "الموظف", 'tr.date': "اليوم", 'tr.old': "كان", 'tr.new': "المطلوب", 'tr.status': "الحالة", 'tr.approve': "اعتماد", 'tr.reject': "رفض", 'tr.note': "السبب (يظهر للفني)", 'tr.none': "لا توجد طلبات", 'tr.pending': "بانتظار القرار", 'tr.history': "تم البت فيها", 'tr.st.Pending': "بانتظار القرار", 'tr.st.Approved': "معتمد", 'tr.st.Rejected': "مرفوض", 'tr.st.Cancelled': "استُبدل", 'tr.by': "{by} · {at}", 'tr.noRight': "فقط المعتمِد المباشر أو مشرف الفريق", 'tr.approver': "المعتمِد", 'f.team': "الفريق", 'f.approver': "المعتمِد المباشر", 'f.empLink': "الموظف المرتبط (للاعتماد)", 'team.operations': "العمليات", 'team.workshop': "الورشة (+ العمليات)", 'team.office': "المكتب", 'tr.rejectNeedsNote': "اكتب سببًا للفني", 'live.ev.help': "🙋 طلب مساعدة · {ref} · {by}", 'live.mod.jobUpdates': "تحديث من الموقع", 'live.mod.hseReports': "بلاغ سلامة", 'rep.field': "تحديثات الموقع (آخر 24 ساعة)", 'rep.fieldNone': "لا توجد تحديثات", 'sync.localOnly': "هذا الجهاز غير متصل بالسحابة: الفنيون على هواتفهم لن يروا التغييرات التي تتم هنا، ولن ترى تغييراتهم.", 'sync.connect': "الاتصال بالسحابة",
+      'fu.title': "تحديثات الموقع", 'fu.k.progress': "التقدم", 'fu.k.delay': "تأخير", 'fu.k.hse': "سلامة", 'fu.k.help': "طلب مساعدة", 'fu.joints': "{n} وصلة", 'fu.min': "{h} س {m} د", 'fu.dr.weather': "الطقس", 'fu.dr.rig': "الحفار غير جاهز", 'fu.dr.equipment': "مشكلة معدات", 'fu.dr.client': "قرار العميل", 'fu.dr.waiting': "انتظار مواد", 'fu.dr.other': "سبب آخر", 'fu.ht.incident': "حادثة", 'fu.ht.nearMiss': "شبه حادثة", 'fu.ht.observation': "ملاحظة", 'fu.need.tool': "أداة", 'fu.need.person': "شخص", 'fu.it.tongs': "مفتاح هيدروليكي", 'fu.it.elevator': "رافعة الأنابيب", 'fu.it.slips': "السلبس", 'fu.it.torque': "مقياس العزم", 'fu.it.spares': "قطع غيار", 'fu.it.other': "شيء آخر", 'fu.it.supervisor': "مشرف", 'fu.it.operator': "مشغّل", 'fu.it.mechanic': "ميكانيكي", 'fu.it.medic': "مسعف", 'fu.open': "مفتوح", 'fu.done': "تم", 'fu.markDone': "تم التنفيذ", 'fu.none': "لا توجد تحديثات من الموقع اليوم", 'fu.today': "اليوم من الموقع", 'fu.hse': "بلاغات السلامة من الموقع", 'fu.hseNone': "لا توجد بلاغات سلامة مفتوحة", 'fu.review': "تمت المراجعة ✓", 'fu.st.Open': "مفتوح", 'fu.st.Reviewed': "تمت المراجعة", 'fu.st.Closed': "مغلق", 'fu.photo': "صورة", 'nav.approvals': "اعتماد الأيام", 'al.k.tsreq': "تعديل يوم", 'al.tsreq': "{name} يطلب تعديل {date}: {from} ← {to}", 'rep.tsreq': "تعديلات أيام بانتظار الاعتماد: {n}", 'live.ev.tsreq': "📝 طلب تعديل يوم · {ref} · {by}", 'live.ev.tsreqd': "📝 تعديل اليوم {status} · {ref}", 'live.mod.tsRequests': "طلب تعديل يوم", 'tr.title': "اعتماد تعديلات الأيام", 'tr.sub': "تعديلات الفنيين على أيامهم تنتظر هنا حتى يقرر المعتمِد المباشر أو مشرف الفريق.", 'tr.person': "الموظف", 'tr.date': "اليوم", 'tr.old': "كان", 'tr.new': "المطلوب", 'tr.status': "الحالة", 'tr.approve': "اعتماد", 'tr.reject': "رفض", 'tr.note': "السبب (يظهر للفني)", 'tr.none': "لا توجد طلبات", 'tr.pending': "بانتظار القرار", 'tr.history': "تم البت فيها", 'tr.st.Pending': "بانتظار القرار", 'tr.st.Approved': "معتمد", 'tr.st.Rejected': "مرفوض", 'tr.st.Cancelled': "استُبدل", 'tr.by': "{by} · {at}", 'tr.noRight': "فقط المعتمِد المباشر أو مشرف الفريق", 'tr.approver': "المعتمِد", 'f.team': "الفريق", 'f.approver': "المعتمِد المباشر", 'f.approver2': "المعتمِد البديل", 'acc.open': "إنشاء الحسابات", 'acc.title': "إنشاء حسابات الدخول", 'acc.help': "كل شخص تختاره يحصل على رمز سري عشوائي جديد من 4 أرقام. فريق الموقع والورشة يدخلون تطبيق الفني، وموظفو المكتب يحصلون على دخول المكتب. تظهر الرموز مرة واحدة فقط في ورقة الدعوات.", 'acc.selNew': "كل من ليس لديه حساب", 'acc.selAll': "الجميع", 'acc.selNone': "لا أحد", 'acc.kind': "الحساب", 'acc.kind.office': "المكتب", 'acc.kind.tech': "تطبيق الفني", 'acc.state': "الحالة", 'acc.has': "لديه حساب", 'acc.none': "لا يوجد حساب", 'acc.mustChange': "يجب أن يختار رمزه", 'acc.again': "اختيار شخص لديه حساب يعطيه رمزًا جديدًا ويتوقف الرمز القديم.", 'acc.create': "إنشاء {n} حساب", 'acc.createOne': "إنشاء حساب", 'acc.confirmReset': "سيتوقف الرمز القديم عن العمل. متابعة؟", 'ivt.title': "ورقة الدعوات", 'ivt.gone': "أُغلقت ورقة الدعوات. الرموز تظهر مرة واحدة فقط؛ لإعطاء شخص رمزًا جديدًا افتح بياناته واضغط «رمز جديد».", 'ivt.waAll': "إرسال عبر واتساب ({i} من {n})", 'ivt.waDone': "تم الإرسال للجميع", 'ivt.close': "إغلاق (تختفي الرموز)", 'ivt.closeAsk': "بعد الإغلاق لا يمكن عرض هذه الرموز مرة أخرى. هل طبعتها أو حفظتها أو أرسلتها؟", 'ivt.once': "هذه الرموز تظهر الآن فقط. اطبعها أو احفظها PDF/CSV أو أرسلها قبل إغلاق الصفحة.", 'ivt.note': "افتح الرابط، ابحث عن اسمك، واكتب الرمز. ستختار رمزك الخاص في أول مرة.", 'ivt.wa1': "إرسال عبر واتساب", 'ivt.noMobile': "لا يوجد رقم جوال", 'ivt.wa': "مرحبًا {name}، حسابك في تطبيق {co} جاهز.\nالرقم الوظيفي: {no}\nالرمز السري: {pin}\nالتطبيق: {link}\nستختار رمزك الخاص في أول دخول.", 'pin.newTitle': "اختر رمزك الخاص", 'pin.newHelp': "هذا أول دخول بهذا الرمز. اختر 4 أرقام لا يعرفها غيرك.", 'pin.new': "الرمز الجديد", 'pin.again': "اكتبه مرة أخرى", 'pin.save': "حفظ ودخول", 'pin.weak': "سهل التخمين (مثل 1234 أو 0000). اختر غيره.", 'pin.mismatch': "الرمزان غير متطابقين", 'pin.reset': "رمز جديد", 'pin.onceNote': "اكتبه الآن: يظهر مرة واحدة فقط. اضغط حفظ لاعتماده، وسيختار المستخدم رمزًا جديدًا عند أول دخول.", 'pin.locked': "مقفل بعد 5 محاولات خاطئة. اطلب من المكتب رمزًا جديدًا.", 'f.empLink': "الموظف المرتبط (للاعتماد)", 'team.operations': "العمليات", 'team.workshop': "الورشة (+ العمليات)", 'team.office': "المكتب", 'tr.rejectNeedsNote': "اكتب سببًا للفني", 'live.ev.help': "🙋 طلب مساعدة · {ref} · {by}", 'live.mod.jobUpdates': "تحديث من الموقع", 'live.mod.hseReports': "بلاغ سلامة", 'rep.field': "تحديثات الموقع (آخر 24 ساعة)", 'rep.fieldNone': "لا توجد تحديثات", 'sync.localOnly': "هذا الجهاز غير متصل بالسحابة: الفنيون على هواتفهم لن يروا التغييرات التي تتم هنا، ولن ترى تغييراتهم.", 'sync.connect': "الاتصال بالسحابة",
       'live.ev.hse': '🚨 حادث سلامة · {ref} · {by}', 'live.ev.crew': '👷 تغيير طاقم · {ref} · {by}', 'live.ev.delay': '⏳ تأخير عمل · {ref} · {by}', 'live.ev.cert': '🪪 شهادة قاربت على الانتهاء · {ref}', 'live.ev.leave': '🌴 الإجازة {status} · {by}',
       'live.hse': 'إبلاغ عن حادث سلامة', 'live.hseBadge': 'حادث سلامة',
       'live.mod.employees': 'موظف', 'live.mod.jobs': 'عمل', 'live.mod.ts': 'سجل الدوام', 'live.mod.fleet': 'حفار', 'live.mod.crewStatus': 'حالة الطاقم', 'live.mod.locks': 'قفل فترة', 'live.mod.assets': 'معدة', 'live.mod.certs': 'شهادة معدة', 'live.mod.maint': 'صيانة', 'live.mod.preps': 'تجهيز عمل', 'live.mod.crewCerts': 'شهادة موظف', 'live.mod.leaves': 'إجازة', 'live.mod.contracts': 'عقد', 'live.mod.contacts': 'جهة اتصال', 'live.mod.activities': 'نشاط عميل', 'live.mod.invoices': 'فاتورة', 'live.mod.payroll': 'رواتب', 'live.mod.import': 'استيراد', 'live.mod.company': 'إعدادات الشركة',
@@ -2048,10 +2067,67 @@ const OpsCore = (() => {
     if (actor.level === 'admin') return true;
     if (actor.level !== 'supervisor') return false;
     if (deptOf(actor) === 'mgmt') return true;
-    if (e.approver && actor.empId && e.approver === actor.empId) return true;
+    if (actor.empId && (e.approver === actor.empId || e.approver2 === actor.empId)) return true; // direct or backup approver
     const team = DEPT_TEAM[deptOf(actor)];
     return !!team && teamsOf(teamOf(e)).includes(team);
   }
+  // ---------------------------------------------------------------- PINs (sign-in codes)
+  // A PIN is never stored in clear: only "p1$<salt>$<sha256(salt:pin)>". New PINs are random, 4 digits, unique in the
+  // company, never trivial (0000, 1234, all equal, ascending / descending runs). The first sign-in asks for a new PIN.
+  const SHA_K = [0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070, 0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2];
+  function sha256(str) {
+    const bytes = [...unescape(encodeURIComponent(String(str)))].map((ch) => ch.charCodeAt(0));
+    const l = bytes.length * 8;
+    bytes.push(0x80); while (bytes.length % 64 !== 56) bytes.push(0);
+    for (let i = 7; i >= 0; i--) bytes.push(i > 3 ? 0 : (l >>> (i * 8)) & 0xff);
+    const H = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19], w = new Array(64);
+    const r = (x, n) => (x >>> n) | (x << (32 - n));
+    for (let o = 0; o < bytes.length; o += 64) {
+      for (let i = 0; i < 16; i++) w[i] = (bytes[o + i * 4] << 24) | (bytes[o + i * 4 + 1] << 16) | (bytes[o + i * 4 + 2] << 8) | bytes[o + i * 4 + 3];
+      for (let i = 16; i < 64; i++) { const s0 = r(w[i - 15], 7) ^ r(w[i - 15], 18) ^ (w[i - 15] >>> 3), s1 = r(w[i - 2], 17) ^ r(w[i - 2], 19) ^ (w[i - 2] >>> 10); w[i] = (w[i - 16] + s0 + w[i - 7] + s1) | 0; }
+      let [a, b, c, d, e, f, g, h] = H;
+      for (let i = 0; i < 64; i++) {
+        const t1 = (h + (r(e, 6) ^ r(e, 11) ^ r(e, 25)) + ((e & f) ^ (~e & g)) + SHA_K[i] + w[i]) | 0, t2 = ((r(a, 2) ^ r(a, 13) ^ r(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+        h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+      }
+      [a, b, c, d, e, f, g, h].forEach((x, i) => { H[i] = (H[i] + x) | 0; });
+    }
+    return H.map((x) => (x >>> 0).toString(16).padStart(8, '0')).join('');
+  }
+  const randInt = (n) => { const c = globalThis.crypto; if (c?.getRandomValues) { const a = new Uint32Array(1); c.getRandomValues(a); return a[0] % n; } return Math.floor(Math.random() * n); };
+  /** A PIN nobody should use: all digits equal, 0000 / 1234, or a run going up or down by one (0123, 9876, 8901 ...). */
+  function pinWeak(pin) {
+    const s = String(pin ?? '');
+    if (!/^\d{4}$/.test(s)) return true;
+    const d = [...s].map(Number), steps = d.slice(1).map((x, i) => (x - d[i] + 10) % 10);
+    return steps.every((x) => x === 0) || steps.every((x) => x === 1) || steps.every((x) => x === 9);
+  }
+  /** A new random PIN, not weak and not in `taken`. */
+  function newPin(taken = new Set()) {
+    for (let i = 0; i < 1000; i++) { const p = String(randInt(10000)).padStart(4, '0'); if (!pinWeak(p) && !taken.has(p)) { taken.add(p); return p; } }
+    throw new Error('no-pin');
+  }
+  const pinHash = (pin, salt = Array.from({ length: 8 }, () => randInt(36).toString(36)).join('')) => `p1$${salt}$${sha256(`${salt}:${pin}`)}`;
+  /** Does `pin` open this record? Accepts the hashed form and, for data saved by older releases, a clear `pin`. */
+  function pinCheck(rec, pin) {
+    if (!rec) return false;
+    if (typeof rec.pinHash === 'string' && rec.pinHash.startsWith('p1$')) { const [, salt, h] = rec.pinHash.split('$'); return sha256(`${salt}:${pin}`) === h; }
+    return rec.pin != null && rec.pin !== '' && String(rec.pin) === String(pin);
+  }
+  const hasPin = (rec) => !!rec && ((typeof rec.pinHash === 'string' && rec.pinHash.startsWith('p1$')) || (rec.pin != null && rec.pin !== ''));
+  /** Older releases kept the PIN in clear: hash it and ask for a new one at the next sign-in. */
+  function hidePin(rec, must = true) {
+    if (!rec || rec.pin == null) return rec;
+    if (rec.pin !== '' && !rec.pinHash) { rec.pinHash = pinHash(String(rec.pin)); rec.pinMust = must; }
+    Reflect.deleteProperty(rec, 'pin');
+    return rec;
+  }
+  /** Sign-in fields that never leave the office (not to departments, not to phones). */
+  const PIN_FIELDS = ['pin', 'pinHash'];
+  const PIN_FAILS_MAX = 5;
+  /** Kind of a new account from the person's team: office staff get the office app, everyone else the technician app. */
+  const accountRoleOf = (e) => (teamOf(e) === 'office' ? 'office' : 'tech');
+
   const pendingTsRequests = (data) => (data.tsRequests || []).filter((r) => r.status === 'Pending');
   const DEPT_DEF = {
     ops: { pages: ['dashboard', 'smart', 'wbs', 'pob', 'timesheet', 'approvals', 'summary', 'analytics', 'whatsapp', 'io', 'crew', 'clients', 'settings'], readOnly: ['crew'], write: ['job/save', 'job/delete', 'job/thread', 'job/tbm', 'fleet/set', 'crew/status', 'ts/set', 'ts/bulk', 'lock/add', 'lock/remove', 'import/apply', 'wa/save', ...CRM_ACTIONS, 'jobu/save'], read: ['employees', 'jobs', 'ts', 'fleet', 'crewStatus', 'locks', 'preps', 'crewCerts', 'leaves', 'contracts', 'contacts', 'activities', 'jobUpdates', 'hseReports', 'tsRequests'], limited: { crewCerts: ['id', 'emp', 'kind', 'expires'], leaves: ['id', 'emp', 'type', 'from', 'to', 'status'], contracts: ['id', 'client', 'code', 'name', 'start', 'end', 'status'] }, alerts: ['fleet', 'rotation', 'missing', 'ccert', 'leave', 'contract', 'crm', 'tsreq'] },
@@ -2185,8 +2261,14 @@ const OpsCore = (() => {
   // ---------------------------------------------------------------- authorization
   const MGMT_WRITE = { supervisor: ['emp/save', 'emp/delete', 'job/save', 'job/delete', 'ts/set', 'ts/bulk', 'lock/add', 'lock/remove', 'import/apply', 'wa/save', 'job/thread', 'fleet/set', 'crew/status', 'job/tbm'], admin: '*' };
   const LOCAL = new Set(['prefs/set', 'outbox/ack', 'sync/status', 'sync/reset']);
+  // PIN changes stay in this device's store (cloud accounts keep their PIN on the server, never in the shared data)
+  const PIN_ACTIONS = ['pin/set', 'pin/bulk'];
   function authorize(state, action, actor, today) {
     if (!actor || LOCAL.has(action.type)) return { ok: true };
+    if (PIN_ACTIONS.includes(action.type)) { // a technician changes his own PIN; admins create and reset PINs
+      if (actor.role === 'tech') return action.type === 'pin/set' && action.payload?.emp === actor.empId && !action.payload.must ? { ok: true } : { ok: false, error: 'forbidden' };
+      return actor.role === 'mgmt' && actor.level === 'admin' ? { ok: true } : { ok: false, error: 'forbidden' };
+    }
     if (actor.role === 'mgmt' && action.type === 'tsreq/decide') return canDecide(actor, empById(state.data[state.activeId], action.payload?.emp)) ? { ok: true } : { ok: false, error: 'forbidden' };
     if (actor.role === 'mgmt') return canDo(actor, action.type, action.payload) ? { ok: true } : { ok: false, error: 'forbidden' };
     if (actor.role === 'tech') {
@@ -2222,6 +2304,7 @@ const OpsCore = (() => {
     switch (action.type) {
       case 'company/save': {
         const co = { ...p, updatedAt: at };
+        if (Array.isArray(co.users)) co.users = co.users.map((u) => hidePin({ ...u }, false)); // office PINs are kept hashed only
         s.companies[co.id] = co;
         s.data[co.id] ??= emptyData();
         return { ok: true };
@@ -2235,7 +2318,17 @@ const OpsCore = (() => {
         if (s.activeId === p.id) s.activeId = Object.keys(s.companies)[0];
         return { ok: true };
       case 'prefs/set': Object.assign(s.prefs, p); return { ok: true };
-      case 'emp/save': upsert(data.employees, { ...p, updatedAt: at }); return { ok: true };
+      case 'emp/save': { // the sign-in PIN stays as it is on this device (set with pin/set, never through the employee form)
+        const old = data.employees.find((e) => e.id === p.id), rec = hidePin({ ...p, updatedAt: at });
+        if (!('pinHash' in p) && old?.pinHash) { rec.pinHash = old.pinHash; rec.pinMust = old.pinMust; }
+        upsert(data.employees, rec); return { ok: true };
+      }
+      case 'pin/set': case 'pin/bulk': { // { emp, hash, must } or { items: [...] }: new PINs (hashed); must = change it at the next sign-in
+        const items = action.type === 'pin/bulk' ? p.items || [] : [p];
+        if (!items.every((it) => data.employees.some((x) => x.id === it?.emp) && typeof it.hash === 'string' && it.hash.startsWith('p1$'))) return { ok: false, error: 'invalid' };
+        for (const it of items) { const e = data.employees.find((x) => x.id === it.emp); Reflect.deleteProperty(e, 'pin'); e.pinHash = it.hash; e.pinMust = !!it.must; e.pinAt = at; }
+        return { ok: true };
+      }
       case 'emp/delete': data.employees = data.employees.filter((e) => e.id !== p.id); delete data.ts[p.id]; return { ok: true };
       case 'job/save':
         // WBS is unique for planned jobs; FTS dispatch tickets (with a schedule) may repeat a rig's WBS
@@ -2597,6 +2690,7 @@ const OpsCore = (() => {
     if (!Number.isFinite(Number(L0.leaveDays))) L0.leaveDays = 30;
     co.finance = { ...DEFAULT_FINANCE(), ...(co.finance && typeof co.finance === 'object' ? co.finance : {}) };
     L0.attendanceCodes.forEach((c) => { c.symbol ??= c.code; });
+    for (const u of co.users || []) hidePin(u, false); // office PINs saved in clear by older releases (no forced change)
     return co;
   }
   function migrate(st) {
@@ -2607,11 +2701,12 @@ const OpsCore = (() => {
       st.schema = 2;
     }
     for (const co of Object.values(st.companies || {})) migrateCompany(co); // fills new fields on partially-shaped profiles
+    for (const d of Object.values(st.data || {})) for (const e of d?.employees || []) hidePin(e); // PINs saved in clear by older releases
     return st;
   }
 
   function createStore({ storage, channel, deviceId = uid('dev'), now = () => new Date(), initial = () => seed(now()) } = {}) {
-    let state = (storage && readState(storage)) || initial();
+    let state = (storage && readState(storage)) || migrate(initial()); // a fresh demo is stored like any saved data (PINs hashed)
     const tab = uid('tab'); // tabs of one browser share the device id
     if (storage && !storage.getItem(KEY_GLOBAL)) writeState(storage, state);
     const subs = new Set();
@@ -4589,7 +4684,7 @@ const OpsCore = (() => {
       ['E1014', 'Mohamed Aboyonis', 'محمد أبويونس', 'Office', 'Direct', 'st_base', '', 'Egyptian'],
     ];
     data.employees = people.map(([empNo, en, ar, role, type, site, client, nat], i) => ({
-      id: `emp_${empNo}`, empNo, name: { en, ar }, role, type, site, client, nationality: nat, mobile: `+9665${String(50000000 + i * 1234567).slice(0, 8)}`, pin: '0000', active: true,
+      id: `emp_${empNo}`, empNo, name: { en, ar }, role, type, site, client, nationality: nat, mobile: `+9665${String(50000000 + i * 1234567).slice(0, 8)}`, pinHash: pinHash('0000'), active: true, // demo PIN (fictional demo company only)
       position: role === 'Field' ? ['Tong Operator', 'CRT Operator', 'Stabber'][i % 3] : role === 'Workshop' ? 'Mechanic' : 'Coordinator', rotation: type === 'Consultant' ? '2/1' : '11/1', department: `TRS - ${client || 'BASE'}`, area: 'KSA',
       skills: role === 'Field' ? [{ skill: ['Tong operator', 'CRT operator', 'Stabber'][i % 3], level: SKILL_LEVELS[(i * 2 + 1) % 3], note: '' }, ...(i % 2 ? [{ skill: 'Torque-turn operator', level: 'Competent', note: '' }] : []), ...(i === 0 ? [{ skill: 'Supervisor', level: 'Expert', note: '' }] : [])] : [],
     }));
@@ -4900,7 +4995,7 @@ const OpsCore = (() => {
   }
 
   return {
-    SCHEMA, D, I18N, t, L, clone, uid, searchKey, personMatches, JOB_STATUSES, SIZES, DEFAULT_COLORS,
+    SCHEMA, D, I18N, t, L, clone, uid, searchKey, personMatches, sha256, pinWeak, newPin, pinHash, pinCheck, hasPin, hidePin, PIN_FIELDS, PIN_FAILS_MAX, PIN_ACTIONS, accountRoleOf, JOB_STATUSES, SIZES, DEFAULT_COLORS,
     defaultCompany, emptyData, emptyDataWith, initialState, emptyState, siteOf, empById, codeDef,
     period, shiftPeriod, periodForEmployee, totals, bonusEligible, entryCountry, pob, pobRange,
     defaultScheme, newAllowance, companyCode, parseCompanyCode, parseAllowance, checkScheme, symbolColumns, statusSym, allowSym, migrate, normAllow,
@@ -5115,7 +5210,7 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
   function guard() {
     if (!session) return true;
     const r = route();
-    if (isMgmt() && (r.area !== 'm' || !myPages().some(([p]) => p === r.page))) { location.replace(`#/m/${myPages()[0][0]}`); return false; }
+    if (isMgmt() && (r.area !== 'm' || !(myPages().some(([p]) => p === r.page) || (r.page === 'invite' && isAdmin())))) { location.replace(`#/m/${myPages()[0][0]}`); return false; }
     if (session.role === 'tech' && (r.area !== 't' || !TECH.some(([p]) => p === r.page))) { location.replace('#/t/home'); return false; }
     return true;
   }
@@ -5198,7 +5293,8 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
         <button class="role-card" data-testid="role-mgmt" data-action="pick-role" data-role="mgmt" aria-pressed="${ui.loginRole === 'mgmt'}"><span class="big">🧭</span><strong>${T('role.mgmt')} · نسخة الإدارة</strong><span class="muted small">${T('role.mgmt.sub')}</span></button>
         <button class="role-card" data-testid="role-tech" data-action="pick-role" data-role="tech" aria-pressed="${ui.loginRole === 'tech'}"><span class="big">👷</span><strong>${T('role.tech')} · نسخة الفنيين</strong><span class="muted small">${T('role.tech.sub')}</span></button>
       </div>
-      ${ui.loginRole === 'mgmt' ? `<form class="login-box grid3" data-form="login" autocomplete="off">
+      ${ui.loginRole === 'mgmt' && ui.newPin ? newPinForm() : ''}
+      ${ui.loginRole === 'mgmt' && !ui.newPin ? `<form class="login-box grid3" data-form="login" autocomplete="off">
         <label class="field"><span>${T('role.user')}</span><select id="login-user">${c.users.map((u) => `<option value="${esc(u.id)}">${esc(u.name)} · ${esc(u.level)}</option>`).join('')}</select></label>
         <label class="field"><span>${T('role.pin')}</span><input id="login-pin" type="password" inputmode="numeric" autocomplete="off"></label>
         <div class="field"><span>&nbsp;</span><button class="btn primary" type="submit" data-action="login-mgmt">${T('role.enter')}</button></div>
@@ -5289,9 +5385,2303 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
       <details class="tbl"><summary>${T('ui.table')}</summary><div class="table-wrap"><table><tbody>${rows.map((r) => `<tr><td>${esc(r.label)}</td><td class="num">${esc(fmt(r.value))}</td></tr>`).join('')}</tbody></table></div></details>`;
   };
 
+  // QR codes for the invitation sheet: qrcode-generator (MIT, Kazuhiko Arase), inlined by ops/build.mjs
+  const qrcode = (() => {
+//---------------------------------------------------------------------
+//
+// QR Code Generator for JavaScript
+//
+// Copyright (c) 2009 Kazuhiko Arase
+//
+// URL: http://www.d-project.com/
+//
+// Licensed under the MIT license:
+//  http://www.opensource.org/licenses/mit-license.php
+//
+// The word 'QR Code' is registered trademark of
+// DENSO WAVE INCORPORATED
+//  http://www.denso-wave.com/qrcode/faqpatent-e.html
+//
+//---------------------------------------------------------------------
+
+var qrcode = function() {
+
+  //---------------------------------------------------------------------
+  // qrcode
+  //---------------------------------------------------------------------
+
+  /**
+   * qrcode
+   * @param typeNumber 1 to 40
+   * @param errorCorrectionLevel 'L','M','Q','H'
+   */
+  var qrcode = function(typeNumber, errorCorrectionLevel) {
+
+    var PAD0 = 0xEC;
+    var PAD1 = 0x11;
+
+    var _typeNumber = typeNumber;
+    var _errorCorrectionLevel = QRErrorCorrectionLevel[errorCorrectionLevel];
+    var _modules = null;
+    var _moduleCount = 0;
+    var _dataCache = null;
+    var _dataList = [];
+
+    var _this = {};
+
+    var makeImpl = function(test, maskPattern) {
+
+      _moduleCount = _typeNumber * 4 + 17;
+      _modules = function(moduleCount) {
+        var modules = new Array(moduleCount);
+        for (var row = 0; row < moduleCount; row += 1) {
+          modules[row] = new Array(moduleCount);
+          for (var col = 0; col < moduleCount; col += 1) {
+            modules[row][col] = null;
+          }
+        }
+        return modules;
+      }(_moduleCount);
+
+      setupPositionProbePattern(0, 0);
+      setupPositionProbePattern(_moduleCount - 7, 0);
+      setupPositionProbePattern(0, _moduleCount - 7);
+      setupPositionAdjustPattern();
+      setupTimingPattern();
+      setupTypeInfo(test, maskPattern);
+
+      if (_typeNumber >= 7) {
+        setupTypeNumber(test);
+      }
+
+      if (_dataCache == null) {
+        _dataCache = createData(_typeNumber, _errorCorrectionLevel, _dataList);
+      }
+
+      mapData(_dataCache, maskPattern);
+    };
+
+    var setupPositionProbePattern = function(row, col) {
+
+      for (var r = -1; r <= 7; r += 1) {
+
+        if (row + r <= -1 || _moduleCount <= row + r) continue;
+
+        for (var c = -1; c <= 7; c += 1) {
+
+          if (col + c <= -1 || _moduleCount <= col + c) continue;
+
+          if ( (0 <= r && r <= 6 && (c == 0 || c == 6) )
+              || (0 <= c && c <= 6 && (r == 0 || r == 6) )
+              || (2 <= r && r <= 4 && 2 <= c && c <= 4) ) {
+            _modules[row + r][col + c] = true;
+          } else {
+            _modules[row + r][col + c] = false;
+          }
+        }
+      }
+    };
+
+    var getBestMaskPattern = function() {
+
+      var minLostPoint = 0;
+      var pattern = 0;
+
+      for (var i = 0; i < 8; i += 1) {
+
+        makeImpl(true, i);
+
+        var lostPoint = QRUtil.getLostPoint(_this);
+
+        if (i == 0 || minLostPoint > lostPoint) {
+          minLostPoint = lostPoint;
+          pattern = i;
+        }
+      }
+
+      return pattern;
+    };
+
+    var setupTimingPattern = function() {
+
+      for (var r = 8; r < _moduleCount - 8; r += 1) {
+        if (_modules[r][6] != null) {
+          continue;
+        }
+        _modules[r][6] = (r % 2 == 0);
+      }
+
+      for (var c = 8; c < _moduleCount - 8; c += 1) {
+        if (_modules[6][c] != null) {
+          continue;
+        }
+        _modules[6][c] = (c % 2 == 0);
+      }
+    };
+
+    var setupPositionAdjustPattern = function() {
+
+      var pos = QRUtil.getPatternPosition(_typeNumber);
+
+      for (var i = 0; i < pos.length; i += 1) {
+
+        for (var j = 0; j < pos.length; j += 1) {
+
+          var row = pos[i];
+          var col = pos[j];
+
+          if (_modules[row][col] != null) {
+            continue;
+          }
+
+          for (var r = -2; r <= 2; r += 1) {
+
+            for (var c = -2; c <= 2; c += 1) {
+
+              if (r == -2 || r == 2 || c == -2 || c == 2
+                  || (r == 0 && c == 0) ) {
+                _modules[row + r][col + c] = true;
+              } else {
+                _modules[row + r][col + c] = false;
+              }
+            }
+          }
+        }
+      }
+    };
+
+    var setupTypeNumber = function(test) {
+
+      var bits = QRUtil.getBCHTypeNumber(_typeNumber);
+
+      for (var i = 0; i < 18; i += 1) {
+        var mod = (!test && ( (bits >> i) & 1) == 1);
+        _modules[Math.floor(i / 3)][i % 3 + _moduleCount - 8 - 3] = mod;
+      }
+
+      for (var i = 0; i < 18; i += 1) {
+        var mod = (!test && ( (bits >> i) & 1) == 1);
+        _modules[i % 3 + _moduleCount - 8 - 3][Math.floor(i / 3)] = mod;
+      }
+    };
+
+    var setupTypeInfo = function(test, maskPattern) {
+
+      var data = (_errorCorrectionLevel << 3) | maskPattern;
+      var bits = QRUtil.getBCHTypeInfo(data);
+
+      // vertical
+      for (var i = 0; i < 15; i += 1) {
+
+        var mod = (!test && ( (bits >> i) & 1) == 1);
+
+        if (i < 6) {
+          _modules[i][8] = mod;
+        } else if (i < 8) {
+          _modules[i + 1][8] = mod;
+        } else {
+          _modules[_moduleCount - 15 + i][8] = mod;
+        }
+      }
+
+      // horizontal
+      for (var i = 0; i < 15; i += 1) {
+
+        var mod = (!test && ( (bits >> i) & 1) == 1);
+
+        if (i < 8) {
+          _modules[8][_moduleCount - i - 1] = mod;
+        } else if (i < 9) {
+          _modules[8][15 - i - 1 + 1] = mod;
+        } else {
+          _modules[8][15 - i - 1] = mod;
+        }
+      }
+
+      // fixed module
+      _modules[_moduleCount - 8][8] = (!test);
+    };
+
+    var mapData = function(data, maskPattern) {
+
+      var inc = -1;
+      var row = _moduleCount - 1;
+      var bitIndex = 7;
+      var byteIndex = 0;
+      var maskFunc = QRUtil.getMaskFunction(maskPattern);
+
+      for (var col = _moduleCount - 1; col > 0; col -= 2) {
+
+        if (col == 6) col -= 1;
+
+        while (true) {
+
+          for (var c = 0; c < 2; c += 1) {
+
+            if (_modules[row][col - c] == null) {
+
+              var dark = false;
+
+              if (byteIndex < data.length) {
+                dark = ( ( (data[byteIndex] >>> bitIndex) & 1) == 1);
+              }
+
+              var mask = maskFunc(row, col - c);
+
+              if (mask) {
+                dark = !dark;
+              }
+
+              _modules[row][col - c] = dark;
+              bitIndex -= 1;
+
+              if (bitIndex == -1) {
+                byteIndex += 1;
+                bitIndex = 7;
+              }
+            }
+          }
+
+          row += inc;
+
+          if (row < 0 || _moduleCount <= row) {
+            row -= inc;
+            inc = -inc;
+            break;
+          }
+        }
+      }
+    };
+
+    var createBytes = function(buffer, rsBlocks) {
+
+      var offset = 0;
+
+      var maxDcCount = 0;
+      var maxEcCount = 0;
+
+      var dcdata = new Array(rsBlocks.length);
+      var ecdata = new Array(rsBlocks.length);
+
+      for (var r = 0; r < rsBlocks.length; r += 1) {
+
+        var dcCount = rsBlocks[r].dataCount;
+        var ecCount = rsBlocks[r].totalCount - dcCount;
+
+        maxDcCount = Math.max(maxDcCount, dcCount);
+        maxEcCount = Math.max(maxEcCount, ecCount);
+
+        dcdata[r] = new Array(dcCount);
+
+        for (var i = 0; i < dcdata[r].length; i += 1) {
+          dcdata[r][i] = 0xff & buffer.getBuffer()[i + offset];
+        }
+        offset += dcCount;
+
+        var rsPoly = QRUtil.getErrorCorrectPolynomial(ecCount);
+        var rawPoly = qrPolynomial(dcdata[r], rsPoly.getLength() - 1);
+
+        var modPoly = rawPoly.mod(rsPoly);
+        ecdata[r] = new Array(rsPoly.getLength() - 1);
+        for (var i = 0; i < ecdata[r].length; i += 1) {
+          var modIndex = i + modPoly.getLength() - ecdata[r].length;
+          ecdata[r][i] = (modIndex >= 0)? modPoly.getAt(modIndex) : 0;
+        }
+      }
+
+      var totalCodeCount = 0;
+      for (var i = 0; i < rsBlocks.length; i += 1) {
+        totalCodeCount += rsBlocks[i].totalCount;
+      }
+
+      var data = new Array(totalCodeCount);
+      var index = 0;
+
+      for (var i = 0; i < maxDcCount; i += 1) {
+        for (var r = 0; r < rsBlocks.length; r += 1) {
+          if (i < dcdata[r].length) {
+            data[index] = dcdata[r][i];
+            index += 1;
+          }
+        }
+      }
+
+      for (var i = 0; i < maxEcCount; i += 1) {
+        for (var r = 0; r < rsBlocks.length; r += 1) {
+          if (i < ecdata[r].length) {
+            data[index] = ecdata[r][i];
+            index += 1;
+          }
+        }
+      }
+
+      return data;
+    };
+
+    var createData = function(typeNumber, errorCorrectionLevel, dataList) {
+
+      var rsBlocks = QRRSBlock.getRSBlocks(typeNumber, errorCorrectionLevel);
+
+      var buffer = qrBitBuffer();
+
+      for (var i = 0; i < dataList.length; i += 1) {
+        var data = dataList[i];
+        buffer.put(data.getMode(), 4);
+        buffer.put(data.getLength(), QRUtil.getLengthInBits(data.getMode(), typeNumber) );
+        data.write(buffer);
+      }
+
+      // calc num max data.
+      var totalDataCount = 0;
+      for (var i = 0; i < rsBlocks.length; i += 1) {
+        totalDataCount += rsBlocks[i].dataCount;
+      }
+
+      if (buffer.getLengthInBits() > totalDataCount * 8) {
+        throw 'code length overflow. ('
+          + buffer.getLengthInBits()
+          + '>'
+          + totalDataCount * 8
+          + ')';
+      }
+
+      // end code
+      if (buffer.getLengthInBits() + 4 <= totalDataCount * 8) {
+        buffer.put(0, 4);
+      }
+
+      // padding
+      while (buffer.getLengthInBits() % 8 != 0) {
+        buffer.putBit(false);
+      }
+
+      // padding
+      while (true) {
+
+        if (buffer.getLengthInBits() >= totalDataCount * 8) {
+          break;
+        }
+        buffer.put(PAD0, 8);
+
+        if (buffer.getLengthInBits() >= totalDataCount * 8) {
+          break;
+        }
+        buffer.put(PAD1, 8);
+      }
+
+      return createBytes(buffer, rsBlocks);
+    };
+
+    _this.addData = function(data, mode) {
+
+      mode = mode || 'Byte';
+
+      var newData = null;
+
+      switch(mode) {
+      case 'Numeric' :
+        newData = qrNumber(data);
+        break;
+      case 'Alphanumeric' :
+        newData = qrAlphaNum(data);
+        break;
+      case 'Byte' :
+        newData = qr8BitByte(data);
+        break;
+      case 'Kanji' :
+        newData = qrKanji(data);
+        break;
+      default :
+        throw 'mode:' + mode;
+      }
+
+      _dataList.push(newData);
+      _dataCache = null;
+    };
+
+    _this.isDark = function(row, col) {
+      if (row < 0 || _moduleCount <= row || col < 0 || _moduleCount <= col) {
+        throw row + ',' + col;
+      }
+      return _modules[row][col];
+    };
+
+    _this.getModuleCount = function() {
+      return _moduleCount;
+    };
+
+    _this.make = function() {
+      if (_typeNumber < 1) {
+        var typeNumber = 1;
+
+        for (; typeNumber < 40; typeNumber++) {
+          var rsBlocks = QRRSBlock.getRSBlocks(typeNumber, _errorCorrectionLevel);
+          var buffer = qrBitBuffer();
+
+          for (var i = 0; i < _dataList.length; i++) {
+            var data = _dataList[i];
+            buffer.put(data.getMode(), 4);
+            buffer.put(data.getLength(), QRUtil.getLengthInBits(data.getMode(), typeNumber) );
+            data.write(buffer);
+          }
+
+          var totalDataCount = 0;
+          for (var i = 0; i < rsBlocks.length; i++) {
+            totalDataCount += rsBlocks[i].dataCount;
+          }
+
+          if (buffer.getLengthInBits() <= totalDataCount * 8) {
+            break;
+          }
+        }
+
+        _typeNumber = typeNumber;
+      }
+
+      makeImpl(false, getBestMaskPattern() );
+    };
+
+    _this.createTableTag = function(cellSize, margin) {
+
+      cellSize = cellSize || 2;
+      margin = (typeof margin == 'undefined')? cellSize * 4 : margin;
+
+      var qrHtml = '';
+
+      qrHtml += '<table style="';
+      qrHtml += ' border-width: 0px; border-style: none;';
+      qrHtml += ' border-collapse: collapse;';
+      qrHtml += ' padding: 0px; margin: ' + margin + 'px;';
+      qrHtml += '">';
+      qrHtml += '<tbody>';
+
+      for (var r = 0; r < _this.getModuleCount(); r += 1) {
+
+        qrHtml += '<tr>';
+
+        for (var c = 0; c < _this.getModuleCount(); c += 1) {
+          qrHtml += '<td style="';
+          qrHtml += ' border-width: 0px; border-style: none;';
+          qrHtml += ' border-collapse: collapse;';
+          qrHtml += ' padding: 0px; margin: 0px;';
+          qrHtml += ' width: ' + cellSize + 'px;';
+          qrHtml += ' height: ' + cellSize + 'px;';
+          qrHtml += ' background-color: ';
+          qrHtml += _this.isDark(r, c)? '#000000' : '#ffffff';
+          qrHtml += ';';
+          qrHtml += '"/>';
+        }
+
+        qrHtml += '</tr>';
+      }
+
+      qrHtml += '</tbody>';
+      qrHtml += '</table>';
+
+      return qrHtml;
+    };
+
+    _this.createSvgTag = function(cellSize, margin, alt, title) {
+
+      var opts = {};
+      if (typeof arguments[0] == 'object') {
+        // Called by options.
+        opts = arguments[0];
+        // overwrite cellSize and margin.
+        cellSize = opts.cellSize;
+        margin = opts.margin;
+        alt = opts.alt;
+        title = opts.title;
+      }
+
+      cellSize = cellSize || 2;
+      margin = (typeof margin == 'undefined')? cellSize * 4 : margin;
+
+      // Compose alt property surrogate
+      alt = (typeof alt === 'string') ? {text: alt} : alt || {};
+      alt.text = alt.text || null;
+      alt.id = (alt.text) ? alt.id || 'qrcode-description' : null;
+
+      // Compose title property surrogate
+      title = (typeof title === 'string') ? {text: title} : title || {};
+      title.text = title.text || null;
+      title.id = (title.text) ? title.id || 'qrcode-title' : null;
+
+      var size = _this.getModuleCount() * cellSize + margin * 2;
+      var c, mc, r, mr, qrSvg='', rect;
+
+      rect = 'l' + cellSize + ',0 0,' + cellSize +
+        ' -' + cellSize + ',0 0,-' + cellSize + 'z ';
+
+      qrSvg += '<svg version="1.1" xmlns="http://www.w3.org/2000/svg"';
+      qrSvg += !opts.scalable ? ' width="' + size + 'px" height="' + size + 'px"' : '';
+      qrSvg += ' viewBox="0 0 ' + size + ' ' + size + '" ';
+      qrSvg += ' preserveAspectRatio="xMinYMin meet"';
+      qrSvg += (title.text || alt.text) ? ' role="img" aria-labelledby="' +
+          escapeXml([title.id, alt.id].join(' ').trim() ) + '"' : '';
+      qrSvg += '>';
+      qrSvg += (title.text) ? '<title id="' + escapeXml(title.id) + '">' +
+          escapeXml(title.text) + '</title>' : '';
+      qrSvg += (alt.text) ? '<description id="' + escapeXml(alt.id) + '">' +
+          escapeXml(alt.text) + '</description>' : '';
+      qrSvg += '<rect width="100%" height="100%" fill="white" cx="0" cy="0"/>';
+      qrSvg += '<path d="';
+
+      for (r = 0; r < _this.getModuleCount(); r += 1) {
+        mr = r * cellSize + margin;
+        for (c = 0; c < _this.getModuleCount(); c += 1) {
+          if (_this.isDark(r, c) ) {
+            mc = c*cellSize+margin;
+            qrSvg += 'M' + mc + ',' + mr + rect;
+          }
+        }
+      }
+
+      qrSvg += '" stroke="transparent" fill="black"/>';
+      qrSvg += '</svg>';
+
+      return qrSvg;
+    };
+
+    _this.createDataURL = function(cellSize, margin) {
+
+      cellSize = cellSize || 2;
+      margin = (typeof margin == 'undefined')? cellSize * 4 : margin;
+
+      var size = _this.getModuleCount() * cellSize + margin * 2;
+      var min = margin;
+      var max = size - margin;
+
+      return createDataURL(size, size, function(x, y) {
+        if (min <= x && x < max && min <= y && y < max) {
+          var c = Math.floor( (x - min) / cellSize);
+          var r = Math.floor( (y - min) / cellSize);
+          return _this.isDark(r, c)? 0 : 1;
+        } else {
+          return 1;
+        }
+      } );
+    };
+
+    _this.createImgTag = function(cellSize, margin, alt) {
+
+      cellSize = cellSize || 2;
+      margin = (typeof margin == 'undefined')? cellSize * 4 : margin;
+
+      var size = _this.getModuleCount() * cellSize + margin * 2;
+
+      var img = '';
+      img += '<img';
+      img += '\u0020src="';
+      img += _this.createDataURL(cellSize, margin);
+      img += '"';
+      img += '\u0020width="';
+      img += size;
+      img += '"';
+      img += '\u0020height="';
+      img += size;
+      img += '"';
+      if (alt) {
+        img += '\u0020alt="';
+        img += escapeXml(alt);
+        img += '"';
+      }
+      img += '/>';
+
+      return img;
+    };
+
+    var escapeXml = function(s) {
+      var escaped = '';
+      for (var i = 0; i < s.length; i += 1) {
+        var c = s.charAt(i);
+        switch(c) {
+        case '<': escaped += '&lt;'; break;
+        case '>': escaped += '&gt;'; break;
+        case '&': escaped += '&amp;'; break;
+        case '"': escaped += '&quot;'; break;
+        default : escaped += c; break;
+        }
+      }
+      return escaped;
+    };
+
+    var _createHalfASCII = function(margin) {
+      var cellSize = 1;
+      margin = (typeof margin == 'undefined')? cellSize * 2 : margin;
+
+      var size = _this.getModuleCount() * cellSize + margin * 2;
+      var min = margin;
+      var max = size - margin;
+
+      var y, x, r1, r2, p;
+
+      var blocks = {
+        '██': '█',
+        '█ ': '▀',
+        ' █': '▄',
+        '  ': ' '
+      };
+
+      var blocksLastLineNoMargin = {
+        '██': '▀',
+        '█ ': '▀',
+        ' █': ' ',
+        '  ': ' '
+      };
+
+      var ascii = '';
+      for (y = 0; y < size; y += 2) {
+        r1 = Math.floor((y - min) / cellSize);
+        r2 = Math.floor((y + 1 - min) / cellSize);
+        for (x = 0; x < size; x += 1) {
+          p = '█';
+
+          if (min <= x && x < max && min <= y && y < max && _this.isDark(r1, Math.floor((x - min) / cellSize))) {
+            p = ' ';
+          }
+
+          if (min <= x && x < max && min <= y+1 && y+1 < max && _this.isDark(r2, Math.floor((x - min) / cellSize))) {
+            p += ' ';
+          }
+          else {
+            p += '█';
+          }
+
+          // Output 2 characters per pixel, to create full square. 1 character per pixels gives only half width of square.
+          ascii += (margin < 1 && y+1 >= max) ? blocksLastLineNoMargin[p] : blocks[p];
+        }
+
+        ascii += '\n';
+      }
+
+      if (size % 2 && margin > 0) {
+        return ascii.substring(0, ascii.length - size - 1) + Array(size+1).join('▀');
+      }
+
+      return ascii.substring(0, ascii.length-1);
+    };
+
+    _this.createASCII = function(cellSize, margin) {
+      cellSize = cellSize || 1;
+
+      if (cellSize < 2) {
+        return _createHalfASCII(margin);
+      }
+
+      cellSize -= 1;
+      margin = (typeof margin == 'undefined')? cellSize * 2 : margin;
+
+      var size = _this.getModuleCount() * cellSize + margin * 2;
+      var min = margin;
+      var max = size - margin;
+
+      var y, x, r, p;
+
+      var white = Array(cellSize+1).join('██');
+      var black = Array(cellSize+1).join('  ');
+
+      var ascii = '';
+      var line = '';
+      for (y = 0; y < size; y += 1) {
+        r = Math.floor( (y - min) / cellSize);
+        line = '';
+        for (x = 0; x < size; x += 1) {
+          p = 1;
+
+          if (min <= x && x < max && min <= y && y < max && _this.isDark(r, Math.floor((x - min) / cellSize))) {
+            p = 0;
+          }
+
+          // Output 2 characters per pixel, to create full square. 1 character per pixels gives only half width of square.
+          line += p ? white : black;
+        }
+
+        for (r = 0; r < cellSize; r += 1) {
+          ascii += line + '\n';
+        }
+      }
+
+      return ascii.substring(0, ascii.length-1);
+    };
+
+    _this.renderTo2dContext = function(context, cellSize) {
+      cellSize = cellSize || 2;
+      var length = _this.getModuleCount();
+      for (var row = 0; row < length; row++) {
+        for (var col = 0; col < length; col++) {
+          context.fillStyle = _this.isDark(row, col) ? 'black' : 'white';
+          context.fillRect(row * cellSize, col * cellSize, cellSize, cellSize);
+        }
+      }
+    }
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // qrcode.stringToBytes
+  //---------------------------------------------------------------------
+
+  qrcode.stringToBytesFuncs = {
+    'default' : function(s) {
+      var bytes = [];
+      for (var i = 0; i < s.length; i += 1) {
+        var c = s.charCodeAt(i);
+        bytes.push(c & 0xff);
+      }
+      return bytes;
+    }
+  };
+
+  qrcode.stringToBytes = qrcode.stringToBytesFuncs['default'];
+
+  //---------------------------------------------------------------------
+  // qrcode.createStringToBytes
+  //---------------------------------------------------------------------
+
+  /**
+   * @param unicodeData base64 string of byte array.
+   * [16bit Unicode],[16bit Bytes], ...
+   * @param numChars
+   */
+  qrcode.createStringToBytes = function(unicodeData, numChars) {
+
+    // create conversion map.
+
+    var unicodeMap = function() {
+
+      var bin = base64DecodeInputStream(unicodeData);
+      var read = function() {
+        var b = bin.read();
+        if (b == -1) throw 'eof';
+        return b;
+      };
+
+      var count = 0;
+      var unicodeMap = {};
+      while (true) {
+        var b0 = bin.read();
+        if (b0 == -1) break;
+        var b1 = read();
+        var b2 = read();
+        var b3 = read();
+        var k = String.fromCharCode( (b0 << 8) | b1);
+        var v = (b2 << 8) | b3;
+        unicodeMap[k] = v;
+        count += 1;
+      }
+      if (count != numChars) {
+        throw count + ' != ' + numChars;
+      }
+
+      return unicodeMap;
+    }();
+
+    var unknownChar = '?'.charCodeAt(0);
+
+    return function(s) {
+      var bytes = [];
+      for (var i = 0; i < s.length; i += 1) {
+        var c = s.charCodeAt(i);
+        if (c < 128) {
+          bytes.push(c);
+        } else {
+          var b = unicodeMap[s.charAt(i)];
+          if (typeof b == 'number') {
+            if ( (b & 0xff) == b) {
+              // 1byte
+              bytes.push(b);
+            } else {
+              // 2bytes
+              bytes.push(b >>> 8);
+              bytes.push(b & 0xff);
+            }
+          } else {
+            bytes.push(unknownChar);
+          }
+        }
+      }
+      return bytes;
+    };
+  };
+
+  //---------------------------------------------------------------------
+  // QRMode
+  //---------------------------------------------------------------------
+
+  var QRMode = {
+    MODE_NUMBER :    1 << 0,
+    MODE_ALPHA_NUM : 1 << 1,
+    MODE_8BIT_BYTE : 1 << 2,
+    MODE_KANJI :     1 << 3
+  };
+
+  //---------------------------------------------------------------------
+  // QRErrorCorrectionLevel
+  //---------------------------------------------------------------------
+
+  var QRErrorCorrectionLevel = {
+    L : 1,
+    M : 0,
+    Q : 3,
+    H : 2
+  };
+
+  //---------------------------------------------------------------------
+  // QRMaskPattern
+  //---------------------------------------------------------------------
+
+  var QRMaskPattern = {
+    PATTERN000 : 0,
+    PATTERN001 : 1,
+    PATTERN010 : 2,
+    PATTERN011 : 3,
+    PATTERN100 : 4,
+    PATTERN101 : 5,
+    PATTERN110 : 6,
+    PATTERN111 : 7
+  };
+
+  //---------------------------------------------------------------------
+  // QRUtil
+  //---------------------------------------------------------------------
+
+  var QRUtil = function() {
+
+    var PATTERN_POSITION_TABLE = [
+      [],
+      [6, 18],
+      [6, 22],
+      [6, 26],
+      [6, 30],
+      [6, 34],
+      [6, 22, 38],
+      [6, 24, 42],
+      [6, 26, 46],
+      [6, 28, 50],
+      [6, 30, 54],
+      [6, 32, 58],
+      [6, 34, 62],
+      [6, 26, 46, 66],
+      [6, 26, 48, 70],
+      [6, 26, 50, 74],
+      [6, 30, 54, 78],
+      [6, 30, 56, 82],
+      [6, 30, 58, 86],
+      [6, 34, 62, 90],
+      [6, 28, 50, 72, 94],
+      [6, 26, 50, 74, 98],
+      [6, 30, 54, 78, 102],
+      [6, 28, 54, 80, 106],
+      [6, 32, 58, 84, 110],
+      [6, 30, 58, 86, 114],
+      [6, 34, 62, 90, 118],
+      [6, 26, 50, 74, 98, 122],
+      [6, 30, 54, 78, 102, 126],
+      [6, 26, 52, 78, 104, 130],
+      [6, 30, 56, 82, 108, 134],
+      [6, 34, 60, 86, 112, 138],
+      [6, 30, 58, 86, 114, 142],
+      [6, 34, 62, 90, 118, 146],
+      [6, 30, 54, 78, 102, 126, 150],
+      [6, 24, 50, 76, 102, 128, 154],
+      [6, 28, 54, 80, 106, 132, 158],
+      [6, 32, 58, 84, 110, 136, 162],
+      [6, 26, 54, 82, 110, 138, 166],
+      [6, 30, 58, 86, 114, 142, 170]
+    ];
+    var G15 = (1 << 10) | (1 << 8) | (1 << 5) | (1 << 4) | (1 << 2) | (1 << 1) | (1 << 0);
+    var G18 = (1 << 12) | (1 << 11) | (1 << 10) | (1 << 9) | (1 << 8) | (1 << 5) | (1 << 2) | (1 << 0);
+    var G15_MASK = (1 << 14) | (1 << 12) | (1 << 10) | (1 << 4) | (1 << 1);
+
+    var _this = {};
+
+    var getBCHDigit = function(data) {
+      var digit = 0;
+      while (data != 0) {
+        digit += 1;
+        data >>>= 1;
+      }
+      return digit;
+    };
+
+    _this.getBCHTypeInfo = function(data) {
+      var d = data << 10;
+      while (getBCHDigit(d) - getBCHDigit(G15) >= 0) {
+        d ^= (G15 << (getBCHDigit(d) - getBCHDigit(G15) ) );
+      }
+      return ( (data << 10) | d) ^ G15_MASK;
+    };
+
+    _this.getBCHTypeNumber = function(data) {
+      var d = data << 12;
+      while (getBCHDigit(d) - getBCHDigit(G18) >= 0) {
+        d ^= (G18 << (getBCHDigit(d) - getBCHDigit(G18) ) );
+      }
+      return (data << 12) | d;
+    };
+
+    _this.getPatternPosition = function(typeNumber) {
+      return PATTERN_POSITION_TABLE[typeNumber - 1];
+    };
+
+    _this.getMaskFunction = function(maskPattern) {
+
+      switch (maskPattern) {
+
+      case QRMaskPattern.PATTERN000 :
+        return function(i, j) { return (i + j) % 2 == 0; };
+      case QRMaskPattern.PATTERN001 :
+        return function(i, j) { return i % 2 == 0; };
+      case QRMaskPattern.PATTERN010 :
+        return function(i, j) { return j % 3 == 0; };
+      case QRMaskPattern.PATTERN011 :
+        return function(i, j) { return (i + j) % 3 == 0; };
+      case QRMaskPattern.PATTERN100 :
+        return function(i, j) { return (Math.floor(i / 2) + Math.floor(j / 3) ) % 2 == 0; };
+      case QRMaskPattern.PATTERN101 :
+        return function(i, j) { return (i * j) % 2 + (i * j) % 3 == 0; };
+      case QRMaskPattern.PATTERN110 :
+        return function(i, j) { return ( (i * j) % 2 + (i * j) % 3) % 2 == 0; };
+      case QRMaskPattern.PATTERN111 :
+        return function(i, j) { return ( (i * j) % 3 + (i + j) % 2) % 2 == 0; };
+
+      default :
+        throw 'bad maskPattern:' + maskPattern;
+      }
+    };
+
+    _this.getErrorCorrectPolynomial = function(errorCorrectLength) {
+      var a = qrPolynomial([1], 0);
+      for (var i = 0; i < errorCorrectLength; i += 1) {
+        a = a.multiply(qrPolynomial([1, QRMath.gexp(i)], 0) );
+      }
+      return a;
+    };
+
+    _this.getLengthInBits = function(mode, type) {
+
+      if (1 <= type && type < 10) {
+
+        // 1 - 9
+
+        switch(mode) {
+        case QRMode.MODE_NUMBER    : return 10;
+        case QRMode.MODE_ALPHA_NUM : return 9;
+        case QRMode.MODE_8BIT_BYTE : return 8;
+        case QRMode.MODE_KANJI     : return 8;
+        default :
+          throw 'mode:' + mode;
+        }
+
+      } else if (type < 27) {
+
+        // 10 - 26
+
+        switch(mode) {
+        case QRMode.MODE_NUMBER    : return 12;
+        case QRMode.MODE_ALPHA_NUM : return 11;
+        case QRMode.MODE_8BIT_BYTE : return 16;
+        case QRMode.MODE_KANJI     : return 10;
+        default :
+          throw 'mode:' + mode;
+        }
+
+      } else if (type < 41) {
+
+        // 27 - 40
+
+        switch(mode) {
+        case QRMode.MODE_NUMBER    : return 14;
+        case QRMode.MODE_ALPHA_NUM : return 13;
+        case QRMode.MODE_8BIT_BYTE : return 16;
+        case QRMode.MODE_KANJI     : return 12;
+        default :
+          throw 'mode:' + mode;
+        }
+
+      } else {
+        throw 'type:' + type;
+      }
+    };
+
+    _this.getLostPoint = function(qrcode) {
+
+      var moduleCount = qrcode.getModuleCount();
+
+      var lostPoint = 0;
+
+      // LEVEL1
+
+      for (var row = 0; row < moduleCount; row += 1) {
+        for (var col = 0; col < moduleCount; col += 1) {
+
+          var sameCount = 0;
+          var dark = qrcode.isDark(row, col);
+
+          for (var r = -1; r <= 1; r += 1) {
+
+            if (row + r < 0 || moduleCount <= row + r) {
+              continue;
+            }
+
+            for (var c = -1; c <= 1; c += 1) {
+
+              if (col + c < 0 || moduleCount <= col + c) {
+                continue;
+              }
+
+              if (r == 0 && c == 0) {
+                continue;
+              }
+
+              if (dark == qrcode.isDark(row + r, col + c) ) {
+                sameCount += 1;
+              }
+            }
+          }
+
+          if (sameCount > 5) {
+            lostPoint += (3 + sameCount - 5);
+          }
+        }
+      };
+
+      // LEVEL2
+
+      for (var row = 0; row < moduleCount - 1; row += 1) {
+        for (var col = 0; col < moduleCount - 1; col += 1) {
+          var count = 0;
+          if (qrcode.isDark(row, col) ) count += 1;
+          if (qrcode.isDark(row + 1, col) ) count += 1;
+          if (qrcode.isDark(row, col + 1) ) count += 1;
+          if (qrcode.isDark(row + 1, col + 1) ) count += 1;
+          if (count == 0 || count == 4) {
+            lostPoint += 3;
+          }
+        }
+      }
+
+      // LEVEL3
+
+      for (var row = 0; row < moduleCount; row += 1) {
+        for (var col = 0; col < moduleCount - 6; col += 1) {
+          if (qrcode.isDark(row, col)
+              && !qrcode.isDark(row, col + 1)
+              &&  qrcode.isDark(row, col + 2)
+              &&  qrcode.isDark(row, col + 3)
+              &&  qrcode.isDark(row, col + 4)
+              && !qrcode.isDark(row, col + 5)
+              &&  qrcode.isDark(row, col + 6) ) {
+            lostPoint += 40;
+          }
+        }
+      }
+
+      for (var col = 0; col < moduleCount; col += 1) {
+        for (var row = 0; row < moduleCount - 6; row += 1) {
+          if (qrcode.isDark(row, col)
+              && !qrcode.isDark(row + 1, col)
+              &&  qrcode.isDark(row + 2, col)
+              &&  qrcode.isDark(row + 3, col)
+              &&  qrcode.isDark(row + 4, col)
+              && !qrcode.isDark(row + 5, col)
+              &&  qrcode.isDark(row + 6, col) ) {
+            lostPoint += 40;
+          }
+        }
+      }
+
+      // LEVEL4
+
+      var darkCount = 0;
+
+      for (var col = 0; col < moduleCount; col += 1) {
+        for (var row = 0; row < moduleCount; row += 1) {
+          if (qrcode.isDark(row, col) ) {
+            darkCount += 1;
+          }
+        }
+      }
+
+      var ratio = Math.abs(100 * darkCount / moduleCount / moduleCount - 50) / 5;
+      lostPoint += ratio * 10;
+
+      return lostPoint;
+    };
+
+    return _this;
+  }();
+
+  //---------------------------------------------------------------------
+  // QRMath
+  //---------------------------------------------------------------------
+
+  var QRMath = function() {
+
+    var EXP_TABLE = new Array(256);
+    var LOG_TABLE = new Array(256);
+
+    // initialize tables
+    for (var i = 0; i < 8; i += 1) {
+      EXP_TABLE[i] = 1 << i;
+    }
+    for (var i = 8; i < 256; i += 1) {
+      EXP_TABLE[i] = EXP_TABLE[i - 4]
+        ^ EXP_TABLE[i - 5]
+        ^ EXP_TABLE[i - 6]
+        ^ EXP_TABLE[i - 8];
+    }
+    for (var i = 0; i < 255; i += 1) {
+      LOG_TABLE[EXP_TABLE[i] ] = i;
+    }
+
+    var _this = {};
+
+    _this.glog = function(n) {
+
+      if (n < 1) {
+        throw 'glog(' + n + ')';
+      }
+
+      return LOG_TABLE[n];
+    };
+
+    _this.gexp = function(n) {
+
+      while (n < 0) {
+        n += 255;
+      }
+
+      while (n >= 256) {
+        n -= 255;
+      }
+
+      return EXP_TABLE[n];
+    };
+
+    return _this;
+  }();
+
+  //---------------------------------------------------------------------
+  // qrPolynomial
+  //---------------------------------------------------------------------
+
+  function qrPolynomial(num, shift) {
+
+    if (typeof num.length == 'undefined') {
+      throw num.length + '/' + shift;
+    }
+
+    var _num = function() {
+      var offset = 0;
+      while (offset < num.length && num[offset] == 0) {
+        offset += 1;
+      }
+      var _num = new Array(num.length - offset + shift);
+      for (var i = 0; i < num.length - offset; i += 1) {
+        _num[i] = num[i + offset];
+      }
+      return _num;
+    }();
+
+    var _this = {};
+
+    _this.getAt = function(index) {
+      return _num[index];
+    };
+
+    _this.getLength = function() {
+      return _num.length;
+    };
+
+    _this.multiply = function(e) {
+
+      var num = new Array(_this.getLength() + e.getLength() - 1);
+
+      for (var i = 0; i < _this.getLength(); i += 1) {
+        for (var j = 0; j < e.getLength(); j += 1) {
+          num[i + j] ^= QRMath.gexp(QRMath.glog(_this.getAt(i) ) + QRMath.glog(e.getAt(j) ) );
+        }
+      }
+
+      return qrPolynomial(num, 0);
+    };
+
+    _this.mod = function(e) {
+
+      if (_this.getLength() - e.getLength() < 0) {
+        return _this;
+      }
+
+      var ratio = QRMath.glog(_this.getAt(0) ) - QRMath.glog(e.getAt(0) );
+
+      var num = new Array(_this.getLength() );
+      for (var i = 0; i < _this.getLength(); i += 1) {
+        num[i] = _this.getAt(i);
+      }
+
+      for (var i = 0; i < e.getLength(); i += 1) {
+        num[i] ^= QRMath.gexp(QRMath.glog(e.getAt(i) ) + ratio);
+      }
+
+      // recursive call
+      return qrPolynomial(num, 0).mod(e);
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // QRRSBlock
+  //---------------------------------------------------------------------
+
+  var QRRSBlock = function() {
+
+    var RS_BLOCK_TABLE = [
+
+      // L
+      // M
+      // Q
+      // H
+
+      // 1
+      [1, 26, 19],
+      [1, 26, 16],
+      [1, 26, 13],
+      [1, 26, 9],
+
+      // 2
+      [1, 44, 34],
+      [1, 44, 28],
+      [1, 44, 22],
+      [1, 44, 16],
+
+      // 3
+      [1, 70, 55],
+      [1, 70, 44],
+      [2, 35, 17],
+      [2, 35, 13],
+
+      // 4
+      [1, 100, 80],
+      [2, 50, 32],
+      [2, 50, 24],
+      [4, 25, 9],
+
+      // 5
+      [1, 134, 108],
+      [2, 67, 43],
+      [2, 33, 15, 2, 34, 16],
+      [2, 33, 11, 2, 34, 12],
+
+      // 6
+      [2, 86, 68],
+      [4, 43, 27],
+      [4, 43, 19],
+      [4, 43, 15],
+
+      // 7
+      [2, 98, 78],
+      [4, 49, 31],
+      [2, 32, 14, 4, 33, 15],
+      [4, 39, 13, 1, 40, 14],
+
+      // 8
+      [2, 121, 97],
+      [2, 60, 38, 2, 61, 39],
+      [4, 40, 18, 2, 41, 19],
+      [4, 40, 14, 2, 41, 15],
+
+      // 9
+      [2, 146, 116],
+      [3, 58, 36, 2, 59, 37],
+      [4, 36, 16, 4, 37, 17],
+      [4, 36, 12, 4, 37, 13],
+
+      // 10
+      [2, 86, 68, 2, 87, 69],
+      [4, 69, 43, 1, 70, 44],
+      [6, 43, 19, 2, 44, 20],
+      [6, 43, 15, 2, 44, 16],
+
+      // 11
+      [4, 101, 81],
+      [1, 80, 50, 4, 81, 51],
+      [4, 50, 22, 4, 51, 23],
+      [3, 36, 12, 8, 37, 13],
+
+      // 12
+      [2, 116, 92, 2, 117, 93],
+      [6, 58, 36, 2, 59, 37],
+      [4, 46, 20, 6, 47, 21],
+      [7, 42, 14, 4, 43, 15],
+
+      // 13
+      [4, 133, 107],
+      [8, 59, 37, 1, 60, 38],
+      [8, 44, 20, 4, 45, 21],
+      [12, 33, 11, 4, 34, 12],
+
+      // 14
+      [3, 145, 115, 1, 146, 116],
+      [4, 64, 40, 5, 65, 41],
+      [11, 36, 16, 5, 37, 17],
+      [11, 36, 12, 5, 37, 13],
+
+      // 15
+      [5, 109, 87, 1, 110, 88],
+      [5, 65, 41, 5, 66, 42],
+      [5, 54, 24, 7, 55, 25],
+      [11, 36, 12, 7, 37, 13],
+
+      // 16
+      [5, 122, 98, 1, 123, 99],
+      [7, 73, 45, 3, 74, 46],
+      [15, 43, 19, 2, 44, 20],
+      [3, 45, 15, 13, 46, 16],
+
+      // 17
+      [1, 135, 107, 5, 136, 108],
+      [10, 74, 46, 1, 75, 47],
+      [1, 50, 22, 15, 51, 23],
+      [2, 42, 14, 17, 43, 15],
+
+      // 18
+      [5, 150, 120, 1, 151, 121],
+      [9, 69, 43, 4, 70, 44],
+      [17, 50, 22, 1, 51, 23],
+      [2, 42, 14, 19, 43, 15],
+
+      // 19
+      [3, 141, 113, 4, 142, 114],
+      [3, 70, 44, 11, 71, 45],
+      [17, 47, 21, 4, 48, 22],
+      [9, 39, 13, 16, 40, 14],
+
+      // 20
+      [3, 135, 107, 5, 136, 108],
+      [3, 67, 41, 13, 68, 42],
+      [15, 54, 24, 5, 55, 25],
+      [15, 43, 15, 10, 44, 16],
+
+      // 21
+      [4, 144, 116, 4, 145, 117],
+      [17, 68, 42],
+      [17, 50, 22, 6, 51, 23],
+      [19, 46, 16, 6, 47, 17],
+
+      // 22
+      [2, 139, 111, 7, 140, 112],
+      [17, 74, 46],
+      [7, 54, 24, 16, 55, 25],
+      [34, 37, 13],
+
+      // 23
+      [4, 151, 121, 5, 152, 122],
+      [4, 75, 47, 14, 76, 48],
+      [11, 54, 24, 14, 55, 25],
+      [16, 45, 15, 14, 46, 16],
+
+      // 24
+      [6, 147, 117, 4, 148, 118],
+      [6, 73, 45, 14, 74, 46],
+      [11, 54, 24, 16, 55, 25],
+      [30, 46, 16, 2, 47, 17],
+
+      // 25
+      [8, 132, 106, 4, 133, 107],
+      [8, 75, 47, 13, 76, 48],
+      [7, 54, 24, 22, 55, 25],
+      [22, 45, 15, 13, 46, 16],
+
+      // 26
+      [10, 142, 114, 2, 143, 115],
+      [19, 74, 46, 4, 75, 47],
+      [28, 50, 22, 6, 51, 23],
+      [33, 46, 16, 4, 47, 17],
+
+      // 27
+      [8, 152, 122, 4, 153, 123],
+      [22, 73, 45, 3, 74, 46],
+      [8, 53, 23, 26, 54, 24],
+      [12, 45, 15, 28, 46, 16],
+
+      // 28
+      [3, 147, 117, 10, 148, 118],
+      [3, 73, 45, 23, 74, 46],
+      [4, 54, 24, 31, 55, 25],
+      [11, 45, 15, 31, 46, 16],
+
+      // 29
+      [7, 146, 116, 7, 147, 117],
+      [21, 73, 45, 7, 74, 46],
+      [1, 53, 23, 37, 54, 24],
+      [19, 45, 15, 26, 46, 16],
+
+      // 30
+      [5, 145, 115, 10, 146, 116],
+      [19, 75, 47, 10, 76, 48],
+      [15, 54, 24, 25, 55, 25],
+      [23, 45, 15, 25, 46, 16],
+
+      // 31
+      [13, 145, 115, 3, 146, 116],
+      [2, 74, 46, 29, 75, 47],
+      [42, 54, 24, 1, 55, 25],
+      [23, 45, 15, 28, 46, 16],
+
+      // 32
+      [17, 145, 115],
+      [10, 74, 46, 23, 75, 47],
+      [10, 54, 24, 35, 55, 25],
+      [19, 45, 15, 35, 46, 16],
+
+      // 33
+      [17, 145, 115, 1, 146, 116],
+      [14, 74, 46, 21, 75, 47],
+      [29, 54, 24, 19, 55, 25],
+      [11, 45, 15, 46, 46, 16],
+
+      // 34
+      [13, 145, 115, 6, 146, 116],
+      [14, 74, 46, 23, 75, 47],
+      [44, 54, 24, 7, 55, 25],
+      [59, 46, 16, 1, 47, 17],
+
+      // 35
+      [12, 151, 121, 7, 152, 122],
+      [12, 75, 47, 26, 76, 48],
+      [39, 54, 24, 14, 55, 25],
+      [22, 45, 15, 41, 46, 16],
+
+      // 36
+      [6, 151, 121, 14, 152, 122],
+      [6, 75, 47, 34, 76, 48],
+      [46, 54, 24, 10, 55, 25],
+      [2, 45, 15, 64, 46, 16],
+
+      // 37
+      [17, 152, 122, 4, 153, 123],
+      [29, 74, 46, 14, 75, 47],
+      [49, 54, 24, 10, 55, 25],
+      [24, 45, 15, 46, 46, 16],
+
+      // 38
+      [4, 152, 122, 18, 153, 123],
+      [13, 74, 46, 32, 75, 47],
+      [48, 54, 24, 14, 55, 25],
+      [42, 45, 15, 32, 46, 16],
+
+      // 39
+      [20, 147, 117, 4, 148, 118],
+      [40, 75, 47, 7, 76, 48],
+      [43, 54, 24, 22, 55, 25],
+      [10, 45, 15, 67, 46, 16],
+
+      // 40
+      [19, 148, 118, 6, 149, 119],
+      [18, 75, 47, 31, 76, 48],
+      [34, 54, 24, 34, 55, 25],
+      [20, 45, 15, 61, 46, 16]
+    ];
+
+    var qrRSBlock = function(totalCount, dataCount) {
+      var _this = {};
+      _this.totalCount = totalCount;
+      _this.dataCount = dataCount;
+      return _this;
+    };
+
+    var _this = {};
+
+    var getRsBlockTable = function(typeNumber, errorCorrectionLevel) {
+
+      switch(errorCorrectionLevel) {
+      case QRErrorCorrectionLevel.L :
+        return RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 0];
+      case QRErrorCorrectionLevel.M :
+        return RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 1];
+      case QRErrorCorrectionLevel.Q :
+        return RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 2];
+      case QRErrorCorrectionLevel.H :
+        return RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 3];
+      default :
+        return undefined;
+      }
+    };
+
+    _this.getRSBlocks = function(typeNumber, errorCorrectionLevel) {
+
+      var rsBlock = getRsBlockTable(typeNumber, errorCorrectionLevel);
+
+      if (typeof rsBlock == 'undefined') {
+        throw 'bad rs block @ typeNumber:' + typeNumber +
+            '/errorCorrectionLevel:' + errorCorrectionLevel;
+      }
+
+      var length = rsBlock.length / 3;
+
+      var list = [];
+
+      for (var i = 0; i < length; i += 1) {
+
+        var count = rsBlock[i * 3 + 0];
+        var totalCount = rsBlock[i * 3 + 1];
+        var dataCount = rsBlock[i * 3 + 2];
+
+        for (var j = 0; j < count; j += 1) {
+          list.push(qrRSBlock(totalCount, dataCount) );
+        }
+      }
+
+      return list;
+    };
+
+    return _this;
+  }();
+
+  //---------------------------------------------------------------------
+  // qrBitBuffer
+  //---------------------------------------------------------------------
+
+  var qrBitBuffer = function() {
+
+    var _buffer = [];
+    var _length = 0;
+
+    var _this = {};
+
+    _this.getBuffer = function() {
+      return _buffer;
+    };
+
+    _this.getAt = function(index) {
+      var bufIndex = Math.floor(index / 8);
+      return ( (_buffer[bufIndex] >>> (7 - index % 8) ) & 1) == 1;
+    };
+
+    _this.put = function(num, length) {
+      for (var i = 0; i < length; i += 1) {
+        _this.putBit( ( (num >>> (length - i - 1) ) & 1) == 1);
+      }
+    };
+
+    _this.getLengthInBits = function() {
+      return _length;
+    };
+
+    _this.putBit = function(bit) {
+
+      var bufIndex = Math.floor(_length / 8);
+      if (_buffer.length <= bufIndex) {
+        _buffer.push(0);
+      }
+
+      if (bit) {
+        _buffer[bufIndex] |= (0x80 >>> (_length % 8) );
+      }
+
+      _length += 1;
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // qrNumber
+  //---------------------------------------------------------------------
+
+  var qrNumber = function(data) {
+
+    var _mode = QRMode.MODE_NUMBER;
+    var _data = data;
+
+    var _this = {};
+
+    _this.getMode = function() {
+      return _mode;
+    };
+
+    _this.getLength = function(buffer) {
+      return _data.length;
+    };
+
+    _this.write = function(buffer) {
+
+      var data = _data;
+
+      var i = 0;
+
+      while (i + 2 < data.length) {
+        buffer.put(strToNum(data.substring(i, i + 3) ), 10);
+        i += 3;
+      }
+
+      if (i < data.length) {
+        if (data.length - i == 1) {
+          buffer.put(strToNum(data.substring(i, i + 1) ), 4);
+        } else if (data.length - i == 2) {
+          buffer.put(strToNum(data.substring(i, i + 2) ), 7);
+        }
+      }
+    };
+
+    var strToNum = function(s) {
+      var num = 0;
+      for (var i = 0; i < s.length; i += 1) {
+        num = num * 10 + chatToNum(s.charAt(i) );
+      }
+      return num;
+    };
+
+    var chatToNum = function(c) {
+      if ('0' <= c && c <= '9') {
+        return c.charCodeAt(0) - '0'.charCodeAt(0);
+      }
+      throw 'illegal char :' + c;
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // qrAlphaNum
+  //---------------------------------------------------------------------
+
+  var qrAlphaNum = function(data) {
+
+    var _mode = QRMode.MODE_ALPHA_NUM;
+    var _data = data;
+
+    var _this = {};
+
+    _this.getMode = function() {
+      return _mode;
+    };
+
+    _this.getLength = function(buffer) {
+      return _data.length;
+    };
+
+    _this.write = function(buffer) {
+
+      var s = _data;
+
+      var i = 0;
+
+      while (i + 1 < s.length) {
+        buffer.put(
+          getCode(s.charAt(i) ) * 45 +
+          getCode(s.charAt(i + 1) ), 11);
+        i += 2;
+      }
+
+      if (i < s.length) {
+        buffer.put(getCode(s.charAt(i) ), 6);
+      }
+    };
+
+    var getCode = function(c) {
+
+      if ('0' <= c && c <= '9') {
+        return c.charCodeAt(0) - '0'.charCodeAt(0);
+      } else if ('A' <= c && c <= 'Z') {
+        return c.charCodeAt(0) - 'A'.charCodeAt(0) + 10;
+      } else {
+        switch (c) {
+        case ' ' : return 36;
+        case '$' : return 37;
+        case '%' : return 38;
+        case '*' : return 39;
+        case '+' : return 40;
+        case '-' : return 41;
+        case '.' : return 42;
+        case '/' : return 43;
+        case ':' : return 44;
+        default :
+          throw 'illegal char :' + c;
+        }
+      }
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // qr8BitByte
+  //---------------------------------------------------------------------
+
+  var qr8BitByte = function(data) {
+
+    var _mode = QRMode.MODE_8BIT_BYTE;
+    var _data = data;
+    var _bytes = qrcode.stringToBytes(data);
+
+    var _this = {};
+
+    _this.getMode = function() {
+      return _mode;
+    };
+
+    _this.getLength = function(buffer) {
+      return _bytes.length;
+    };
+
+    _this.write = function(buffer) {
+      for (var i = 0; i < _bytes.length; i += 1) {
+        buffer.put(_bytes[i], 8);
+      }
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // qrKanji
+  //---------------------------------------------------------------------
+
+  var qrKanji = function(data) {
+
+    var _mode = QRMode.MODE_KANJI;
+    var _data = data;
+
+    var stringToBytes = qrcode.stringToBytesFuncs['SJIS'];
+    if (!stringToBytes) {
+      throw 'sjis not supported.';
+    }
+    !function(c, code) {
+      // self test for sjis support.
+      var test = stringToBytes(c);
+      if (test.length != 2 || ( (test[0] << 8) | test[1]) != code) {
+        throw 'sjis not supported.';
+      }
+    }('\u53cb', 0x9746);
+
+    var _bytes = stringToBytes(data);
+
+    var _this = {};
+
+    _this.getMode = function() {
+      return _mode;
+    };
+
+    _this.getLength = function(buffer) {
+      return ~~(_bytes.length / 2);
+    };
+
+    _this.write = function(buffer) {
+
+      var data = _bytes;
+
+      var i = 0;
+
+      while (i + 1 < data.length) {
+
+        var c = ( (0xff & data[i]) << 8) | (0xff & data[i + 1]);
+
+        if (0x8140 <= c && c <= 0x9FFC) {
+          c -= 0x8140;
+        } else if (0xE040 <= c && c <= 0xEBBF) {
+          c -= 0xC140;
+        } else {
+          throw 'illegal char at ' + (i + 1) + '/' + c;
+        }
+
+        c = ( (c >>> 8) & 0xff) * 0xC0 + (c & 0xff);
+
+        buffer.put(c, 13);
+
+        i += 2;
+      }
+
+      if (i < data.length) {
+        throw 'illegal char at ' + (i + 1);
+      }
+    };
+
+    return _this;
+  };
+
+  //=====================================================================
+  // GIF Support etc.
+  //
+
+  //---------------------------------------------------------------------
+  // byteArrayOutputStream
+  //---------------------------------------------------------------------
+
+  var byteArrayOutputStream = function() {
+
+    var _bytes = [];
+
+    var _this = {};
+
+    _this.writeByte = function(b) {
+      _bytes.push(b & 0xff);
+    };
+
+    _this.writeShort = function(i) {
+      _this.writeByte(i);
+      _this.writeByte(i >>> 8);
+    };
+
+    _this.writeBytes = function(b, off, len) {
+      off = off || 0;
+      len = len || b.length;
+      for (var i = 0; i < len; i += 1) {
+        _this.writeByte(b[i + off]);
+      }
+    };
+
+    _this.writeString = function(s) {
+      for (var i = 0; i < s.length; i += 1) {
+        _this.writeByte(s.charCodeAt(i) );
+      }
+    };
+
+    _this.toByteArray = function() {
+      return _bytes;
+    };
+
+    _this.toString = function() {
+      var s = '';
+      s += '[';
+      for (var i = 0; i < _bytes.length; i += 1) {
+        if (i > 0) {
+          s += ',';
+        }
+        s += _bytes[i];
+      }
+      s += ']';
+      return s;
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // base64EncodeOutputStream
+  //---------------------------------------------------------------------
+
+  var base64EncodeOutputStream = function() {
+
+    var _buffer = 0;
+    var _buflen = 0;
+    var _length = 0;
+    var _base64 = '';
+
+    var _this = {};
+
+    var writeEncoded = function(b) {
+      _base64 += String.fromCharCode(encode(b & 0x3f) );
+    };
+
+    var encode = function(n) {
+      if (n < 0) {
+        // error.
+      } else if (n < 26) {
+        return 0x41 + n;
+      } else if (n < 52) {
+        return 0x61 + (n - 26);
+      } else if (n < 62) {
+        return 0x30 + (n - 52);
+      } else if (n == 62) {
+        return 0x2b;
+      } else if (n == 63) {
+        return 0x2f;
+      }
+      throw 'n:' + n;
+    };
+
+    _this.writeByte = function(n) {
+
+      _buffer = (_buffer << 8) | (n & 0xff);
+      _buflen += 8;
+      _length += 1;
+
+      while (_buflen >= 6) {
+        writeEncoded(_buffer >>> (_buflen - 6) );
+        _buflen -= 6;
+      }
+    };
+
+    _this.flush = function() {
+
+      if (_buflen > 0) {
+        writeEncoded(_buffer << (6 - _buflen) );
+        _buffer = 0;
+        _buflen = 0;
+      }
+
+      if (_length % 3 != 0) {
+        // padding
+        var padlen = 3 - _length % 3;
+        for (var i = 0; i < padlen; i += 1) {
+          _base64 += '=';
+        }
+      }
+    };
+
+    _this.toString = function() {
+      return _base64;
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // base64DecodeInputStream
+  //---------------------------------------------------------------------
+
+  var base64DecodeInputStream = function(str) {
+
+    var _str = str;
+    var _pos = 0;
+    var _buffer = 0;
+    var _buflen = 0;
+
+    var _this = {};
+
+    _this.read = function() {
+
+      while (_buflen < 8) {
+
+        if (_pos >= _str.length) {
+          if (_buflen == 0) {
+            return -1;
+          }
+          throw 'unexpected end of file./' + _buflen;
+        }
+
+        var c = _str.charAt(_pos);
+        _pos += 1;
+
+        if (c == '=') {
+          _buflen = 0;
+          return -1;
+        } else if (c.match(/^\s$/) ) {
+          // ignore if whitespace.
+          continue;
+        }
+
+        _buffer = (_buffer << 6) | decode(c.charCodeAt(0) );
+        _buflen += 6;
+      }
+
+      var n = (_buffer >>> (_buflen - 8) ) & 0xff;
+      _buflen -= 8;
+      return n;
+    };
+
+    var decode = function(c) {
+      if (0x41 <= c && c <= 0x5a) {
+        return c - 0x41;
+      } else if (0x61 <= c && c <= 0x7a) {
+        return c - 0x61 + 26;
+      } else if (0x30 <= c && c <= 0x39) {
+        return c - 0x30 + 52;
+      } else if (c == 0x2b) {
+        return 62;
+      } else if (c == 0x2f) {
+        return 63;
+      } else {
+        throw 'c:' + c;
+      }
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // gifImage (B/W)
+  //---------------------------------------------------------------------
+
+  var gifImage = function(width, height) {
+
+    var _width = width;
+    var _height = height;
+    var _data = new Array(width * height);
+
+    var _this = {};
+
+    _this.setPixel = function(x, y, pixel) {
+      _data[y * _width + x] = pixel;
+    };
+
+    _this.write = function(out) {
+
+      //---------------------------------
+      // GIF Signature
+
+      out.writeString('GIF87a');
+
+      //---------------------------------
+      // Screen Descriptor
+
+      out.writeShort(_width);
+      out.writeShort(_height);
+
+      out.writeByte(0x80); // 2bit
+      out.writeByte(0);
+      out.writeByte(0);
+
+      //---------------------------------
+      // Global Color Map
+
+      // black
+      out.writeByte(0x00);
+      out.writeByte(0x00);
+      out.writeByte(0x00);
+
+      // white
+      out.writeByte(0xff);
+      out.writeByte(0xff);
+      out.writeByte(0xff);
+
+      //---------------------------------
+      // Image Descriptor
+
+      out.writeString(',');
+      out.writeShort(0);
+      out.writeShort(0);
+      out.writeShort(_width);
+      out.writeShort(_height);
+      out.writeByte(0);
+
+      //---------------------------------
+      // Local Color Map
+
+      //---------------------------------
+      // Raster Data
+
+      var lzwMinCodeSize = 2;
+      var raster = getLZWRaster(lzwMinCodeSize);
+
+      out.writeByte(lzwMinCodeSize);
+
+      var offset = 0;
+
+      while (raster.length - offset > 255) {
+        out.writeByte(255);
+        out.writeBytes(raster, offset, 255);
+        offset += 255;
+      }
+
+      out.writeByte(raster.length - offset);
+      out.writeBytes(raster, offset, raster.length - offset);
+      out.writeByte(0x00);
+
+      //---------------------------------
+      // GIF Terminator
+      out.writeString(';');
+    };
+
+    var bitOutputStream = function(out) {
+
+      var _out = out;
+      var _bitLength = 0;
+      var _bitBuffer = 0;
+
+      var _this = {};
+
+      _this.write = function(data, length) {
+
+        if ( (data >>> length) != 0) {
+          throw 'length over';
+        }
+
+        while (_bitLength + length >= 8) {
+          _out.writeByte(0xff & ( (data << _bitLength) | _bitBuffer) );
+          length -= (8 - _bitLength);
+          data >>>= (8 - _bitLength);
+          _bitBuffer = 0;
+          _bitLength = 0;
+        }
+
+        _bitBuffer = (data << _bitLength) | _bitBuffer;
+        _bitLength = _bitLength + length;
+      };
+
+      _this.flush = function() {
+        if (_bitLength > 0) {
+          _out.writeByte(_bitBuffer);
+        }
+      };
+
+      return _this;
+    };
+
+    var getLZWRaster = function(lzwMinCodeSize) {
+
+      var clearCode = 1 << lzwMinCodeSize;
+      var endCode = (1 << lzwMinCodeSize) + 1;
+      var bitLength = lzwMinCodeSize + 1;
+
+      // Setup LZWTable
+      var table = lzwTable();
+
+      for (var i = 0; i < clearCode; i += 1) {
+        table.add(String.fromCharCode(i) );
+      }
+      table.add(String.fromCharCode(clearCode) );
+      table.add(String.fromCharCode(endCode) );
+
+      var byteOut = byteArrayOutputStream();
+      var bitOut = bitOutputStream(byteOut);
+
+      // clear code
+      bitOut.write(clearCode, bitLength);
+
+      var dataIndex = 0;
+
+      var s = String.fromCharCode(_data[dataIndex]);
+      dataIndex += 1;
+
+      while (dataIndex < _data.length) {
+
+        var c = String.fromCharCode(_data[dataIndex]);
+        dataIndex += 1;
+
+        if (table.contains(s + c) ) {
+
+          s = s + c;
+
+        } else {
+
+          bitOut.write(table.indexOf(s), bitLength);
+
+          if (table.size() < 0xfff) {
+
+            if (table.size() == (1 << bitLength) ) {
+              bitLength += 1;
+            }
+
+            table.add(s + c);
+          }
+
+          s = c;
+        }
+      }
+
+      bitOut.write(table.indexOf(s), bitLength);
+
+      // end code
+      bitOut.write(endCode, bitLength);
+
+      bitOut.flush();
+
+      return byteOut.toByteArray();
+    };
+
+    var lzwTable = function() {
+
+      var _map = {};
+      var _size = 0;
+
+      var _this = {};
+
+      _this.add = function(key) {
+        if (_this.contains(key) ) {
+          throw 'dup key:' + key;
+        }
+        _map[key] = _size;
+        _size += 1;
+      };
+
+      _this.size = function() {
+        return _size;
+      };
+
+      _this.indexOf = function(key) {
+        return _map[key];
+      };
+
+      _this.contains = function(key) {
+        return typeof _map[key] != 'undefined';
+      };
+
+      return _this;
+    };
+
+    return _this;
+  };
+
+  var createDataURL = function(width, height, getPixel) {
+    var gif = gifImage(width, height);
+    for (var y = 0; y < height; y += 1) {
+      for (var x = 0; x < width; x += 1) {
+        gif.setPixel(x, y, getPixel(x, y) );
+      }
+    }
+
+    var b = byteArrayOutputStream();
+    gif.write(b);
+
+    var base64 = base64EncodeOutputStream();
+    var bytes = b.toByteArray();
+    for (var i = 0; i < bytes.length; i += 1) {
+      base64.writeByte(bytes[i]);
+    }
+    base64.flush();
+
+    return 'data:image/gif;base64,' + base64;
+  };
+
+  //---------------------------------------------------------------------
+  // returns qrcode function.
+
+  return qrcode;
+}();
+
+// multibyte support
+!function() {
+
+  qrcode.stringToBytesFuncs['UTF-8'] = function(s) {
+    // http://stackoverflow.com/questions/18729405/how-to-convert-utf8-string-to-byte-array
+    function toUTF8Array(str) {
+      var utf8 = [];
+      for (var i=0; i < str.length; i++) {
+        var charcode = str.charCodeAt(i);
+        if (charcode < 0x80) utf8.push(charcode);
+        else if (charcode < 0x800) {
+          utf8.push(0xc0 | (charcode >> 6),
+              0x80 | (charcode & 0x3f));
+        }
+        else if (charcode < 0xd800 || charcode >= 0xe000) {
+          utf8.push(0xe0 | (charcode >> 12),
+              0x80 | ((charcode>>6) & 0x3f),
+              0x80 | (charcode & 0x3f));
+        }
+        // surrogate pair
+        else {
+          i++;
+          // UTF-16 encodes 0x10000-0x10FFFF by
+          // subtracting 0x10000 and splitting the
+          // 20 bits of 0x0-0xFFFFF into two halves
+          charcode = 0x10000 + (((charcode & 0x3ff)<<10)
+            | (str.charCodeAt(i) & 0x3ff));
+          utf8.push(0xf0 | (charcode >>18),
+              0x80 | ((charcode>>12) & 0x3f),
+              0x80 | ((charcode>>6) & 0x3f),
+              0x80 | (charcode & 0x3f));
+        }
+      }
+      return utf8;
+    }
+    return toUTF8Array(s);
+  };
+
+}();
+
+
+return qrcode;
+})();
+
   // ================================================================= MANAGEMENT PAGES
   function mgmtPage(p) {
-    return ({ dashboard: viewDashboard, smart: viewSmart, wbs: viewWbs, pob: viewPob, timesheet: viewTimesheet, summary: viewSummary, analytics: viewAnalytics, people: viewPeople, crew: viewCrew, clients: viewClients, finance: viewFinance, payroll: viewPayroll, whatsapp: viewWaMgmt, io: viewIO, settings: viewSettings, equipment: viewEquipment, workshop: viewWorkshop, hse: viewHse, approvals: viewApprovals }[p] || viewDashboard)();
+    return ({ dashboard: viewDashboard, smart: viewSmart, wbs: viewWbs, pob: viewPob, timesheet: viewTimesheet, summary: viewSummary, analytics: viewAnalytics, people: viewPeople, crew: viewCrew, clients: viewClients, finance: viewFinance, payroll: viewPayroll, whatsapp: viewWaMgmt, io: viewIO, settings: viewSettings, equipment: viewEquipment, workshop: viewWorkshop, hse: viewHse, approvals: viewApprovals, invite: viewInvite }[p] || viewDashboard)();
   }
 
   // ---------------- dashboard
@@ -6314,7 +8704,7 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
     const list = d.employees.filter((e) => (!q || [e.empNo, e.name.en, e.name.ar, e.role, e.type, e.position, ...(e.skills || []).map((x) => x.skill)].some((x) => String(x || '').toLowerCase().includes(q))) && (!sk || C.skillsMatch(e, [sk]).length))
       .sort((a, b) => (sk ? (LEVEL_RANK[C.skillsMatch(b, [sk])[0]?.level] || 0) - (LEVEL_RANK[C.skillsMatch(a, [sk])[0]?.level] || 0) : 0));
     const imp = canEdit() && can('import/apply') ? `<button class="btn" data-action="imp-open" data-what="people">📥 ${T('pi.title')}</button>` : '';
-    return `${pageHead(T('nav.people'), `${list.length}`, `<input id="people-q" type="search" placeholder="${T('ui.search')}" value="${esc(ui.peopleQ)}">${skills.length ? `<select id="people-skill" aria-label="${T('sk.skill')}">${opt('', T('sk.any'), sk)}${skills.map((x) => opt(x, x, sk)).join('')}</select>` : ''}${imp}${canEdit() ? `<button class="btn primary" data-action="emp-new">＋ ${T('ui.add')}</button>` : ''}`)}
+    return `${pageHead(T('nav.people'), `${list.length}`, `<input id="people-q" type="search" placeholder="${T('ui.search')}" value="${esc(ui.peopleQ)}">${skills.length ? `<select id="people-skill" aria-label="${T('sk.skill')}">${opt('', T('sk.any'), sk)}${skills.map((x) => opt(x, x, sk)).join('')}</select>` : ''}${imp}${isAdmin() ? `<button class="btn" data-action="acc-open" data-testid="acc-open">🔑 ${T('acc.open')}</button>` : ''}${canEdit() ? `<button class="btn primary" data-action="emp-new">＋ ${T('ui.add')}</button>` : ''}`)}
       <section class="card flush"><div class="table-wrap"><table><thead><tr><th>${T('f.empNo')}</th><th>${T('f.name')}</th><th>${T('f.role')}</th><th>${T('f.type')}</th><th>${T('f.site')}</th><th>${T('f.client')}</th><th>${T('f.mobile')}</th><th>${T('sk.title')}</th><th>${T('cs.title')}</th><th>${T('ui.period')}</th></tr></thead>
       <tbody>${list.map((e) => `<tr class="${canEdit() ? 'click' : ''}" ${canEdit() ? `data-action="emp-open" data-id="${esc(e.id)}"` : ''}><td class="mono">${esc(e.empNo)}</td><td><b>${esc(e.name.en)}</b><div class="small muted">${esc(e.name.ar)}</div></td><td>${esc(e.role)}</td><td><span class="badge">${esc(e.type)}</span></td><td>${esc(siteName(e.site))}</td><td>${esc(e.client || '—')}</td><td class="mono small">${esc(e.mobile || '')}</td><td class="sk-cell">${skillChips(e.skills, sk ? [sk] : []) || '<span class="muted small">—</span>'}</td><td data-action="noop">${crewCell(e)}</td><td class="small">${T(`p.${c.lists.periods.byType[e.type] || c.lists.periods.default}`)}</td></tr>`).join('')}</tbody></table></div></section>`;
   }
@@ -6332,11 +8722,12 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
         <label class="field"><span>${T('f.role')}</span><select data-m="role">${c.lists.roles.map((x) => opt(x, x, e.role)).join('')}</select></label>
         <label class="field"><span>${T('f.team')}</span><select data-m="team" data-testid="emp-team">${C.TEAMS.map((x) => opt(x, T(`team.${x}`), C.teamOf(e))).join('')}</select></label>
         <label class="field"><span>${T('f.approver')}</span><select data-m="approver" data-testid="emp-approver">${opt('', '—', e.approver || '')}${data().employees.filter((x) => x.id !== e.id && x.active !== false).map((x) => opt(x.id, `${x.empNo} · ${empName(x)}`, e.approver || '')).join('')}</select></label>
+        <label class="field"><span>${T('f.approver2')}</span><select data-m="approver2" data-testid="emp-approver2">${opt('', '—', e.approver2 || '')}${data().employees.filter((x) => x.id !== e.id && x.active !== false).map((x) => opt(x.id, `${x.empNo} · ${empName(x)}`, e.approver2 || '')).join('')}</select></label>
         <label class="field"><span>${T('f.type')}</span><select data-m="type">${c.lists.employmentTypes.map((x) => opt(x, x, e.type)).join('')}</select></label>
         <label class="field"><span>${T('f.site')}</span><select data-m="site">${c.lists.sites.map((x) => opt(x.id, L(x.name), e.site)).join('')}</select></label>
         <label class="field"><span>${T('f.client')}</span><select data-m="client">${opt('', '—', e.client)}${c.lists.clients.map((x) => opt(x.code, x.code, e.client)).join('')}</select></label>
         ${f('position', T('f.position'))}${f('rotation', T('f.rotation'), 'text', 'placeholder="11/1"')}${f('department', T('f.department'))}${f('area', T('f.area'))}
-        ${f('mobile', T('f.mobile'), 'tel')}${f('nationality', T('f.nationality'))}${f('pin', T('f.pin'), 'text', 'inputmode="numeric"')}${f('leaveDays', T('lv.daysEmp'), 'number', `min="0" placeholder="${esc(c.lists.leaveDays ?? 30)}"`)}
+        ${f('mobile', T('f.mobile'), 'tel')}${f('nationality', T('f.nationality'))}<div class="field"><span>${T('f.pin')}</span><div class="row" data-testid="emp-pin">${(Cloud.cfg() ? hasAccount(e) : C.hasPin(e)) ? `<span class="badge good">✓ ${T('acc.has')}</span>` : `<span class="badge">${T('acc.none')}</span>`}${isAdmin() && !m.isNew ? `<button type="button" class="btn sm" data-action="pin-reset" data-testid="pin-reset">🔑 ${T(C.hasPin(e) || hasAccount(e) ? 'pin.reset' : 'acc.createOne')}</button>` : ''}</div></div>${f('leaveDays', T('lv.daysEmp'), 'number', `min="0" placeholder="${esc(c.lists.leaveDays ?? 30)}"`)}
         <label class="field"><span>${T('f.active')}</span><select data-m="active" data-bool>${opt('true', T('ui.yes'), String(e.active !== false))}${opt('false', T('ui.no'), String(e.active !== false))}</select></label></div>
       <fieldset class="stack sk-edit" data-testid="emp-skills"><legend>🎯 ${T('sk.title')}</legend><datalist id="sk-list">${C.skillList(c, data()).map((x) => `<option value="${esc(x)}">`).join('')}</datalist>
         ${(e.skills || []).map((x, i) => `<div class="row sk-row"><input data-m="skills.${i}.skill" list="sk-list" placeholder="${T('sk.skill')}" value="${esc(x.skill || '')}" aria-label="${T('sk.skill')}"><select data-m="skills.${i}.level" aria-label="${T('sk.level')}">${opt('', lvText(''), x.level || '')}${C.SKILL_LEVELS.map((lv) => opt(lv, lvText(lv), x.level || '')).join('')}</select><input class="grow" data-m="skills.${i}.note" placeholder="${T('sk.note')}" value="${esc(x.note || '')}" aria-label="${T('sk.note')}"><button type="button" class="btn ghost icon" data-action="sk-del" data-i="${i}" aria-label="${T('ui.delete')}">✕</button></div>`).join('') || `<p class="small muted">${T('sk.none')}</p>`}
@@ -6344,6 +8735,100 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
       ${payFieldsHtml(e)}
       ${empCrewSections(m)}
       <div class="row" style="justify-content:space-between">${m.isNew ? '<span></span>' : `<button class="btn danger" data-action="emp-delete">${T('ui.delete')}</button>`}<div class="row"><button class="btn" data-action="modal-close">${T('ui.cancel')}</button><button class="btn primary" data-action="emp-save">${T('ui.save')}</button></div></div></div>`;
+  }
+
+  // ---------------- accounts, PINs and the invitation sheet
+  // PINs are random, shown ONCE on the invitation sheet (print / PDF / CSV / WhatsApp) and only stored hashed.
+  const appLink = () => (Cloud.cfg() ? Cloud.link() : `${location.href.split('#')[0]}#/field`);
+  const hasAccount = (e) => (Cloud.cfg() ? (ui.cloud.members || []).some((m) => m.emp_id === e.id) : C.hasPin(e));
+  const kindT = (e) => T(C.accountRoleOf(e) === 'office' ? 'acc.kind.office' : 'acc.kind.tech');
+  function accountsModal(m) {
+    const list = data().employees.filter((e) => e.active !== false);
+    const n = list.filter((e) => m.sel.includes(e.id)).length;
+    const cloudWait = Cloud.cfg() && !ui.cloud.members;
+    return `<div class="modal wide" role="dialog" aria-labelledby="acc-h" data-testid="acc-modal"><div class="card-head"><h2 id="acc-h">🔑 ${T('acc.title')}</h2><button class="btn ghost icon" data-action="modal-close" aria-label="${T('ui.close')}">✕</button></div>
+      <p class="small muted">${T('acc.help')}</p>
+      ${cloudWait ? `<p class="badge warn">${T('cloud.loading')}</p>` : ''}
+      <div class="row"><button class="btn sm" data-action="acc-all" data-v="new">${T('acc.selNew')}</button><button class="btn sm" data-action="acc-all" data-v="all">${T('acc.selAll')}</button><button class="btn sm" data-action="acc-all" data-v="none">${T('acc.selNone')}</button></div>
+      <div class="table-wrap"><table data-testid="acc-table"><thead><tr><th></th><th>${T('f.empNo')}</th><th>${T('f.name')}</th><th>${T('f.team')}</th><th>${T('acc.kind')}</th><th>${T('acc.state')}</th></tr></thead><tbody>
+      ${list.map((e) => `<tr data-acc-row="${esc(e.id)}"><td><input type="checkbox" data-acc="${esc(e.id)}" ${m.sel.includes(e.id) ? 'checked' : ''} aria-label="${esc(`${e.empNo} ${empName(e)}`)}"></td><td class="mono">${esc(e.empNo)}</td><td>${esc(empName(e))}</td><td>${T(`team.${C.teamOf(e)}`)}</td><td>${kindT(e)}</td>
+        <td>${hasAccount(e) ? `<span class="badge good">✓ ${T('acc.has')}${e.pinMust ? ` · ${T('acc.mustChange')}` : ''}</span>` : `<span class="badge">${T('acc.none')}</span>`}</td></tr>`).join('')}</tbody></table></div>
+      <p class="small muted">⚠ ${T('acc.again')}</p>
+      <div class="row" style="justify-content:flex-end"><button class="btn" data-action="modal-close">${T('ui.cancel')}</button><button class="btn primary" data-action="acc-create" data-testid="acc-create" ${n && !cloudWait ? '' : 'disabled'}>🔑 ${T('acc.create', { n })}</button></div></div>`;
+  }
+  /** New PINs for these people: local devices store the hash in the person's record (and an office user for office
+   *  staff); cloud companies create the accounts on the server (ops-admin), which keeps the hash. */
+  async function createAccounts(ids) {
+    const people = ids.map((id) => C.empById(data(), id)).filter(Boolean);
+    if (!people.length) return;
+    let rows;
+    if (Cloud.cfg()) {
+      try {
+        const r = await Cloud.fn('ops-admin', { action: 'accounts', companyId: co().id, people: people.map((e) => ({ empId: e.id, empNo: e.empNo, name: empName(e), kind: C.accountRoleOf(e) })) });
+        rows = r.accounts.map((a) => ({ emp: a.empId, pin: a.pin }));
+        ui.cloud.members = null;
+      } catch (e) { return toast(`⚠ ${e.message}`, 'bad'); }
+    } else {
+      const taken = new Set();
+      rows = people.map((e) => ({ emp: e.id, pin: C.newPin(taken) }));
+      const hashes = Object.fromEntries(rows.map((r) => [r.emp, C.pinHash(r.pin)]));
+      if (!act('pin/bulk', { items: rows.map((r) => ({ emp: r.emp, hash: hashes[r.emp], must: true })) }).ok) return;
+      const c = C.clone(co()); let users = false;
+      for (const e of people.filter((x) => C.accountRoleOf(x) === 'office')) { // office staff: an office sign-in linked to the person
+        const u = c.users.find((x) => x.emp === e.id);
+        if (u) { Reflect.deleteProperty(u, 'pin'); u.pinHash = C.pinHash(rows.find((r) => r.emp === e.id).pin); u.pinMust = true; } else c.users.push({ id: C.uid('u'), name: empName(e), level: 'viewer', dept: 'ops', emp: e.id, pinHash: C.pinHash(rows.find((r) => r.emp === e.id).pin), pinMust: true });
+        users = true;
+      }
+      if (users) act('company/save', c);
+    }
+    ui.invite = { rows, at: new Date().toISOString(), link: appLink(), next: 0 };
+    ui.modal = null;
+    location.hash = '#/m/invite';
+    render();
+  }
+  function inviteText(e, pin, lg) {
+    return C.t(lg, 'ivt.wa', { name: L(e.name, lg) || L(e.name), no: e.empNo, pin, link: ui.invite.link, co: L(co().name, lg) });
+  }
+  const waNum = (e) => String(e?.mobile || '').replace(/[^\d]/g, '');
+  const waHref = (e, pin) => `https://wa.me/${waNum(e)}?text=${encodeURIComponent(`${inviteText(e, pin, 'ar')}\n\n${inviteText(e, pin, 'en')}`)}`;
+  function qrSvg(text) {
+    const q = qrcode(0, 'M'); q.addData(unescape(encodeURIComponent(text)), 'Byte'); q.make();
+    return q.createSvgTag({ cellSize: 3, margin: 2, scalable: true }).replace('<svg ', '<svg role="img" aria-label="QR" class="qr" ');
+  }
+  /** The invitation sheet: shown once, right after accounts are created or a PIN is reset. */
+  function viewInvite() {
+    const v = ui.invite;
+    if (!v) return `${pageHead(`🔑 ${T('ivt.title')}`)}<section class="card stack"><p data-testid="inv-gone">${T('ivt.gone')}</p><a class="btn" href="#/m/people">👥 ${T('nav.people')}</a></section>`;
+    const rows = v.rows.map((r) => ({ ...r, e: C.empById(data(), r.emp) })).filter((r) => r.e);
+    const qr = qrSvg(v.link);
+    const withMobile = rows.filter((r) => waNum(r.e));
+    const next = withMobile[v.next];
+    return `${pageHead(`🔑 ${T('ivt.title')}`, `${rows.length}`, `<button class="btn" data-action="inv-csv" data-testid="inv-csv">⤓ CSV</button><button class="btn" data-action="pdf" data-testid="inv-pdf">📄 PDF</button><button class="btn" data-action="print">🖨 ${T('ui.print')}</button>${next ? `<a class="btn wa" href="${esc(waHref(next.e, next.pin))}" target="_blank" rel="noopener" data-action="inv-wa-next" data-testid="inv-wa-all">🟢 ${T('ivt.waAll', { i: v.next + 1, n: withMobile.length })}</a>` : withMobile.length ? `<span class="badge good">✓ ${T('ivt.waDone')}</span>` : ''}<button class="btn danger" data-action="inv-close" data-testid="inv-close">✕ ${T('ivt.close')}</button>`)}
+      <p class="badge warn no-print" data-testid="inv-once">⚠ ${T('ivt.once')}</p>
+      <div class="inv-grid" data-testid="inv-sheet">${rows.map((r) => `<article class="inv-card" data-inv="${esc(r.e.id)}">
+        <div class="inv-head">${logo()}<strong>${esc(L(co().name))}</strong></div>
+        <div class="inv-body"><div class="inv-qr">${qr}</div><dl class="inv-dl">
+          <dt>الاسم · Name</dt><dd><b>${esc(L(r.e.name, 'ar') || empName(r.e))}</b><br>${esc(L(r.e.name, 'en'))}</dd>
+          <dt>الرقم الوظيفي · Employee no.</dt><dd class="mono">${esc(r.e.empNo)}</dd>
+          <dt>الرمز السري · PIN</dt><dd class="mono inv-pin" data-pin="${esc(r.pin)}">${esc(r.pin)}</dd>
+          <dt>التطبيق · App</dt><dd class="mono small inv-link">${esc(v.link.length > 70 ? `${v.link.slice(0, 67)}…` : v.link)}</dd></dl></div>
+        <p class="small inv-note" dir="rtl" lang="ar">${C.t('ar', 'ivt.note')}</p><p class="small inv-note" dir="ltr" lang="en">${C.t('en', 'ivt.note')}</p>
+        ${waNum(r.e) ? `<a class="btn wa sm no-print" href="${esc(waHref(r.e, r.pin))}" target="_blank" rel="noopener" data-testid="inv-wa">🟢 ${T('ivt.wa1')}</a>` : `<span class="small muted no-print">${T('ivt.noMobile')}</span>`}</article>`).join('')}</div>`;
+  }
+  function inviteCsv() {
+    const v = ui.invite;
+    const rows = v.rows.map((r) => ({ ...r, e: C.empById(data(), r.emp) })).filter((r) => r.e);
+    const head = ['Employee no. / الرقم الوظيفي', 'Name (EN)', 'الاسم', 'PIN / الرمز السري', 'App link / رابط التطبيق', 'WhatsApp'];
+    download(`${slug()}_invitations_${today()}.csv`, C.csv([head, ...rows.map((r) => [r.e.empNo, L(r.e.name, 'en'), L(r.e.name, 'ar'), r.pin, v.link, waNum(r.e) ? waHref(r.e, r.pin) : ''])]), 'text/csv;charset=utf-8');
+  }
+  /** Office sign-in (local devices): a new PIN is asked at the first sign-in after an account was created or reset. */
+  function newPinForm() {
+    const x = ui.newPin;
+    return `<form class="login-box stack" data-form="newpin" data-testid="newpin" autocomplete="off"><h2>🔑 ${T('pin.newTitle')}</h2><p class="small muted">${T('pin.newHelp')}</p>
+      <label class="field"><span>${T('pin.new')}</span><input id="np-1" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password"></label>
+      <label class="field"><span>${T('pin.again')}</span><input id="np-2" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password"></label>
+      ${x.err ? `<p class="badge bad" role="alert">${T(x.err)}</p>` : ''}
+      <button class="btn primary big-cta" type="submit" data-action="np-save">${T('pin.save')}</button></form>`;
   }
 
   // ---------------- WhatsApp hub (management → crew)
@@ -6946,7 +9431,8 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
         ${ro ? '' : `<div><button class="btn sm" data-action="combo-add">＋ ${T('set.addCombo')}</button></div>`}
         <label class="field"><span>${T('set.aliases')}</span><textarea data-aliases class="mono" style="min-height:70px" ${dis}>${esc(Object.entries(dr.lists.aliases || {}).map(([k, v]) => `${k} = ${v}`).join('\n'))}</textarea></label>
       </section>
-      ${isAdmin() ? `<section class="card stack"><h2>🔐 ${T('set.users')}</h2><div class="table-wrap"><table><tbody>${dr.users.map((u, i) => `<tr><td><input data-userf="${i}:name" value="${esc(u.name)}"></td><td><select data-userf="${i}:level">${['admin', 'supervisor', 'viewer'].map((l) => opt(l, l, u.level)).join('')}</select></td><td><select data-userf="${i}:dept" aria-label="${T('f.dept')}">${C.DEPTS.map((x) => opt(x, T(`dept.${x}`), C.deptOf(u))).join('')}</select></td><td><input data-userf="${i}:pin" value="${esc(u.pin)}" inputmode="numeric" class="mono"></td><td><select data-userf="${i}:emp" aria-label="${T('f.empLink')}">${opt('', '—', u.emp || '')}${data().employees.map((x) => opt(x.id, `${x.empNo} · ${empName(x)}`, u.emp || '')).join('')}</select></td><td><button class="btn ghost sm" data-action="user-del" data-i="${i}">✕</button></td></tr>`).join('')}</tbody></table></div>
+      ${isAdmin() ? `<section class="card stack"><h2>🔐 ${T('set.users')}</h2><div class="table-wrap"><table><tbody>${dr.users.map((u, i) => `<tr><td><input data-userf="${i}:name" value="${esc(u.name)}"></td><td><select data-userf="${i}:level">${['admin', 'supervisor', 'viewer'].map((l) => opt(l, l, u.level)).join('')}</select></td><td><select data-userf="${i}:dept" aria-label="${T('f.dept')}">${C.DEPTS.map((x) => opt(x, T(`dept.${x}`), C.deptOf(u))).join('')}</select></td><td>${C.hasPin(u) ? `<span class="badge good">✓</span>` : `<span class="badge">—</span>`} <button class="btn sm" data-action="user-pin" data-i="${i}" data-testid="user-pin-${i}">🔑 ${T('pin.reset')}</button></td><td><select data-userf="${i}:emp" aria-label="${T('f.empLink')}">${opt('', '—', u.emp || '')}${data().employees.map((x) => opt(x.id, `${x.empNo} · ${empName(x)}`, u.emp || '')).join('')}</select></td><td><button class="btn ghost sm" data-action="user-del" data-i="${i}">✕</button></td></tr>`).join('')}</tbody></table></div>
+        ${ui.pinOnce ? `<p class="badge warn" role="status" data-testid="pin-once">🔑 ${esc(ui.pinOnce.name)}: <b class="mono" data-pin="${esc(ui.pinOnce.pin)}">${esc(ui.pinOnce.pin)}</b> · ${T('pin.onceNote')} <button class="btn sm" data-action="pin-once-ok">✓</button></p>` : ''}
         <div><button class="btn" data-action="user-add">＋ ${T('ui.add')}</button></div>
         <h3>${T('wa.mgmtNumber')}</h3><div class="row"><input id="wa-mgmt" class="mono grow" value="${esc(d.settings.wa.mgmt)}"><button class="btn" data-action="wa-mgmt-save">💾</button></div>
         <p class="small muted">${T('set.storage', { kb: Math.round(storageKb()) })}</p></section>` : ''}
@@ -7177,7 +9663,7 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
     const m = ui.modal;
     if (!m || !session) { root.innerHTML = ''; return; }
     const c = capture();
-    const body = { job: jobModal, emp: empModal, fleet: fleetModal, tbm: tbmModal, report: reportModal, asset: assetModal, cert: certModal, maint: maintModal, prep: prepModal, imp: importModal, leave: leaveModal, ccert: ccertModal, contract: contractModal, contact: contactModal, activity: activityModal, invoice: invoiceModal }[m.kind] || empModal;
+    const body = { job: jobModal, emp: empModal, fleet: fleetModal, tbm: tbmModal, report: reportModal, asset: assetModal, cert: certModal, maint: maintModal, prep: prepModal, imp: importModal, leave: leaveModal, ccert: ccertModal, contract: contractModal, contact: contactModal, activity: activityModal, invoice: invoiceModal, accounts: accountsModal }[m.kind] || empModal;
     root.innerHTML = `<div class="modal-bg" data-action="modal-bg">${body(m)}</div>`;
     if (Live.modalObj !== m) { Live.modalObj = m; Live.conflict = null; }
     const note = liveEditNote();
@@ -7190,7 +9676,8 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
     'pick-role': (el) => { ui.loginRole = el.dataset.role; render(); setTimeout(() => $(ui.loginRole === 'mgmt' ? '#login-pin' : '#login-tech-pin')?.focus(), 0); },
     'login-mgmt': () => {
       const u = co().users.find((x) => x.id === $('#login-user').value);
-      if (!u || String(u.pin) !== $('#login-pin').value) return toast(T('role.badpin'), 'bad');
+      if (!u || !C.pinCheck(u, $('#login-pin').value)) return toast(T('role.badpin'), 'bad');
+      if (u.pinMust) { ui.newPin = { user: u.id, err: '' }; render(); setTimeout(() => $('#np-1')?.focus(), 0); return; }
       setSession({ role: 'mgmt', level: u.level, name: u.name, userId: u.id, dept: C.deptOf(u), empId: u.emp || null });
       ui.loginRole = null; location.hash = `#/m/${myPages()[0][0]}`; render();
     },
@@ -7200,7 +9687,7 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
       setSession({ role: 'tech', empId: e.id });
       ui.loginRole = null; ui.ci = { date: today(), draft: null, forDate: null }; ui.waT.dirty = false; location.hash = '#/t/home'; render();
     },
-    logout: () => { keepSession(null); ui.f.done = null; if (Live.sharing) Live.h?.broadcast('follow-end', { key: Live.key }); liveStop(); if (session?.cloud) Cloud.signOut(); ui.cloud = { memberships: null, busy: false, members: null, membersLoading: false, error: '' }; setSession(null); ui.modal = null; ui.editor = null; ui.sel = null; ui.coDraft = null; history.replaceState(null, '', location.pathname + location.search); render(); },
+    logout: () => { keepSession(null); ui.f.done = null; ui.pinOnce = null; ui.newPin = null; if (Live.sharing) Live.h?.broadcast('follow-end', { key: Live.key }); liveStop(); if (session?.cloud) Cloud.signOut(); ui.cloud = { memberships: null, busy: false, members: null, membersLoading: false, error: '' }; setSession(null); ui.modal = null; ui.editor = null; ui.sel = null; ui.coDraft = null; history.replaceState(null, '', location.pathname + location.search); render(); },
     'toggle-lang': () => { ui.wa.dirty = false; ui.waT.dirty = false; act('prefs/set', { lang: lang() === 'ar' ? 'en' : 'ar' }); },
     'toggle-theme': () => act('prefs/set', { theme: st().prefs.theme === 'dark' ? 'light' : 'dark' }),
     drawer: () => { ui.drawer = !ui.drawer; render(); },
@@ -7339,7 +9826,7 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
     'tm-shift': (el) => { ui.tm.month = C.D.add(`${ui.tm.month}-${Number(el.dataset.dir) > 0 ? '28' : '01'}`, Number(el.dataset.dir) > 0 ? 7 : -1).slice(0, 7); render(); },
     'modal-bg': (el, e) => { if (e.target === el) { ui.modal = null; renderModal(); } },
     // people
-    'emp-new': () => { const c = co(); ui.modal = { kind: 'emp', isNew: true, draft: { id: C.uid('emp'), empNo: '', name: { en: '', ar: '' }, role: c.lists.roles[c.lists.roles.length - 1], type: c.lists.employmentTypes[0], site: c.lists.sites[0]?.id, client: '', mobile: '', nationality: '', pin: '0000', active: true } }; renderModal(); },
+    'emp-new': () => { const c = co(); ui.modal = { kind: 'emp', isNew: true, draft: { id: C.uid('emp'), empNo: '', name: { en: '', ar: '' }, role: c.lists.roles[c.lists.roles.length - 1], type: c.lists.employmentTypes[0], site: c.lists.sites[0]?.id, client: '', mobile: '', nationality: '', active: true } }; renderModal(); },
     'emp-open': (el) => { const e = C.empById(data(), el.dataset.id); if (e) { ui.modal = { kind: 'emp', draft: C.clone(e) }; renderModal(); } },
     'emp-save': () => {
       const e = ui.modal.draft;
@@ -7708,7 +10195,28 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
     'logo-svg': () => { const s = C.Brand.sanitizeSvg($('#co-logo-svg').value); if (!/^<svg/i.test(s.trim())) return toast('⚠ SVG', 'bad'); draft().logo = { kind: 'svg', src: s }; refreshLogoPreview(); },
     'logo-none': () => { draft().logo = { kind: 'monogram', src: '' }; refreshLogoPreview(); },
     'reset-colors': () => { const dr = draft(); dr.colors = { ...C.DEFAULT_COLORS }; $('#co-primary').value = dr.colors.primary; $('#co-accent').value = dr.colors.accent; updateContrast(); },
-    'user-add': () => { draft().users.push({ id: C.uid('u'), name: 'User', level: 'supervisor', dept: 'mgmt', pin: '0000' }); render(); },
+    'user-add': () => { const pin = C.newPin(); draft().users.push({ id: C.uid('u'), name: 'User', level: 'supervisor', dept: 'mgmt', pinHash: C.pinHash(pin), pinMust: true }); ui.pinOnce = { name: 'User', pin }; render(); },
+    'user-pin': (el) => { const u = draft().users[Number(el.dataset.i)], pin = C.newPin(); Reflect.deleteProperty(u, 'pin'); u.pinHash = C.pinHash(pin); u.pinMust = true; ui.pinOnce = { name: u.name, pin }; render(); },
+    'pin-once-ok': () => { ui.pinOnce = null; render(); },
+    'acc-open': () => { ui.modal = { kind: 'accounts', sel: data().employees.filter((e) => e.active !== false && !hasAccount(e)).map((e) => e.id) }; if (Cloud.cfg() && !ui.cloud.members) Cloud.fn('ops-admin', { action: 'members', companyId: co().id }).then((r) => { ui.cloud.members = r.members; if (ui.modal?.kind === 'accounts') ui.modal.sel = ui.modal.sel.filter((id) => !hasAccount(C.empById(data(), id))); renderModal(); }).catch((e) => toast(`⚠ ${e.message}`, 'bad')); renderModal(); },
+    'acc-all': (el) => { const v = el.dataset.v, list = data().employees.filter((e) => e.active !== false); ui.modal.sel = v === 'none' ? [] : list.filter((e) => v === 'all' || !hasAccount(e)).map((e) => e.id); renderModal(); },
+    'acc-create': () => { const ids = ui.modal.sel.slice(); if (ids.some((id) => hasAccount(C.empById(data(), id))) && !confirm(T('acc.confirmReset'))) return; createAccounts(ids); },
+    'pin-reset': () => { const e = ui.modal.draft; if (C.hasPin(e) && !confirm(T('acc.confirmReset'))) return; createAccounts([e.id]); },
+    'inv-csv': () => inviteCsv(),
+    'inv-wa-next': () => { setTimeout(() => { if (ui.invite) { ui.invite.next++; render(); } }, 50); return 'pass'; },
+    'inv-close': () => { if (!confirm(T('ivt.closeAsk'))) return; ui.invite = null; render(); },
+    'np-save': () => {
+      const a = $('#np-1').value, b = $('#np-2').value, x = ui.newPin;
+      x.err = C.pinWeak(a) ? 'pin.weak' : a !== b ? 'pin.mismatch' : '';
+      if (x.err) return render();
+      const c = C.clone(co()), u = c.users.find((y) => y.id === x.user);
+      Reflect.deleteProperty(u, 'pin'); u.pinHash = C.pinHash(a); u.pinMust = false;
+      store.dispatch({ type: 'company/save', payload: c });
+      ui.newPin = null;
+      setSession({ role: 'mgmt', level: u.level, name: u.name, userId: u.id, dept: C.deptOf(u), empId: u.emp || null });
+      queueSync();
+      ui.loginRole = null; location.hash = `#/m/${myPages()[0][0]}`; render();
+    },
     'user-del': (el) => { const dr = draft(); if (dr.users.filter((u) => u.level === 'admin').length <= 1 && dr.users[el.dataset.i].level === 'admin') return toast('⚠ admin', 'bad'); dr.users.splice(Number(el.dataset.i), 1); render(); },
     'allow-add': () => {
       const L0 = draft().lists; let n = 1;
@@ -7779,6 +10287,7 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
     const id = el.id;
     const v = el.type === 'checkbox' ? el.checked : el.value;
     const live = e.type === 'input';
+    if (el.dataset.acc !== undefined && ui.modal?.kind === 'accounts') { const sel = new Set(ui.modal.sel); if (v) sel.add(el.dataset.acc); else sel.delete(el.dataset.acc); ui.modal.sel = [...sel]; if (!live) renderModal(); return; }
     if (el.dataset.prepCheck !== undefined && ui.modal?.kind === 'prep') { ui.modal.draft.checklist[Number(el.dataset.prepCheck)].done = !!v; return; }
     // modal draft binding
     if (el.dataset.m && ui.modal) { let val = el.dataset.num !== undefined ? (v === '' ? undefined : Number(v)) : el.dataset.bool !== undefined ? v === 'true' : v; setPath(ui.modal.draft, el.dataset.m, val); if (el.dataset.m === 'client' && !ERP_MODALS.has(ui.modal.kind)) { const cl = co().lists.clients.find((x) => x.code === v); ui.modal.draft.contract = cl?.contracts?.[0]?.code || ''; } if (el.dataset.rerender !== undefined && !live) renderModal(); return; }
@@ -7981,10 +10490,10 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
   // ================================================================= FIELD APP (technicians) — PART B
   // A separate, very simple phone app for technicians: no sidebar, settings or tables. One step per screen, big buttons,
   // short texts (ar/en from ops/src/field-i18n.json), Western digits, a big "Done ✓" after each action, offline-first.
-  const FT = {"ar":{"lang.title":"اختر اللغة","lang.switch":"English","lang.switchLabel":"تغيير اللغة إلى الإنجليزية","login.who":"من أنت؟","login.search":"ابحث بالاسم أو الرقم","login.none":"لا يوجد أحد بهذا الاسم","login.pin":"أدخل الرقم السري","login.keep":"ابقَ مسجّلًا","login.wrong":"رقم خاطئ. حاول مرة أخرى","login.office":"دخول المكتب","login.del":"مسح رقم","login.digit":"رقم {d}","login.dots":"{n} من 4 أرقام","back":"رجوع","hello":"أهلًا {name}","home.job":"وظيفتي","home.days":"أيامي","home.leave":"إجازتي","home.certs":"شهاداتي","home.pay":"قسيمة راتبي","home.help":"مساعدة","saved":"تم الحفظ","saved.label":"تم الحفظ على الهاتف. سنرسل لاحقًا","sent":"تم الإرسال","sent.label":"كل شيء أُرسل","offline":"لا يوجد إنترنت","offline.later":"لا يوجد إنترنت، سنرسل لاحقًا","done":"تم ✓","done.ok":"حسنًا","job.title":"وظيفتي","job.none":"لا يوجد عمل لك الآن","job.noneHelp":"اسأل المكتب","job.next":"عملك القادم","job.today":"عملك اليوم","job.rig":"الموقع","job.client":"العميل","job.dates":"التاريخ","job.status":"الحالة","job.map":"الاتجاهات","job.mapLabel":"افتح الاتجاهات في الخرائط","job.start":"بدأت","job.finish":"انتهيت","job.startsOn":"يبدأ {date}","job.started":"بدأت الساعة {t}","job.dayDone":"انتهى يومك {a} – {b}","job.startOk":"سُجّل البدء","job.finishOk":"سُجّل الانتهاء","st.Planned":"مخطط","st.Mobilizing":"تجهيز","st.In Progress":"جارٍ","st.Standby":"انتظار","st.Completed":"انتهى","st.Cancelled":"ملغى","days.title":"أيامي","days.prev":"الشهر السابق","days.next":"الشهر التالي","days.total":"المجموع","days.work":"أيام عمل","days.leave":"إجازة","days.sick":"مرضي","days.off":"راحة","days.absent":"غياب","days.empty":"بدون تسجيل","days.legend":"دليل الألوان","leave.title":"إجازتي","leave.new":"طلب إجازة","leave.mine":"طلباتي","leave.none":"لا توجد طلبات","leave.step":"خطوة {n} من 3","leave.type":"أي إجازة؟","leave.Annual":"سنوية","leave.Sick":"مرضية","leave.from":"من أي يوم؟","leave.to":"إلى أي يوم؟","leave.check":"راجع وأرسل","leave.days":"{n} أيام","leave.left":"رصيدك: {n} يوم","leave.send":"إرسال","leave.sentOk":"أُرسل الطلب","leave.sentSub":"سيرد المكتب عليك","leave.st.Pending":"بانتظار الرد","leave.st.Approved":"موافق عليها","leave.st.Rejected":"مرفوضة","leave.st.Cancelled":"ملغاة","cal.prev":"الشهر السابق","cal.next":"الشهر التالي","certs.title":"شهاداتي","certs.none":"لا توجد شهادات","certs.photo":"صوّر الشهادة","certs.photoLabel":"التقط صورة لشهادة {kind}","certs.new":"شهادة جديدة","certs.pick":"أي شهادة؟","certs.expires":"تنتهي {date}","certs.noDate":"بدون تاريخ","certs.st.expired":"منتهية","certs.st.d7":"تنتهي قريبًا جدًا","certs.st.d30":"تنتهي قريبًا","certs.st.d60":"تنتهي خلال شهرين","certs.st.ok":"سارية","certs.st.none":"بدون تاريخ","certs.sent":"أُرسلت الصورة، سيراجعها المكتب","certs.sentOk":"أُرسلت الصورة","certs.busy":"جارٍ التجهيز…","certs.bad":"تعذّر قراءة الصورة. جرّب مرة أخرى","pay.title":"قسيمة راتبي","pay.none":"لا توجد قسيمة بعد","pay.net":"الصافي","pay.open":"افتح القسيمة","help.title":"مساعدة","help.call":"اتصل بالمكتب","help.wa":"واتساب المكتب","help.out":"تسجيل الخروج","help.tip1":"اضغط «بدأت» عند بداية العمل","help.tip2":"اضغط «انتهيت» في نهاية اليوم","help.tip3":"بدون إنترنت؟ نحفظ ونرسل لاحقًا","alert.cert.expired":"شهادة {kind} منتهية","alert.cert.soon":"شهادة {kind} تنتهي {date}","alert.leave.Approved":"تمت الموافقة على إجازتك","alert.leave.Rejected":"لم تتم الموافقة على إجازتك","alert.ok":"فهمت","err.closed":"هذا اليوم مغلق. اسأل المكتب","err.notAllowed":"غير مسموح. اسأل المكتب","err.generic":"حدث خطأ. حاول مرة أخرى","up.title":"تحديث العمل","up.progress":"تقدم اليوم","up.delay":"تأخير","up.hse":"سلامة","up.help":"أحتاج أداة أو شخص","up.jointsQ":"كم وصلة اليوم؟","up.jointsN":"{n} وصلة","up.minus":"أنقص","up.plus":"زِد","up.send":"إرسال","up.cancel":"إلغاء","up.why":"ما سبب التأخير؟","up.howLong":"كم مدة التأخير؟","up.dur":"{h} س {m} د","up.dr.weather":"الطقس","up.dr.rig":"الحفار غير جاهز","up.dr.equipment":"مشكلة معدات","up.dr.client":"قرار العميل","up.dr.waiting":"انتظار مواد","up.dr.other":"سبب آخر","up.whatHse":"ماذا حدث؟","up.ht.incident":"حادثة","up.ht.nearMiss":"شبه حادثة","up.ht.observation":"ملاحظة","up.photoQ":"أضف صورة إن أمكن (اختياري)","up.photo":"التقط صورة وأرسل","up.noPhoto":"إرسال بدون صورة","up.needQ":"ماذا تحتاج؟","up.need.tool":"🔧 أداة","up.need.person":"👷 شخص","up.whichTool":"أي أداة؟","up.whichPerson":"من تحتاج؟","up.it.tongs":"مفتاح هيدروليكي","up.it.elevator":"رافعة الأنابيب","up.it.slips":"السلبس","up.it.torque":"مقياس العزم","up.it.spares":"قطع غيار","up.it.other":"شيء آخر","up.it.supervisor":"مشرف","up.it.operator":"مشغّل","up.it.mechanic":"ميكانيكي","up.it.medic":"مسعف","up.ok.progress":"سُجّل التقدم","up.ok.delay":"سُجّل التأخير","up.ok.hse":"أُرسل بلاغ السلامة","up.ok.help":"أُرسل طلبك","up.sub.hse":"سيراجعه مسؤول السلامة","up.sub.help":"سيرد عليك المكتب","up.mine":"ما أرسلته اليوم","up.st.Open":"بانتظار المكتب","up.st.Done":"تم ✓","link.none":"هذا الجوال غير مربوط بالمكتب بعد: ما تحفظه يبقى هنا فقط، ولن تصلك شهادات المكتب. اطلب من المكتب دعوتك.","days.change":"غيّر يومًا","days.changeHint":"يُرسل طلبًا لمشرفك، ولا يتغيّر اليوم قبل موافقته","tr.pick":"ما حالتك في هذا اليوم؟","tr.code.P":"عمل","tr.code.SL":"مرضي","tr.code.OFF":"راحة","tr.code.AB":"غياب","tr.check":"راجع الطلب","tr.was":"كان","tr.now":"يصبح","tr.send":"أرسل للموافقة","tr.sentOk":"أُرسل طلبك","tr.sentSub":"يتغيّر اليوم بعد موافقة مشرفك","tr.empty":"بدون تسجيل","tr.mine":"طلباتي","tr.st.Pending":"بانتظار الموافقة","tr.st.Approved":"معتمد ✓","tr.st.Rejected":"مرفوض","tr.st.Cancelled":"استُبدل","alert.tr.Approved":"اعتُمد تعديل يوم {date}","alert.tr.Rejected":"رُفض تعديل يوم {date}","login.empty":"لا يوجد موظفون بعد. اطلب من المكتب إضافتك","inst.title":"ضع التطبيق على شاشتك","inst.sub":"مرة واحدة فقط. بعدها افتحه بلمسة مثل أي تطبيق.","inst.android":"أندرويد (Chrome)","inst.a1":"افتح القائمة ⋮ أعلى الشاشة","inst.a2":"اختر «إضافة إلى الشاشة الرئيسية» أو «تثبيت التطبيق»","inst.a3":"اضغط «إضافة». ستجد الأيقونة على شاشتك","inst.iphone":"آيفون (Safari)","inst.i1":"اضغط زر المشاركة ⬆ أسفل الشاشة","inst.i2":"اختر «إضافة إلى الشاشة الرئيسية»","inst.i3":"اضغط «إضافة» أعلى اليمين","inst.ok":"فهمت، تابع","inst.help":"ضع التطبيق على شاشتك"},"en":{"lang.title":"Choose language","lang.switch":"العربية","lang.switchLabel":"Switch language to Arabic","login.who":"Who are you?","login.search":"Search name or number","login.none":"Nobody with that name","login.pin":"Enter your PIN","login.keep":"Keep me signed in","login.wrong":"Wrong PIN. Try again","login.office":"Office sign-in","login.del":"Delete digit","login.digit":"Digit {d}","login.dots":"{n} of 4 digits","back":"Back","hello":"Hello {name}","home.job":"My job","home.days":"My days","home.leave":"Leave","home.certs":"My certificates","home.pay":"My payslip","home.help":"Help","saved":"Saved","saved.label":"Saved on the phone. We will send it later","sent":"Sent","sent.label":"Everything is sent","offline":"No internet","offline.later":"No internet. We will send it later.","done":"Done ✓","done.ok":"OK","job.title":"My job","job.none":"No job for you now","job.noneHelp":"Ask the office","job.next":"Your next job","job.today":"Your job today","job.rig":"Rig","job.client":"Client","job.dates":"Dates","job.status":"Status","job.map":"Directions","job.mapLabel":"Open directions in maps","job.start":"Start","job.finish":"Finish","job.startsOn":"Starts {date}","job.started":"Started at {t}","job.dayDone":"Day done {a} – {b}","job.startOk":"Start saved","job.finishOk":"Finish saved","st.Planned":"Planned","st.Mobilizing":"Getting ready","st.In Progress":"In progress","st.Standby":"Waiting","st.Completed":"Finished","st.Cancelled":"Cancelled","days.title":"My days","days.prev":"Previous month","days.next":"Next month","days.total":"Total","days.work":"Work days","days.leave":"Leave","days.sick":"Sick","days.off":"Off","days.absent":"Absent","days.empty":"Not logged","days.legend":"Colour guide","leave.title":"Leave","leave.new":"Ask for leave","leave.mine":"My requests","leave.none":"No requests","leave.step":"Step {n} of 3","leave.type":"Which leave?","leave.Annual":"Annual","leave.Sick":"Sick","leave.from":"From which day?","leave.to":"Until which day?","leave.check":"Check and send","leave.days":"{n} days","leave.left":"Left: {n} days","leave.send":"Send","leave.sentOk":"Request sent","leave.sentSub":"The office will answer","leave.st.Pending":"Waiting","leave.st.Approved":"Approved","leave.st.Rejected":"Not approved","leave.st.Cancelled":"Cancelled","cal.prev":"Previous month","cal.next":"Next month","certs.title":"My certificates","certs.none":"No certificates","certs.photo":"Take photo","certs.photoLabel":"Take a photo of the {kind} certificate","certs.new":"New certificate","certs.pick":"Which certificate?","certs.expires":"Ends {date}","certs.noDate":"No date","certs.st.expired":"Expired","certs.st.d7":"Ends very soon","certs.st.d30":"Ends soon","certs.st.d60":"Ends in 2 months","certs.st.ok":"Valid","certs.st.none":"No date","certs.sent":"Photo sent. Office will check","certs.sentOk":"Photo sent","certs.busy":"Preparing…","certs.bad":"Could not read the photo. Try again","pay.title":"My payslip","pay.none":"No payslip yet","pay.net":"Net","pay.open":"Open payslip","help.title":"Help","help.call":"Call the office","help.wa":"WhatsApp the office","help.out":"Sign out","help.tip1":"Press “Start” when work begins","help.tip2":"Press “Finish” at day end","help.tip3":"No internet? We save and send later","alert.cert.expired":"{kind} certificate expired","alert.cert.soon":"{kind} certificate ends {date}","alert.leave.Approved":"Your leave is approved","alert.leave.Rejected":"Your leave is not approved","alert.ok":"OK","err.closed":"This day is closed. Ask the office","err.notAllowed":"Not allowed. Ask the office","err.generic":"Something went wrong. Try again","up.title":"Job updates","up.progress":"Today's progress","up.delay":"Delay","up.hse":"Safety","up.help":"I need a tool or person","up.jointsQ":"How many joints today?","up.jointsN":"{n} joints","up.minus":"Less","up.plus":"More","up.send":"Send","up.cancel":"Cancel","up.why":"Why the delay?","up.howLong":"How long?","up.dur":"{h} h {m} min","up.dr.weather":"Weather","up.dr.rig":"Rig not ready","up.dr.equipment":"Equipment problem","up.dr.client":"Client decision","up.dr.waiting":"Waiting on materials","up.dr.other":"Other reason","up.whatHse":"What happened?","up.ht.incident":"Incident","up.ht.nearMiss":"Near miss","up.ht.observation":"Observation","up.photoQ":"Add a photo if you can (optional)","up.photo":"Take a photo and send","up.noPhoto":"Send without photo","up.needQ":"What do you need?","up.need.tool":"🔧 A tool","up.need.person":"👷 A person","up.whichTool":"Which tool?","up.whichPerson":"Who do you need?","up.it.tongs":"Power tongs","up.it.elevator":"Elevator","up.it.slips":"Slips","up.it.torque":"Torque gauge","up.it.spares":"Spare parts","up.it.other":"Something else","up.it.supervisor":"Supervisor","up.it.operator":"Operator","up.it.mechanic":"Mechanic","up.it.medic":"Medic","up.ok.progress":"Progress saved","up.ok.delay":"Delay saved","up.ok.hse":"Safety report sent","up.ok.help":"Request sent","up.sub.hse":"Safety will review it","up.sub.help":"The office will answer you","up.mine":"Sent today","up.st.Open":"Waiting for office","up.st.Done":"Done ✓","link.none":"This phone is not linked to the office yet: what you save stays here only, and office certificates will not reach you. Ask the office to invite you.","days.change":"Change a day","days.changeHint":"Sends a request to your supervisor; the day changes only after approval","tr.pick":"What were you on this day?","tr.code.P":"Worked","tr.code.SL":"Sick","tr.code.OFF":"Off","tr.code.AB":"Absent","tr.check":"Check your request","tr.was":"Was","tr.now":"Becomes","tr.send":"Send for approval","tr.sentOk":"Request sent","tr.sentSub":"The day changes after your supervisor approves","tr.empty":"Nothing recorded","tr.mine":"My requests","tr.st.Pending":"Waiting for approval","tr.st.Approved":"Approved ✓","tr.st.Rejected":"Rejected","tr.st.Cancelled":"Replaced","alert.tr.Approved":"Day change approved: {date}","alert.tr.Rejected":"Day change rejected: {date}","login.empty":"No employees yet. Ask the office to add you","inst.title":"Put the app on your screen","inst.sub":"Only once. Then open it with one tap like any app.","inst.android":"Android (Chrome)","inst.a1":"Open the menu ⋮ at the top","inst.a2":"Choose “Add to Home screen” or “Install app”","inst.a3":"Tap “Add”. The icon is now on your screen","inst.iphone":"iPhone (Safari)","inst.i1":"Tap the Share button ⬆ at the bottom","inst.i2":"Choose “Add to Home Screen”","inst.i3":"Tap “Add” at the top right","inst.ok":"Got it, continue","inst.help":"Put the app on your screen"}};
+  const FT = {"ar":{"lang.title":"اختر اللغة","lang.switch":"English","lang.switchLabel":"تغيير اللغة إلى الإنجليزية","login.who":"من أنت؟","login.search":"ابحث بالاسم أو الرقم","login.none":"لا يوجد أحد بهذا الاسم","login.pin":"أدخل الرقم السري","login.keep":"ابقَ مسجّلًا","login.wrong":"رقم خاطئ. حاول مرة أخرى","login.office":"دخول المكتب","login.del":"مسح رقم","login.digit":"رقم {d}","login.dots":"{n} من 4 أرقام","back":"رجوع","hello":"أهلًا {name}","home.job":"وظيفتي","home.days":"أيامي","home.leave":"إجازتي","home.certs":"شهاداتي","home.pay":"قسيمة راتبي","home.help":"مساعدة","saved":"تم الحفظ","saved.label":"تم الحفظ على الهاتف. سنرسل لاحقًا","sent":"تم الإرسال","sent.label":"كل شيء أُرسل","offline":"لا يوجد إنترنت","offline.later":"لا يوجد إنترنت، سنرسل لاحقًا","done":"تم ✓","done.ok":"حسنًا","job.title":"وظيفتي","job.none":"لا يوجد عمل لك الآن","job.noneHelp":"اسأل المكتب","job.next":"عملك القادم","job.today":"عملك اليوم","job.rig":"الموقع","job.client":"العميل","job.dates":"التاريخ","job.status":"الحالة","job.map":"الاتجاهات","job.mapLabel":"افتح الاتجاهات في الخرائط","job.start":"بدأت","job.finish":"انتهيت","job.startsOn":"يبدأ {date}","job.started":"بدأت الساعة {t}","job.dayDone":"انتهى يومك {a} – {b}","job.startOk":"سُجّل البدء","job.finishOk":"سُجّل الانتهاء","st.Planned":"مخطط","st.Mobilizing":"تجهيز","st.In Progress":"جارٍ","st.Standby":"انتظار","st.Completed":"انتهى","st.Cancelled":"ملغى","days.title":"أيامي","days.prev":"الشهر السابق","days.next":"الشهر التالي","days.total":"المجموع","days.work":"أيام عمل","days.leave":"إجازة","days.sick":"مرضي","days.off":"راحة","days.absent":"غياب","days.empty":"بدون تسجيل","days.legend":"دليل الألوان","leave.title":"إجازتي","leave.new":"طلب إجازة","leave.mine":"طلباتي","leave.none":"لا توجد طلبات","leave.step":"خطوة {n} من 3","leave.type":"أي إجازة؟","leave.Annual":"سنوية","leave.Sick":"مرضية","leave.from":"من أي يوم؟","leave.to":"إلى أي يوم؟","leave.check":"راجع وأرسل","leave.days":"{n} أيام","leave.left":"رصيدك: {n} يوم","leave.send":"إرسال","leave.sentOk":"أُرسل الطلب","leave.sentSub":"سيرد المكتب عليك","leave.st.Pending":"بانتظار الرد","leave.st.Approved":"موافق عليها","leave.st.Rejected":"مرفوضة","leave.st.Cancelled":"ملغاة","cal.prev":"الشهر السابق","cal.next":"الشهر التالي","certs.title":"شهاداتي","certs.none":"لا توجد شهادات","certs.photo":"صوّر الشهادة","certs.photoLabel":"التقط صورة لشهادة {kind}","certs.new":"شهادة جديدة","certs.pick":"أي شهادة؟","certs.expires":"تنتهي {date}","certs.noDate":"بدون تاريخ","certs.st.expired":"منتهية","certs.st.d7":"تنتهي قريبًا جدًا","certs.st.d30":"تنتهي قريبًا","certs.st.d60":"تنتهي خلال شهرين","certs.st.ok":"سارية","certs.st.none":"بدون تاريخ","certs.sent":"أُرسلت الصورة، سيراجعها المكتب","certs.sentOk":"أُرسلت الصورة","certs.busy":"جارٍ التجهيز…","certs.bad":"تعذّر قراءة الصورة. جرّب مرة أخرى","pay.title":"قسيمة راتبي","pay.none":"لا توجد قسيمة بعد","pay.net":"الصافي","pay.open":"افتح القسيمة","help.title":"مساعدة","help.call":"اتصل بالمكتب","help.wa":"واتساب المكتب","help.out":"تسجيل الخروج","help.tip1":"اضغط «بدأت» عند بداية العمل","help.tip2":"اضغط «انتهيت» في نهاية اليوم","help.tip3":"بدون إنترنت؟ نحفظ ونرسل لاحقًا","alert.cert.expired":"شهادة {kind} منتهية","alert.cert.soon":"شهادة {kind} تنتهي {date}","alert.leave.Approved":"تمت الموافقة على إجازتك","alert.leave.Rejected":"لم تتم الموافقة على إجازتك","alert.ok":"فهمت","err.closed":"هذا اليوم مغلق. اسأل المكتب","err.notAllowed":"غير مسموح. اسأل المكتب","err.generic":"حدث خطأ. حاول مرة أخرى","up.title":"تحديث العمل","up.progress":"تقدم اليوم","up.delay":"تأخير","up.hse":"سلامة","up.help":"أحتاج أداة أو شخص","up.jointsQ":"كم وصلة اليوم؟","up.jointsN":"{n} وصلة","up.minus":"أنقص","up.plus":"زِد","up.send":"إرسال","up.cancel":"إلغاء","up.why":"ما سبب التأخير؟","up.howLong":"كم مدة التأخير؟","up.dur":"{h} س {m} د","up.dr.weather":"الطقس","up.dr.rig":"الحفار غير جاهز","up.dr.equipment":"مشكلة معدات","up.dr.client":"قرار العميل","up.dr.waiting":"انتظار مواد","up.dr.other":"سبب آخر","up.whatHse":"ماذا حدث؟","up.ht.incident":"حادثة","up.ht.nearMiss":"شبه حادثة","up.ht.observation":"ملاحظة","up.photoQ":"أضف صورة إن أمكن (اختياري)","up.photo":"التقط صورة وأرسل","up.noPhoto":"إرسال بدون صورة","up.needQ":"ماذا تحتاج؟","up.need.tool":"🔧 أداة","up.need.person":"👷 شخص","up.whichTool":"أي أداة؟","up.whichPerson":"من تحتاج؟","up.it.tongs":"مفتاح هيدروليكي","up.it.elevator":"رافعة الأنابيب","up.it.slips":"السلبس","up.it.torque":"مقياس العزم","up.it.spares":"قطع غيار","up.it.other":"شيء آخر","up.it.supervisor":"مشرف","up.it.operator":"مشغّل","up.it.mechanic":"ميكانيكي","up.it.medic":"مسعف","up.ok.progress":"سُجّل التقدم","up.ok.delay":"سُجّل التأخير","up.ok.hse":"أُرسل بلاغ السلامة","up.ok.help":"أُرسل طلبك","up.sub.hse":"سيراجعه مسؤول السلامة","up.sub.help":"سيرد عليك المكتب","up.mine":"ما أرسلته اليوم","up.st.Open":"بانتظار المكتب","up.st.Done":"تم ✓","link.none":"هذا الجوال غير مربوط بالمكتب بعد: ما تحفظه يبقى هنا فقط، ولن تصلك شهادات المكتب. اطلب من المكتب دعوتك.","days.change":"غيّر يومًا","days.changeHint":"يُرسل طلبًا لمشرفك، ولا يتغيّر اليوم قبل موافقته","tr.pick":"ما حالتك في هذا اليوم؟","tr.code.P":"عمل","tr.code.SL":"مرضي","tr.code.OFF":"راحة","tr.code.AB":"غياب","tr.check":"راجع الطلب","tr.was":"كان","tr.now":"يصبح","tr.send":"أرسل للموافقة","tr.sentOk":"أُرسل طلبك","tr.sentSub":"يتغيّر اليوم بعد موافقة مشرفك","tr.empty":"بدون تسجيل","tr.mine":"طلباتي","tr.st.Pending":"بانتظار الموافقة","tr.st.Approved":"معتمد ✓","tr.st.Rejected":"مرفوض","tr.st.Cancelled":"استُبدل","alert.tr.Approved":"اعتُمد تعديل يوم {date}","alert.tr.Rejected":"رُفض تعديل يوم {date}","login.empty":"لا يوجد موظفون بعد. اطلب من المكتب إضافتك","inst.title":"ضع التطبيق على شاشتك","inst.sub":"مرة واحدة فقط. بعدها افتحه بلمسة مثل أي تطبيق.","inst.android":"أندرويد (Chrome)","inst.a1":"افتح القائمة ⋮ أعلى الشاشة","inst.a2":"اختر «إضافة إلى الشاشة الرئيسية» أو «تثبيت التطبيق»","inst.a3":"اضغط «إضافة». ستجد الأيقونة على شاشتك","inst.iphone":"آيفون (Safari)","inst.i1":"اضغط زر المشاركة ⬆ أسفل الشاشة","inst.i2":"اختر «إضافة إلى الشاشة الرئيسية»","inst.i3":"اضغط «إضافة» أعلى اليمين","inst.ok":"فهمت، تابع","inst.help":"ضع التطبيق على شاشتك","pin.noAccount":"ليس لديك حساب بعد. اطلب من المكتب إنشاء حسابك.","pin.locked":"مقفل بعد 5 محاولات خاطئة. اطلب من المكتب رمزًا جديدًا.","pin.left":"باقي {n} محاولات","pin.newTitle":"اختر رمزك الخاص","pin.newHelp":"4 أرقام لا يعرفها غيرك","pin.again":"اكتب الرمز مرة أخرى","pin.againHelp":"للتأكد","pin.weak":"سهل التخمين. اختر رمزًا آخر","pin.mismatch":"الرمزان مختلفان. ابدأ من جديد"},"en":{"lang.title":"Choose language","lang.switch":"العربية","lang.switchLabel":"Switch language to Arabic","login.who":"Who are you?","login.search":"Search name or number","login.none":"Nobody with that name","login.pin":"Enter your PIN","login.keep":"Keep me signed in","login.wrong":"Wrong PIN. Try again","login.office":"Office sign-in","login.del":"Delete digit","login.digit":"Digit {d}","login.dots":"{n} of 4 digits","back":"Back","hello":"Hello {name}","home.job":"My job","home.days":"My days","home.leave":"Leave","home.certs":"My certificates","home.pay":"My payslip","home.help":"Help","saved":"Saved","saved.label":"Saved on the phone. We will send it later","sent":"Sent","sent.label":"Everything is sent","offline":"No internet","offline.later":"No internet. We will send it later.","done":"Done ✓","done.ok":"OK","job.title":"My job","job.none":"No job for you now","job.noneHelp":"Ask the office","job.next":"Your next job","job.today":"Your job today","job.rig":"Rig","job.client":"Client","job.dates":"Dates","job.status":"Status","job.map":"Directions","job.mapLabel":"Open directions in maps","job.start":"Start","job.finish":"Finish","job.startsOn":"Starts {date}","job.started":"Started at {t}","job.dayDone":"Day done {a} – {b}","job.startOk":"Start saved","job.finishOk":"Finish saved","st.Planned":"Planned","st.Mobilizing":"Getting ready","st.In Progress":"In progress","st.Standby":"Waiting","st.Completed":"Finished","st.Cancelled":"Cancelled","days.title":"My days","days.prev":"Previous month","days.next":"Next month","days.total":"Total","days.work":"Work days","days.leave":"Leave","days.sick":"Sick","days.off":"Off","days.absent":"Absent","days.empty":"Not logged","days.legend":"Colour guide","leave.title":"Leave","leave.new":"Ask for leave","leave.mine":"My requests","leave.none":"No requests","leave.step":"Step {n} of 3","leave.type":"Which leave?","leave.Annual":"Annual","leave.Sick":"Sick","leave.from":"From which day?","leave.to":"Until which day?","leave.check":"Check and send","leave.days":"{n} days","leave.left":"Left: {n} days","leave.send":"Send","leave.sentOk":"Request sent","leave.sentSub":"The office will answer","leave.st.Pending":"Waiting","leave.st.Approved":"Approved","leave.st.Rejected":"Not approved","leave.st.Cancelled":"Cancelled","cal.prev":"Previous month","cal.next":"Next month","certs.title":"My certificates","certs.none":"No certificates","certs.photo":"Take photo","certs.photoLabel":"Take a photo of the {kind} certificate","certs.new":"New certificate","certs.pick":"Which certificate?","certs.expires":"Ends {date}","certs.noDate":"No date","certs.st.expired":"Expired","certs.st.d7":"Ends very soon","certs.st.d30":"Ends soon","certs.st.d60":"Ends in 2 months","certs.st.ok":"Valid","certs.st.none":"No date","certs.sent":"Photo sent. Office will check","certs.sentOk":"Photo sent","certs.busy":"Preparing…","certs.bad":"Could not read the photo. Try again","pay.title":"My payslip","pay.none":"No payslip yet","pay.net":"Net","pay.open":"Open payslip","help.title":"Help","help.call":"Call the office","help.wa":"WhatsApp the office","help.out":"Sign out","help.tip1":"Press “Start” when work begins","help.tip2":"Press “Finish” at day end","help.tip3":"No internet? We save and send later","alert.cert.expired":"{kind} certificate expired","alert.cert.soon":"{kind} certificate ends {date}","alert.leave.Approved":"Your leave is approved","alert.leave.Rejected":"Your leave is not approved","alert.ok":"OK","err.closed":"This day is closed. Ask the office","err.notAllowed":"Not allowed. Ask the office","err.generic":"Something went wrong. Try again","up.title":"Job updates","up.progress":"Today's progress","up.delay":"Delay","up.hse":"Safety","up.help":"I need a tool or person","up.jointsQ":"How many joints today?","up.jointsN":"{n} joints","up.minus":"Less","up.plus":"More","up.send":"Send","up.cancel":"Cancel","up.why":"Why the delay?","up.howLong":"How long?","up.dur":"{h} h {m} min","up.dr.weather":"Weather","up.dr.rig":"Rig not ready","up.dr.equipment":"Equipment problem","up.dr.client":"Client decision","up.dr.waiting":"Waiting on materials","up.dr.other":"Other reason","up.whatHse":"What happened?","up.ht.incident":"Incident","up.ht.nearMiss":"Near miss","up.ht.observation":"Observation","up.photoQ":"Add a photo if you can (optional)","up.photo":"Take a photo and send","up.noPhoto":"Send without photo","up.needQ":"What do you need?","up.need.tool":"🔧 A tool","up.need.person":"👷 A person","up.whichTool":"Which tool?","up.whichPerson":"Who do you need?","up.it.tongs":"Power tongs","up.it.elevator":"Elevator","up.it.slips":"Slips","up.it.torque":"Torque gauge","up.it.spares":"Spare parts","up.it.other":"Something else","up.it.supervisor":"Supervisor","up.it.operator":"Operator","up.it.mechanic":"Mechanic","up.it.medic":"Medic","up.ok.progress":"Progress saved","up.ok.delay":"Delay saved","up.ok.hse":"Safety report sent","up.ok.help":"Request sent","up.sub.hse":"Safety will review it","up.sub.help":"The office will answer you","up.mine":"Sent today","up.st.Open":"Waiting for office","up.st.Done":"Done ✓","link.none":"This phone is not linked to the office yet: what you save stays here only, and office certificates will not reach you. Ask the office to invite you.","days.change":"Change a day","days.changeHint":"Sends a request to your supervisor; the day changes only after approval","tr.pick":"What were you on this day?","tr.code.P":"Worked","tr.code.SL":"Sick","tr.code.OFF":"Off","tr.code.AB":"Absent","tr.check":"Check your request","tr.was":"Was","tr.now":"Becomes","tr.send":"Send for approval","tr.sentOk":"Request sent","tr.sentSub":"The day changes after your supervisor approves","tr.empty":"Nothing recorded","tr.mine":"My requests","tr.st.Pending":"Waiting for approval","tr.st.Approved":"Approved ✓","tr.st.Rejected":"Rejected","tr.st.Cancelled":"Replaced","alert.tr.Approved":"Day change approved: {date}","alert.tr.Rejected":"Day change rejected: {date}","login.empty":"No employees yet. Ask the office to add you","inst.title":"Put the app on your screen","inst.sub":"Only once. Then open it with one tap like any app.","inst.android":"Android (Chrome)","inst.a1":"Open the menu ⋮ at the top","inst.a2":"Choose “Add to Home screen” or “Install app”","inst.a3":"Tap “Add”. The icon is now on your screen","inst.iphone":"iPhone (Safari)","inst.i1":"Tap the Share button ⬆ at the bottom","inst.i2":"Choose “Add to Home Screen”","inst.i3":"Tap “Add” at the top right","inst.ok":"Got it, continue","inst.help":"Put the app on your screen","pin.noAccount":"You have no account yet. Ask the office to create it.","pin.locked":"Locked after 5 wrong PINs. Ask the office for a new PIN.","pin.left":"{n} tries left","pin.newTitle":"Choose your own PIN","pin.newHelp":"4 digits only you know","pin.again":"Type it again","pin.againHelp":"To be sure","pin.weak":"Too easy to guess. Choose another","pin.mismatch":"Not the same. Start again"}};
   const F = (k, v) => { const s = (FT[lang()] || FT.en)[k] ?? FT.en[k] ?? k; return v ? s.replace(/\{(\w+)\}/g, (_, x) => (v[x] ?? '')) : s; };
   const FPAGES = ['home', 'job', 'days', 'leave', 'certs', 'help', 'pay'];
-  ui.f = { install: false, done: null, q: '', pinEmp: '', pin: '', keep: false, wrong: false, leave: null, days: '', certKind: null, busy: false, up: null, dayEdit: null };
+  ui.f = { install: false, done: null, q: '', pinEmp: '', pin: '', keep: false, wrong: false, np: null, npErr: '', leave: null, days: '', certKind: null, busy: false, up: null, dayEdit: null };
   const KEEP = 'ops:keep';
   const fDate = (d, withDay = false) => { if (!d) return '—'; try { return new Intl.DateTimeFormat(lang() === 'ar' ? 'ar-EG-u-nu-latn-ca-gregory' : 'en-GB', { day: 'numeric', month: 'short', ...(withDay ? { weekday: 'short' } : {}), timeZone: 'UTC' }).format(C.D.parse(d)); } catch { return d; } };
   const fMonth = (m) => { try { return new Intl.DateTimeFormat(lang() === 'ar' ? 'ar-EG-u-nu-latn-ca-gregory' : 'en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(C.D.parse(`${m}-01`)); } catch { return m; } };
@@ -8034,6 +10543,17 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
     return `<div class="field-app" data-testid="f-install"><header class="field-top"><div class="f-title"><span class="f-brand">${logo()}<span data-brand="name">${esc(L(co().name))}</span></span></div>${langBtn()}</header><main class="field-main">${body}
       <button class="f-btn f-big f-primary" data-action="f-install-ok" data-testid="f-install-ok">${F('inst.ok')} ✓</button></main></div>`;
   }
+  // Wrong PINs are counted on this phone per person and PIN (a new PIN from the office starts again at zero).
+  const FAILS_KEY = 'ops.pinFails';
+  const failKey = (e) => `${e.id}:${String(e.pinHash || e.pin || '').slice(-8)}`;
+  const failsAll = () => { try { return JSON.parse(localStorage.getItem(FAILS_KEY) || '{}') || {}; } catch { return {}; } };
+  const failsOf = (e) => Number(failsAll()[failKey(e)] || 0);
+  const failsSet = (e, n) => { try { const all = failsAll(); if (n) all[failKey(e)] = n; else Reflect.deleteProperty(all, failKey(e)); localStorage.setItem(FAILS_KEY, JSON.stringify(all)); } catch { /* private mode: nothing kept */ } };
+  const pinPad = () => {
+    const key = (d) => `<button class="f-key" data-action="f-key" data-key="${d}" aria-label="${esc(F('login.digit', { d }))}">${d}</button>`;
+    return `<div class="f-pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(key).join('')}<button class="f-key f-key-del" data-action="f-key" data-key="del" aria-label="${esc(F('login.del'))}">⌫</button>${key(0)}<span></span></div>`;
+  };
+  const pinDots = (n) => `<div class="f-dots" role="status" aria-live="polite" aria-label="${esc(F('login.dots', { n }))}">${Array.from({ length: 4 }, (_, i) => `<span class="f-dot ${i < n ? 'on' : ''}"></span>`).join('')}</div>`;
   function fieldLogin() {
     if (!st().prefs.langChosen) return fieldLangScreen();
     if (ui.f.install) return fieldInstall();
@@ -8047,22 +10567,50 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
         <ul class="f-list">${people.map((e) => `<li><button class="f-btn f-person" data-action="f-emp" data-f-emp="${esc(e.id)}"><b>${esc(empName(e))}</b><span class="f-mono">${esc(e.empNo)}</span></button></li>`).join('') || `<li class="f-muted" data-testid="f-login-none">${F(all.length ? 'login.none' : 'login.empty')}</li>`}</ul></main></div>`;
     }
     const e = C.empById(data(), f.pinEmp);
+    if (!e) { f.pinEmp = ''; return fieldLogin(); }
+    if (!C.hasPin(e)) return `<div class="field-app" data-testid="f-noacc">${top}<main class="field-main f-center"><h1 class="f-h1">${esc(empName(e))}</h1><p class="f-big-icon" aria-hidden="true">🔑</p><p class="f-sub">${F('pin.noAccount')}</p></main></div>`;
+    if (failsOf(e) >= C.PIN_FAILS_MAX) return `<div class="field-app" data-testid="f-locked">${top}<main class="field-main f-center"><h1 class="f-h1">${esc(empName(e))}</h1><p class="f-big-icon" aria-hidden="true">🔒</p><p class="f-error" role="alert">${F('pin.locked')}</p></main></div>`;
+    if (f.np) return `<div class="field-app" data-testid="f-newpin">${top}<main class="field-main f-center"><h1 class="f-h1">${F(f.np.step === 'new' ? 'pin.newTitle' : 'pin.again')}</h1><p class="f-sub">${F(f.np.step === 'new' ? 'pin.newHelp' : 'pin.againHelp')}</p>
+      ${pinDots(f.pin.length)}
+      ${f.npErr ? `<p class="f-error" role="alert">❌ ${F(f.npErr)}</p>` : ''}
+      ${pinPad()}</main></div>`;
     const dots = Array.from({ length: 4 }, (_, i) => `<span class="f-dot ${i < f.pin.length ? 'on' : ''}"></span>`).join('');
     const key = (d) => `<button class="f-key" data-action="f-key" data-key="${d}" aria-label="${esc(F('login.digit', { d }))}">${d}</button>`;
     return `<div class="field-app" data-testid="f-pin">${top}<main class="field-main f-center"><h1 class="f-h1">${esc(empName(e))}</h1><p class="f-sub">${F('login.pin')}</p>
       <div class="f-dots" role="status" aria-live="polite" aria-label="${esc(F('login.dots', { n: f.pin.length }))}">${dots}</div>
-      ${f.wrong ? `<p class="f-error" role="alert">❌ ${F('login.wrong')}</p>` : ''}
+      ${f.wrong ? `<p class="f-error" role="alert">❌ ${F('login.wrong')} · ${F('pin.left', { n: C.PIN_FAILS_MAX - failsOf(e) })}</p>` : ''}
       <div class="f-pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(key).join('')}<button class="f-key f-key-del" data-action="f-key" data-key="del" aria-label="${esc(F('login.del'))}">⌫</button>${key(0)}<span></span></div>
       <button class="f-btn f-toggle" data-action="f-keep" aria-pressed="${f.keep}" data-testid="f-keep"><span class="f-check" aria-hidden="true">${f.keep ? '✓' : ''}</span>${F('login.keep')}</button></main></div>`;
   }
   function fieldLoginTry() {
     const f = ui.f, e = C.empById(data(), f.pinEmp);
     if (!e) return;
-    if (e.pin && String(e.pin) !== f.pin) { f.wrong = true; f.pin = ''; render(); return; }
+    if (!C.pinCheck(e, f.pin)) { failsSet(e, failsOf(e) + 1); f.wrong = true; f.pin = ''; render(); return; }
+    failsSet(e, 0);
+    if (e.pinMust) { f.np = { step: 'new', first: '' }; f.npErr = ''; f.pin = ''; f.wrong = false; render(); setTimeout(() => $('.f-key')?.focus(), 0); return; }
+    fieldEnter(e);
+  }
+  /** The first sign-in with a PIN from the office: the technician chooses his own (twice), saved hashed on this phone. */
+  function fieldNewPinKey() {
+    const f = ui.f, e = C.empById(data(), f.pinEmp);
+    if (f.np.step === 'new') {
+      if (C.pinWeak(f.pin)) { f.npErr = 'pin.weak'; f.pin = ''; return render(); }
+      f.np = { step: 'again', first: f.pin }; f.pin = ''; f.npErr = ''; return render();
+    }
+    if (f.pin !== f.np.first) { f.np = { step: 'new', first: '' }; f.npErr = 'pin.mismatch'; f.pin = ''; return render(); }
     const s = { role: 'tech', empId: e.id };
     setSession(s);
+    const r = act('pin/set', { emp: e.id, hash: C.pinHash(f.pin) });
+    if (!r?.ok) { setSession(null); f.np = { step: 'new', first: '' }; f.npErr = 'pin.weak'; f.pin = ''; return render(); }
+    f.np = null; f.npErr = '';
+    fieldEnter(e, true);
+  }
+  function fieldEnter(e, already) {
+    const f = ui.f;
+    const s = { role: 'tech', empId: e.id };
+    if (!already) setSession(s);
     if (f.keep) keepSession(s);
-    ui.f = { ...ui.f, pinEmp: '', pin: '', wrong: false, q: '', done: null };
+    ui.f = { ...ui.f, pinEmp: '', pin: '', wrong: false, q: '', done: null, np: null, npErr: '' };
     ui.loginRole = null;
     location.hash = '#/t/home';
     render();
@@ -8349,12 +10897,12 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
     'f-install-ok': () => { ui.f.install = false; render(); },
     'f-lang': () => { store.dispatch({ type: 'prefs/set', payload: { lang: lang() === 'ar' ? 'en' : 'ar', langChosen: true } }); render(); },
     'f-office': () => { ui.loginRole = null; render(); },
-    'f-emp': (el) => { ui.f.pinEmp = el.dataset.fEmp; ui.f.pin = ''; ui.f.wrong = false; const e = C.empById(data(), ui.f.pinEmp); if (e && !e.pin) fieldLoginTry(); else { render(); setTimeout(() => $('.f-key')?.focus(), 0); } },
-    'f-login-back': () => { ui.f.pinEmp = ''; ui.f.pin = ''; ui.f.wrong = false; render(); },
+    'f-emp': (el) => { ui.f.pinEmp = el.dataset.fEmp; ui.f.pin = ''; ui.f.wrong = false; render(); setTimeout(() => $('.f-key')?.focus(), 0); },
+    'f-login-back': () => { ui.f.pinEmp = ''; ui.f.pin = ''; ui.f.wrong = false; ui.f.np = null; ui.f.npErr = ''; render(); },
     'f-key': (el) => {
       const k = el.dataset.key, f = ui.f;
       if (k === 'del') f.pin = f.pin.slice(0, -1); else if (f.pin.length < 4) { f.pin += k; f.wrong = false; }
-      if (f.pin.length === 4) return fieldLoginTry();
+      if (f.pin.length === 4) return f.np ? fieldNewPinKey() : fieldLoginTry();
       render(); $(`.f-key[data-key="${k}"]`)?.focus();
     },
     'f-keep': () => { ui.f.keep = !ui.f.keep; render(); $('[data-testid=f-keep]')?.focus(); },

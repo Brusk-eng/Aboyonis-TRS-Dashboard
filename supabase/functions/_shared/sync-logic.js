@@ -31,10 +31,10 @@ export function tsReqOk(p) {
   return p.status === undefined || p.status === 'Pending';
 }
 export const tsDecideOk = (p) => !!p && typeof p.id === 'string' && !!p.id && typeof p.emp === 'string' && !!p.emp && /^\d{4}-\d{2}-\d{2}$/.test(p.date || '') && ['Approved', 'Rejected'].includes(p.status) && (p.note === undefined || (typeof p.note === 'string' && p.note.length <= 300));
-/** The team directory the server keeps in ops_companies.settings.teams: { empId: [team, directApproverEmpId] }. */
+/** The team directory the server keeps in ops_companies.settings.teams: { empId: [team, directApproverEmpId, backupApproverEmpId] }. */
 /** Attendance codes that count as a working day (Start / Finish may set them directly). */
 export const workedCodesOf = (co) => { const l = (co?.lists?.attendanceCodes || []).filter((x) => x && x.worked).map((x) => String(x.code)); return l.length ? l : ['P']; };
-export const teamsFromEmployees = (list) => Object.fromEntries((list || []).filter((e) => e && typeof e.id === 'string').map((e) => [e.id, [teamOf(e), typeof e.approver === 'string' ? e.approver : '']]));
+export const teamsFromEmployees = (list) => Object.fromEntries((list || []).filter((e) => e && typeof e.id === 'string').map((e) => [e.id, [teamOf(e), typeof e.approver === 'string' ? e.approver : '', ...(typeof e.approver2 === 'string' && e.approver2 ? [e.approver2] : [])]]));
 /** The directory after one stored action (people saved, deleted or imported). */
 export function applyTeams(teams, a) {
   const p = a?.payload || {};
@@ -56,8 +56,8 @@ export function canDecide(member, empId, teams) {
   if (member?.role === 'admin') return true;
   if (member?.role !== 'supervisor') return false;
   if (deptOf(member) === 'mgmt') return true;
-  const ap = teams?.[empId]?.[1];
-  if (ap && member.emp_id && ap === member.emp_id) return true;
+  const [, ap, ap2] = teams?.[empId] || [];
+  if (member.emp_id && (ap === member.emp_id || ap2 === member.emp_id)) return true; // direct or backup approver
   const team = DEPT_TEAM[deptOf(member)];
   return !!team && teamsOf(teamOfId(teams, empId)).includes(team);
 }
@@ -200,8 +200,23 @@ const techJob = (j) => { if (!j || typeof j !== 'object') return j; const { reve
 const ownRun = (r, me) => { const lines = (r?.lines || []).filter((l) => l && l.emp === me); return lines.length && ['Approved', 'Paid'].includes(r.status) ? { ...r, lines } : null; };
 
 /** The part of one logged action a member may see, or null. Technicians: own day entries, own jobs, own record (others reduced to name/no.). */
+// Sign-in codes (PIN hashes) of people and office users reach only full readers (admins and management).
+export const PIN_FIELDS = ['pin', 'pinHash'];
+const noPin = (o) => (o && typeof o === 'object' && !Array.isArray(o) ? Object.fromEntries(Object.entries(o).filter(([k]) => !PIN_FIELDS.includes(k))) : o);
+const coNoPins = (c) => (c && Array.isArray(c.users) ? { ...c, users: c.users.map(noPin) } : c);
+function scrubPins(a) {
+  if (!a) return a;
+  const p = a.payload || {};
+  if (a.type === 'emp/save') return { ...a, payload: noPin(p) };
+  if (a.type === 'import/apply' && Array.isArray(p.employees)) return { ...a, payload: { ...p, employees: p.employees.map(noPin) } };
+  if (a.type === 'company/save') return { ...a, payload: coNoPins(p) };
+  return a;
+}
 export function viewAction(member, a, ctx = {}) {
   if (!a || isFullReader(member)) return a;
+  return scrubPins(viewActionOf(member, a, ctx));
+}
+function viewActionOf(member, a, ctx) {
   const p = a.payload || {};
   if (a.type === 'company/save') return a;
   if (member.role === 'tech') {
@@ -268,6 +283,10 @@ export function viewAction(member, a, ctx = {}) {
 /** The part of the company snapshot a member may see (same rules as viewAction). */
 export function viewSnapshot(member, snap) {
   if (!snap || isFullReader(member)) return snap;
+  const v = viewSnapshotOf(member, snap);
+  return { ...v, company: coNoPins(v.company), data: { ...v.data, employees: Array.isArray(v.data?.employees) ? v.data.employees.map(noPin) : v.data?.employees } };
+}
+function viewSnapshotOf(member, snap) {
   const d = snap.data || {};
   const empty = (k) => (Array.isArray(d[k]) ? [] : {});
   const data = { ...d, audit: [], outbox: [] };

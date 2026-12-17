@@ -187,7 +187,7 @@
   function guard() {
     if (!session) return true;
     const r = route();
-    if (isMgmt() && (r.area !== 'm' || !myPages().some(([p]) => p === r.page))) { location.replace(`#/m/${myPages()[0][0]}`); return false; }
+    if (isMgmt() && (r.area !== 'm' || !(myPages().some(([p]) => p === r.page) || (r.page === 'invite' && isAdmin())))) { location.replace(`#/m/${myPages()[0][0]}`); return false; }
     if (session.role === 'tech' && (r.area !== 't' || !TECH.some(([p]) => p === r.page))) { location.replace('#/t/home'); return false; }
     return true;
   }
@@ -270,7 +270,8 @@
         <button class="role-card" data-testid="role-mgmt" data-action="pick-role" data-role="mgmt" aria-pressed="${ui.loginRole === 'mgmt'}"><span class="big">🧭</span><strong>${T('role.mgmt')} · نسخة الإدارة</strong><span class="muted small">${T('role.mgmt.sub')}</span></button>
         <button class="role-card" data-testid="role-tech" data-action="pick-role" data-role="tech" aria-pressed="${ui.loginRole === 'tech'}"><span class="big">👷</span><strong>${T('role.tech')} · نسخة الفنيين</strong><span class="muted small">${T('role.tech.sub')}</span></button>
       </div>
-      ${ui.loginRole === 'mgmt' ? `<form class="login-box grid3" data-form="login" autocomplete="off">
+      ${ui.loginRole === 'mgmt' && ui.newPin ? newPinForm() : ''}
+      ${ui.loginRole === 'mgmt' && !ui.newPin ? `<form class="login-box grid3" data-form="login" autocomplete="off">
         <label class="field"><span>${T('role.user')}</span><select id="login-user">${c.users.map((u) => `<option value="${esc(u.id)}">${esc(u.name)} · ${esc(u.level)}</option>`).join('')}</select></label>
         <label class="field"><span>${T('role.pin')}</span><input id="login-pin" type="password" inputmode="numeric" autocomplete="off"></label>
         <div class="field"><span>&nbsp;</span><button class="btn primary" type="submit" data-action="login-mgmt">${T('role.enter')}</button></div>
@@ -361,9 +362,12 @@
       <details class="tbl"><summary>${T('ui.table')}</summary><div class="table-wrap"><table><tbody>${rows.map((r) => `<tr><td>${esc(r.label)}</td><td class="num">${esc(fmt(r.value))}</td></tr>`).join('')}</tbody></table></div></details>`;
   };
 
+  // QR codes for the invitation sheet: qrcode-generator (MIT, Kazuhiko Arase), inlined by ops/build.mjs
+  const qrcode = /*@QRCODE*/;
+
   // ================================================================= MANAGEMENT PAGES
   function mgmtPage(p) {
-    return ({ dashboard: viewDashboard, smart: viewSmart, wbs: viewWbs, pob: viewPob, timesheet: viewTimesheet, summary: viewSummary, analytics: viewAnalytics, people: viewPeople, crew: viewCrew, clients: viewClients, finance: viewFinance, payroll: viewPayroll, whatsapp: viewWaMgmt, io: viewIO, settings: viewSettings, equipment: viewEquipment, workshop: viewWorkshop, hse: viewHse, approvals: viewApprovals }[p] || viewDashboard)();
+    return ({ dashboard: viewDashboard, smart: viewSmart, wbs: viewWbs, pob: viewPob, timesheet: viewTimesheet, summary: viewSummary, analytics: viewAnalytics, people: viewPeople, crew: viewCrew, clients: viewClients, finance: viewFinance, payroll: viewPayroll, whatsapp: viewWaMgmt, io: viewIO, settings: viewSettings, equipment: viewEquipment, workshop: viewWorkshop, hse: viewHse, approvals: viewApprovals, invite: viewInvite }[p] || viewDashboard)();
   }
 
   // ---------------- dashboard
@@ -1386,7 +1390,7 @@
     const list = d.employees.filter((e) => (!q || [e.empNo, e.name.en, e.name.ar, e.role, e.type, e.position, ...(e.skills || []).map((x) => x.skill)].some((x) => String(x || '').toLowerCase().includes(q))) && (!sk || C.skillsMatch(e, [sk]).length))
       .sort((a, b) => (sk ? (LEVEL_RANK[C.skillsMatch(b, [sk])[0]?.level] || 0) - (LEVEL_RANK[C.skillsMatch(a, [sk])[0]?.level] || 0) : 0));
     const imp = canEdit() && can('import/apply') ? `<button class="btn" data-action="imp-open" data-what="people">📥 ${T('pi.title')}</button>` : '';
-    return `${pageHead(T('nav.people'), `${list.length}`, `<input id="people-q" type="search" placeholder="${T('ui.search')}" value="${esc(ui.peopleQ)}">${skills.length ? `<select id="people-skill" aria-label="${T('sk.skill')}">${opt('', T('sk.any'), sk)}${skills.map((x) => opt(x, x, sk)).join('')}</select>` : ''}${imp}${canEdit() ? `<button class="btn primary" data-action="emp-new">＋ ${T('ui.add')}</button>` : ''}`)}
+    return `${pageHead(T('nav.people'), `${list.length}`, `<input id="people-q" type="search" placeholder="${T('ui.search')}" value="${esc(ui.peopleQ)}">${skills.length ? `<select id="people-skill" aria-label="${T('sk.skill')}">${opt('', T('sk.any'), sk)}${skills.map((x) => opt(x, x, sk)).join('')}</select>` : ''}${imp}${isAdmin() ? `<button class="btn" data-action="acc-open" data-testid="acc-open">🔑 ${T('acc.open')}</button>` : ''}${canEdit() ? `<button class="btn primary" data-action="emp-new">＋ ${T('ui.add')}</button>` : ''}`)}
       <section class="card flush"><div class="table-wrap"><table><thead><tr><th>${T('f.empNo')}</th><th>${T('f.name')}</th><th>${T('f.role')}</th><th>${T('f.type')}</th><th>${T('f.site')}</th><th>${T('f.client')}</th><th>${T('f.mobile')}</th><th>${T('sk.title')}</th><th>${T('cs.title')}</th><th>${T('ui.period')}</th></tr></thead>
       <tbody>${list.map((e) => `<tr class="${canEdit() ? 'click' : ''}" ${canEdit() ? `data-action="emp-open" data-id="${esc(e.id)}"` : ''}><td class="mono">${esc(e.empNo)}</td><td><b>${esc(e.name.en)}</b><div class="small muted">${esc(e.name.ar)}</div></td><td>${esc(e.role)}</td><td><span class="badge">${esc(e.type)}</span></td><td>${esc(siteName(e.site))}</td><td>${esc(e.client || '—')}</td><td class="mono small">${esc(e.mobile || '')}</td><td class="sk-cell">${skillChips(e.skills, sk ? [sk] : []) || '<span class="muted small">—</span>'}</td><td data-action="noop">${crewCell(e)}</td><td class="small">${T(`p.${c.lists.periods.byType[e.type] || c.lists.periods.default}`)}</td></tr>`).join('')}</tbody></table></div></section>`;
   }
@@ -1404,11 +1408,12 @@
         <label class="field"><span>${T('f.role')}</span><select data-m="role">${c.lists.roles.map((x) => opt(x, x, e.role)).join('')}</select></label>
         <label class="field"><span>${T('f.team')}</span><select data-m="team" data-testid="emp-team">${C.TEAMS.map((x) => opt(x, T(`team.${x}`), C.teamOf(e))).join('')}</select></label>
         <label class="field"><span>${T('f.approver')}</span><select data-m="approver" data-testid="emp-approver">${opt('', '—', e.approver || '')}${data().employees.filter((x) => x.id !== e.id && x.active !== false).map((x) => opt(x.id, `${x.empNo} · ${empName(x)}`, e.approver || '')).join('')}</select></label>
+        <label class="field"><span>${T('f.approver2')}</span><select data-m="approver2" data-testid="emp-approver2">${opt('', '—', e.approver2 || '')}${data().employees.filter((x) => x.id !== e.id && x.active !== false).map((x) => opt(x.id, `${x.empNo} · ${empName(x)}`, e.approver2 || '')).join('')}</select></label>
         <label class="field"><span>${T('f.type')}</span><select data-m="type">${c.lists.employmentTypes.map((x) => opt(x, x, e.type)).join('')}</select></label>
         <label class="field"><span>${T('f.site')}</span><select data-m="site">${c.lists.sites.map((x) => opt(x.id, L(x.name), e.site)).join('')}</select></label>
         <label class="field"><span>${T('f.client')}</span><select data-m="client">${opt('', '—', e.client)}${c.lists.clients.map((x) => opt(x.code, x.code, e.client)).join('')}</select></label>
         ${f('position', T('f.position'))}${f('rotation', T('f.rotation'), 'text', 'placeholder="11/1"')}${f('department', T('f.department'))}${f('area', T('f.area'))}
-        ${f('mobile', T('f.mobile'), 'tel')}${f('nationality', T('f.nationality'))}${f('pin', T('f.pin'), 'text', 'inputmode="numeric"')}${f('leaveDays', T('lv.daysEmp'), 'number', `min="0" placeholder="${esc(c.lists.leaveDays ?? 30)}"`)}
+        ${f('mobile', T('f.mobile'), 'tel')}${f('nationality', T('f.nationality'))}<div class="field"><span>${T('f.pin')}</span><div class="row" data-testid="emp-pin">${(Cloud.cfg() ? hasAccount(e) : C.hasPin(e)) ? `<span class="badge good">✓ ${T('acc.has')}</span>` : `<span class="badge">${T('acc.none')}</span>`}${isAdmin() && !m.isNew ? `<button type="button" class="btn sm" data-action="pin-reset" data-testid="pin-reset">🔑 ${T(C.hasPin(e) || hasAccount(e) ? 'pin.reset' : 'acc.createOne')}</button>` : ''}</div></div>${f('leaveDays', T('lv.daysEmp'), 'number', `min="0" placeholder="${esc(c.lists.leaveDays ?? 30)}"`)}
         <label class="field"><span>${T('f.active')}</span><select data-m="active" data-bool>${opt('true', T('ui.yes'), String(e.active !== false))}${opt('false', T('ui.no'), String(e.active !== false))}</select></label></div>
       <fieldset class="stack sk-edit" data-testid="emp-skills"><legend>🎯 ${T('sk.title')}</legend><datalist id="sk-list">${C.skillList(c, data()).map((x) => `<option value="${esc(x)}">`).join('')}</datalist>
         ${(e.skills || []).map((x, i) => `<div class="row sk-row"><input data-m="skills.${i}.skill" list="sk-list" placeholder="${T('sk.skill')}" value="${esc(x.skill || '')}" aria-label="${T('sk.skill')}"><select data-m="skills.${i}.level" aria-label="${T('sk.level')}">${opt('', lvText(''), x.level || '')}${C.SKILL_LEVELS.map((lv) => opt(lv, lvText(lv), x.level || '')).join('')}</select><input class="grow" data-m="skills.${i}.note" placeholder="${T('sk.note')}" value="${esc(x.note || '')}" aria-label="${T('sk.note')}"><button type="button" class="btn ghost icon" data-action="sk-del" data-i="${i}" aria-label="${T('ui.delete')}">✕</button></div>`).join('') || `<p class="small muted">${T('sk.none')}</p>`}
@@ -1416,6 +1421,100 @@
       ${payFieldsHtml(e)}
       ${empCrewSections(m)}
       <div class="row" style="justify-content:space-between">${m.isNew ? '<span></span>' : `<button class="btn danger" data-action="emp-delete">${T('ui.delete')}</button>`}<div class="row"><button class="btn" data-action="modal-close">${T('ui.cancel')}</button><button class="btn primary" data-action="emp-save">${T('ui.save')}</button></div></div></div>`;
+  }
+
+  // ---------------- accounts, PINs and the invitation sheet
+  // PINs are random, shown ONCE on the invitation sheet (print / PDF / CSV / WhatsApp) and only stored hashed.
+  const appLink = () => (Cloud.cfg() ? Cloud.link() : `${location.href.split('#')[0]}#/field`);
+  const hasAccount = (e) => (Cloud.cfg() ? (ui.cloud.members || []).some((m) => m.emp_id === e.id) : C.hasPin(e));
+  const kindT = (e) => T(C.accountRoleOf(e) === 'office' ? 'acc.kind.office' : 'acc.kind.tech');
+  function accountsModal(m) {
+    const list = data().employees.filter((e) => e.active !== false);
+    const n = list.filter((e) => m.sel.includes(e.id)).length;
+    const cloudWait = Cloud.cfg() && !ui.cloud.members;
+    return `<div class="modal wide" role="dialog" aria-labelledby="acc-h" data-testid="acc-modal"><div class="card-head"><h2 id="acc-h">🔑 ${T('acc.title')}</h2><button class="btn ghost icon" data-action="modal-close" aria-label="${T('ui.close')}">✕</button></div>
+      <p class="small muted">${T('acc.help')}</p>
+      ${cloudWait ? `<p class="badge warn">${T('cloud.loading')}</p>` : ''}
+      <div class="row"><button class="btn sm" data-action="acc-all" data-v="new">${T('acc.selNew')}</button><button class="btn sm" data-action="acc-all" data-v="all">${T('acc.selAll')}</button><button class="btn sm" data-action="acc-all" data-v="none">${T('acc.selNone')}</button></div>
+      <div class="table-wrap"><table data-testid="acc-table"><thead><tr><th></th><th>${T('f.empNo')}</th><th>${T('f.name')}</th><th>${T('f.team')}</th><th>${T('acc.kind')}</th><th>${T('acc.state')}</th></tr></thead><tbody>
+      ${list.map((e) => `<tr data-acc-row="${esc(e.id)}"><td><input type="checkbox" data-acc="${esc(e.id)}" ${m.sel.includes(e.id) ? 'checked' : ''} aria-label="${esc(`${e.empNo} ${empName(e)}`)}"></td><td class="mono">${esc(e.empNo)}</td><td>${esc(empName(e))}</td><td>${T(`team.${C.teamOf(e)}`)}</td><td>${kindT(e)}</td>
+        <td>${hasAccount(e) ? `<span class="badge good">✓ ${T('acc.has')}${e.pinMust ? ` · ${T('acc.mustChange')}` : ''}</span>` : `<span class="badge">${T('acc.none')}</span>`}</td></tr>`).join('')}</tbody></table></div>
+      <p class="small muted">⚠ ${T('acc.again')}</p>
+      <div class="row" style="justify-content:flex-end"><button class="btn" data-action="modal-close">${T('ui.cancel')}</button><button class="btn primary" data-action="acc-create" data-testid="acc-create" ${n && !cloudWait ? '' : 'disabled'}>🔑 ${T('acc.create', { n })}</button></div></div>`;
+  }
+  /** New PINs for these people: local devices store the hash in the person's record (and an office user for office
+   *  staff); cloud companies create the accounts on the server (ops-admin), which keeps the hash. */
+  async function createAccounts(ids) {
+    const people = ids.map((id) => C.empById(data(), id)).filter(Boolean);
+    if (!people.length) return;
+    let rows;
+    if (Cloud.cfg()) {
+      try {
+        const r = await Cloud.fn('ops-admin', { action: 'accounts', companyId: co().id, people: people.map((e) => ({ empId: e.id, empNo: e.empNo, name: empName(e), kind: C.accountRoleOf(e) })) });
+        rows = r.accounts.map((a) => ({ emp: a.empId, pin: a.pin }));
+        ui.cloud.members = null;
+      } catch (e) { return toast(`⚠ ${e.message}`, 'bad'); }
+    } else {
+      const taken = new Set();
+      rows = people.map((e) => ({ emp: e.id, pin: C.newPin(taken) }));
+      const hashes = Object.fromEntries(rows.map((r) => [r.emp, C.pinHash(r.pin)]));
+      if (!act('pin/bulk', { items: rows.map((r) => ({ emp: r.emp, hash: hashes[r.emp], must: true })) }).ok) return;
+      const c = C.clone(co()); let users = false;
+      for (const e of people.filter((x) => C.accountRoleOf(x) === 'office')) { // office staff: an office sign-in linked to the person
+        const u = c.users.find((x) => x.emp === e.id);
+        if (u) { Reflect.deleteProperty(u, 'pin'); u.pinHash = C.pinHash(rows.find((r) => r.emp === e.id).pin); u.pinMust = true; } else c.users.push({ id: C.uid('u'), name: empName(e), level: 'viewer', dept: 'ops', emp: e.id, pinHash: C.pinHash(rows.find((r) => r.emp === e.id).pin), pinMust: true });
+        users = true;
+      }
+      if (users) act('company/save', c);
+    }
+    ui.invite = { rows, at: new Date().toISOString(), link: appLink(), next: 0 };
+    ui.modal = null;
+    location.hash = '#/m/invite';
+    render();
+  }
+  function inviteText(e, pin, lg) {
+    return C.t(lg, 'ivt.wa', { name: L(e.name, lg) || L(e.name), no: e.empNo, pin, link: ui.invite.link, co: L(co().name, lg) });
+  }
+  const waNum = (e) => String(e?.mobile || '').replace(/[^\d]/g, '');
+  const waHref = (e, pin) => `https://wa.me/${waNum(e)}?text=${encodeURIComponent(`${inviteText(e, pin, 'ar')}\n\n${inviteText(e, pin, 'en')}`)}`;
+  function qrSvg(text) {
+    const q = qrcode(0, 'M'); q.addData(unescape(encodeURIComponent(text)), 'Byte'); q.make();
+    return q.createSvgTag({ cellSize: 3, margin: 2, scalable: true }).replace('<svg ', '<svg role="img" aria-label="QR" class="qr" ');
+  }
+  /** The invitation sheet: shown once, right after accounts are created or a PIN is reset. */
+  function viewInvite() {
+    const v = ui.invite;
+    if (!v) return `${pageHead(`🔑 ${T('ivt.title')}`)}<section class="card stack"><p data-testid="inv-gone">${T('ivt.gone')}</p><a class="btn" href="#/m/people">👥 ${T('nav.people')}</a></section>`;
+    const rows = v.rows.map((r) => ({ ...r, e: C.empById(data(), r.emp) })).filter((r) => r.e);
+    const qr = qrSvg(v.link);
+    const withMobile = rows.filter((r) => waNum(r.e));
+    const next = withMobile[v.next];
+    return `${pageHead(`🔑 ${T('ivt.title')}`, `${rows.length}`, `<button class="btn" data-action="inv-csv" data-testid="inv-csv">⤓ CSV</button><button class="btn" data-action="pdf" data-testid="inv-pdf">📄 PDF</button><button class="btn" data-action="print">🖨 ${T('ui.print')}</button>${next ? `<a class="btn wa" href="${esc(waHref(next.e, next.pin))}" target="_blank" rel="noopener" data-action="inv-wa-next" data-testid="inv-wa-all">🟢 ${T('ivt.waAll', { i: v.next + 1, n: withMobile.length })}</a>` : withMobile.length ? `<span class="badge good">✓ ${T('ivt.waDone')}</span>` : ''}<button class="btn danger" data-action="inv-close" data-testid="inv-close">✕ ${T('ivt.close')}</button>`)}
+      <p class="badge warn no-print" data-testid="inv-once">⚠ ${T('ivt.once')}</p>
+      <div class="inv-grid" data-testid="inv-sheet">${rows.map((r) => `<article class="inv-card" data-inv="${esc(r.e.id)}">
+        <div class="inv-head">${logo()}<strong>${esc(L(co().name))}</strong></div>
+        <div class="inv-body"><div class="inv-qr">${qr}</div><dl class="inv-dl">
+          <dt>الاسم · Name</dt><dd><b>${esc(L(r.e.name, 'ar') || empName(r.e))}</b><br>${esc(L(r.e.name, 'en'))}</dd>
+          <dt>الرقم الوظيفي · Employee no.</dt><dd class="mono">${esc(r.e.empNo)}</dd>
+          <dt>الرمز السري · PIN</dt><dd class="mono inv-pin" data-pin="${esc(r.pin)}">${esc(r.pin)}</dd>
+          <dt>التطبيق · App</dt><dd class="mono small inv-link">${esc(v.link.length > 70 ? `${v.link.slice(0, 67)}…` : v.link)}</dd></dl></div>
+        <p class="small inv-note" dir="rtl" lang="ar">${C.t('ar', 'ivt.note')}</p><p class="small inv-note" dir="ltr" lang="en">${C.t('en', 'ivt.note')}</p>
+        ${waNum(r.e) ? `<a class="btn wa sm no-print" href="${esc(waHref(r.e, r.pin))}" target="_blank" rel="noopener" data-testid="inv-wa">🟢 ${T('ivt.wa1')}</a>` : `<span class="small muted no-print">${T('ivt.noMobile')}</span>`}</article>`).join('')}</div>`;
+  }
+  function inviteCsv() {
+    const v = ui.invite;
+    const rows = v.rows.map((r) => ({ ...r, e: C.empById(data(), r.emp) })).filter((r) => r.e);
+    const head = ['Employee no. / الرقم الوظيفي', 'Name (EN)', 'الاسم', 'PIN / الرمز السري', 'App link / رابط التطبيق', 'WhatsApp'];
+    download(`${slug()}_invitations_${today()}.csv`, C.csv([head, ...rows.map((r) => [r.e.empNo, L(r.e.name, 'en'), L(r.e.name, 'ar'), r.pin, v.link, waNum(r.e) ? waHref(r.e, r.pin) : ''])]), 'text/csv;charset=utf-8');
+  }
+  /** Office sign-in (local devices): a new PIN is asked at the first sign-in after an account was created or reset. */
+  function newPinForm() {
+    const x = ui.newPin;
+    return `<form class="login-box stack" data-form="newpin" data-testid="newpin" autocomplete="off"><h2>🔑 ${T('pin.newTitle')}</h2><p class="small muted">${T('pin.newHelp')}</p>
+      <label class="field"><span>${T('pin.new')}</span><input id="np-1" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password"></label>
+      <label class="field"><span>${T('pin.again')}</span><input id="np-2" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password"></label>
+      ${x.err ? `<p class="badge bad" role="alert">${T(x.err)}</p>` : ''}
+      <button class="btn primary big-cta" type="submit" data-action="np-save">${T('pin.save')}</button></form>`;
   }
 
   // ---------------- WhatsApp hub (management → crew)
@@ -2018,7 +2117,8 @@
         ${ro ? '' : `<div><button class="btn sm" data-action="combo-add">＋ ${T('set.addCombo')}</button></div>`}
         <label class="field"><span>${T('set.aliases')}</span><textarea data-aliases class="mono" style="min-height:70px" ${dis}>${esc(Object.entries(dr.lists.aliases || {}).map(([k, v]) => `${k} = ${v}`).join('\n'))}</textarea></label>
       </section>
-      ${isAdmin() ? `<section class="card stack"><h2>🔐 ${T('set.users')}</h2><div class="table-wrap"><table><tbody>${dr.users.map((u, i) => `<tr><td><input data-userf="${i}:name" value="${esc(u.name)}"></td><td><select data-userf="${i}:level">${['admin', 'supervisor', 'viewer'].map((l) => opt(l, l, u.level)).join('')}</select></td><td><select data-userf="${i}:dept" aria-label="${T('f.dept')}">${C.DEPTS.map((x) => opt(x, T(`dept.${x}`), C.deptOf(u))).join('')}</select></td><td><input data-userf="${i}:pin" value="${esc(u.pin)}" inputmode="numeric" class="mono"></td><td><select data-userf="${i}:emp" aria-label="${T('f.empLink')}">${opt('', '—', u.emp || '')}${data().employees.map((x) => opt(x.id, `${x.empNo} · ${empName(x)}`, u.emp || '')).join('')}</select></td><td><button class="btn ghost sm" data-action="user-del" data-i="${i}">✕</button></td></tr>`).join('')}</tbody></table></div>
+      ${isAdmin() ? `<section class="card stack"><h2>🔐 ${T('set.users')}</h2><div class="table-wrap"><table><tbody>${dr.users.map((u, i) => `<tr><td><input data-userf="${i}:name" value="${esc(u.name)}"></td><td><select data-userf="${i}:level">${['admin', 'supervisor', 'viewer'].map((l) => opt(l, l, u.level)).join('')}</select></td><td><select data-userf="${i}:dept" aria-label="${T('f.dept')}">${C.DEPTS.map((x) => opt(x, T(`dept.${x}`), C.deptOf(u))).join('')}</select></td><td>${C.hasPin(u) ? `<span class="badge good">✓</span>` : `<span class="badge">—</span>`} <button class="btn sm" data-action="user-pin" data-i="${i}" data-testid="user-pin-${i}">🔑 ${T('pin.reset')}</button></td><td><select data-userf="${i}:emp" aria-label="${T('f.empLink')}">${opt('', '—', u.emp || '')}${data().employees.map((x) => opt(x.id, `${x.empNo} · ${empName(x)}`, u.emp || '')).join('')}</select></td><td><button class="btn ghost sm" data-action="user-del" data-i="${i}">✕</button></td></tr>`).join('')}</tbody></table></div>
+        ${ui.pinOnce ? `<p class="badge warn" role="status" data-testid="pin-once">🔑 ${esc(ui.pinOnce.name)}: <b class="mono" data-pin="${esc(ui.pinOnce.pin)}">${esc(ui.pinOnce.pin)}</b> · ${T('pin.onceNote')} <button class="btn sm" data-action="pin-once-ok">✓</button></p>` : ''}
         <div><button class="btn" data-action="user-add">＋ ${T('ui.add')}</button></div>
         <h3>${T('wa.mgmtNumber')}</h3><div class="row"><input id="wa-mgmt" class="mono grow" value="${esc(d.settings.wa.mgmt)}"><button class="btn" data-action="wa-mgmt-save">💾</button></div>
         <p class="small muted">${T('set.storage', { kb: Math.round(storageKb()) })}</p></section>` : ''}
@@ -2249,7 +2349,7 @@
     const m = ui.modal;
     if (!m || !session) { root.innerHTML = ''; return; }
     const c = capture();
-    const body = { job: jobModal, emp: empModal, fleet: fleetModal, tbm: tbmModal, report: reportModal, asset: assetModal, cert: certModal, maint: maintModal, prep: prepModal, imp: importModal, leave: leaveModal, ccert: ccertModal, contract: contractModal, contact: contactModal, activity: activityModal, invoice: invoiceModal }[m.kind] || empModal;
+    const body = { job: jobModal, emp: empModal, fleet: fleetModal, tbm: tbmModal, report: reportModal, asset: assetModal, cert: certModal, maint: maintModal, prep: prepModal, imp: importModal, leave: leaveModal, ccert: ccertModal, contract: contractModal, contact: contactModal, activity: activityModal, invoice: invoiceModal, accounts: accountsModal }[m.kind] || empModal;
     root.innerHTML = `<div class="modal-bg" data-action="modal-bg">${body(m)}</div>`;
     if (Live.modalObj !== m) { Live.modalObj = m; Live.conflict = null; }
     const note = liveEditNote();
@@ -2262,7 +2362,8 @@
     'pick-role': (el) => { ui.loginRole = el.dataset.role; render(); setTimeout(() => $(ui.loginRole === 'mgmt' ? '#login-pin' : '#login-tech-pin')?.focus(), 0); },
     'login-mgmt': () => {
       const u = co().users.find((x) => x.id === $('#login-user').value);
-      if (!u || String(u.pin) !== $('#login-pin').value) return toast(T('role.badpin'), 'bad');
+      if (!u || !C.pinCheck(u, $('#login-pin').value)) return toast(T('role.badpin'), 'bad');
+      if (u.pinMust) { ui.newPin = { user: u.id, err: '' }; render(); setTimeout(() => $('#np-1')?.focus(), 0); return; }
       setSession({ role: 'mgmt', level: u.level, name: u.name, userId: u.id, dept: C.deptOf(u), empId: u.emp || null });
       ui.loginRole = null; location.hash = `#/m/${myPages()[0][0]}`; render();
     },
@@ -2272,7 +2373,7 @@
       setSession({ role: 'tech', empId: e.id });
       ui.loginRole = null; ui.ci = { date: today(), draft: null, forDate: null }; ui.waT.dirty = false; location.hash = '#/t/home'; render();
     },
-    logout: () => { keepSession(null); ui.f.done = null; if (Live.sharing) Live.h?.broadcast('follow-end', { key: Live.key }); liveStop(); if (session?.cloud) Cloud.signOut(); ui.cloud = { memberships: null, busy: false, members: null, membersLoading: false, error: '' }; setSession(null); ui.modal = null; ui.editor = null; ui.sel = null; ui.coDraft = null; history.replaceState(null, '', location.pathname + location.search); render(); },
+    logout: () => { keepSession(null); ui.f.done = null; ui.pinOnce = null; ui.newPin = null; if (Live.sharing) Live.h?.broadcast('follow-end', { key: Live.key }); liveStop(); if (session?.cloud) Cloud.signOut(); ui.cloud = { memberships: null, busy: false, members: null, membersLoading: false, error: '' }; setSession(null); ui.modal = null; ui.editor = null; ui.sel = null; ui.coDraft = null; history.replaceState(null, '', location.pathname + location.search); render(); },
     'toggle-lang': () => { ui.wa.dirty = false; ui.waT.dirty = false; act('prefs/set', { lang: lang() === 'ar' ? 'en' : 'ar' }); },
     'toggle-theme': () => act('prefs/set', { theme: st().prefs.theme === 'dark' ? 'light' : 'dark' }),
     drawer: () => { ui.drawer = !ui.drawer; render(); },
@@ -2411,7 +2512,7 @@
     'tm-shift': (el) => { ui.tm.month = C.D.add(`${ui.tm.month}-${Number(el.dataset.dir) > 0 ? '28' : '01'}`, Number(el.dataset.dir) > 0 ? 7 : -1).slice(0, 7); render(); },
     'modal-bg': (el, e) => { if (e.target === el) { ui.modal = null; renderModal(); } },
     // people
-    'emp-new': () => { const c = co(); ui.modal = { kind: 'emp', isNew: true, draft: { id: C.uid('emp'), empNo: '', name: { en: '', ar: '' }, role: c.lists.roles[c.lists.roles.length - 1], type: c.lists.employmentTypes[0], site: c.lists.sites[0]?.id, client: '', mobile: '', nationality: '', pin: '0000', active: true } }; renderModal(); },
+    'emp-new': () => { const c = co(); ui.modal = { kind: 'emp', isNew: true, draft: { id: C.uid('emp'), empNo: '', name: { en: '', ar: '' }, role: c.lists.roles[c.lists.roles.length - 1], type: c.lists.employmentTypes[0], site: c.lists.sites[0]?.id, client: '', mobile: '', nationality: '', active: true } }; renderModal(); },
     'emp-open': (el) => { const e = C.empById(data(), el.dataset.id); if (e) { ui.modal = { kind: 'emp', draft: C.clone(e) }; renderModal(); } },
     'emp-save': () => {
       const e = ui.modal.draft;
@@ -2780,7 +2881,28 @@
     'logo-svg': () => { const s = C.Brand.sanitizeSvg($('#co-logo-svg').value); if (!/^<svg/i.test(s.trim())) return toast('⚠ SVG', 'bad'); draft().logo = { kind: 'svg', src: s }; refreshLogoPreview(); },
     'logo-none': () => { draft().logo = { kind: 'monogram', src: '' }; refreshLogoPreview(); },
     'reset-colors': () => { const dr = draft(); dr.colors = { ...C.DEFAULT_COLORS }; $('#co-primary').value = dr.colors.primary; $('#co-accent').value = dr.colors.accent; updateContrast(); },
-    'user-add': () => { draft().users.push({ id: C.uid('u'), name: 'User', level: 'supervisor', dept: 'mgmt', pin: '0000' }); render(); },
+    'user-add': () => { const pin = C.newPin(); draft().users.push({ id: C.uid('u'), name: 'User', level: 'supervisor', dept: 'mgmt', pinHash: C.pinHash(pin), pinMust: true }); ui.pinOnce = { name: 'User', pin }; render(); },
+    'user-pin': (el) => { const u = draft().users[Number(el.dataset.i)], pin = C.newPin(); Reflect.deleteProperty(u, 'pin'); u.pinHash = C.pinHash(pin); u.pinMust = true; ui.pinOnce = { name: u.name, pin }; render(); },
+    'pin-once-ok': () => { ui.pinOnce = null; render(); },
+    'acc-open': () => { ui.modal = { kind: 'accounts', sel: data().employees.filter((e) => e.active !== false && !hasAccount(e)).map((e) => e.id) }; if (Cloud.cfg() && !ui.cloud.members) Cloud.fn('ops-admin', { action: 'members', companyId: co().id }).then((r) => { ui.cloud.members = r.members; if (ui.modal?.kind === 'accounts') ui.modal.sel = ui.modal.sel.filter((id) => !hasAccount(C.empById(data(), id))); renderModal(); }).catch((e) => toast(`⚠ ${e.message}`, 'bad')); renderModal(); },
+    'acc-all': (el) => { const v = el.dataset.v, list = data().employees.filter((e) => e.active !== false); ui.modal.sel = v === 'none' ? [] : list.filter((e) => v === 'all' || !hasAccount(e)).map((e) => e.id); renderModal(); },
+    'acc-create': () => { const ids = ui.modal.sel.slice(); if (ids.some((id) => hasAccount(C.empById(data(), id))) && !confirm(T('acc.confirmReset'))) return; createAccounts(ids); },
+    'pin-reset': () => { const e = ui.modal.draft; if (C.hasPin(e) && !confirm(T('acc.confirmReset'))) return; createAccounts([e.id]); },
+    'inv-csv': () => inviteCsv(),
+    'inv-wa-next': () => { setTimeout(() => { if (ui.invite) { ui.invite.next++; render(); } }, 50); return 'pass'; },
+    'inv-close': () => { if (!confirm(T('ivt.closeAsk'))) return; ui.invite = null; render(); },
+    'np-save': () => {
+      const a = $('#np-1').value, b = $('#np-2').value, x = ui.newPin;
+      x.err = C.pinWeak(a) ? 'pin.weak' : a !== b ? 'pin.mismatch' : '';
+      if (x.err) return render();
+      const c = C.clone(co()), u = c.users.find((y) => y.id === x.user);
+      Reflect.deleteProperty(u, 'pin'); u.pinHash = C.pinHash(a); u.pinMust = false;
+      store.dispatch({ type: 'company/save', payload: c });
+      ui.newPin = null;
+      setSession({ role: 'mgmt', level: u.level, name: u.name, userId: u.id, dept: C.deptOf(u), empId: u.emp || null });
+      queueSync();
+      ui.loginRole = null; location.hash = `#/m/${myPages()[0][0]}`; render();
+    },
     'user-del': (el) => { const dr = draft(); if (dr.users.filter((u) => u.level === 'admin').length <= 1 && dr.users[el.dataset.i].level === 'admin') return toast('⚠ admin', 'bad'); dr.users.splice(Number(el.dataset.i), 1); render(); },
     'allow-add': () => {
       const L0 = draft().lists; let n = 1;
@@ -2851,6 +2973,7 @@
     const id = el.id;
     const v = el.type === 'checkbox' ? el.checked : el.value;
     const live = e.type === 'input';
+    if (el.dataset.acc !== undefined && ui.modal?.kind === 'accounts') { const sel = new Set(ui.modal.sel); if (v) sel.add(el.dataset.acc); else sel.delete(el.dataset.acc); ui.modal.sel = [...sel]; if (!live) renderModal(); return; }
     if (el.dataset.prepCheck !== undefined && ui.modal?.kind === 'prep') { ui.modal.draft.checklist[Number(el.dataset.prepCheck)].done = !!v; return; }
     // modal draft binding
     if (el.dataset.m && ui.modal) { let val = el.dataset.num !== undefined ? (v === '' ? undefined : Number(v)) : el.dataset.bool !== undefined ? v === 'true' : v; setPath(ui.modal.draft, el.dataset.m, val); if (el.dataset.m === 'client' && !ERP_MODALS.has(ui.modal.kind)) { const cl = co().lists.clients.find((x) => x.code === v); ui.modal.draft.contract = cl?.contracts?.[0]?.code || ''; } if (el.dataset.rerender !== undefined && !live) renderModal(); return; }
