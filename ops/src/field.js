@@ -4,7 +4,7 @@
   const FT = /*@FIELD_I18N*/;
   const F = (k, v) => { const s = (FT[lang()] || FT.en)[k] ?? FT.en[k] ?? k; return v ? s.replace(/\{(\w+)\}/g, (_, x) => (v[x] ?? '')) : s; };
   const FPAGES = ['home', 'job', 'days', 'leave', 'certs', 'help', 'pay'];
-  ui.f = { install: false, done: null, q: '', pinEmp: '', pin: '', keep: false, wrong: false, np: null, npErr: '', leave: null, days: '', certKind: null, busy: false, up: null, dayEdit: null };
+  ui.f = { install: false, done: null, q: '', pinEmp: '', pin: '', keep: false, wrong: false, np: null, npErr: '', roster: null, rosterErr: '', left: null, locked: false, cloudM: null, leave: null, days: '', certKind: null, busy: false, up: null, dayEdit: null };
   const KEEP = 'ops:keep';
   const fDate = (d, withDay = false) => { if (!d) return '—'; try { return new Intl.DateTimeFormat(lang() === 'ar' ? 'ar-EG-u-nu-latn-ca-gregory' : 'en-GB', { day: 'numeric', month: 'short', ...(withDay ? { weekday: 'short' } : {}), timeZone: 'UTC' }).format(C.D.parse(d)); } catch { return d; } };
   const fMonth = (m) => { try { return new Intl.DateTimeFormat(lang() === 'ar' ? 'ar-EG-u-nu-latn-ca-gregory' : 'en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(C.D.parse(`${m}-01`)); } catch { return m; } };
@@ -70,17 +70,20 @@
     if (ui.f.install) return fieldInstall();
     const f = ui.f, c = co();
     const top = `<header class="field-top"><button class="f-icon" data-action="${f.pinEmp ? 'f-login-back' : 'f-office'}" aria-label="${esc(f.pinEmp ? F('back') : F('login.office'))}">${backArrow()}</button><div class="f-title"><span class="f-brand">${logo()}<span data-brand="name">${esc(L(c.name))}</span></span></div>${langBtn()}</header>`;
+    const cloud = !!Cloud.cfg()?.pinJoin;
+    if (cloud && !f.roster && !f.rosterBusy) loadRoster();
     if (!f.pinEmp) {
-      const all = data().employees.filter((e) => e.active !== false);
+      const all = cloud ? (f.roster || []) : data().employees.filter((e) => e.active !== false);
+      if (cloud && !f.roster) return `<div class="field-app" data-testid="f-login">${top}<main class="field-main f-center"><p class="f-sub" role="status">${f.rosterErr ? `❌ ${esc(f.rosterErr)}` : `⏳ ${F('login.loading')}`}</p>${f.rosterErr ? `<button class="f-btn f-big" data-action="f-roster-retry">↻ ${F('login.retry')}</button>` : ''}</main></div>`;
       const people = all.filter((e) => C.personMatches(e, f.q));
       return `<div class="field-app" data-testid="f-login">${top}<main class="field-main"><h1 class="f-h1">${F('login.who')}</h1>
         <label class="f-search"><span class="sr">${F('login.search')}</span><input id="f-q" type="search" inputmode="search" autocomplete="off" placeholder="🔎 ${esc(F('login.search'))}" value="${esc(f.q)}"></label>
         <ul class="f-list">${people.map((e) => `<li><button class="f-btn f-person" data-action="f-emp" data-f-emp="${esc(e.id)}"><b>${esc(empName(e))}</b><span class="f-mono">${esc(e.empNo)}</span></button></li>`).join('') || `<li class="f-muted" data-testid="f-login-none">${F(all.length ? 'login.none' : 'login.empty')}</li>`}</ul></main></div>`;
     }
-    const e = C.empById(data(), f.pinEmp);
+    const e = cloud ? (f.roster || []).find((x) => x.id === f.pinEmp) : C.empById(data(), f.pinEmp);
     if (!e) { f.pinEmp = ''; return fieldLogin(); }
-    if (!C.hasPin(e)) return `<div class="field-app" data-testid="f-noacc">${top}<main class="field-main f-center"><h1 class="f-h1">${esc(empName(e))}</h1><p class="f-big-icon" aria-hidden="true">🔑</p><p class="f-sub">${F('pin.noAccount')}</p></main></div>`;
-    if (failsOf(e) >= C.PIN_FAILS_MAX) return `<div class="field-app" data-testid="f-locked">${top}<main class="field-main f-center"><h1 class="f-h1">${esc(empName(e))}</h1><p class="f-big-icon" aria-hidden="true">🔒</p><p class="f-error" role="alert">${F('pin.locked')}</p></main></div>`;
+    if (!cloud && !C.hasPin(e)) return `<div class="field-app" data-testid="f-noacc">${top}<main class="field-main f-center"><h1 class="f-h1">${esc(empName(e))}</h1><p class="f-big-icon" aria-hidden="true">🔑</p><p class="f-sub">${F('pin.noAccount')}</p></main></div>`;
+    if (cloud ? f.locked : failsOf(e) >= C.PIN_FAILS_MAX) return `<div class="field-app" data-testid="f-locked">${top}<main class="field-main f-center"><h1 class="f-h1">${esc(empName(e))}</h1><p class="f-big-icon" aria-hidden="true">🔒</p><p class="f-error" role="alert">${F('pin.locked')}</p></main></div>`;
     if (f.np) return `<div class="field-app" data-testid="f-newpin">${top}<main class="field-main f-center"><h1 class="f-h1">${F(f.np.step === 'new' ? 'pin.newTitle' : 'pin.again')}</h1><p class="f-sub">${F(f.np.step === 'new' ? 'pin.newHelp' : 'pin.againHelp')}</p>
       ${pinDots(f.pin.length)}
       ${f.npErr ? `<p class="f-error" role="alert">❌ ${F(f.npErr)}</p>` : ''}
@@ -89,11 +92,45 @@
     const key = (d) => `<button class="f-key" data-action="f-key" data-key="${d}" aria-label="${esc(F('login.digit', { d }))}">${d}</button>`;
     return `<div class="field-app" data-testid="f-pin">${top}<main class="field-main f-center"><h1 class="f-h1">${esc(empName(e))}</h1><p class="f-sub">${F('login.pin')}</p>
       <div class="f-dots" role="status" aria-live="polite" aria-label="${esc(F('login.dots', { n: f.pin.length }))}">${dots}</div>
-      ${f.wrong ? `<p class="f-error" role="alert">❌ ${F('login.wrong')} · ${F('pin.left', { n: C.PIN_FAILS_MAX - failsOf(e) })}</p>` : ''}
+      ${f.busy ? `<p class="f-sub" role="status">⏳</p>` : ''}${f.err ? `<p class="f-error" role="alert">❌ ${esc(f.err)}</p>` : ''}${f.wrong ? `<p class="f-error" role="alert">❌ ${F('login.wrong')} · ${F('pin.left', { n: cloud ? f.left ?? '' : C.PIN_FAILS_MAX - failsOf(e) })}</p>` : ''}
       <div class="f-pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(key).join('')}<button class="f-key f-key-del" data-action="f-key" data-key="del" aria-label="${esc(F('login.del'))}">⌫</button>${key(0)}<span></span></div>
       <button class="f-btn f-toggle" data-action="f-keep" aria-pressed="${f.keep}" data-testid="f-keep"><span class="f-check" aria-hidden="true">${f.keep ? '✓' : ''}</span>${F('login.keep')}</button></main></div>`;
   }
+  /** Cloud: the people with a PIN account (needs the join key from the invitation link). */
+  async function loadRoster() {
+    const f = ui.f, c = Cloud.cfg();
+    f.rosterBusy = true; f.rosterErr = '';
+    try {
+      const r = await Cloud.pub('ops-admin', { action: 'pin-roster', companyId: c.pinCo, join: c.pinJoin });
+      if (r.status !== 200) throw new Error(F(r.body.error === 'bad-join' ? 'login.badLink' : 'login.offline'));
+      f.roster = r.body.people.map((p) => ({ id: p.empId, empNo: p.empNo, name: p.name }));
+    } catch (e) { f.rosterErr = e.message.startsWith('Failed') || e instanceof TypeError ? F('login.offline') : e.message; }
+    f.rosterBusy = false; render();
+  }
+  async function fieldCloudTry() {
+    const f = ui.f, c = Cloud.cfg(), pin = f.pin;
+    f.busy = true; f.err = ''; f.pin = ''; render();
+    try {
+      const r = await Cloud.pub('ops-admin', { action: 'pin-login', companyId: c.pinCo, join: c.pinJoin, empId: f.pinEmp, pin });
+      f.busy = false;
+      if (r.status === 423) { f.locked = true; return render(); }
+      if (r.status === 401) { f.wrong = true; f.left = r.body.left; return render(); }
+      if (r.status !== 200) throw new Error(r.body.error || `HTTP ${r.status}`);
+      Cloud.saveAuth(r.body.session);
+      ui.loginRole = 'tech'; // stay on the PIN screens while he chooses his own PIN
+      f.cloudM = r.body.membership; f.cloudUser = r.body.session.user;
+      if (r.body.mustChange) { f.np = { step: 'new', first: '' }; f.npErr = ''; f.wrong = false; render(); setTimeout(() => $('.f-key')?.focus(), 0); return; }
+      await fieldCloudEnter();
+    } catch (e) { f.busy = false; f.err = e instanceof TypeError ? F('login.offline') : e.message; render(); }
+  }
+  async function fieldCloudEnter() {
+    const f = ui.f, m = f.cloudM, user = f.cloudUser;
+    ui.f = { ...f, pinEmp: '', pin: '', wrong: false, q: '', np: null, npErr: '', left: null, locked: false, cloudM: null, cloudUser: null, busy: false };
+    ui.loginRole = null;
+    await enterCompany(m, user);
+  }
   function fieldLoginTry() {
+    if (Cloud.cfg()?.pinJoin) return fieldCloudTry();
     const f = ui.f, e = C.empById(data(), f.pinEmp);
     if (!e) return;
     if (!C.pinCheck(e, f.pin)) { failsSet(e, failsOf(e) + 1); f.wrong = true; f.pin = ''; render(); return; }
@@ -109,6 +146,13 @@
       f.np = { step: 'again', first: f.pin }; f.pin = ''; f.npErr = ''; return render();
     }
     if (f.pin !== f.np.first) { f.np = { step: 'new', first: '' }; f.npErr = 'pin.mismatch'; f.pin = ''; return render(); }
+    if (Cloud.cfg()?.pinJoin) {
+      const pin = f.pin; f.pin = ''; f.busy = true; render();
+      Cloud.fn('ops-admin', { action: 'pin-change', companyId: f.cloudM.company_id, pin })
+        .then(() => fieldCloudEnter())
+        .catch((err) => { f.busy = false; f.np = { step: 'new', first: '' }; f.npErr = err.message === 'weak-pin' ? 'pin.weak' : ''; f.err = err.message === 'weak-pin' ? '' : err.message; render(); });
+      return;
+    }
     const s = { role: 'tech', empId: e.id };
     setSession(s);
     const r = act('pin/set', { emp: e.id, hash: C.pinHash(f.pin) });
@@ -407,9 +451,10 @@
     },
     'f-install-ok': () => { ui.f.install = false; render(); },
     'f-lang': () => { store.dispatch({ type: 'prefs/set', payload: { lang: lang() === 'ar' ? 'en' : 'ar', langChosen: true } }); render(); },
-    'f-office': () => { ui.loginRole = null; render(); },
-    'f-emp': (el) => { ui.f.pinEmp = el.dataset.fEmp; ui.f.pin = ''; ui.f.wrong = false; render(); setTimeout(() => $('.f-key')?.focus(), 0); },
-    'f-login-back': () => { ui.f.pinEmp = ''; ui.f.pin = ''; ui.f.wrong = false; ui.f.np = null; ui.f.npErr = ''; render(); },
+    'f-office': () => { ui.loginRole = Cloud.cfg() ? 'mgmt' : null; render(); },
+    'f-roster-retry': () => { ui.f.roster = null; ui.f.rosterErr = ''; render(); },
+    'f-emp': (el) => { Object.assign(ui.f, { pinEmp: el.dataset.fEmp, pin: '', wrong: false, left: null, locked: false, err: '' }); render(); setTimeout(() => $('.f-key')?.focus(), 0); },
+    'f-login-back': () => { Object.assign(ui.f, { pinEmp: '', pin: '', wrong: false, np: null, npErr: '', left: null, locked: false, err: '' }); render(); },
     'f-key': (el) => {
       const k = el.dataset.key, f = ui.f;
       if (k === 'del') f.pin = f.pin.slice(0, -1); else if (f.pin.length < 4) { f.pin += k; f.wrong = false; }

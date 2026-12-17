@@ -217,7 +217,11 @@
     "pin.again": "اكتب الرمز مرة أخرى",
     "pin.againHelp": "للتأكد",
     "pin.weak": "سهل التخمين. اختر رمزًا آخر",
-    "pin.mismatch": "الرمزان مختلفان. ابدأ من جديد"
+    "pin.mismatch": "الرمزان مختلفان. ابدأ من جديد",
+    "login.loading": "جارٍ تحميل الأسماء…",
+    "login.retry": "حاول مرة أخرى",
+    "login.offline": "لا يوجد اتصال بالإنترنت. اتصل ثم حاول مرة أخرى.",
+    "login.badLink": "هذا الرابط لم يعد يعمل. اطلب من المكتب رابطًا جديدًا."
   },
   "en": {
     "lang.title": "Choose language",
@@ -437,6 +441,10 @@
     "pin.again": "Type it again",
     "pin.againHelp": "To be sure",
     "pin.weak": "Too easy to guess. Choose another",
-    "pin.mismatch": "Not the same. Start again"
+    "pin.mismatch": "Not the same. Start again",
+    "login.loading": "Loading names…",
+    "login.retry": "Try again",
+    "login.offline": "No internet connection. Connect, then try again.",
+    "login.badLink": "This link no longer works. Ask the office for a new one."
   }
 }

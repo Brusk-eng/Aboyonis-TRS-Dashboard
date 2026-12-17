@@ -393,3 +393,36 @@ export function rtMessages(cid, stored, ctx = {}) {
   for (const a of stored) for (const room of rtRoomsFor(cid, a, ctx)) { if (!byRoom.has(room)) byRoom.set(room, []); byRoom.get(room).push(signalOf(a, a.seq ?? null)); }
   return [...byRoom].map(([topic, signals]) => ({ topic, event: 'sig', payload: { signals: signals.slice(0, 50), more: signals.length > 50 }, private: true }));
 }
+
+// ---------------------------------------------------------------- sign-in PINs (cloud; same format as OpsCore.pinHash)
+// "p1$<salt>$<sha256(salt:pin)>". New PINs are random, 4 digits, never trivial (same rule as OpsCore.pinWeak).
+export const PIN_FAILS_MAX = 5;
+export function pinWeak(pin) {
+  const s = String(pin ?? '');
+  if (!/^\d{4}$/.test(s)) return true;
+  const d = [...s].map(Number), steps = d.slice(1).map((x, i) => (x - d[i] + 10) % 10);
+  return steps.every((x) => x === 0) || steps.every((x) => x === 1) || steps.every((x) => x === 9);
+}
+const randBelow = (n) => { const a = new Uint32Array(1); const lim = Math.floor(0x100000000 / n) * n; do crypto.getRandomValues(a); while (a[0] >= lim); return a[0] % n; };
+export function newPin(taken = new Set()) {
+  for (let i = 0; i < 1000; i++) { const p = String(randBelow(10000)).padStart(4, '0'); if (!pinWeak(p) && !taken.has(p)) { taken.add(p); return p; } }
+  throw new Error('no-pin');
+}
+const hexOf = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+export const randomHex = (bytes) => hexOf(crypto.getRandomValues(new Uint8Array(bytes)));
+const sha256Hex = async (s) => hexOf(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
+export async function pinHashOf(pin, salt = randomHex(6)) { return `p1$${salt}$${await sha256Hex(`${salt}:${pin}`)}`; }
+/** Constant-time comparison of two strings of the same length. */
+export function sameText(a, b) {
+  a = String(a ?? ''); b = String(b ?? '');
+  let diff = a.length ^ b.length;
+  for (let i = 0; i < Math.max(a.length, b.length); i++) diff |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
+  return diff === 0;
+}
+export async function pinMatches(hash, pin) {
+  const [tag, salt, h] = String(hash || '').split('$');
+  if (tag !== 'p1' || !salt || !h || !/^\d{4}$/.test(String(pin ?? ''))) return false;
+  return sameText(await sha256Hex(`${salt}:${pin}`), h);
+}
+/** The sign-in e-mail of a PIN account (never shown; no mail is ever sent to it). */
+export const pinEmail = async (cid, empId) => `pin-${(await sha256Hex(`${cid}\n${empId}`)).slice(0, 32)}@ops-pin.example.com`;

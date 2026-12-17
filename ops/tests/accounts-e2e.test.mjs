@@ -206,3 +206,59 @@ describe('Office users', () => {
     await ctx.close();
   });
 });
+
+describe('Cloud PIN accounts (phone sign-in through the server)', () => {
+  test('admin creates accounts → the phone opens the invitation link, finds his name, signs in with the PIN, chooses his own; 5 wrong PINs lock him', async () => {
+    const { startMockSupabase } = await import('./mock-supabase.mjs');
+    const sb = await startMockSupabase();
+    try {
+      const { ctx, page, errors } = await open();
+      await loginAdmin(page, 'en');
+      await go(page, '#/m/io');
+      await page.selectOption('#sync-target', 'supabase');
+      await page.fill('#sync-url', sb.url);
+      await page.fill('#sync-anon', sb.anonKey);
+      await page.fill('#cloud-email', 'office@example.test');
+      await page.fill('#cloud-password', 'Office-Passw0rd');
+      await page.click('[data-action=cloud-signup]');
+      await page.waitForSelector('[data-action=cloud-reload]');
+      const pins = await createAccounts(page, ['E1001', 'E1004']);
+      const link = await page.$eval('.inv-link', (x) => x.textContent);
+      assert.ok(!(await sb.db.listPins('co_demo').catch(() => [])).some((r) => JSON.stringify(r).includes(`"${pins.emp_E1001}"`)));
+      const full = await page.evaluate(() => window.__ops.store.get().prefs.cloud);
+      assert.match(full.joins[await page.evaluate(() => window.__ops.store.get().activeId)], /^[0-9a-f]{32}$/);
+      const linkFull = await page.evaluate(() => document.querySelector('.inv-card') && decodeURIComponent((document.querySelector('[data-testid=inv-wa]')?.href || '')).match(/https?:\/\/\S+#connect=\S+/)?.[0]);
+      assert.ok(linkFull && link.startsWith(linkFull.slice(0, 20)));
+      // the phone: a fresh device opens the link
+      const p = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+      const phone = await p.newPage();
+      const perr = []; phone.on('pageerror', (e) => perr.push(e.message));
+      await phone.goto(linkFull);
+      await phone.waitForSelector('[data-testid=f-lang]');
+      await phone.click('[data-action=f-pick-lang][data-lang=ar]');
+      if (await phone.$('[data-testid=f-install]')) await phone.click('[data-testid=f-install-ok]');
+      await phone.waitForSelector('[data-f-emp=emp_E1001]');
+      assert.ok(!(await phone.$('[data-f-emp=emp_E1002]')), 'only people with an account are listed');
+      await phone.fill('#f-q', 'E1001');
+      await phone.click('[data-f-emp=emp_E1001]');
+      await keys(phone, pins.emp_E1001);
+      await phone.waitForSelector('[data-testid=f-newpin]');
+      await keys(phone, '0000');
+      await phone.waitForSelector('[data-testid=f-newpin] .f-error');
+      await keys(phone, '5938'); await keys(phone, '5938');
+      await phone.waitForSelector('.app[data-view=tech]', { timeout: 20000 });
+      assert.equal(sb.db.pinRow('co_demo', 'emp_E1001').must_change, false);
+      // E1004 on the same phone after signing out: 5 wrong PINs lock him on the server
+      await go(phone, '#/t/help'); await phone.click('[data-testid=f-logout]');
+      await phone.waitForSelector('[data-f-emp=emp_E1004]');
+      await phone.click('[data-f-emp=emp_E1004]');
+      const wrong = pins.emp_E1004 === '9481' ? '9482' : '9481';
+      for (let i = 0; i < 5; i++) { await keys(phone, wrong); await phone.waitForFunction(() => !document.querySelector('.f-sub[role=status]')?.textContent.includes('⏳')); }
+      await phone.waitForSelector('[data-testid=f-locked]');
+      assert.equal(sb.db.pinRow('co_demo', 'emp_E1004').fails, 5);
+      assert.deepEqual(perr, []);
+      assert.deepEqual(errors, []);
+      await p.close(); await ctx.close();
+    } finally { sb.close(); }
+  });
+});

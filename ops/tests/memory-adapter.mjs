@@ -10,6 +10,7 @@ export function memoryAdapter() {
   const locks = new Map();
   const actions = []; // {seq,...}
   const snapshots = new Map();
+  const pins = new Map(); // `${cid}|${emp}` -> row
   let seq = 0;
   const broadcasts = []; // realtime messages the server sent (signals only)
   let broadcastFails = false;
@@ -49,5 +50,12 @@ export function memoryAdapter() {
     async getSnapshot(cid) { return snapshots.get(cid) || null; },
     async broadcast(messages) { if (broadcastFails) throw new Error('realtime down'); broadcasts.push(...structuredClone(messages)); for (const fn of broadcastListeners) fn(structuredClone(messages)); },
     async putSnapshot(cid, s, snapshot, uid) { snapshots.set(cid, { seq: s, snapshot: structuredClone(snapshot), updated_by: uid }); },
+    async getPin(cid, emp) { const r = pins.get(`${cid}|${emp}`); return r ? structuredClone(r) : null; },
+    async listPins(cid) { return [...pins.values()].filter((r) => r.company_id === cid).map((r) => structuredClone(r)); },
+    async putPin(row) { pins.set(`${row.company_id}|${row.emp_id}`, structuredClone(row)); },
+    async deletePin(cid, emp) { pins.delete(`${cid}|${emp}`); },
+    async pinAttempt(cid, emp) { const r = pins.get(`${cid}|${emp}`); if (!r) return null; r.fails += 1; return structuredClone(r); },
+    async pinSession(uid) { const u = users.get(uid); const t = issue(u); return { access_token: t.token, refresh_token: t.refresh, token_type: 'bearer', expires_in: 3600, user: { id: u.id, email: u.email } }; },
+    pinRow: (cid, emp) => pins.get(`${cid}|${emp}`),
   };
 }

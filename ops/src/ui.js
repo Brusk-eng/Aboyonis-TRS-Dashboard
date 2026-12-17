@@ -54,15 +54,25 @@
       if (!res.ok) throw new Error(j.error || `HTTP ${res.status}`);
       return j;
     },
+    /** A call that needs no account session (PIN sign-in: name list and PIN check). */
+    async pub(name, body) {
+      const res = await fetch(`${Cloud.base()}/functions/v1/${name}`, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: Cloud.cfg().anonKey, Authorization: `Bearer ${Cloud.cfg().anonKey}` }, body: JSON.stringify(body) });
+      return { status: res.status, body: await res.json().catch(() => ({})) };
+    },
     signOut() { storage.removeItem('ops:auth'); },
-    link() { const c = Cloud.cfg(); return c ? `${location.href.split('#')[0]}#connect=${btoa(JSON.stringify({ u: c.url, k: c.anonKey }))}` : ''; },
+    /** Connect link for phones; with the company's join key it opens the PIN sign-in of that company. */
+    link() {
+      const c = Cloud.cfg(); if (!c) return '';
+      const cid = store.get().activeId, j = c.joins?.[cid];
+      return `${location.href.split('#')[0]}#connect=${btoa(JSON.stringify({ u: c.url, k: c.anonKey, ...(j ? { c: cid, j } : {}) }))}`;
+    },
   };
   const sync = C.createSync({ store, deviceId, fetch: (...a) => window.fetch(...a), authHeaders: () => Cloud.headers() });
   // Device connect link: ops.html#connect=<base64 {u, k}> (the anon key is public by design)
   if (location.hash.startsWith('#connect=')) {
     try {
       const c = JSON.parse(atob(decodeURIComponent(location.hash.slice(9))));
-      if (/^https:\/\/|^http:\/\/(localhost|127\.0\.0\.1)/.test(c.u) && c.k) store.dispatch({ type: 'prefs/set', payload: { cloud: { url: c.u, anonKey: c.k } } });
+      if (/^https:\/\/|^http:\/\/(localhost|127\.0\.0\.1)/.test(c.u) && c.k) store.dispatch({ type: 'prefs/set', payload: { cloud: { url: c.u, anonKey: c.k, ...(/^[\w-]{2,64}$/.test(c.c || '') && /^[0-9a-f]{32}$/.test(c.j || '') ? { pinCo: c.c, pinJoin: c.j } : {}) } } });
     } catch { /* ignore malformed link */ }
     history.replaceState(null, '', location.pathname + location.search);
   }
@@ -249,13 +259,14 @@
           <div class="span-all"><button class="btn primary big-cta" type="submit" data-action="cloud-login" ${u.busy ? 'disabled' : ''}>${u.busy ? T('cloud.loading') : T('cloud.signin')}</button></div></form>
           ${a?.refresh_token ? `<button class="btn" data-action="cloud-resume" ${u.busy ? 'disabled' : ''}>↻ ${T('cloud.continueAs', { email: esc(a.user?.email || '') })}</button>` : ''}`}
         ${u.error ? `<div class="lock-banner" role="alert">⚠ ${esc(u.error)}</div>` : ''}
+        ${cl.pinJoin ? `<button class="btn big-cta" data-action="pick-role" data-role="tech" data-testid="cloud-pin">👷 ${T('cloud.pinSignin')}</button>` : ''}
         <p class="small muted">🔐 ${T('cloud.notice')}</p>
         <div><button class="btn ghost sm" data-action="cloud-disconnect">⏏ ${T('cloud.disconnect')}</button></div>
       </div>
     </div></div>`;
   }
   function viewRole() {
-    if (Cloud.cfg()) return viewCloudLogin();
+    if (Cloud.cfg()) return Cloud.cfg().pinJoin && (ui.loginRole === 'tech' || (ui.loginRole !== 'mgmt' && !Cloud.auth()?.refresh_token)) ? fieldLogin() : viewCloudLogin();
     if (ui.loginRole === 'tech' || location.hash === '#/field') return fieldLogin();
     const c = co();
     const techs = data().employees.filter((e) => e.active !== false);
@@ -1426,7 +1437,7 @@
   // ---------------- accounts, PINs and the invitation sheet
   // PINs are random, shown ONCE on the invitation sheet (print / PDF / CSV / WhatsApp) and only stored hashed.
   const appLink = () => (Cloud.cfg() ? Cloud.link() : `${location.href.split('#')[0]}#/field`);
-  const hasAccount = (e) => (Cloud.cfg() ? (ui.cloud.members || []).some((m) => m.emp_id === e.id) : C.hasPin(e));
+  const hasAccount = (e) => (Cloud.cfg() ? (ui.cloud.pins || []).some((p) => p.empId === e.id) || (ui.cloud.members || []).some((m) => m.emp_id === e.id) : C.hasPin(e));
   const kindT = (e) => T(C.accountRoleOf(e) === 'office' ? 'acc.kind.office' : 'acc.kind.tech');
   function accountsModal(m) {
     const list = data().employees.filter((e) => e.active !== false);
@@ -1450,9 +1461,11 @@
     let rows;
     if (Cloud.cfg()) {
       try {
-        const r = await Cloud.fn('ops-admin', { action: 'accounts', companyId: co().id, people: people.map((e) => ({ empId: e.id, empNo: e.empNo, name: empName(e), kind: C.accountRoleOf(e) })) });
+        const r = await Cloud.fn('ops-admin', { action: 'accounts', companyId: co().id, people: people.map((e) => ({ empId: e.id, empNo: e.empNo, name: { en: L(e.name, 'en'), ar: L(e.name, 'ar') }, kind: C.accountRoleOf(e) })) });
         rows = r.accounts.map((a) => ({ emp: a.empId, pin: a.pin }));
-        ui.cloud.members = null;
+        const cfg = store.get().prefs.cloud;
+        if (cfg && r.join) store.dispatch({ type: 'prefs/set', payload: { cloud: { ...cfg, joins: { ...(cfg.joins || {}), [co().id]: r.join } } } });
+        ui.cloud.members = null; ui.cloud.pins = null;
       } catch (e) { return toast(`⚠ ${e.message}`, 'bad'); }
     } else {
       const taken = new Set();
@@ -2128,7 +2141,7 @@
   }
   function cloudUsersPanel() {
     const u = ui.cloud, d = data();
-    if (!u.members && !u.membersLoading) { u.membersLoading = true; Cloud.fn('ops-admin', { action: 'members', companyId: co().id }).then((r) => { u.members = r.members; }).catch((e) => { u.error = e.message; u.members = []; }).finally(() => { u.membersLoading = false; render(); }); }
+    if (!u.members && !u.membersLoading) { u.membersLoading = true; Cloud.fn('ops-admin', { action: 'members', companyId: co().id }).then((r) => { u.members = r.members; u.pins = r.pins || []; }).catch((e) => { u.error = e.message; u.members = []; }).finally(() => { u.membersLoading = false; render(); }); }
     const emps = d.employees.filter((e) => e.active !== false);
     return `<section class="card stack" data-testid="cloud-users"><h2>☁ ${T('cloud.users')}</h2>
       <label class="field"><span>${T('cloud.link')}</span><div class="row"><input id="connect-link" class="mono grow" readonly value="${esc(Cloud.link())}"><button class="btn" data-action="cloud-copy-link">📋</button><button class="btn wa" data-action="cloud-wa-link">🟢</button></div><span class="small muted">${T('cloud.linkHint')}</span></label>
@@ -2884,7 +2897,7 @@
     'user-add': () => { const pin = C.newPin(); draft().users.push({ id: C.uid('u'), name: 'User', level: 'supervisor', dept: 'mgmt', pinHash: C.pinHash(pin), pinMust: true }); ui.pinOnce = { name: 'User', pin }; render(); },
     'user-pin': (el) => { const u = draft().users[Number(el.dataset.i)], pin = C.newPin(); Reflect.deleteProperty(u, 'pin'); u.pinHash = C.pinHash(pin); u.pinMust = true; ui.pinOnce = { name: u.name, pin }; render(); },
     'pin-once-ok': () => { ui.pinOnce = null; render(); },
-    'acc-open': () => { ui.modal = { kind: 'accounts', sel: data().employees.filter((e) => e.active !== false && !hasAccount(e)).map((e) => e.id) }; if (Cloud.cfg() && !ui.cloud.members) Cloud.fn('ops-admin', { action: 'members', companyId: co().id }).then((r) => { ui.cloud.members = r.members; if (ui.modal?.kind === 'accounts') ui.modal.sel = ui.modal.sel.filter((id) => !hasAccount(C.empById(data(), id))); renderModal(); }).catch((e) => toast(`⚠ ${e.message}`, 'bad')); renderModal(); },
+    'acc-open': () => { ui.modal = { kind: 'accounts', sel: data().employees.filter((e) => e.active !== false && !hasAccount(e)).map((e) => e.id) }; if (Cloud.cfg() && !ui.cloud.members) Cloud.fn('ops-admin', { action: 'members', companyId: co().id }).then((r) => { ui.cloud.members = r.members; ui.cloud.pins = r.pins || []; if (ui.modal?.kind === 'accounts') ui.modal.sel = ui.modal.sel.filter((id) => !hasAccount(C.empById(data(), id))); renderModal(); }).catch((e) => toast(`⚠ ${e.message}`, 'bad')); renderModal(); },
     'acc-all': (el) => { const v = el.dataset.v, list = data().employees.filter((e) => e.active !== false); ui.modal.sel = v === 'none' ? [] : list.filter((e) => v === 'all' || !hasAccount(e)).map((e) => e.id); renderModal(); },
     'acc-create': () => { const ids = ui.modal.sel.slice(); if (ids.some((id) => hasAccount(C.empById(data(), id))) && !confirm(T('acc.confirmReset'))) return; createAccounts(ids); },
     'pin-reset': () => { const e = ui.modal.draft; if (C.hasPin(e) && !confirm(T('acc.confirmReset'))) return; createAccounts([e.id]); },
