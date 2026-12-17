@@ -85,6 +85,7 @@
   const ui = {
     loginRole: null, drawer: false, modal: null, editor: null, sel: null,
     dash: { scope: 'period' },
+    nf: { day: '', group: 'time', f: { type: '', prio: '', site: '', emp: '', unread: false, decide: false }, back: false, hl: null, known: null, knownFor: '', loaded: false, asked: false, keep: 90, busy: false },
     rv: { anchor: today(), team: '', site: '', onlyDiff: false, notSent: false, emp: null, sel: [], dec: {}, reasonKey: '', reason: '', reopen: '' },
     ts: { type: null, anchor: today(), from: '', to: '', role: '', etype: '', site: '', client: '', q: '', brush: 'edit', brushWbs: '' },
     wbsView: sess.getItem('ops:wbsView') || 'board', wbsF: { client: '', site: '', status: '' },
@@ -191,18 +192,19 @@
   }
 
   // ---------------------------------------------------------------- routing
-  const MGMT = [['dashboard', '📊'], ['smart', '✨'], ['wbs', '🗂'], ['pob', '👷'], ['timesheet', '🗓'], ['approvals', '📝'], ['summary', '🧾'], ['analytics', '📈'], ['people', '👥'], ['crew', '🪪'], ['clients', '🤝'], ['finance', '💰'], ['payroll', '💵'], ['whatsapp', '💬'], ['io', '⇅'], ['equipment', '🧰'], ['workshop', '🛠'], ['hse', '🦺'], ['settings', '⚙']];
+  const MGMT = [['dashboard', '📊'], ['smart', '✨'], ['notif', '🔔'], ['wbs', '🗂'], ['pob', '👷'], ['timesheet', '🗓'], ['approvals', '📝'], ['summary', '🧾'], ['analytics', '📈'], ['people', '👥'], ['crew', '🪪'], ['clients', '🤝'], ['finance', '💰'], ['payroll', '💵'], ['whatsapp', '💬'], ['io', '⇅'], ['equipment', '🧰'], ['workshop', '🛠'], ['hse', '🦺'], ['settings', '⚙']];
   const TECH = [['home'], ['job'], ['days'], ['leave'], ['certs'], ['help'], ['pay']]; // technician app pages (field.js)
   const myPages = () => MGMT.filter(([p]) => C.pageAllowed(dept(), p));
+  const homePage = () => (myPages().find(([p]) => p !== 'notif') || myPages()[0])[0];
   const route = () => { const m = /^#\/(m|t)\/([\w-]+)/.exec(location.hash); return m ? { area: m[1], page: m[2] } : { area: '', page: '' }; };
   function guard() {
     if (!session) return true;
     const r = route();
-    if (isMgmt() && (r.area !== 'm' || !(myPages().some(([p]) => p === r.page) || (['invite', 'qr'].includes(r.page) && isAdmin())))) { location.replace(`#/m/${myPages()[0][0]}`); return false; }
+    if (isMgmt() && (r.area !== 'm' || !(myPages().some(([p]) => p === r.page) || (['invite', 'qr'].includes(r.page) && isAdmin())))) { location.replace(`#/m/${homePage()}`); return false; }
     if (session.role === 'tech' && (r.area !== 't' || !TECH.some(([p]) => p === r.page))) { location.replace('#/t/home'); return false; }
     return true;
   }
-  window.addEventListener('hashchange', () => { ui.drawer = false; ui.editor = null; ui.sel = null; render(); });
+  window.addEventListener('hashchange', () => { ui.drawer = false; ui.editor = null; ui.sel = null; if (route().page === 'notif') { ui.nf.back = false; ui.nf.hl = null; nfLoad(ui.nf.day || today()); } render(); });
 
   // ---------------------------------------------------------------- render loop
   function capture() {
@@ -239,8 +241,10 @@
       renderModal();
       renderEditor();
       restore(c);
+      nfHighlight();
     } finally { rendering = false; }
     liveStart(); liveTrack(); liveShare();
+    nfCheck();
   }
   store.subscribe(() => render());
 
@@ -319,7 +323,8 @@
     const pages = mg ? myPages() : TECH;
     const roleLabel = mg ? `${dept() === 'mgmt' ? T('role.mgmt') : T(`dept.${dept()}`)}${session.name && session.name !== T(`dept.${dept()}`) ? ` · ${esc(session.name)}` : ''}` : `${T('role.tech')} · ${esc(me()?.empNo)}`;
     const view = mg ? mgmtPage(r.page) : techPage(r.page);
-    const link = ([p, ico]) => `<a class="nav-link" href="#/${mg ? 'm' : 't'}/${p}" ${r.page === p ? 'aria-current="page"' : ''}><span aria-hidden="true">${ico}</span> ${T(`nav.${p}`)}</a>`;
+    const nfN = mg ? nfUnread().length : 0;
+    const link = ([p, ico]) => `<a class="nav-link" href="#/${mg ? 'm' : 't'}/${p}" ${r.page === p ? 'aria-current="page"' : ''}><span aria-hidden="true">${ico}</span> ${T(`nav.${p}`)}${p === 'notif' && nfN ? ` <span class="badge bad nav-n" data-testid="nav-notif-n">${nfN > 99 ? '99+' : nfN}</span>` : ''}</a>`;
     const bottom = mg ? (dept() === 'mgmt' ? ['dashboard', 'wbs', 'timesheet', 'whatsapp'].map((n) => MGMT.find(([p]) => p === n)) : pages.slice(0, 4)) : TECH;
     const navS = (p) => { const k = `nav.s.${p}`, v = T(k); return v === k ? T(`nav.${p}`) : v; };
     return `<div class="app ${ui.drawer ? 'drawer-open' : ''}" data-view="${mg ? 'mgmt' : 'tech'}">
@@ -329,7 +334,7 @@
         <span class="badge role-badge hide-sm">${roleLabel}</span>
         ${liveButton()}
         ${syncPill()}
-        ${mg && C.pageAllowed(dept(), 'smart') ? (() => { const n = myAlerts().length; return `<a class="btn ghost icon bell" href="#/m/smart" data-testid="alert-bell" title="${esc(T('al.count', { n }))}" aria-label="${esc(T('al.count', { n }))}">🔔${n ? `<span class="bell-n">${n}</span>` : ''}</a>`; })() : ''}
+        ${mg && C.pageAllowed(dept(), 'notif') ? (() => { const n = nfUnread().length; return `<a class="btn ghost icon bell" href="#/m/notif" data-testid="alert-bell" title="${esc(T('nf.count', { n }))}" aria-label="${esc(T('nf.count', { n }))}">🔔${n ? `<span class="bell-n" data-testid="bell-n">${n > 99 ? '99+' : n}</span>` : ''}</a>`; })() : ''}
         <button class="btn ghost icon hide-sm" data-action="share-summary" title="${T('ui.share')}" aria-label="${T('ui.share')}">⤴</button>
         <button class="btn ghost icon hide-sm" data-action="print" title="${T('ui.print')}" aria-label="${T('ui.print')}">🖨</button>
         <button class="btn ghost icon" data-action="pdf" data-testid="pdf-top" title="${T('pdf.title')}" aria-label="${T('pdf.title')}">📄</button>
@@ -342,6 +347,7 @@
         <div class="side-foot"><div><b>${esc(session.name)}</b> · ${esc(['admin', 'supervisor', 'viewer'].includes(level()) ? T(`lvl.${level()}`) : level())}</div>${dept() !== 'mgmt' ? `<div class="badge info" data-testid="dept-badge">${T('dept.only', { dept: T(`dept.${dept()}`) })}</div>` : ''}${level() === 'viewer' ? `<div class="badge warn">${T('ui.readonly')}</div>` : ''}</div></aside>
         <div class="drawer-scrim" data-action="drawer"></div>` : ''}
       ${livePanel()}
+      ${mg && ui.nf.back && r.page !== 'notif' ? `<button class="nf-back no-print" data-action="nf-back" data-testid="nf-back">${lang() === 'ar' ? '→' : '←'} 🔔 ${T('nf.back')}</button>` : ''}
       <main id="main">
         ${liveBanner()}
         <div class="print-header" data-slot="print-header">${logo()}<div class="grow">${brandName()} <span data-brand="name-alt">· ${esc(altName())}</span>
@@ -378,7 +384,183 @@
 
   // ================================================================= MANAGEMENT PAGES
   function mgmtPage(p) {
-    return ({ dashboard: viewDashboard, smart: viewSmart, wbs: viewWbs, pob: viewPob, timesheet: viewTimesheet, summary: viewSummary, analytics: viewAnalytics, people: viewPeople, crew: viewCrew, clients: viewClients, finance: viewFinance, payroll: viewPayroll, whatsapp: viewWaMgmt, io: viewIO, settings: viewSettings, equipment: viewEquipment, workshop: viewWorkshop, hse: viewHse, approvals: viewApprovals, invite: viewInvite, qr: viewCompanyQr }[p] || viewDashboard)();
+    return ({ dashboard: viewDashboard, smart: viewSmart, wbs: viewWbs, pob: viewPob, timesheet: viewTimesheet, summary: viewSummary, analytics: viewAnalytics, people: viewPeople, crew: viewCrew, clients: viewClients, finance: viewFinance, payroll: viewPayroll, whatsapp: viewWaMgmt, io: viewIO, settings: viewSettings, equipment: viewEquipment, workshop: viewWorkshop, hse: viewHse, approvals: viewApprovals, notif: viewNotif, invite: viewInvite, qr: viewCompanyQr }[p] || viewDashboard)();
+  }
+
+
+  // ---------------- daily alerts (technician events, by day; see C.alertOf / C.alertSees and ops-sync kind 'alerts')
+  const NF_ICON = { start: '▶', progress: '📈', delay: '⏳', safety: '🦺', help: '🙋', finish: '■', timesheet: '🗓', leave: '🌴', cert: '🪪' };
+  const nfUser = () => String(session?.email || session?.userId || session?.name || '-');
+  const nfTrusted = () => !!session?.cloud; // in the cloud the server already chose the alerts this account receives
+  const nfPrefs = () => ({ off: [], sound: false, toast: true, ...((st().prefs.notif || {})[nfUser()] || {}) });
+  const nfOn = (a) => !nfPrefs().off.includes(a.type);
+  const nfDay = (day) => (isMgmt() ? C.alertsOfDay(data(), day, actor(), nfUser(), { trusted: nfTrusted() }).filter(nfOn) : []);
+  function nfUnread() {
+    if (!isMgmt() || !C.pageAllowed(dept(), 'notif')) return [];
+    const stt = data().alertSt?.[nfUser()] || {}, since = C.D.add(today(), -6);
+    return (data().alerts || []).filter((a) => a && a.day >= since && !stt[a.id] && nfOn(a) && (nfTrusted() || C.alertSeesActor(actor(), a, data())));
+  }
+  const nfEmp = (a) => { const e = C.empById(data(), a.emp); return e ? `${empName(e)}${e.empNo ? ` (${e.empNo})` : ''}` : a.by || a.emp; };
+  const nfTime = (at) => { const d = new Date(at); return Number.isNaN(d.getTime()) ? '' : `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+  function nfText(a) {
+    const s = a.sum || {}, note = s.note ? ` · “${s.note}”` : '';
+    switch (a.type) {
+      case 'start': case 'finish': return `${T(`fu.k.${a.type}`)}${note}`;
+      case 'progress': return [s.phase ? T(`fu.ph.${s.phase}`) : '', Number.isInteger(s.joints) ? T('fu.joints', { n: s.joints }) : '', s.photo ? '📷' : ''].filter(Boolean).join(' · ') + note;
+      case 'delay': return `${T(`fu.dr.${s.reason}`)} · ${T('fu.min', { h: Math.floor((s.minutes || 0) / 60), m: (s.minutes || 0) % 60 })}${note}`;
+      case 'safety': return `${T(`fu.ht.${s.hse}`)}${s.photo ? ' 📷' : ''}${note}`;
+      case 'help': return `${T(`fu.need.${s.need}`)} — ${T(`fu.it.${s.item}`)}${note}`;
+      case 'timesheet': return s.act === 'period' ? T('nf.per.act', { from: s.from, to: s.to }) : `${T('nf.day.act', { date: s.date, code: s.c || '—' })}${note}`;
+      case 'leave': return `${T('nf.leave.act', { type: lvType(s.leave), from: s.from, to: s.to })}${note}`;
+      case 'cert': return T('nf.cert.act', { kind: s.cert || '' });
+      default: return '';
+    }
+  }
+  function nfFiltered(list) {
+    const f = ui.nf.f;
+    return list.filter((a) => (!f.type || a.type === f.type) && (!f.prio || a.prio === f.prio) && (!f.site || a.site === f.site) && (!f.emp || a.emp === f.emp) && (!f.unread || a.state === 'new') && (!f.decide || (a.decide && a.state !== 'handled')));
+  }
+  const nfItem = (a) => `<li class="nf-item prio-${esc(a.prio)} t-${esc(a.type)} st-${esc(a.state)}" data-testid="nf-item" data-id="${esc(a.id)}" data-type="${esc(a.type)}" data-prio="${esc(a.prio)}" data-state="${esc(a.state)}">
+      <span class="nf-ico" aria-hidden="true">${NF_ICON[a.type] || '•'}</span>
+      <div class="nf-body"><div class="nf-top"><b>${esc(T(`nf.t.${a.type}`))}</b>${a.prio !== 'normal' ? ` <span class="badge ${a.prio === 'high' ? 'bad' : 'warn'}">${esc(T(`nf.p.${a.prio}`))}</span>` : ''}${a.decide && a.state !== 'handled' ? ` <span class="badge info">${esc(T('nf.c.decide'))}</span>` : ''}${a.state === 'new' ? ' <span class="nf-dot" aria-label="' + esc(T('nf.s.new')) + '"></span>' : ''} · <span class="nf-who">${esc(nfEmp(a))}</span></div>
+        <div class="nf-sum">${esc(nfText(a))}</div>
+        <div class="small muted"><bdi dir="ltr" class="mono">${esc(nfTime(a.at))}</bdi>${a.wbs ? ` · <span class="mono">${esc(a.wbs)}</span>` : ''}${a.site ? ` · ${esc(siteName(a.site))}` : ''} · <span class="nf-state">${esc(T(`nf.s.${a.state}`))}</span></div></div>
+      <div class="nf-act no-print"><button class="btn sm primary" data-action="nf-open" data-id="${esc(a.id)}" data-testid="nf-open">${T('nf.open')}</button>${a.state !== 'handled' ? `<button class="btn sm" data-action="nf-handled" data-id="${esc(a.id)}" data-testid="nf-handled">✓ ${T('nf.markHandled')}</button>` : `<span class="badge good">✓ ${T('nf.handled')}</span>`}</div></li>`;
+  function viewNotif() {
+    const day = ui.nf.day || today();
+    if (!ui.nf.day) ui.nf.day = day;
+    const all = nfDay(day), list = nfFiltered(all), k = C.alertCounts(all), f = ui.nf.f;
+    const groupKey = { job: (a) => (a.wbs || a.site ? `${a.wbs || ''}${a.site ? ` · ${siteName(a.site)}` : ''}` : T('nf.noJob')), type: (a) => T(`nf.t.${a.type}`), emp: (a) => nfEmp(a) }[ui.nf.group];
+    let body;
+    if (!all.length) body = `<p class="empty" data-testid="nf-empty">${T('nf.none')}</p>`;
+    else if (!list.length) body = `<p class="empty" data-testid="nf-empty">${T('nf.noneF')}</p>`;
+    else if (!groupKey) body = `<ul class="nf-list" data-testid="nf-list">${list.map(nfItem).join('')}</ul>`;
+    else {
+      const groups = new Map();
+      for (const a of list) { const g = groupKey(a); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(a); }
+      body = [...groups].map(([g, xs]) => `<section class="nf-group" data-testid="nf-group"><h3>${esc(g)} <span class="badge">${xs.length}</span></h3><ul class="nf-list">${xs.map(nfItem).join('')}</ul></section>`).join('');
+    }
+    const sites = [...new Set(all.map((a) => a.site).filter(Boolean))], emps = [...new Set(all.map((a) => a.emp))];
+    const kp = (key, label, n, tone = '') => `<button class="kpi nf-kpi ${tone} ${(key === 'decide' ? f.decide : key === 'unread' ? f.unread : key ? f.type === key : !f.type && !f.decide && !f.unread) ? 'on' : ''}" data-action="nf-quick" data-v="${key}" data-testid="nf-k-${key || 'total'}"><div class="kpi-label">${label}</div><div class="kpi-value">${n}</div></button>`;
+    const pr = nfPrefs(), smartN = C.pageAllowed(dept(), 'smart') ? myAlerts().length : 0;
+    return `${pageHead(`🔔 ${T('nf.title')}`, T('nf.sub'), `<button class="btn" data-action="nf-csv" data-testid="nf-csv">⬇ ${T('nf.csv')}</button><button class="btn" data-action="pdf" data-testid="nf-pdf">📄 ${T('nf.pdf')}</button><button class="btn primary" data-action="nf-read-all" data-testid="nf-read-all" ${k.unread ? '' : 'disabled'}>✓ ${T('nf.readAll')}</button>`)}
+      <section class="card nf-day no-print" data-testid="nf-daybar"><div class="row wrap" style="gap:8px;align-items:center">
+        <button class="btn" data-action="nf-day" data-d="-1" aria-label="${T('nf.prev')}" data-testid="nf-prev">${lang() === 'ar' ? '→' : '←'}</button>
+        <input type="date" id="nf-date" data-nf-day value="${esc(day)}" max="${esc(today())}" min="${esc(C.D.add(today(), -ui.nf.keep))}" aria-label="${T('nf.day')}" data-testid="nf-date">
+        <button class="btn" data-action="nf-day" data-d="1" aria-label="${T('nf.next')}" data-testid="nf-next" ${day >= today() ? 'disabled' : ''}>${lang() === 'ar' ? '←' : '→'}</button>
+        <button class="btn ${day === today() ? 'primary' : ''}" data-action="nf-day" data-v="today" data-testid="nf-today">${T('nf.today')}</button>
+        <button class="btn ${day === C.D.add(today(), -1) ? 'primary' : ''}" data-action="nf-day" data-v="yesterday" data-testid="nf-yesterday">${T('nf.yesterday')}</button>
+        <b class="grow" data-testid="nf-day-label">${esc(fmtDate(day))}</b>${ui.nf.busy ? `<span class="small muted">${T('nf.loading')}</span>` : ''}
+        ${smartN ? `<a class="btn ghost sm" href="#/m/smart">✨ ${T('nav.smart')} · ${smartN}</a>` : ''}</div></section>
+      <section class="kpis nf-kpis" data-testid="nf-summary">${kp('', T('nf.total'), k.total)}${kp('progress', T('nf.c.progress'), k.progress)}${kp('delay', T('nf.c.delay'), k.delay, k.delay ? 'warn' : '')}${kp('safety', T('nf.c.safety'), k.safety, k.safety ? 'bad' : '')}${kp('decide', T('nf.c.decide'), k.decide, k.decide ? 'info' : '')}${kp('unread', T('nf.c.unread'), k.unread)}</section>
+      <section class="card stack no-print" data-testid="nf-filters"><div class="row wrap" style="gap:8px;align-items:end">
+        <label>${T('nf.f.type')}<select data-nf="type" data-testid="nf-f-type">${opt('', T('nf.all'), f.type)}${C.ALERT_TYPES.filter((x) => !pr.off.includes(x)).map((x) => opt(x, T(`nf.t.${x}`), f.type)).join('')}</select></label>
+        <label>${T('nf.f.prio')}<select data-nf="prio" data-testid="nf-f-prio">${opt('', T('nf.all'), f.prio)}${C.ALERT_PRIOS.map((x) => opt(x, T(`nf.p.${x}`), f.prio)).join('')}</select></label>
+        <label>${T('nf.f.site')}<select data-nf="site" data-testid="nf-f-site">${opt('', T('nf.all'), f.site)}${sites.map((x) => opt(x, siteName(x), f.site)).join('')}</select></label>
+        <label>${T('nf.f.emp')}<select data-nf="emp" data-testid="nf-f-emp">${opt('', T('nf.all'), f.emp)}${emps.map((x) => opt(x, nfEmp({ emp: x }), f.emp)).join('')}</select></label>
+        <label class="check"><input type="checkbox" data-nf="unread" ${f.unread ? 'checked' : ''} data-testid="nf-f-unread"> ${T('nf.f.unread')}</label>
+        <label class="check"><input type="checkbox" data-nf="decide" ${f.decide ? 'checked' : ''} data-testid="nf-f-decide"> ${T('nf.f.decide')}</label></div>
+        <div class="seg" role="group" aria-label="group">${['time', 'job', 'type', 'emp'].map((g) => `<button class="btn sm ${ui.nf.group === g ? 'primary' : ''}" data-action="nf-group" data-v="${g}" aria-pressed="${ui.nf.group === g}" data-testid="nf-g-${g}">${T(`nf.g.${g}`)}</button>`).join('')}</div></section>
+      <section class="card" data-testid="nf-body">${body}</section>
+      <details class="card no-print" data-testid="nf-settings"><summary>⚙ ${T('nf.settings')}</summary><div class="stack" style="margin-top:8px">
+        <b>${T('nf.recv')}</b><div class="row wrap" style="gap:10px">${C.ALERT_TYPES.map((x) => `<label class="check"><input type="checkbox" data-nf-recv="${x}" ${pr.off.includes(x) ? '' : 'checked'} data-testid="nf-recv-${x}"> ${NF_ICON[x]} ${T(`nf.t.${x}`)}</label>`).join('')}</div>
+        <label class="check"><input type="checkbox" data-nf-pref="toast" ${pr.toast ? 'checked' : ''} data-testid="nf-pref-toast"> ${T('nf.toast')}</label>
+        <label class="check"><input type="checkbox" data-nf-pref="sound" ${pr.sound ? 'checked' : ''} data-testid="nf-pref-sound"> 🔊 ${T('nf.sound')}</label></div></details>
+      <p class="small muted" data-testid="nf-keep">🗄 ${T('nf.keep', { n: ui.nf.keep })}</p>`;
+  }
+  function nfSetPrefs(patch) {
+    const all = C.clone(st().prefs.notif || {});
+    all[nfUser()] = { ...nfPrefs(), ...patch };
+    store.dispatch({ type: 'prefs/set', payload: { notif: all } });
+  }
+  /** Mark alerts read / handled: on this device at once, and on the server (cloud) for this account. */
+  function nfMark(ids, state) {
+    if (!ids.length) return;
+    store.dispatch({ type: 'alerts/state', payload: { ids, state, u: nfUser() } });
+    if (session?.cloud && Cloud.cfg()) Cloud.fn('ops-sync', { kind: 'alert-state', companyId: co().id, ids, state }).catch(() => { /* kept on this device; the next mark sends it again */ });
+  }
+  /** Cloud: fetch one day of alerts this account receives (the server checks who may see what). */
+  async function nfLoad(day = today(), { show = false } = {}) {
+    if (!session?.cloud || !Cloud.cfg() || !isMgmt() || !C.pageAllowed(dept(), 'notif') || !data().settings.sync.enabled) return;
+    if (show) { ui.nf.busy = true; render(); }
+    try {
+      const r = await Cloud.fn('ops-sync', { kind: 'alerts', companyId: co().id, day });
+      if (Number.isFinite(r.keepDays)) ui.nf.keep = r.keepDays;
+      if (day === today()) ui.nf.loaded = true;
+      store.dispatch({ type: 'alerts/merge', payload: { list: r.alerts || [], u: nfUser(), today: today() } });
+    } catch { /* offline: the alerts already on this device stay */ }
+    if (show) { ui.nf.busy = false; render(); }
+  }
+  let nfAudio = null;
+  function nfBeep(high) {
+    try {
+      nfAudio ??= new (window.AudioContext || window.webkitAudioContext)();
+      const o = nfAudio.createOscillator(), g = nfAudio.createGain();
+      o.frequency.value = high ? 880 : 660; g.gain.value = 0.08;
+      o.connect(g); g.connect(nfAudio.destination); o.start(); o.stop(nfAudio.currentTime + (high ? 0.45 : 0.2));
+    } catch { /* no sound on this device */ }
+  }
+  /** New alerts since the last look: a short pop-up (and a sound if chosen), never a page reload. */
+  function nfCheck() {
+    if (!isMgmt() || !C.pageAllowed(dept(), 'notif')) { ui.nf.known = null; return; }
+    if (nfTrusted() && !ui.nf.loaded) { if (!ui.nf.asked) { ui.nf.asked = true; nfLoad(today()); } return; } // wait for the first answer from the server
+    const list = nfDay(today());
+    if (!ui.nf.known || ui.nf.knownFor !== nfUser()) { ui.nf.known = new Set(list.map((a) => a.id)); ui.nf.knownFor = nfUser(); return; }
+    const fresh = list.filter((a) => !ui.nf.known.has(a.id) && a.state === 'new');
+    for (const a of list) ui.nf.known.add(a.id);
+    if (!fresh.length) return;
+    const pr = nfPrefs(), high = fresh.some((a) => a.prio === 'high');
+    if (pr.toast) {
+      if (fresh.length > 3) toast(`🔔 ${T('nf.newMany', { n: fresh.length })}`, high ? 'bad' : '');
+      else for (const a of fresh) toast(`${NF_ICON[a.type] || '🔔'} ${T('nf.new', { type: T(`nf.t.${a.type}`), name: nfEmp(a) })}`, a.prio === 'high' ? 'bad' : '');
+    }
+    if (pr.sound) nfBeep(high);
+  }
+  /** After opening an alert: mark the record it points to (once it is on screen). */
+  function nfHighlight() {
+    const h = ui.nf.hl;
+    if (!h) return;
+    if (Date.now() > h.until) { ui.nf.hl = null; return; }
+    const el = document.querySelector(h.sel);
+    if (!el) return;
+    el.classList.add('nf-hl');
+    el.setAttribute('data-nf-hl', '');
+    if (!h.done) { h.done = true; setTimeout(() => el.scrollIntoView?.({ block: 'center', behavior: 'smooth' }), 30); }
+  }
+  /** Open the exact record an alert is about: the job, the technician's timesheet day, the leave request, the certificate. */
+  function nfGo(a) {
+    const d = data(), l = a.link || {};
+    if (a.state === 'new') nfMark([a.id], 'read');
+    const go = (page, sel, modal = null) => {
+      if (!C.pageAllowed(dept(), page)) return toast(T('nf.noPage'), 'bad');
+      ui.nf.back = true; ui.nf.hl = { sel, until: Date.now() + 8000, done: false }; ui.modal = modal;
+      if (location.hash !== `#/m/${page}`) location.hash = `#/m/${page}`; else render();
+    };
+    const missing = () => toast(T('nf.noItem'), 'bad');
+    if (l.to === 'job') {
+      const j = d.jobs.find((x) => x.id === l.id);
+      if (!j) return missing();
+      return go('wbs', '#modal-root .modal', { kind: 'job', draft: C.clone(j) });
+    }
+    if (l.to === 'ts') {
+      const e = C.empById(d, l.emp);
+      if (!e || !rvSees(e)) return missing();
+      Object.assign(ui.rv, { emp: e.id, anchor: l.date || today(), dec: {}, sel: [], reasonKey: '', reason: '', reopen: '' });
+      return go('approvals', `tr[data-day="${String(l.date || '').replace(/[^\d-]/g, '')}"]`);
+    }
+    if (l.to === 'leave') {
+      const x = (d.leaves || []).find((y) => y.id === l.id);
+      if (!x) return missing();
+      ui.crew.tab = 'leave';
+      return go('crew', '#modal-root .modal', { kind: 'leave', draft: C.clone(x) });
+    }
+    if (l.to === 'cert') {
+      const x = (d.crewCerts || []).find((y) => y.id === l.id);
+      if (!x) return missing();
+      ui.crew.tab = 'certs';
+      return go('crew', '#modal-root .modal', { kind: 'ccert', draft: C.clone(x) });
+    }
+    return missing();
   }
 
   // ---------------- dashboard
@@ -2515,7 +2697,7 @@
       if (!u || !C.pinCheck(u, $('#login-pass').value)) { $('#login-pass').value = ''; return toast(T('role.badpin'), 'bad'); }
       if (u.pinMust) { ui.newPin = { user: u.id, err: '' }; render(); setTimeout(() => $('#np-1')?.focus(), 0); return; }
       setSession({ role: 'mgmt', level: u.level, name: u.name, userId: u.id, dept: C.deptOf(u), empId: u.emp || null });
-      ui.loginRole = null; location.hash = `#/m/${myPages()[0][0]}`; render();
+      ui.loginRole = null; location.hash = `#/m/${homePage()}`; render();
     },
     logout: () => { keepSession(null); ui.f.done = null; ui.pinOnce = null; ui.newPin = null; if (Live.sharing) Live.h?.broadcast('follow-end', { key: Live.key }); liveStop(); if (session?.cloud) Cloud.signOut(); ui.cloud = { memberships: null, busy: false, members: null, membersLoading: false, error: '' }; setSession(null); ui.modal = null; ui.editor = null; ui.sel = null; ui.coDraft = null; history.replaceState(null, '', location.pathname + location.search); render(); },
     'toggle-lang': () => { ui.wa.dirty = false; ui.waT.dirty = false; act('prefs/set', { lang: lang() === 'ar' ? 'en' : 'ar' }); },
@@ -2598,6 +2780,25 @@
       const j = { id: C.uid('job'), client: cl?.code, contract: cl?.contracts?.[0]?.code, site: site?.id, sizes: [], status: 'Planned', start: today(), end: '', crew: [], equipment: [], notes: '', safety: '' };
       j.wbs = C.nextWbs(c, data(), j);
       ui.modal = { kind: 'job', isNew: true, draft: j }; renderModal();
+    },
+
+    'nf-day': (el) => {
+      const cur = ui.nf.day || today();
+      const v = el.dataset.v === 'today' ? today() : el.dataset.v === 'yesterday' ? C.D.add(today(), -1) : C.D.add(cur, Number(el.dataset.d) || 0);
+      ui.nf.day = v > today() ? today() : v < C.D.add(today(), -ui.nf.keep) ? C.D.add(today(), -ui.nf.keep) : v;
+      render(); nfLoad(ui.nf.day, { show: true });
+    },
+    'nf-group': (el) => { ui.nf.group = el.dataset.v; render(); },
+    'nf-quick': (el) => { const v = el.dataset.v; Object.assign(ui.nf.f, { type: ['progress', 'delay', 'safety'].includes(v) ? v : '', decide: v === 'decide', unread: v === 'unread' }); render(); },
+    'nf-read-all': () => { nfMark(nfFiltered(nfDay(ui.nf.day || today())).filter((a) => a.state === 'new').map((a) => a.id), 'read'); render(); },
+    'nf-handled': (el) => { nfMark([el.dataset.id], 'handled'); render(); },
+    'nf-open': (el) => { const a = nfDay(ui.nf.day || today()).find((x) => x.id === el.dataset.id); if (a) nfGo(a); },
+    'nf-back': () => { ui.nf.back = false; ui.nf.hl = null; ui.modal = null; renderModal(); location.hash = '#/m/notif'; },
+    'nf-csv': () => {
+      const day = ui.nf.day || today(), list = nfFiltered(nfDay(day));
+      const rows = [[T('nf.day'), T('nf.col.time'), T('nf.col.type'), T('nf.col.prio'), T('nf.col.emp'), T('nf.col.job'), T('nf.col.site'), T('nf.col.sum'), T('nf.col.state')],
+        ...list.map((a) => [day, nfTime(a.at), T(`nf.t.${a.type}`), T(`nf.p.${a.prio}`), nfEmp(a), a.wbs || '', a.site ? siteName(a.site) : '', nfText(a), T(`nf.s.${a.state}`)])];
+      download(`${slug()}_alerts_${day}.csv`, C.csv(rows), 'text/csv;charset=utf-8');
     },
     'job-open': (el) => { const j = data().jobs.find((x) => x.id === el.dataset.id); if (j) { ui.modal = { kind: 'job', draft: C.clone(j) }; renderModal(); } },
     'job-genwbs': () => { const j = ui.modal.draft; j.wbs = C.nextWbs(co(), { ...data(), jobs: data().jobs.filter((x) => x.id !== j.id) }, j); renderModal(); },
@@ -3114,7 +3315,7 @@
       ui.newPin = null;
       setSession({ role: 'mgmt', level: u.level, name: u.name, userId: u.id, dept: C.deptOf(u), empId: u.emp || null });
       queueSync();
-      ui.loginRole = null; location.hash = `#/m/${myPages()[0][0]}`; render();
+      ui.loginRole = null; location.hash = `#/m/${homePage()}`; render();
     },
     'user-del': (el) => { const dr = draft(); if (dr.users.filter((u) => u.level === 'admin').length <= 1 && dr.users[el.dataset.i].level === 'admin') return toast('⚠ admin', 'bad'); dr.users.splice(Number(el.dataset.i), 1); render(); },
     'allow-add': () => {
@@ -3223,6 +3424,10 @@
     if (/^(cloud-(email|password|url|key)|sync-(url|anon)|inv-(email|password|role|emp))$/.test(id)) { ui.form[id] = v; return; }
     if (el.dataset.rvSel !== undefined) { const sel = new Set(ui.rv.sel); if (v) sel.add(el.dataset.rvSel); else sel.delete(el.dataset.rvSel); ui.rv.sel = [...sel]; if (!live) render(); return; }
     if (el.dataset.rvd !== undefined) { if (!live && v) { ui.rv.dec[el.dataset.rvd] = { ...(ui.rv.dec[el.dataset.rvd] || {}), src: v }; render(); } return; }
+    if (el.dataset.nf) { ui.nf.f[el.dataset.nf] = v; if (!live || el.tagName === 'SELECT') render(); return; }
+    if (el.dataset.nfDay !== undefined) { if (!live && /^\d{4}-\d{2}-\d{2}$/.test(v)) { ui.nf.day = v > today() ? today() : v; render(); nfLoad(ui.nf.day, { show: true }); } return; }
+    if (el.dataset.nfRecv) { if (!live) { const off = new Set(nfPrefs().off); if (v) off.delete(el.dataset.nfRecv); else off.add(el.dataset.nfRecv); nfSetPrefs({ off: [...off] }); toast(T('nf.saved')); } return; }
+    if (el.dataset.nfPref) { if (!live) { nfSetPrefs({ [el.dataset.nfPref]: !!v }); if (el.dataset.nfPref === 'sound' && v) nfBeep(false); toast(T('nf.saved')); } return; }
     if (el.dataset.rvc !== undefined) { ui.rv.dec[el.dataset.rvc] = { ...(ui.rv.dec[el.dataset.rvc] || {}), c: v }; return; }
     if (el.dataset.rvn !== undefined) { ui.rv.dec[el.dataset.rvn] = { ...(ui.rv.dec[el.dataset.rvn] || {}), note: v }; return; }
     switch (id) {
@@ -3353,7 +3558,7 @@
     delete ui.form['cloud-password'];
     setSession(sessionFor(m, user));
     if (m.role === 'tech') keepSession(session); // a technician's phone stays signed in (the server account is kept on it anyway)
-    location.hash = m.role === 'tech' ? '#/t/home' : `#/m/${myPages()[0][0]}`;
+    location.hash = m.role === 'tech' ? '#/t/home' : `#/m/${homePage()}`;
     render();
   }
   /** Office staff on a cloud company: employee number + own password (needs the company link on this device). */
@@ -3425,6 +3630,7 @@
     const r = await sync.flush({ force, online: navigator.onLine });
     if (r.reason === 'auth') { ui.syncMsg = T('cloud.reauth'); if (force) toast(T('cloud.reauth'), 'bad'); render(); return; }
     if (r.ok) liveRooms(r.rooms);
+    if (r.ok && isMgmt()) nfLoad(today());
     if (r.ok && r.rejected?.length) toast(`⚠ ${T('cloud.rejected', { n: r.rejected.length })}`, 'bad');
     if (r.ok && session?.cloud && r.role) {
       const want = r.role === 'tech' ? 'tech' : 'mgmt';
@@ -3493,7 +3699,9 @@
   }
   /** Signals from the server (cloud) or another tab (local): pull, then compare to find important events. */
   function liveSignals(sigs) {
-    const mine = sigs.filter((s) => s && s.dev !== deviceId);
+    const al = sigs.filter((s) => s?.module === 'alerts');
+    if (al.length) { const days = new Set(al.map((s) => s.day || today())); for (const dd of days) if (dd === today() || dd === ui.nf.day) nfLoad(dd); }
+    const mine = sigs.filter((s) => s && s.module !== 'alerts' && s.dev !== deviceId);
     if (!mine.length) return;
     for (const s of mine) Live.pending.push({ sig: s, before: C.liveRecord(data(), s) });
     clearTimeout(Live.pullT);

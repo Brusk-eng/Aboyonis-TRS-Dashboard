@@ -350,6 +350,7 @@ function viewActionOf(member, a, ctx) {
 
 /** The part of the company snapshot a member may see (same rules as viewAction). */
 export function viewSnapshot(member, snap) {
+  if (snap?.data && ('alerts' in snap.data || 'alertSt' in snap.data)) { const data = { ...snap.data }; Reflect.deleteProperty(data, 'alerts'); Reflect.deleteProperty(data, 'alertSt'); snap = { ...snap, data }; } // a device's own alert list never travels
   if (!snap || isFullReader(member)) return snap;
   const v = viewSnapshotOf(member, snap);
   return { ...v, company: coView(member, v.company), data: { ...v.data, employees: Array.isArray(v.data?.employees) ? v.data.employees.map(noPin) : v.data?.employees } };
@@ -513,3 +514,70 @@ export function normNo(s) {
 }
 /** The sign-in e-mail of a PIN account (never shown; no mail is ever sent to it). */
 export const pinEmail = async (cid, empId) => `pin-${(await sha256Hex(`${cid}\n${empId}`)).slice(0, 32)}@ops-pin.example.com`;
+
+// ---------------------------------------------------------------- daily alerts (events from technicians → the people who answer for them)
+// Each technician event becomes one alert, stored per day (ops_alerts). The alert holds a short summary and a link to
+// the record, never pay data or photos. Who receives it (alertSees, checked by ops-sync on every read):
+//   admins and management · the person's direct approver and backup approver (approver / approver2) · the department
+//   of the person's team (operations: every field technician; workshop technicians: the workshop and operations) ·
+//   HSE for safety reports · HR for leave requests and certificates. Technicians receive none.
+// Same rules as OpsCore.alertOf / alertSees (ops/src/core.js; a test keeps them equal).
+export const ALERT_TYPES = ['start', 'progress', 'delay', 'safety', 'help', 'finish', 'timesheet', 'leave', 'cert'];
+export const ALERT_PRIOS = ['high', 'medium', 'normal'];
+export const ALERT_STATES = ['read', 'handled'];
+export const ALERT_KEEP_DAYS = 90; // alerts older than this are deleted
+const JOBU_ALERT = { start: 'start', progress: 'progress', delay: 'delay', hse: 'safety', help: 'help', finish: 'finish' };
+const ALERT_PRIO = { safety: 'high', delay: 'medium', help: 'medium' };
+const s140 = (x) => (typeof x === 'string' ? x.trim().slice(0, 140) : '');
+/** The alert one stored action raises (or null). day = the technician's working day for job updates, else the day it was sent (UTC). */
+export function alertOf(a) {
+  const p = a?.payload || {};
+  const at = typeof a?.at === 'string' && !Number.isNaN(Date.parse(a.at)) ? a.at : '';
+  const base = { id: `al_${a?.id || ''}`, emp: typeof p.emp === 'string' ? p.emp : '', at, by: String(a?.by || '').slice(0, 80), day: at.slice(0, 10) };
+  let x = null;
+  switch (a?.type) {
+    case 'jobu/save': {
+      if ((p.status && p.status !== 'Open') || !JOBU_ALERT[p.kind]) return null; // the office closing an update is no event
+      const sum = { kind: p.kind, note: s140(p.note) };
+      if (p.kind === 'progress') Object.assign(sum, { phase: p.phase || '', joints: Number.isInteger(p.joints) ? p.joints : null, photo: !!p.photo });
+      if (p.kind === 'delay') Object.assign(sum, { reason: p.reason || '', minutes: p.minutes || 0 });
+      if (p.kind === 'hse') Object.assign(sum, { hse: p.type || '', photo: !!p.photo });
+      if (p.kind === 'help') Object.assign(sum, { need: p.need || '', item: p.item || '' });
+      x = { type: JOBU_ALERT[p.kind], jobId: p.jobId || '', wbs: String(p.wbs || '').slice(0, 40), site: String(p.site || '').slice(0, 40), day: ISO.test(p.date || '') ? p.date : base.day, sum, link: { to: 'job', id: p.jobId || '', upd: p.id || '' } };
+      break;
+    }
+    case 'tday/set': x = { type: 'timesheet', sum: { act: 'day', date: p.date, c: String(p.c || '').slice(0, 12), note: s140(p.note) }, link: { to: 'ts', emp: base.emp, date: p.date } }; break;
+    case 'tsreq/save': x = { type: 'timesheet', sum: { act: 'day', date: p.date, c: String(p.entry?.c || '').slice(0, 12), note: s140(p.note) }, link: { to: 'ts', emp: base.emp, date: p.date } }; break;
+    case 'tper/submit': x = { type: 'timesheet', decide: true, sum: { act: 'period', from: p.from, to: p.to }, link: { to: 'ts', emp: base.emp, date: p.from } }; break;
+    case 'leave/request': x = { type: 'leave', decide: true, sum: { leave: String(p.type || '').slice(0, 40), from: p.from, to: p.to, note: s140(p.note) }, link: { to: 'leave', id: p.id || '' } }; break;
+    case 'ccert/submit': x = { type: 'cert', decide: true, sum: { cert: String(p.kind || '').slice(0, 60) }, link: { to: 'cert', id: p.id || '', emp: base.emp } }; break;
+    default: return null;
+  }
+  if (!base.emp || !base.at) return null;
+  return { jobId: '', wbs: '', site: '', decide: x.type === 'help', ...base, ...x, prio: ALERT_PRIO[x.type] || 'normal' };
+}
+/** May this member receive this alert? (teams = { empId: [team, approver, approver2] }) */
+export function alertSees(member, al, teams = {}) {
+  if (!member || !al || member.role === 'tech' || !ROLES.includes(member.role)) return false;
+  if (isFullReader(member)) return true;
+  const [team = 'operations', ap, ap2] = teams?.[al.emp] || [];
+  if (member.emp_id && (member.emp_id === ap || member.emp_id === ap2)) return true;
+  const d = deptOf(member), t = DEPT_TEAM[d];
+  if (t && teamsOf(team).includes(t)) return true;
+  if (d === 'hse') return al.type === 'safety';
+  if (d === 'hr') return al.type === 'leave' || al.type === 'cert';
+  return false;
+}
+/** The pointer the server broadcasts for a new alert (no summary, no names): the device then asks ops-sync for it. */
+export const alertSignal = (al) => ({ module: 'alerts', id: al.id, action: 'alert/new', at: al.at, day: al.day, prio: al.prio, dev: '' });
+/** Broadcast messages for new alerts: one per room of the members who receive them (office room excluded). */
+export function alertMessages(cid, alerts, members, teams = {}) {
+  const byRoom = new Map();
+  for (const al of alerts) {
+    const rooms = new Set();
+    for (const m of members) if (alertSees(m, al, teams)) for (const r of rtRoomsOf({ ...m, company_id: cid })) if (!r.endsWith(':office')) rooms.add(r);
+    rooms.add(rtTopic(cid, 'all'));
+    for (const r of rooms) { if (!byRoom.has(r)) byRoom.set(r, []); byRoom.get(r).push(alertSignal(al)); }
+  }
+  return [...byRoom].map(([topic, signals]) => ({ topic, event: 'sig', payload: { signals: signals.slice(0, 50), more: signals.length > 50 }, private: true }));
+}

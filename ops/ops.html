@@ -667,6 +667,41 @@ button.f-day { font: inherit; cursor: pointer; position: relative; padding: 0; }
 .f-note-row { gap: 8px; align-items: stretch; }
 .f-mic { min-width: 56px; font-size: 1.4rem; }
 .f-mic.on { background: var(--bad, #b91c1c); color: #fff; }
+
+/* ---------------------------------------------------------------- daily alerts */
+.nf-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: var(--space-2); margin-bottom: var(--space-3); }
+.nf-kpi { text-align: start; cursor: pointer; border: 1px solid var(--border, rgb(0 0 0 / .1)); font: inherit; color: inherit; }
+.nf-kpi.on { outline: 2px solid var(--brand-primary, #2563eb); outline-offset: 1px; }
+.nf-kpi.bad .kpi-value { color: var(--bad); }
+.nf-kpi.warn .kpi-value { color: var(--warn-ink, #92400e); }
+.nf-day { margin-bottom: var(--space-3); }
+.nf-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.nf-item { display: grid; grid-template-columns: 34px 1fr auto; gap: 10px; align-items: start; padding: 10px 12px; border-radius: var(--radius-md); border: 1px solid var(--border, rgb(0 0 0 / .1)); border-inline-start: 5px solid var(--border, rgb(0 0 0 / .15)); background: var(--surface-card); }
+.nf-item.st-new { background: color-mix(in srgb, var(--surface-card) 88%, #2563eb); }
+.nf-item.prio-high { border-inline-start-color: var(--bad); background: color-mix(in srgb, var(--surface-card) 86%, var(--bad)); }
+.nf-item.prio-medium { border-inline-start-color: #d97706; }
+.nf-item.st-handled { opacity: .72; }
+.nf-ico { font-size: 1.4rem; line-height: 1; text-align: center; }
+.nf-top { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.nf-sum { margin: 2px 0; }
+.nf-act { display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
+.nf-dot { width: 9px; height: 9px; border-radius: 50%; background: #2563eb; display: inline-block; }
+.nf-group h3 { margin: 12px 0 6px; font-size: 1rem; }
+.nav-n { margin-inline-start: auto; font-size: .72rem; padding: 0 6px; }
+.nf-back { position: fixed; z-index: 90; inset-block-end: 84px; inset-inline-start: 50%; transform: translateX(-50%); padding: 10px 16px; border-radius: 999px; border: 0; background: var(--text-primary); color: var(--surface-card); font: inherit; font-weight: 700; box-shadow: var(--shadow-2); cursor: pointer; }
+[dir=rtl] .nf-back { transform: translateX(50%); }
+.nf-hl { outline: 3px solid #f59e0b !important; outline-offset: 2px; animation: nf-pulse 1.2s ease-in-out 3; }
+tr.nf-hl td { background: color-mix(in srgb, #f59e0b 22%, transparent) !important; }
+@keyframes nf-pulse { 50% { outline-color: transparent; } }
+@media (max-width: 640px) { .nf-item { grid-template-columns: 28px 1fr; } .nf-act { grid-column: 1 / -1; flex-direction: row; } }
+@media print { .nf-item { break-inside: avoid; } }
+.nf-day input[type=date] { width: auto; min-width: 150px; flex: 0 0 auto; }
+.nf-day .row > * { margin: 0; }
+.nf-day [data-testid=nf-day-label] { white-space: nowrap; }
+.nf-day .grow { flex: 1 1 auto; }
+[data-theme=dark] .nf-kpi.warn .kpi-value { color: #fbbf24; }
+[data-theme=dark] .nf-kpi.bad .kpi-value { color: #f87171; }
+@media (max-width: 640px) { .nf-day .grow { flex-basis: 100%; } }
 </style>
 </head>
 <body>
@@ -814,7 +849,7 @@ const OpsCore = (() => {
       'live.editing': '{name} is editing this record too', 'live.conflict': '{name} changed this record while you were editing it ({at}). Saving will replace their change.', 'live.reloadRec': 'Load their version',
       'fu.k.start': "Work started", 'fu.k.finish': "Work finished", 'fu.ph.rigup': "Rig up", 'fu.ph.pickup': "Picking up", 'fu.ph.running': "Running", 'fu.ph.cementing': "Cementing", 'fu.ph.rigdown': "Rig down", 'fu.ph.other': "Other work", 'fu.need.spare': "Spare part", 'fu.it.dies': "Dies", 'fu.it.seals': "Seals", 'fu.it.couplings': "Couplings", 'fu.it.hoses': "Hoses", 'fu.note': "Note",
       'live.ev.jstart': "▶ Work started · {ref} · {by}", 'live.ev.jfinish': "■ Work finished · {ref} · {by}", 'live.ev.jprog': "📈 Progress · {ref} · {by}",
-      'fu.title': "Field updates", 'fu.k.progress': "Progress", 'fu.k.delay': "Delay", 'fu.k.hse': "Safety", 'fu.k.help': "Help needed", 'fu.joints': "{n} joints", 'fu.min': "{h} h {m} min", 'fu.dr.weather': "Weather", 'fu.dr.rig': "Rig not ready", 'fu.dr.equipment': "Equipment problem", 'fu.dr.client': "Client decision", 'fu.dr.waiting': "Waiting on materials", 'fu.dr.other': "Other reason", 'fu.ht.incident': "Incident", 'fu.ht.nearMiss': "Near miss", 'fu.ht.observation': "Observation", 'fu.need.tool': "Tool", 'fu.need.person': "Person", 'fu.it.tongs': "Power tongs", 'fu.it.elevator': "Elevator", 'fu.it.slips': "Slips", 'fu.it.torque': "Torque gauge", 'fu.it.spares': "Spare parts", 'fu.it.other': "Something else", 'fu.it.supervisor': "Supervisor", 'fu.it.operator': "Operator", 'fu.it.mechanic': "Mechanic", 'fu.it.medic': "Medic", 'fu.open': "Open", 'fu.done': "Done", 'fu.markDone': "Mark done", 'fu.none': "No field updates today", 'fu.today': "Today from the field", 'fu.hse': "Safety reports from the field", 'fu.hseNone': "No open safety reports", 'fu.review': "Reviewed ✓", 'fu.st.Open': "Open", 'fu.st.Reviewed': "Reviewed", 'fu.st.Closed': "Closed", 'fu.photo': "Photo", 'al.k.tsreq': "Day change", 'al.k.tper': "Timesheet", 'al.tsreq': "{name} asks to change {date}: {from} → {to}", 'rep.tsreq': "Day changes waiting for approval: {n}", 'live.ev.tsreq': "📝 Day change request · {ref} · {by}", 'live.ev.tsreqd': "📝 Day change {status} · {ref}", 'live.mod.tsRequests': "day request", 'tr.title': "Day change approvals", 'tr.sub': "Technicians' changes to their own days wait here until their approver or team supervisor decides.", 'tr.person': "Person", 'tr.date': "Day", 'tr.old': "Was", 'tr.new': "Asks for", 'tr.status': "Status", 'tr.approve': "Approve", 'tr.reject': "Reject", 'tr.note': "Reason (shown to the technician)", 'tr.none': "No requests", 'tr.pending': "Waiting", 'tr.history': "Decided", 'tr.st.Pending': "Waiting", 'tr.st.Approved': "Approved", 'tr.st.Rejected': "Rejected", 'tr.st.Cancelled': "Replaced", 'tr.by': "{by} · {at}", 'tr.noRight': "Only {name}'s approver or team supervisor", 'tr.approver': "Approver", 'f.team': "Team", 'f.approver': "Direct approver", 'f.approver2': "Backup approver", 'login.id': "Employee no. (or user name)", 'login.pass': "Password", 'cloud.idOrEmail': "Employee no. or email", 'cloud.needLink': "Open the company link (QR) on this device first, then sign in with your employee number.", 'cloud.useNumber': "Technicians sign in with the employee number only: press “Technician sign-in”.", 'cloud.locked': "Locked after 5 wrong passwords. Ask the admin for a new temporary password.", 'cloud.left': "{n} tries left",
+      'fu.title': "Field updates", 'fu.k.progress': "Progress", 'fu.k.delay': "Delay", 'fu.k.hse': "Safety", 'fu.k.help': "Help needed", 'fu.joints': "{n} joints", 'fu.min': "{h} h {m} min", 'fu.dr.weather': "Weather", 'fu.dr.rig': "Rig not ready", 'fu.dr.equipment': "Equipment problem", 'fu.dr.client': "Client decision", 'fu.dr.waiting': "Waiting on materials", 'fu.dr.other': "Other reason", 'fu.ht.incident': "Incident", 'fu.ht.nearMiss': "Near miss", 'fu.ht.observation': "Observation", 'fu.need.tool': "Tool", 'fu.need.person': "Person", 'fu.it.tongs': "Power tongs", 'fu.it.elevator': "Elevator", 'fu.it.slips': "Slips", 'fu.it.torque': "Torque gauge", 'fu.it.spares': "Spare parts", 'fu.it.other': "Something else", 'fu.it.supervisor': "Supervisor", 'fu.it.operator': "Operator", 'fu.it.mechanic': "Mechanic", 'fu.it.medic': "Medic", 'fu.open': "Open", 'fu.done': "Done", 'fu.markDone': "Mark done", 'fu.none': "No field updates today", 'fu.today': "Today from the field", 'fu.hse': "Safety reports from the field", 'fu.hseNone': "No open safety reports", 'fu.review': "Reviewed ✓", 'fu.st.Open': "Open", 'fu.st.Reviewed': "Reviewed", 'fu.st.Closed': "Closed", 'fu.photo': "Photo", 'nav.notif': "Daily alerts", 'nav.s.notif': "Alerts", 'nf.title': "Daily alerts", 'nf.sub': "Everything your technicians sent today: work started, progress, delays, safety, requests, finished work, timesheet days, leave and certificates.", 'nf.today': "Today", 'nf.yesterday': "Yesterday", 'nf.prev': "Previous day", 'nf.next': "Next day", 'nf.day': "Day", 'nf.total': "All", 'nf.c.progress': "Progress", 'nf.c.delay': "Delays", 'nf.c.safety': "Safety", 'nf.c.decide': "Need a decision", 'nf.c.unread': "Unread", 'nf.t.start': "Work started", 'nf.t.progress': "Progress", 'nf.t.delay': "Delay", 'nf.t.safety': "Safety", 'nf.t.help': "Needs something", 'nf.t.finish': "Work finished", 'nf.t.timesheet': "Timesheet", 'nf.t.leave': "Leave request", 'nf.t.cert': "Certificate", 'nf.p.high': "High", 'nf.p.medium': "Medium", 'nf.p.normal': "Normal", 'nf.s.new': "New", 'nf.s.read': "Read", 'nf.s.handled': "Handled", 'nf.g.time': "By time", 'nf.g.job': "By job / rig", 'nf.g.type': "By type", 'nf.g.emp': "By technician", 'nf.f.type': "Type", 'nf.f.prio': "Priority", 'nf.f.site': "Rig / site", 'nf.f.emp': "Technician", 'nf.f.unread': "Unread only", 'nf.f.decide': "Needs a decision", 'nf.all': "All", 'nf.readAll': "Mark all read", 'nf.handled': "Handled", 'nf.markHandled': "Mark handled", 'nf.open': "Open", 'nf.none': "No alerts for this day.", 'nf.noneF': "No alerts match the filters.", 'nf.back': "Back to alerts", 'nf.csv': "CSV", 'nf.pdf': "PDF", 'nf.keep': "Alerts are kept for {n} days, then deleted. Any earlier day in that time can be opened here.", 'nf.settings': "My alert settings", 'nf.recv': "Alert types I receive", 'nf.sound': "Sound for new alerts", 'nf.toast': "Pop-up for new alerts", 'nf.saved': "Saved", 'nf.new': "New alert · {type} · {name}", 'nf.newMany': "{n} new alerts", 'nf.noItem': "This record is not on this device or not open to you.", 'nf.noPage': "Your section cannot open this page.", 'nf.day.act': "Day {date}: {code}", 'nf.per.act': "Sent his timesheet {from} → {to}", 'nf.leave.act': "{type} · {from} → {to}", 'nf.cert.act': "Sent a photo of {kind}", 'nf.noJob': "No job", 'nf.loading': "Loading…", 'nf.col.time': "Time", 'nf.col.type': "Type", 'nf.col.prio': "Priority", 'nf.col.emp': "Technician", 'nf.col.job': "Job / WBS", 'nf.col.site': "Rig / site", 'nf.col.sum': "Summary", 'nf.col.state': "Status", 'nf.count': "{n} unread alerts", 'al.k.tsreq': "Day change", 'al.k.tper': "Timesheet", 'al.tsreq': "{name} asks to change {date}: {from} → {to}", 'rep.tsreq': "Day changes waiting for approval: {n}", 'live.ev.tsreq': "📝 Day change request · {ref} · {by}", 'live.ev.tsreqd': "📝 Day change {status} · {ref}", 'live.mod.tsRequests': "day request", 'tr.title': "Day change approvals", 'tr.sub': "Technicians' changes to their own days wait here until their approver or team supervisor decides.", 'tr.person': "Person", 'tr.date': "Day", 'tr.old': "Was", 'tr.new': "Asks for", 'tr.status': "Status", 'tr.approve': "Approve", 'tr.reject': "Reject", 'tr.note': "Reason (shown to the technician)", 'tr.none': "No requests", 'tr.pending': "Waiting", 'tr.history': "Decided", 'tr.st.Pending': "Waiting", 'tr.st.Approved': "Approved", 'tr.st.Rejected': "Rejected", 'tr.st.Cancelled': "Replaced", 'tr.by': "{by} · {at}", 'tr.noRight': "Only {name}'s approver or team supervisor", 'tr.approver': "Approver", 'f.team': "Team", 'f.approver': "Direct approver", 'f.approver2': "Backup approver", 'login.id': "Employee no. (or user name)", 'login.pass': "Password", 'cloud.idOrEmail': "Employee no. or email", 'cloud.needLink': "Open the company link (QR) on this device first, then sign in with your employee number.", 'cloud.useNumber': "Technicians sign in with the employee number only: press “Technician sign-in”.", 'cloud.locked': "Locked after 5 wrong passwords. Ask the admin for a new temporary password.", 'cloud.left': "{n} tries left",
       'acc.techNote': "Technicians need no account: they scan the company QR and type their employee number.", 'acc.techOk': "Employee no. is enough",
       'qr.open': "Company QR", 'qr.title': "Company QR for the technician app", 'qr.sub': "One QR for everyone. Print it or send it on WhatsApp.", 'qr.s1': "Scan the QR with the phone camera", 'qr.s2': "Choose your language", 'qr.s3': "Type your employee number", 'qr.office': "Office staff: choose Office and use your employee number and password.", 'qr.loading': "Preparing the company link…", 'qr.copy': "Copy link", 'qr.wa': "Send on WhatsApp", 'qr.waText': "Our team app: open the link and type your employee number.", 'qr.priv': "The technician app shows no salary or bank data. Anyone with the link and an employee number can open that person's technician app.",
       'acc.open': "Office accounts", 'acc.title': "Office sign-in accounts", 'acc.help': "Office staff sign in with their employee number and their own password. Each selected person gets a temporary password, shown once on the invitation sheet; they choose their own password the first time. Technicians need no account.", 'acc.selNew': "Everyone without an account", 'acc.selAll': "Everyone", 'acc.selNone': "Nobody", 'acc.kind': "Account", 'acc.kind.office': "Office", 'acc.kind.tech': "Technician app", 'acc.state': "Now", 'acc.has': "Has an account", 'acc.none': "No account yet", 'acc.mustChange': "must choose a password", 'acc.again': "Selecting someone who already has an account gives them a new temporary password; the old password stops working.", 'acc.create': "Create {n} accounts", 'acc.createOne': "Create account", 'acc.confirmReset': "The old password will stop working. Continue?", 'ivt.title': "Invitation sheet", 'ivt.gone': "The invitation sheet is closed. Temporary passwords are shown only once; to give someone a new one, open the person and press “New temporary password”.", 'ivt.waAll': "Send on WhatsApp ({i} of {n})", 'ivt.waDone': "All sent", 'ivt.close': "Close (temporary passwords disappear)", 'ivt.closeAsk': "After closing, these temporary passwords cannot be shown again. Did you print, save or send them?", 'ivt.once': "These temporary passwords are shown only now. Print, save as PDF/CSV or send them before closing this page.", 'ivt.note': "Open the link, choose Office, type your employee number and this temporary password. You will choose your own password the first time.", 'ivt.wa1': "Send on WhatsApp", 'ivt.noMobile': "No mobile number", 'ivt.wa': "Hello {name}, your {co} office account is ready.\nEmployee no.: {no}\nTemporary password: {pin}\nApp: {link}\nYou will choose your own password the first time.", 'pin.newTitle': "Choose your own password", 'pin.newHelp': "This is your first sign-in. Choose a password of at least 6 characters that only you know (not your employee number).", 'pin.new': "New password", 'pin.again': "Type it again", 'pin.save': "Save and enter", 'pin.weak': "Too easy to guess: use at least 6 characters, not 123456 and not your employee number.", 'pin.mismatch': "The two passwords are not the same", 'pin.reset': "New temporary password", 'cloud.pinSignin': "Sign in with my PIN", 'pin.onceNote': "Write it down now: it is shown only once. Press Save to keep it; the user chooses a new password at the first sign-in.", 'pin.locked': "Locked after 5 wrong passwords. Ask the admin for a new temporary password.", 'f.empLink': "Linked employee (approver)", 'team.operations': "Operations", 'team.workshop': "Workshop (+ Operations)", 'team.office': "Office", 'tr.rejectNeedsNote': "Write a reason for the technician", 'nav.approvals': "Timesheet review", 'al.tper': "{name} sent the timesheet {from} → {to}", 'rep.tper': "Timesheets waiting for review: {n}",
@@ -987,7 +1022,7 @@ const OpsCore = (() => {
       'live.editing': '{name} يعدّل هذا السجل أيضًا', 'live.conflict': 'عدّل {name} هذا السجل أثناء تعديلك له ({at}). الحفظ سيستبدل تعديله.', 'live.reloadRec': 'تحميل نسخته',
       'fu.k.start': "بدأ العمل", 'fu.k.finish': "انتهى العمل", 'fu.ph.rigup': "تركيب المعدات", 'fu.ph.pickup': "رفع الأنابيب", 'fu.ph.running': "إنزال الأنابيب", 'fu.ph.cementing': "التسميت", 'fu.ph.rigdown': "فك المعدات", 'fu.ph.other': "عمل آخر", 'fu.need.spare': "قطعة غيار", 'fu.it.dies': "أسنان الفك", 'fu.it.seals': "جوانات", 'fu.it.couplings': "وصلات", 'fu.it.hoses': "خراطيم", 'fu.note': "ملاحظة",
       'live.ev.jstart': "▶ بدأ العمل · {ref} · {by}", 'live.ev.jfinish': "■ انتهى العمل · {ref} · {by}", 'live.ev.jprog': "📈 تقدم · {ref} · {by}",
-      'fu.title': "تحديثات الموقع", 'fu.k.progress': "التقدم", 'fu.k.delay': "تأخير", 'fu.k.hse': "سلامة", 'fu.k.help': "طلب مساعدة", 'fu.joints': "{n} وصلة", 'fu.min': "{h} س {m} د", 'fu.dr.weather': "الطقس", 'fu.dr.rig': "الحفار غير جاهز", 'fu.dr.equipment': "مشكلة معدات", 'fu.dr.client': "قرار العميل", 'fu.dr.waiting': "انتظار مواد", 'fu.dr.other': "سبب آخر", 'fu.ht.incident': "حادثة", 'fu.ht.nearMiss': "شبه حادثة", 'fu.ht.observation': "ملاحظة", 'fu.need.tool': "أداة", 'fu.need.person': "شخص", 'fu.it.tongs': "مفتاح هيدروليكي", 'fu.it.elevator': "رافعة الأنابيب", 'fu.it.slips': "السلبس", 'fu.it.torque': "مقياس العزم", 'fu.it.spares': "قطع غيار", 'fu.it.other': "شيء آخر", 'fu.it.supervisor': "مشرف", 'fu.it.operator': "مشغّل", 'fu.it.mechanic': "ميكانيكي", 'fu.it.medic': "مسعف", 'fu.open': "مفتوح", 'fu.done': "تم", 'fu.markDone': "تم التنفيذ", 'fu.none': "لا توجد تحديثات من الموقع اليوم", 'fu.today': "اليوم من الموقع", 'fu.hse': "بلاغات السلامة من الموقع", 'fu.hseNone': "لا توجد بلاغات سلامة مفتوحة", 'fu.review': "تمت المراجعة ✓", 'fu.st.Open': "مفتوح", 'fu.st.Reviewed': "تمت المراجعة", 'fu.st.Closed': "مغلق", 'fu.photo': "صورة", 'al.k.tsreq': "تعديل يوم", 'al.k.tper': "كشف دوام", 'al.tsreq': "{name} يطلب تعديل {date}: {from} ← {to}", 'rep.tsreq': "تعديلات أيام بانتظار الاعتماد: {n}", 'live.ev.tsreq': "📝 طلب تعديل يوم · {ref} · {by}", 'live.ev.tsreqd': "📝 تعديل اليوم {status} · {ref}", 'live.mod.tsRequests': "طلب تعديل يوم", 'tr.title': "اعتماد تعديلات الأيام", 'tr.sub': "تعديلات الفنيين على أيامهم تنتظر هنا حتى يقرر المعتمِد المباشر أو مشرف الفريق.", 'tr.person': "الموظف", 'tr.date': "اليوم", 'tr.old': "كان", 'tr.new': "المطلوب", 'tr.status': "الحالة", 'tr.approve': "اعتماد", 'tr.reject': "رفض", 'tr.note': "السبب (يظهر للفني)", 'tr.none': "لا توجد طلبات", 'tr.pending': "بانتظار القرار", 'tr.history': "تم البت فيها", 'tr.st.Pending': "بانتظار القرار", 'tr.st.Approved': "معتمد", 'tr.st.Rejected': "مرفوض", 'tr.st.Cancelled': "استُبدل", 'tr.by': "{by} · {at}", 'tr.noRight': "فقط المعتمِد المباشر أو مشرف الفريق", 'tr.approver': "المعتمِد", 'f.team': "الفريق", 'f.approver': "المعتمِد المباشر", 'f.approver2': "المعتمِد البديل", 'login.id': "الرقم الوظيفي (أو اسم المستخدم)", 'login.pass': "كلمة المرور", 'cloud.idOrEmail': "الرقم الوظيفي أو البريد", 'cloud.needLink': "افتح رابط الشركة (الباركود) على هذا الجهاز أولًا، ثم ادخل برقمك الوظيفي.", 'cloud.useNumber': "الفنيون يدخلون بالرقم الوظيفي فقط: اضغط «دخول الفنيين».", 'cloud.locked': "مقفل بعد 5 محاولات خاطئة. اطلب من المدير كلمة مرور مؤقتة جديدة.", 'cloud.left': "متبقي {n} محاولات",
+      'fu.title': "تحديثات الموقع", 'fu.k.progress': "التقدم", 'fu.k.delay': "تأخير", 'fu.k.hse': "سلامة", 'fu.k.help': "طلب مساعدة", 'fu.joints': "{n} وصلة", 'fu.min': "{h} س {m} د", 'fu.dr.weather': "الطقس", 'fu.dr.rig': "الحفار غير جاهز", 'fu.dr.equipment': "مشكلة معدات", 'fu.dr.client': "قرار العميل", 'fu.dr.waiting': "انتظار مواد", 'fu.dr.other': "سبب آخر", 'fu.ht.incident': "حادثة", 'fu.ht.nearMiss': "شبه حادثة", 'fu.ht.observation': "ملاحظة", 'fu.need.tool': "أداة", 'fu.need.person': "شخص", 'fu.it.tongs': "مفتاح هيدروليكي", 'fu.it.elevator': "رافعة الأنابيب", 'fu.it.slips': "السلبس", 'fu.it.torque': "مقياس العزم", 'fu.it.spares': "قطع غيار", 'fu.it.other': "شيء آخر", 'fu.it.supervisor': "مشرف", 'fu.it.operator': "مشغّل", 'fu.it.mechanic': "ميكانيكي", 'fu.it.medic': "مسعف", 'fu.open': "مفتوح", 'fu.done': "تم", 'fu.markDone': "تم التنفيذ", 'fu.none': "لا توجد تحديثات من الموقع اليوم", 'fu.today': "اليوم من الموقع", 'fu.hse': "بلاغات السلامة من الموقع", 'fu.hseNone': "لا توجد بلاغات سلامة مفتوحة", 'fu.review': "تمت المراجعة ✓", 'fu.st.Open': "مفتوح", 'fu.st.Reviewed': "تمت المراجعة", 'fu.st.Closed': "مغلق", 'fu.photo': "صورة", 'nav.notif': "التنبيهات اليومية", 'nav.s.notif': "التنبيهات", 'nf.title': "التنبيهات اليومية", 'nf.sub': "كل ما أرسله الفنيون اليوم: بدء العمل، التقدم، التأخير، السلامة، الطلبات، انتهاء العمل، أيام سجل الدوام، الإجازات والشهادات.", 'nf.today': "اليوم", 'nf.yesterday': "أمس", 'nf.prev': "اليوم السابق", 'nf.next': "اليوم التالي", 'nf.day': "اليوم", 'nf.total': "الكل", 'nf.c.progress': "التقدم", 'nf.c.delay': "التأخيرات", 'nf.c.safety': "السلامة", 'nf.c.decide': "تحتاج قرارًا", 'nf.c.unread': "غير مقروءة", 'nf.t.start': "بدء العمل", 'nf.t.progress': "تقدم", 'nf.t.delay': "تأخير", 'nf.t.safety': "سلامة", 'nf.t.help': "يحتاج شيئًا", 'nf.t.finish': "انتهاء العمل", 'nf.t.timesheet': "سجل الدوام", 'nf.t.leave': "طلب إجازة", 'nf.t.cert': "شهادة", 'nf.p.high': "عالية", 'nf.p.medium': "متوسطة", 'nf.p.normal': "عادية", 'nf.s.new': "جديد", 'nf.s.read': "مقروء", 'nf.s.handled': "تمت المعالجة", 'nf.g.time': "حسب الوقت", 'nf.g.job': "حسب المهمة / الحفار", 'nf.g.type': "حسب النوع", 'nf.g.emp': "حسب الفني", 'nf.f.type': "النوع", 'nf.f.prio': "الأولوية", 'nf.f.site': "الحفار / الموقع", 'nf.f.emp': "الفني", 'nf.f.unread': "غير المقروءة فقط", 'nf.f.decide': "تحتاج قرارًا", 'nf.all': "الكل", 'nf.readAll': "تعليم الكل كمقروء", 'nf.handled': "تمت المعالجة", 'nf.markHandled': "تمت المعالجة", 'nf.open': "فتح", 'nf.none': "لا توجد تنبيهات في هذا اليوم.", 'nf.noneF': "لا توجد تنبيهات تطابق الفلاتر.", 'nf.back': "العودة للتنبيهات", 'nf.csv': "CSV", 'nf.pdf': "PDF", 'nf.keep': "تُحفظ التنبيهات {n} يومًا ثم تُحذف. يمكن فتح أي يوم سابق خلال هذه المدة من هنا.", 'nf.settings': "إعدادات تنبيهاتي", 'nf.recv': "أنواع التنبيهات التي أستقبلها", 'nf.sound': "صوت عند وصول تنبيه جديد", 'nf.toast': "إشعار منبثق للتنبيه الجديد", 'nf.saved': "تم الحفظ", 'nf.new': "تنبيه جديد · {type} · {name}", 'nf.newMany': "{n} تنبيهات جديدة", 'nf.noItem': "هذا السجل غير موجود على هذا الجهاز أو غير متاح لك.", 'nf.noPage': "قسمك لا يفتح هذه الصفحة.", 'nf.day.act': "يوم {date}: {code}", 'nf.per.act': "أرسل سجل دوامه {from} ← {to}", 'nf.leave.act': "{type} · {from} ← {to}", 'nf.cert.act': "أرسل صورة {kind}", 'nf.noJob': "بدون مهمة", 'nf.loading': "جارٍ التحميل…", 'nf.col.time': "الوقت", 'nf.col.type': "النوع", 'nf.col.prio': "الأولوية", 'nf.col.emp': "الفني", 'nf.col.job': "المهمة / WBS", 'nf.col.site': "الحفار / الموقع", 'nf.col.sum': "الملخص", 'nf.col.state': "الحالة", 'nf.count': "{n} تنبيهات غير مقروءة", 'al.k.tsreq': "تعديل يوم", 'al.k.tper': "كشف دوام", 'al.tsreq': "{name} يطلب تعديل {date}: {from} ← {to}", 'rep.tsreq': "تعديلات أيام بانتظار الاعتماد: {n}", 'live.ev.tsreq': "📝 طلب تعديل يوم · {ref} · {by}", 'live.ev.tsreqd': "📝 تعديل اليوم {status} · {ref}", 'live.mod.tsRequests': "طلب تعديل يوم", 'tr.title': "اعتماد تعديلات الأيام", 'tr.sub': "تعديلات الفنيين على أيامهم تنتظر هنا حتى يقرر المعتمِد المباشر أو مشرف الفريق.", 'tr.person': "الموظف", 'tr.date': "اليوم", 'tr.old': "كان", 'tr.new': "المطلوب", 'tr.status': "الحالة", 'tr.approve': "اعتماد", 'tr.reject': "رفض", 'tr.note': "السبب (يظهر للفني)", 'tr.none': "لا توجد طلبات", 'tr.pending': "بانتظار القرار", 'tr.history': "تم البت فيها", 'tr.st.Pending': "بانتظار القرار", 'tr.st.Approved': "معتمد", 'tr.st.Rejected': "مرفوض", 'tr.st.Cancelled': "استُبدل", 'tr.by': "{by} · {at}", 'tr.noRight': "فقط المعتمِد المباشر أو مشرف الفريق", 'tr.approver': "المعتمِد", 'f.team': "الفريق", 'f.approver': "المعتمِد المباشر", 'f.approver2': "المعتمِد البديل", 'login.id': "الرقم الوظيفي (أو اسم المستخدم)", 'login.pass': "كلمة المرور", 'cloud.idOrEmail': "الرقم الوظيفي أو البريد", 'cloud.needLink': "افتح رابط الشركة (الباركود) على هذا الجهاز أولًا، ثم ادخل برقمك الوظيفي.", 'cloud.useNumber': "الفنيون يدخلون بالرقم الوظيفي فقط: اضغط «دخول الفنيين».", 'cloud.locked': "مقفل بعد 5 محاولات خاطئة. اطلب من المدير كلمة مرور مؤقتة جديدة.", 'cloud.left': "متبقي {n} محاولات",
       'acc.techNote': "الفنيون لا يحتاجون حسابًا: يمسحون باركود الشركة ويكتبون رقمهم الوظيفي.", 'acc.techOk': "يكفي الرقم الوظيفي",
       'qr.open': "باركود الشركة", 'qr.title': "باركود الشركة لتطبيق الفنيين", 'qr.sub': "باركود واحد للجميع. اطبعه أو أرسله على واتساب.", 'qr.s1': "امسح الباركود بكاميرا الجوال", 'qr.s2': "اختر اللغة", 'qr.s3': "اكتب رقمك الوظيفي", 'qr.office': "موظفو المكتب: اختر «المكتب» وادخل برقمك الوظيفي وكلمة مرورك.", 'qr.loading': "جاري تجهيز رابط الشركة…", 'qr.copy': "نسخ الرابط", 'qr.wa': "إرسال على واتساب", 'qr.waText': "تطبيق فريقنا: افتح الرابط واكتب رقمك الوظيفي.", 'qr.priv': "تطبيق الفني لا يعرض أي راتب أو بيانات بنكية. أي شخص لديه الرابط ورقم وظيفي يستطيع فتح تطبيق الفني لهذا الشخص.",
       'acc.open': "حسابات المكتب", 'acc.title': "حسابات دخول المكتب", 'acc.help': "موظفو المكتب يدخلون برقمهم الوظيفي وكلمة مرور يختارونها بأنفسهم. كل شخص تختاره يحصل على كلمة مرور مؤقتة تظهر مرة واحدة في ورقة الدعوات، ويختار كلمته الخاصة في أول دخول. الفنيون لا يحتاجون حسابًا.", 'acc.selNew': "كل من ليس لديه حساب", 'acc.selAll': "الجميع", 'acc.selNone': "لا أحد", 'acc.kind': "الحساب", 'acc.kind.office': "المكتب", 'acc.kind.tech': "تطبيق الفني", 'acc.state': "الحالة", 'acc.has': "لديه حساب", 'acc.none': "لا يوجد حساب", 'acc.mustChange': "يجب أن يختار كلمة مرور", 'acc.again': "اختيار شخص لديه حساب يعطيه كلمة مرور مؤقتة جديدة وتتوقف كلمته القديمة.", 'acc.create': "إنشاء {n} حساب", 'acc.createOne': "إنشاء حساب", 'acc.confirmReset': "ستتوقف كلمة المرور القديمة عن العمل. متابعة؟", 'ivt.title': "ورقة الدعوات", 'ivt.gone': "أُغلقت ورقة الدعوات. كلمات المرور المؤقتة تظهر مرة واحدة فقط؛ لإعطاء شخص كلمة جديدة افتح بياناته واضغط «كلمة مرور مؤقتة جديدة».", 'ivt.waAll': "إرسال عبر واتساب ({i} من {n})", 'ivt.waDone': "تم الإرسال للجميع", 'ivt.close': "إغلاق (تختفي كلمات المرور المؤقتة)", 'ivt.closeAsk': "بعد الإغلاق لا يمكن عرض كلمات المرور المؤقتة مرة أخرى. هل طبعتها أو حفظتها أو أرسلتها؟", 'ivt.once': "كلمات المرور المؤقتة تظهر الآن فقط. اطبعها أو احفظها PDF/CSV أو أرسلها قبل إغلاق الصفحة.", 'ivt.note': "افتح الرابط، اختر «المكتب»، اكتب رقمك الوظيفي وكلمة المرور المؤقتة. ستختار كلمة مرورك الخاصة في أول مرة.", 'ivt.wa1': "إرسال عبر واتساب", 'ivt.noMobile': "لا يوجد رقم جوال", 'ivt.wa': "مرحبًا {name}، حسابك في مكتب {co} جاهز.\nالرقم الوظيفي: {no}\nكلمة المرور المؤقتة: {pin}\nالتطبيق: {link}\nستختار كلمة مرورك الخاصة في أول دخول.", 'pin.newTitle': "اختر كلمة مرورك", 'pin.newHelp': "هذا أول دخول لك. اختر كلمة مرور من 6 خانات على الأقل لا يعرفها غيرك (ليست رقمك الوظيفي).", 'pin.new': "كلمة المرور الجديدة", 'pin.again': "اكتبها مرة أخرى", 'pin.save': "حفظ ودخول", 'pin.weak': "سهلة التخمين: استخدم 6 خانات على الأقل، ليست 123456 وليست رقمك الوظيفي.", 'pin.mismatch': "كلمتا المرور غير متطابقتين", 'pin.reset': "كلمة مرور مؤقتة جديدة", 'cloud.pinSignin': "الدخول برمزي السري", 'pin.onceNote': "اكتبها الآن: تظهر مرة واحدة فقط. اضغط حفظ لاعتمادها، وسيختار المستخدم كلمة مرور جديدة عند أول دخول.", 'pin.locked': "مقفل بعد 5 محاولات خاطئة. اطلب من المدير كلمة مرور مؤقتة جديدة.", 'f.empLink': "الموظف المرتبط (للاعتماد)", 'team.operations': "العمليات", 'team.workshop': "الورشة (+ العمليات)", 'team.office': "المكتب", 'tr.rejectNeedsNote': "اكتب سببًا للفني", 'nav.approvals': "مراجعة الدوام", 'al.tper': "{name} أرسل كشف الدوام {from} ← {to}", 'rep.tper': "كشوف دوام بانتظار المراجعة: {n}",
@@ -2165,6 +2200,73 @@ const OpsCore = (() => {
     const team = DEPT_TEAM[deptOf(actor)];
     return !!team && teamOf(e) === team; // Operations approves field technicians, the Workshop its own staff
   }
+  // ---------------------------------------------------------------- daily alerts (technician events → the people who answer for him)
+  // Same rules as the server (supabase/functions/_shared/sync-logic.js: alertOf / alertSees; a test keeps them equal).
+  // In cloud mode the server makes, routes and stores the alerts (ops_alerts) and this device only keeps the copy it
+  // was given; on one device (no cloud) dispatch() makes them from the technician's own actions.
+  const ALERT_TYPES = ['start', 'progress', 'delay', 'safety', 'help', 'finish', 'timesheet', 'leave', 'cert'];
+  const ALERT_PRIOS = ['high', 'medium', 'normal'];
+  const ALERT_STATES = ['read', 'handled'];
+  const ALERT_KEEP_DAYS = 90;
+  const JOBU_ALERT = { start: 'start', progress: 'progress', delay: 'delay', hse: 'safety', help: 'help', finish: 'finish' };
+  const ALERT_PRIO = { safety: 'high', delay: 'medium', help: 'medium' };
+  const ISO_DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+  const s140 = (x) => (typeof x === 'string' ? x.trim().slice(0, 140) : '');
+  function alertOf(a) {
+    const p = a?.payload || {};
+    const at = typeof a?.at === 'string' && !Number.isNaN(Date.parse(a.at)) ? a.at : '';
+    const base = { id: `al_${a?.id || ''}`, emp: typeof p.emp === 'string' ? p.emp : '', at, by: String(a?.by || '').slice(0, 80), day: at.slice(0, 10) };
+    let x = null;
+    switch (a?.type) {
+      case 'jobu/save': {
+        if ((p.status && p.status !== 'Open') || !JOBU_ALERT[p.kind]) return null;
+        const sum = { kind: p.kind, note: s140(p.note) };
+        if (p.kind === 'progress') Object.assign(sum, { phase: p.phase || '', joints: Number.isInteger(p.joints) ? p.joints : null, photo: !!p.photo });
+        if (p.kind === 'delay') Object.assign(sum, { reason: p.reason || '', minutes: p.minutes || 0 });
+        if (p.kind === 'hse') Object.assign(sum, { hse: p.type || '', photo: !!p.photo });
+        if (p.kind === 'help') Object.assign(sum, { need: p.need || '', item: p.item || '' });
+        x = { type: JOBU_ALERT[p.kind], jobId: p.jobId || '', wbs: String(p.wbs || '').slice(0, 40), site: String(p.site || '').slice(0, 40), day: ISO_DAY_RE.test(p.date || '') ? p.date : base.day, sum, link: { to: 'job', id: p.jobId || '', upd: p.id || '' } };
+        break;
+      }
+      case 'tday/set': x = { type: 'timesheet', sum: { act: 'day', date: p.date, c: String(p.c || '').slice(0, 12), note: s140(p.note) }, link: { to: 'ts', emp: base.emp, date: p.date } }; break;
+      case 'tsreq/save': x = { type: 'timesheet', sum: { act: 'day', date: p.date, c: String(p.entry?.c || '').slice(0, 12), note: s140(p.note) }, link: { to: 'ts', emp: base.emp, date: p.date } }; break;
+      case 'tper/submit': x = { type: 'timesheet', decide: true, sum: { act: 'period', from: p.from, to: p.to }, link: { to: 'ts', emp: base.emp, date: p.from } }; break;
+      case 'leave/request': x = { type: 'leave', decide: true, sum: { leave: String(p.type || '').slice(0, 40), from: p.from, to: p.to, note: s140(p.note) }, link: { to: 'leave', id: p.id || '' } }; break;
+      case 'ccert/submit': x = { type: 'cert', decide: true, sum: { cert: String(p.kind || '').slice(0, 60) }, link: { to: 'cert', id: p.id || '', emp: base.emp } }; break;
+      default: return null;
+    }
+    if (!base.emp || !base.at) return null;
+    return { jobId: '', wbs: '', site: '', decide: x.type === 'help', ...base, ...x, prio: ALERT_PRIO[x.type] || 'normal' };
+  }
+  /** The team directory the server keeps: { empId: [team, approver, approver2] }. */
+  const teamsDir = (employees) => Object.fromEntries((employees || []).filter((e) => e && typeof e.id === 'string').map((e) => [e.id, [teamOf(e), typeof e.approver === 'string' ? e.approver : '', ...(typeof e.approver2 === 'string' && e.approver2 ? [e.approver2] : [])]]));
+  /** May this member (server shape: { role: admin|supervisor|viewer|tech, dept, emp_id }) receive this alert? */
+  function alertSees(member, al, teams = {}) {
+    if (!member || !al || member.role === 'tech' || !['admin', 'supervisor', 'viewer'].includes(member.role)) return false;
+    if (member.role === 'admin' || deptOf(member) === 'mgmt') return true;
+    const [team = 'operations', ap, ap2] = teams?.[al.emp] || [];
+    if (member.emp_id && (member.emp_id === ap || member.emp_id === ap2)) return true;
+    const d = deptOf(member), t = DEPT_TEAM[d];
+    if (t && teamsOf(team).includes(t)) return true;
+    if (d === 'hse') return al.type === 'safety';
+    if (d === 'hr') return al.type === 'leave' || al.type === 'cert';
+    return false;
+  }
+  /** The same check for a signed-in office user of this app. */
+  const alertSeesActor = (actor, al, data) => actor?.role === 'mgmt' && alertSees({ role: actor.level, dept: actor.dept, emp_id: actor.empId || null }, al, teamsDir(data?.employees));
+  /** The alerts of one day for this user, oldest first, each with his state (new / read / handled). */
+  function alertsOfDay(data, day, actor, user, { trusted = false } = {}) {
+    const st = data?.alertSt?.[user] || {};
+    return (data?.alerts || []).filter((a) => a && a.day === day && (trusted || alertSeesActor(actor, a, data))).map((a) => ({ ...a, state: st[a.id] || 'new' })).sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
+  }
+  function alertsUnread(data, actor, user, { trusted = false, since = '' } = {}) {
+    const st = data?.alertSt?.[user] || {};
+    return (data?.alerts || []).filter((a) => a && !st[a.id] && (!since || a.day >= since) && (trusted || alertSeesActor(actor, a, data))).length;
+  }
+  /** Summary counts for the top of the day page. */
+  const alertCounts = (list) => ({ total: list.length, progress: list.filter((a) => a.type === 'progress').length, delay: list.filter((a) => a.type === 'delay').length, safety: list.filter((a) => a.type === 'safety').length, decide: list.filter((a) => a.decide && a.state !== 'handled').length, unread: list.filter((a) => a.state === 'new').length });
+  const alertPruneDay = (today) => D.add(today, -ALERT_KEEP_DAYS);
+
   // ---------------------------------------------------------------- PINs (sign-in codes)
   // A PIN is never stored in clear: only "p1$<salt>$<sha256(salt:pin)>". New PINs are random, 4 digits, unique in the
   // company, never trivial (0000, 1234, all equal, ascending / descending runs). The first sign-in asks for a new PIN.
@@ -2296,11 +2398,11 @@ const OpsCore = (() => {
 
   const pendingTsRequests = (data) => (data.tsRequests || []).filter((r) => r.status === 'Pending');
   const DEPT_DEF = {
-    ops: { pages: ['dashboard', 'smart', 'wbs', 'pob', 'timesheet', 'approvals', 'summary', 'analytics', 'whatsapp', 'io', 'crew', 'clients', 'settings'], readOnly: ['crew'], write: ['job/save', 'job/delete', 'job/thread', 'job/tbm', 'fleet/set', 'crew/status', 'ts/set', 'ts/bulk', 'lock/add', 'lock/remove', 'import/apply', 'wa/save', ...CRM_ACTIONS, 'jobu/save'], read: ['employees', 'jobs', 'ts', 'fleet', 'crewStatus', 'locks', 'preps', 'crewCerts', 'leaves', 'contracts', 'contacts', 'activities', 'jobUpdates', 'hseReports', 'tsRequests', 'techTs', 'tsPeriods'], limited: { crewCerts: ['id', 'emp', 'kind', 'expires'], leaves: ['id', 'emp', 'type', 'from', 'to', 'status'], contracts: ['id', 'client', 'code', 'name', 'start', 'end', 'status'] }, alerts: ['fleet', 'rotation', 'missing', 'ccert', 'leave', 'contract', 'crm', 'tper'] },
-    workshop: { pages: ['equipment', 'workshop', 'approvals', 'smart', 'settings'], readOnly: [], write: [...WS_ACTIONS, 'jobu/save'], read: ['employees', 'jobs', 'locks', 'assets', 'certs', 'maint', 'preps', 'jobUpdates', 'tsRequests', 'techTs', 'tsPeriods'], alerts: ['cert', 'maint', 'tper'] },
-    hse: { pages: ['hse', 'equipment', 'crew', 'smart', 'settings'], readOnly: ['equipment'], write: ['cert/save', 'cert/delete', 'job/tbm', 'ccert/save', 'ccert/import', 'hsr/save'], read: ['employees', 'jobs', 'locks', 'assets', 'certs', 'maint', 'preps', 'crewCerts', 'jobUpdates', 'hseReports'], alerts: ['cert', 'ccert'] },
-    hr: { pages: ['people', 'crew', 'payroll', 'timesheet', 'approvals', 'summary', 'settings'], readOnly: ['timesheet', 'summary', 'approvals'], write: ['emp/save', 'emp/delete', 'crew/status', 'import/apply', ...CREW_ACTIONS, 'payroll/save', 'payroll/delete', 'pay/import'], read: ['employees', 'jobs', 'ts', 'crewStatus', 'locks', 'crewCerts', 'leaves', 'payroll', 'tsRequests', 'techTs', 'tsPeriods'], alerts: ['ccert', 'leave'] },
-    finance: { pages: ['finance', 'clients', 'payroll', 'summary', 'analytics', 'timesheet', 'approvals', 'settings'], readOnly: ['summary', 'analytics', 'approvals'], write: ['lock/add', 'lock/remove', ...FIN_ACTIONS, ...CRM_ACTIONS], read: ['employees', 'jobs', 'ts', 'locks', 'contracts', 'invoices', 'payroll', 'contacts', 'activities', 'tsRequests', 'techTs', 'tsPeriods'], alerts: ['invoice', 'contract', 'crm'] },
+    ops: { pages: ['notif', 'dashboard', 'smart', 'wbs', 'pob', 'timesheet', 'approvals', 'summary', 'analytics', 'whatsapp', 'io', 'crew', 'clients', 'settings'], readOnly: ['crew'], write: ['job/save', 'job/delete', 'job/thread', 'job/tbm', 'fleet/set', 'crew/status', 'ts/set', 'ts/bulk', 'lock/add', 'lock/remove', 'import/apply', 'wa/save', ...CRM_ACTIONS, 'jobu/save'], read: ['employees', 'jobs', 'ts', 'fleet', 'crewStatus', 'locks', 'preps', 'crewCerts', 'leaves', 'contracts', 'contacts', 'activities', 'jobUpdates', 'hseReports', 'tsRequests', 'techTs', 'tsPeriods'], limited: { crewCerts: ['id', 'emp', 'kind', 'expires'], leaves: ['id', 'emp', 'type', 'from', 'to', 'status'], contracts: ['id', 'client', 'code', 'name', 'start', 'end', 'status'] }, alerts: ['fleet', 'rotation', 'missing', 'ccert', 'leave', 'contract', 'crm', 'tper'] },
+    workshop: { pages: ['notif', 'equipment', 'workshop', 'approvals', 'smart', 'settings'], readOnly: [], write: [...WS_ACTIONS, 'jobu/save'], read: ['employees', 'jobs', 'locks', 'assets', 'certs', 'maint', 'preps', 'jobUpdates', 'tsRequests', 'techTs', 'tsPeriods'], alerts: ['cert', 'maint', 'tper'] },
+    hse: { pages: ['notif', 'hse', 'equipment', 'crew', 'smart', 'settings'], readOnly: ['equipment'], write: ['cert/save', 'cert/delete', 'job/tbm', 'ccert/save', 'ccert/import', 'hsr/save'], read: ['employees', 'jobs', 'locks', 'assets', 'certs', 'maint', 'preps', 'crewCerts', 'jobUpdates', 'hseReports'], alerts: ['cert', 'ccert'] },
+    hr: { pages: ['notif', 'people', 'crew', 'payroll', 'timesheet', 'approvals', 'summary', 'settings'], readOnly: ['timesheet', 'summary', 'approvals'], write: ['emp/save', 'emp/delete', 'crew/status', 'import/apply', ...CREW_ACTIONS, 'payroll/save', 'payroll/delete', 'pay/import'], read: ['employees', 'jobs', 'ts', 'crewStatus', 'locks', 'crewCerts', 'leaves', 'payroll', 'tsRequests', 'techTs', 'tsPeriods'], alerts: ['ccert', 'leave'] },
+    finance: { pages: ['notif', 'finance', 'clients', 'payroll', 'summary', 'analytics', 'timesheet', 'approvals', 'settings'], readOnly: ['summary', 'analytics', 'approvals'], write: ['lock/add', 'lock/remove', ...FIN_ACTIONS, ...CRM_ACTIONS], read: ['employees', 'jobs', 'ts', 'locks', 'contracts', 'invoices', 'payroll', 'contacts', 'activities', 'tsRequests', 'techTs', 'tsPeriods'], alerts: ['invoice', 'contract', 'crm'] },
     mgmt: { pages: '*', readOnly: [], write: '*', read: '*', alerts: '*' },
   };
   const deptOf = (x) => (DEPTS.includes(x?.dept) ? x.dept : 'mgmt');
@@ -2427,7 +2529,7 @@ const OpsCore = (() => {
 
   // ---------------------------------------------------------------- authorization
   const MGMT_WRITE = { supervisor: ['emp/save', 'emp/delete', 'job/save', 'job/delete', 'ts/set', 'ts/bulk', 'lock/add', 'lock/remove', 'import/apply', 'wa/save', 'job/thread', 'fleet/set', 'crew/status', 'job/tbm'], admin: '*' };
-  const LOCAL = new Set(['prefs/set', 'outbox/ack', 'sync/status', 'sync/reset']);
+  const LOCAL = new Set(['prefs/set', 'outbox/ack', 'sync/status', 'sync/reset', 'alerts/merge', 'alerts/state']);
   // PIN changes stay in this device's store (cloud accounts keep their PIN on the server, never in the shared data)
   const PIN_ACTIONS = ['pin/set', 'pin/bulk'];
   function authorize(state, action, actor, today) {
@@ -2490,6 +2592,24 @@ const OpsCore = (() => {
         if (s.activeId === p.id) s.activeId = Object.keys(s.companies)[0];
         return { ok: true };
       case 'prefs/set': Object.assign(s.prefs, p); return { ok: true };
+      case 'alerts/merge': { // alerts this device was given (cloud) or made (one device); never synced
+        const list = (data.alerts ??= []), byId = new Map(list.map((x, i) => [x.id, i]));
+        const st = ((data.alertSt ??= {})[String(p.u || '-')] ??= {});
+        for (const a of p.list || []) {
+          if (!a || typeof a.id !== 'string' || !ISO_DAY_RE.test(a.day || '') || !ALERT_TYPES.includes(a.type)) continue;
+          const { state, ...rec } = a;
+          if (byId.has(a.id)) list[byId.get(a.id)] = rec; else { byId.set(a.id, list.length); list.push(rec); }
+          if (ALERT_STATES.includes(state) && st[a.id] !== 'handled') st[a.id] = state;
+        }
+        if (p.today) { const cut = alertPruneDay(p.today); data.alerts = list.filter((x) => x.day >= cut); for (const k of Object.keys(data.alertSt)) data.alertSt[k] = Object.fromEntries(Object.entries(data.alertSt[k]).filter(([id]) => data.alerts.some((x) => x.id === id))); }
+        return { ok: true };
+      }
+      case 'alerts/state': { // this user read / handled these alerts ("handled" stays handled)
+        if (!ALERT_STATES.includes(p.state)) return { ok: false, error: 'invalid' };
+        const st = ((data.alertSt ??= {})[String(p.u || '-')] ??= {});
+        for (const id of p.ids || []) if (typeof id === 'string' && (p.state === 'handled' || st[id] !== 'handled')) st[id] = p.state;
+        return { ok: true };
+      }
       case 'emp/save': { // the sign-in PIN stays as it is on this device (set with pin/set, never through the employee form)
         const old = data.employees.find((e) => e.id === p.id), rec = hidePin({ ...p, updatedAt: at });
         if (!('pinHash' in p) && old?.pinHash) { rec.pinHash = old.pinHash; rec.pinMust = old.pinMust; }
@@ -2966,6 +3086,8 @@ const OpsCore = (() => {
         next.data[cid].audit.unshift({ at: a.at, by: a.by, type: a.type });
         next.data[cid].audit.length = Math.min(next.data[cid].audit.length, 1000);
       }
+      const al = actor?.role === 'tech' && !(next.data[cid].settings.sync.enabled && next.data[cid].settings.sync.target === 'supabase') ? alertOf(a) : null; // in the cloud the server makes the alert
+      if (al) reduce(next, { type: 'alerts/merge', payload: { list: [al], today }, at: a.at });
       state = next;
       persist(a.type.startsWith('company/') || a.type === 'prefs/set' ? undefined : cid, SYNCED.has(a.type) ? liveSignal(a, deviceId) : null);
       notify({ action: a });
@@ -3046,11 +3168,12 @@ const OpsCore = (() => {
           let reply = {};
           try { reply = (await res.json()) || {}; } catch { reply = {}; }
           if (reply.snapshot) {
-            const keep = { sync: { ...store.get().data[cid].settings.sync }, outbox: store.get().data[cid].outbox, cloudUser: store.get().data[cid].cloudUser };
+            const keep = { sync: { ...store.get().data[cid].settings.sync }, outbox: store.get().data[cid].outbox, cloudUser: store.get().data[cid].cloudUser, alerts: store.get().data[cid].alerts || [], alertSt: store.get().data[cid].alertSt || {} };
             const next = importSnapshot(store.get(), reply.snapshot, 'replace');
             next.data[cid].settings.sync = keep.sync;
             next.data[cid].outbox = keep.outbox;
             next.data[cid].cloudUser = keep.cloudUser;
+            next.data[cid].alerts = keep.alerts; next.data[cid].alertSt = keep.alertSt;
             store.replace(next);
           }
           const remote = (reply.actions || []).filter((a) => reply.snapshot || a.deviceId !== dev);
@@ -4724,6 +4847,7 @@ const OpsCore = (() => {
     data.settings.sync = { ...data.settings.sync, token: '' }; // never export secrets
     data.outbox = [];
     data.syncCursor = null; data.syncRejected = []; data.cloudUser = null; data.lastSync = null;
+    delete data.alerts; delete data.alertSt; // this device's alerts and read marks stay on this device
     return { app: 'ops', schema: SCHEMA, meta: { exportedAt: meta.at || new Date().toISOString(), exportedBy: meta.by || '', company: { id: co.id, name: co.name, colors: co.colors, logo: co.logo } }, company: co, data };
   }
   function importSnapshot(state, snap, mode = 'replace') {
@@ -5268,6 +5392,7 @@ const OpsCore = (() => {
     liveSignal, liveArea, liveRecord, liveEvent, createLive, createLocalLive, certPhotoOk, CERT_PHOTO_MAX,
     TSREQ_ACTIONS, TSREQ_STATUSES, TDAY_CODES, TPER_ACTIONS, TPER_STATUSES, TPER_CLOSED, TPER_DONE, RETURN_REASONS, tperId, tdayOk, tperOk, tperDecideOk, tperReopenOk, tperOf, tperAt, tperStatus, tdayOpen, tperCompare, tperQuickDays, pendingPeriods, lateSubmitters, TEAMS, teamOf, teamsOf, tsReqOk, tsDecideOk, seesPerson, canDecide, pendingTsRequests,
     FIELD_ACTIONS, JOBU_KINDS, PHASES, DELAY_REASONS, HSE_TYPES, HELP_ITEMS, HSR_STATUSES, jobUpdateOk, fieldReportLines,
+    ALERT_TYPES, ALERT_PRIOS, ALERT_STATES, ALERT_KEEP_DAYS, alertOf, alertSees, alertSeesActor, teamsDir, alertsOfDay, alertsUnread, alertCounts,
   };
 })();
 if (typeof window !== 'undefined') window.OpsCore = OpsCore;
@@ -5360,6 +5485,7 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
   const ui = {
     loginRole: null, drawer: false, modal: null, editor: null, sel: null,
     dash: { scope: 'period' },
+    nf: { day: '', group: 'time', f: { type: '', prio: '', site: '', emp: '', unread: false, decide: false }, back: false, hl: null, known: null, knownFor: '', loaded: false, asked: false, keep: 90, busy: false },
     rv: { anchor: today(), team: '', site: '', onlyDiff: false, notSent: false, emp: null, sel: [], dec: {}, reasonKey: '', reason: '', reopen: '' },
     ts: { type: null, anchor: today(), from: '', to: '', role: '', etype: '', site: '', client: '', q: '', brush: 'edit', brushWbs: '' },
     wbsView: sess.getItem('ops:wbsView') || 'board', wbsF: { client: '', site: '', status: '' },
@@ -5466,18 +5592,19 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
   }
 
   // ---------------------------------------------------------------- routing
-  const MGMT = [['dashboard', '📊'], ['smart', '✨'], ['wbs', '🗂'], ['pob', '👷'], ['timesheet', '🗓'], ['approvals', '📝'], ['summary', '🧾'], ['analytics', '📈'], ['people', '👥'], ['crew', '🪪'], ['clients', '🤝'], ['finance', '💰'], ['payroll', '💵'], ['whatsapp', '💬'], ['io', '⇅'], ['equipment', '🧰'], ['workshop', '🛠'], ['hse', '🦺'], ['settings', '⚙']];
+  const MGMT = [['dashboard', '📊'], ['smart', '✨'], ['notif', '🔔'], ['wbs', '🗂'], ['pob', '👷'], ['timesheet', '🗓'], ['approvals', '📝'], ['summary', '🧾'], ['analytics', '📈'], ['people', '👥'], ['crew', '🪪'], ['clients', '🤝'], ['finance', '💰'], ['payroll', '💵'], ['whatsapp', '💬'], ['io', '⇅'], ['equipment', '🧰'], ['workshop', '🛠'], ['hse', '🦺'], ['settings', '⚙']];
   const TECH = [['home'], ['job'], ['days'], ['leave'], ['certs'], ['help'], ['pay']]; // technician app pages (field.js)
   const myPages = () => MGMT.filter(([p]) => C.pageAllowed(dept(), p));
+  const homePage = () => (myPages().find(([p]) => p !== 'notif') || myPages()[0])[0];
   const route = () => { const m = /^#\/(m|t)\/([\w-]+)/.exec(location.hash); return m ? { area: m[1], page: m[2] } : { area: '', page: '' }; };
   function guard() {
     if (!session) return true;
     const r = route();
-    if (isMgmt() && (r.area !== 'm' || !(myPages().some(([p]) => p === r.page) || (['invite', 'qr'].includes(r.page) && isAdmin())))) { location.replace(`#/m/${myPages()[0][0]}`); return false; }
+    if (isMgmt() && (r.area !== 'm' || !(myPages().some(([p]) => p === r.page) || (['invite', 'qr'].includes(r.page) && isAdmin())))) { location.replace(`#/m/${homePage()}`); return false; }
     if (session.role === 'tech' && (r.area !== 't' || !TECH.some(([p]) => p === r.page))) { location.replace('#/t/home'); return false; }
     return true;
   }
-  window.addEventListener('hashchange', () => { ui.drawer = false; ui.editor = null; ui.sel = null; render(); });
+  window.addEventListener('hashchange', () => { ui.drawer = false; ui.editor = null; ui.sel = null; if (route().page === 'notif') { ui.nf.back = false; ui.nf.hl = null; nfLoad(ui.nf.day || today()); } render(); });
 
   // ---------------------------------------------------------------- render loop
   function capture() {
@@ -5514,8 +5641,10 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
       renderModal();
       renderEditor();
       restore(c);
+      nfHighlight();
     } finally { rendering = false; }
     liveStart(); liveTrack(); liveShare();
+    nfCheck();
   }
   store.subscribe(() => render());
 
@@ -5594,7 +5723,8 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
     const pages = mg ? myPages() : TECH;
     const roleLabel = mg ? `${dept() === 'mgmt' ? T('role.mgmt') : T(`dept.${dept()}`)}${session.name && session.name !== T(`dept.${dept()}`) ? ` · ${esc(session.name)}` : ''}` : `${T('role.tech')} · ${esc(me()?.empNo)}`;
     const view = mg ? mgmtPage(r.page) : techPage(r.page);
-    const link = ([p, ico]) => `<a class="nav-link" href="#/${mg ? 'm' : 't'}/${p}" ${r.page === p ? 'aria-current="page"' : ''}><span aria-hidden="true">${ico}</span> ${T(`nav.${p}`)}</a>`;
+    const nfN = mg ? nfUnread().length : 0;
+    const link = ([p, ico]) => `<a class="nav-link" href="#/${mg ? 'm' : 't'}/${p}" ${r.page === p ? 'aria-current="page"' : ''}><span aria-hidden="true">${ico}</span> ${T(`nav.${p}`)}${p === 'notif' && nfN ? ` <span class="badge bad nav-n" data-testid="nav-notif-n">${nfN > 99 ? '99+' : nfN}</span>` : ''}</a>`;
     const bottom = mg ? (dept() === 'mgmt' ? ['dashboard', 'wbs', 'timesheet', 'whatsapp'].map((n) => MGMT.find(([p]) => p === n)) : pages.slice(0, 4)) : TECH;
     const navS = (p) => { const k = `nav.s.${p}`, v = T(k); return v === k ? T(`nav.${p}`) : v; };
     return `<div class="app ${ui.drawer ? 'drawer-open' : ''}" data-view="${mg ? 'mgmt' : 'tech'}">
@@ -5604,7 +5734,7 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
         <span class="badge role-badge hide-sm">${roleLabel}</span>
         ${liveButton()}
         ${syncPill()}
-        ${mg && C.pageAllowed(dept(), 'smart') ? (() => { const n = myAlerts().length; return `<a class="btn ghost icon bell" href="#/m/smart" data-testid="alert-bell" title="${esc(T('al.count', { n }))}" aria-label="${esc(T('al.count', { n }))}">🔔${n ? `<span class="bell-n">${n}</span>` : ''}</a>`; })() : ''}
+        ${mg && C.pageAllowed(dept(), 'notif') ? (() => { const n = nfUnread().length; return `<a class="btn ghost icon bell" href="#/m/notif" data-testid="alert-bell" title="${esc(T('nf.count', { n }))}" aria-label="${esc(T('nf.count', { n }))}">🔔${n ? `<span class="bell-n" data-testid="bell-n">${n > 99 ? '99+' : n}</span>` : ''}</a>`; })() : ''}
         <button class="btn ghost icon hide-sm" data-action="share-summary" title="${T('ui.share')}" aria-label="${T('ui.share')}">⤴</button>
         <button class="btn ghost icon hide-sm" data-action="print" title="${T('ui.print')}" aria-label="${T('ui.print')}">🖨</button>
         <button class="btn ghost icon" data-action="pdf" data-testid="pdf-top" title="${T('pdf.title')}" aria-label="${T('pdf.title')}">📄</button>
@@ -5617,6 +5747,7 @@ if (typeof module !== 'undefined') module.exports = OpsCore;
         <div class="side-foot"><div><b>${esc(session.name)}</b> · ${esc(['admin', 'supervisor', 'viewer'].includes(level()) ? T(`lvl.${level()}`) : level())}</div>${dept() !== 'mgmt' ? `<div class="badge info" data-testid="dept-badge">${T('dept.only', { dept: T(`dept.${dept()}`) })}</div>` : ''}${level() === 'viewer' ? `<div class="badge warn">${T('ui.readonly')}</div>` : ''}</div></aside>
         <div class="drawer-scrim" data-action="drawer"></div>` : ''}
       ${livePanel()}
+      ${mg && ui.nf.back && r.page !== 'notif' ? `<button class="nf-back no-print" data-action="nf-back" data-testid="nf-back">${lang() === 'ar' ? '→' : '←'} 🔔 ${T('nf.back')}</button>` : ''}
       <main id="main">
         ${liveBanner()}
         <div class="print-header" data-slot="print-header">${logo()}<div class="grow">${brandName()} <span data-brand="name-alt">· ${esc(altName())}</span>
@@ -7944,7 +8075,183 @@ return qrcode;
 
   // ================================================================= MANAGEMENT PAGES
   function mgmtPage(p) {
-    return ({ dashboard: viewDashboard, smart: viewSmart, wbs: viewWbs, pob: viewPob, timesheet: viewTimesheet, summary: viewSummary, analytics: viewAnalytics, people: viewPeople, crew: viewCrew, clients: viewClients, finance: viewFinance, payroll: viewPayroll, whatsapp: viewWaMgmt, io: viewIO, settings: viewSettings, equipment: viewEquipment, workshop: viewWorkshop, hse: viewHse, approvals: viewApprovals, invite: viewInvite, qr: viewCompanyQr }[p] || viewDashboard)();
+    return ({ dashboard: viewDashboard, smart: viewSmart, wbs: viewWbs, pob: viewPob, timesheet: viewTimesheet, summary: viewSummary, analytics: viewAnalytics, people: viewPeople, crew: viewCrew, clients: viewClients, finance: viewFinance, payroll: viewPayroll, whatsapp: viewWaMgmt, io: viewIO, settings: viewSettings, equipment: viewEquipment, workshop: viewWorkshop, hse: viewHse, approvals: viewApprovals, notif: viewNotif, invite: viewInvite, qr: viewCompanyQr }[p] || viewDashboard)();
+  }
+
+
+  // ---------------- daily alerts (technician events, by day; see C.alertOf / C.alertSees and ops-sync kind 'alerts')
+  const NF_ICON = { start: '▶', progress: '📈', delay: '⏳', safety: '🦺', help: '🙋', finish: '■', timesheet: '🗓', leave: '🌴', cert: '🪪' };
+  const nfUser = () => String(session?.email || session?.userId || session?.name || '-');
+  const nfTrusted = () => !!session?.cloud; // in the cloud the server already chose the alerts this account receives
+  const nfPrefs = () => ({ off: [], sound: false, toast: true, ...((st().prefs.notif || {})[nfUser()] || {}) });
+  const nfOn = (a) => !nfPrefs().off.includes(a.type);
+  const nfDay = (day) => (isMgmt() ? C.alertsOfDay(data(), day, actor(), nfUser(), { trusted: nfTrusted() }).filter(nfOn) : []);
+  function nfUnread() {
+    if (!isMgmt() || !C.pageAllowed(dept(), 'notif')) return [];
+    const stt = data().alertSt?.[nfUser()] || {}, since = C.D.add(today(), -6);
+    return (data().alerts || []).filter((a) => a && a.day >= since && !stt[a.id] && nfOn(a) && (nfTrusted() || C.alertSeesActor(actor(), a, data())));
+  }
+  const nfEmp = (a) => { const e = C.empById(data(), a.emp); return e ? `${empName(e)}${e.empNo ? ` (${e.empNo})` : ''}` : a.by || a.emp; };
+  const nfTime = (at) => { const d = new Date(at); return Number.isNaN(d.getTime()) ? '' : `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+  function nfText(a) {
+    const s = a.sum || {}, note = s.note ? ` · “${s.note}”` : '';
+    switch (a.type) {
+      case 'start': case 'finish': return `${T(`fu.k.${a.type}`)}${note}`;
+      case 'progress': return [s.phase ? T(`fu.ph.${s.phase}`) : '', Number.isInteger(s.joints) ? T('fu.joints', { n: s.joints }) : '', s.photo ? '📷' : ''].filter(Boolean).join(' · ') + note;
+      case 'delay': return `${T(`fu.dr.${s.reason}`)} · ${T('fu.min', { h: Math.floor((s.minutes || 0) / 60), m: (s.minutes || 0) % 60 })}${note}`;
+      case 'safety': return `${T(`fu.ht.${s.hse}`)}${s.photo ? ' 📷' : ''}${note}`;
+      case 'help': return `${T(`fu.need.${s.need}`)} — ${T(`fu.it.${s.item}`)}${note}`;
+      case 'timesheet': return s.act === 'period' ? T('nf.per.act', { from: s.from, to: s.to }) : `${T('nf.day.act', { date: s.date, code: s.c || '—' })}${note}`;
+      case 'leave': return `${T('nf.leave.act', { type: lvType(s.leave), from: s.from, to: s.to })}${note}`;
+      case 'cert': return T('nf.cert.act', { kind: s.cert || '' });
+      default: return '';
+    }
+  }
+  function nfFiltered(list) {
+    const f = ui.nf.f;
+    return list.filter((a) => (!f.type || a.type === f.type) && (!f.prio || a.prio === f.prio) && (!f.site || a.site === f.site) && (!f.emp || a.emp === f.emp) && (!f.unread || a.state === 'new') && (!f.decide || (a.decide && a.state !== 'handled')));
+  }
+  const nfItem = (a) => `<li class="nf-item prio-${esc(a.prio)} t-${esc(a.type)} st-${esc(a.state)}" data-testid="nf-item" data-id="${esc(a.id)}" data-type="${esc(a.type)}" data-prio="${esc(a.prio)}" data-state="${esc(a.state)}">
+      <span class="nf-ico" aria-hidden="true">${NF_ICON[a.type] || '•'}</span>
+      <div class="nf-body"><div class="nf-top"><b>${esc(T(`nf.t.${a.type}`))}</b>${a.prio !== 'normal' ? ` <span class="badge ${a.prio === 'high' ? 'bad' : 'warn'}">${esc(T(`nf.p.${a.prio}`))}</span>` : ''}${a.decide && a.state !== 'handled' ? ` <span class="badge info">${esc(T('nf.c.decide'))}</span>` : ''}${a.state === 'new' ? ' <span class="nf-dot" aria-label="' + esc(T('nf.s.new')) + '"></span>' : ''} · <span class="nf-who">${esc(nfEmp(a))}</span></div>
+        <div class="nf-sum">${esc(nfText(a))}</div>
+        <div class="small muted"><bdi dir="ltr" class="mono">${esc(nfTime(a.at))}</bdi>${a.wbs ? ` · <span class="mono">${esc(a.wbs)}</span>` : ''}${a.site ? ` · ${esc(siteName(a.site))}` : ''} · <span class="nf-state">${esc(T(`nf.s.${a.state}`))}</span></div></div>
+      <div class="nf-act no-print"><button class="btn sm primary" data-action="nf-open" data-id="${esc(a.id)}" data-testid="nf-open">${T('nf.open')}</button>${a.state !== 'handled' ? `<button class="btn sm" data-action="nf-handled" data-id="${esc(a.id)}" data-testid="nf-handled">✓ ${T('nf.markHandled')}</button>` : `<span class="badge good">✓ ${T('nf.handled')}</span>`}</div></li>`;
+  function viewNotif() {
+    const day = ui.nf.day || today();
+    if (!ui.nf.day) ui.nf.day = day;
+    const all = nfDay(day), list = nfFiltered(all), k = C.alertCounts(all), f = ui.nf.f;
+    const groupKey = { job: (a) => (a.wbs || a.site ? `${a.wbs || ''}${a.site ? ` · ${siteName(a.site)}` : ''}` : T('nf.noJob')), type: (a) => T(`nf.t.${a.type}`), emp: (a) => nfEmp(a) }[ui.nf.group];
+    let body;
+    if (!all.length) body = `<p class="empty" data-testid="nf-empty">${T('nf.none')}</p>`;
+    else if (!list.length) body = `<p class="empty" data-testid="nf-empty">${T('nf.noneF')}</p>`;
+    else if (!groupKey) body = `<ul class="nf-list" data-testid="nf-list">${list.map(nfItem).join('')}</ul>`;
+    else {
+      const groups = new Map();
+      for (const a of list) { const g = groupKey(a); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(a); }
+      body = [...groups].map(([g, xs]) => `<section class="nf-group" data-testid="nf-group"><h3>${esc(g)} <span class="badge">${xs.length}</span></h3><ul class="nf-list">${xs.map(nfItem).join('')}</ul></section>`).join('');
+    }
+    const sites = [...new Set(all.map((a) => a.site).filter(Boolean))], emps = [...new Set(all.map((a) => a.emp))];
+    const kp = (key, label, n, tone = '') => `<button class="kpi nf-kpi ${tone} ${(key === 'decide' ? f.decide : key === 'unread' ? f.unread : key ? f.type === key : !f.type && !f.decide && !f.unread) ? 'on' : ''}" data-action="nf-quick" data-v="${key}" data-testid="nf-k-${key || 'total'}"><div class="kpi-label">${label}</div><div class="kpi-value">${n}</div></button>`;
+    const pr = nfPrefs(), smartN = C.pageAllowed(dept(), 'smart') ? myAlerts().length : 0;
+    return `${pageHead(`🔔 ${T('nf.title')}`, T('nf.sub'), `<button class="btn" data-action="nf-csv" data-testid="nf-csv">⬇ ${T('nf.csv')}</button><button class="btn" data-action="pdf" data-testid="nf-pdf">📄 ${T('nf.pdf')}</button><button class="btn primary" data-action="nf-read-all" data-testid="nf-read-all" ${k.unread ? '' : 'disabled'}>✓ ${T('nf.readAll')}</button>`)}
+      <section class="card nf-day no-print" data-testid="nf-daybar"><div class="row wrap" style="gap:8px;align-items:center">
+        <button class="btn" data-action="nf-day" data-d="-1" aria-label="${T('nf.prev')}" data-testid="nf-prev">${lang() === 'ar' ? '→' : '←'}</button>
+        <input type="date" id="nf-date" data-nf-day value="${esc(day)}" max="${esc(today())}" min="${esc(C.D.add(today(), -ui.nf.keep))}" aria-label="${T('nf.day')}" data-testid="nf-date">
+        <button class="btn" data-action="nf-day" data-d="1" aria-label="${T('nf.next')}" data-testid="nf-next" ${day >= today() ? 'disabled' : ''}>${lang() === 'ar' ? '←' : '→'}</button>
+        <button class="btn ${day === today() ? 'primary' : ''}" data-action="nf-day" data-v="today" data-testid="nf-today">${T('nf.today')}</button>
+        <button class="btn ${day === C.D.add(today(), -1) ? 'primary' : ''}" data-action="nf-day" data-v="yesterday" data-testid="nf-yesterday">${T('nf.yesterday')}</button>
+        <b class="grow" data-testid="nf-day-label">${esc(fmtDate(day))}</b>${ui.nf.busy ? `<span class="small muted">${T('nf.loading')}</span>` : ''}
+        ${smartN ? `<a class="btn ghost sm" href="#/m/smart">✨ ${T('nav.smart')} · ${smartN}</a>` : ''}</div></section>
+      <section class="kpis nf-kpis" data-testid="nf-summary">${kp('', T('nf.total'), k.total)}${kp('progress', T('nf.c.progress'), k.progress)}${kp('delay', T('nf.c.delay'), k.delay, k.delay ? 'warn' : '')}${kp('safety', T('nf.c.safety'), k.safety, k.safety ? 'bad' : '')}${kp('decide', T('nf.c.decide'), k.decide, k.decide ? 'info' : '')}${kp('unread', T('nf.c.unread'), k.unread)}</section>
+      <section class="card stack no-print" data-testid="nf-filters"><div class="row wrap" style="gap:8px;align-items:end">
+        <label>${T('nf.f.type')}<select data-nf="type" data-testid="nf-f-type">${opt('', T('nf.all'), f.type)}${C.ALERT_TYPES.filter((x) => !pr.off.includes(x)).map((x) => opt(x, T(`nf.t.${x}`), f.type)).join('')}</select></label>
+        <label>${T('nf.f.prio')}<select data-nf="prio" data-testid="nf-f-prio">${opt('', T('nf.all'), f.prio)}${C.ALERT_PRIOS.map((x) => opt(x, T(`nf.p.${x}`), f.prio)).join('')}</select></label>
+        <label>${T('nf.f.site')}<select data-nf="site" data-testid="nf-f-site">${opt('', T('nf.all'), f.site)}${sites.map((x) => opt(x, siteName(x), f.site)).join('')}</select></label>
+        <label>${T('nf.f.emp')}<select data-nf="emp" data-testid="nf-f-emp">${opt('', T('nf.all'), f.emp)}${emps.map((x) => opt(x, nfEmp({ emp: x }), f.emp)).join('')}</select></label>
+        <label class="check"><input type="checkbox" data-nf="unread" ${f.unread ? 'checked' : ''} data-testid="nf-f-unread"> ${T('nf.f.unread')}</label>
+        <label class="check"><input type="checkbox" data-nf="decide" ${f.decide ? 'checked' : ''} data-testid="nf-f-decide"> ${T('nf.f.decide')}</label></div>
+        <div class="seg" role="group" aria-label="group">${['time', 'job', 'type', 'emp'].map((g) => `<button class="btn sm ${ui.nf.group === g ? 'primary' : ''}" data-action="nf-group" data-v="${g}" aria-pressed="${ui.nf.group === g}" data-testid="nf-g-${g}">${T(`nf.g.${g}`)}</button>`).join('')}</div></section>
+      <section class="card" data-testid="nf-body">${body}</section>
+      <details class="card no-print" data-testid="nf-settings"><summary>⚙ ${T('nf.settings')}</summary><div class="stack" style="margin-top:8px">
+        <b>${T('nf.recv')}</b><div class="row wrap" style="gap:10px">${C.ALERT_TYPES.map((x) => `<label class="check"><input type="checkbox" data-nf-recv="${x}" ${pr.off.includes(x) ? '' : 'checked'} data-testid="nf-recv-${x}"> ${NF_ICON[x]} ${T(`nf.t.${x}`)}</label>`).join('')}</div>
+        <label class="check"><input type="checkbox" data-nf-pref="toast" ${pr.toast ? 'checked' : ''} data-testid="nf-pref-toast"> ${T('nf.toast')}</label>
+        <label class="check"><input type="checkbox" data-nf-pref="sound" ${pr.sound ? 'checked' : ''} data-testid="nf-pref-sound"> 🔊 ${T('nf.sound')}</label></div></details>
+      <p class="small muted" data-testid="nf-keep">🗄 ${T('nf.keep', { n: ui.nf.keep })}</p>`;
+  }
+  function nfSetPrefs(patch) {
+    const all = C.clone(st().prefs.notif || {});
+    all[nfUser()] = { ...nfPrefs(), ...patch };
+    store.dispatch({ type: 'prefs/set', payload: { notif: all } });
+  }
+  /** Mark alerts read / handled: on this device at once, and on the server (cloud) for this account. */
+  function nfMark(ids, state) {
+    if (!ids.length) return;
+    store.dispatch({ type: 'alerts/state', payload: { ids, state, u: nfUser() } });
+    if (session?.cloud && Cloud.cfg()) Cloud.fn('ops-sync', { kind: 'alert-state', companyId: co().id, ids, state }).catch(() => { /* kept on this device; the next mark sends it again */ });
+  }
+  /** Cloud: fetch one day of alerts this account receives (the server checks who may see what). */
+  async function nfLoad(day = today(), { show = false } = {}) {
+    if (!session?.cloud || !Cloud.cfg() || !isMgmt() || !C.pageAllowed(dept(), 'notif') || !data().settings.sync.enabled) return;
+    if (show) { ui.nf.busy = true; render(); }
+    try {
+      const r = await Cloud.fn('ops-sync', { kind: 'alerts', companyId: co().id, day });
+      if (Number.isFinite(r.keepDays)) ui.nf.keep = r.keepDays;
+      if (day === today()) ui.nf.loaded = true;
+      store.dispatch({ type: 'alerts/merge', payload: { list: r.alerts || [], u: nfUser(), today: today() } });
+    } catch { /* offline: the alerts already on this device stay */ }
+    if (show) { ui.nf.busy = false; render(); }
+  }
+  let nfAudio = null;
+  function nfBeep(high) {
+    try {
+      nfAudio ??= new (window.AudioContext || window.webkitAudioContext)();
+      const o = nfAudio.createOscillator(), g = nfAudio.createGain();
+      o.frequency.value = high ? 880 : 660; g.gain.value = 0.08;
+      o.connect(g); g.connect(nfAudio.destination); o.start(); o.stop(nfAudio.currentTime + (high ? 0.45 : 0.2));
+    } catch { /* no sound on this device */ }
+  }
+  /** New alerts since the last look: a short pop-up (and a sound if chosen), never a page reload. */
+  function nfCheck() {
+    if (!isMgmt() || !C.pageAllowed(dept(), 'notif')) { ui.nf.known = null; return; }
+    if (nfTrusted() && !ui.nf.loaded) { if (!ui.nf.asked) { ui.nf.asked = true; nfLoad(today()); } return; } // wait for the first answer from the server
+    const list = nfDay(today());
+    if (!ui.nf.known || ui.nf.knownFor !== nfUser()) { ui.nf.known = new Set(list.map((a) => a.id)); ui.nf.knownFor = nfUser(); return; }
+    const fresh = list.filter((a) => !ui.nf.known.has(a.id) && a.state === 'new');
+    for (const a of list) ui.nf.known.add(a.id);
+    if (!fresh.length) return;
+    const pr = nfPrefs(), high = fresh.some((a) => a.prio === 'high');
+    if (pr.toast) {
+      if (fresh.length > 3) toast(`🔔 ${T('nf.newMany', { n: fresh.length })}`, high ? 'bad' : '');
+      else for (const a of fresh) toast(`${NF_ICON[a.type] || '🔔'} ${T('nf.new', { type: T(`nf.t.${a.type}`), name: nfEmp(a) })}`, a.prio === 'high' ? 'bad' : '');
+    }
+    if (pr.sound) nfBeep(high);
+  }
+  /** After opening an alert: mark the record it points to (once it is on screen). */
+  function nfHighlight() {
+    const h = ui.nf.hl;
+    if (!h) return;
+    if (Date.now() > h.until) { ui.nf.hl = null; return; }
+    const el = document.querySelector(h.sel);
+    if (!el) return;
+    el.classList.add('nf-hl');
+    el.setAttribute('data-nf-hl', '');
+    if (!h.done) { h.done = true; setTimeout(() => el.scrollIntoView?.({ block: 'center', behavior: 'smooth' }), 30); }
+  }
+  /** Open the exact record an alert is about: the job, the technician's timesheet day, the leave request, the certificate. */
+  function nfGo(a) {
+    const d = data(), l = a.link || {};
+    if (a.state === 'new') nfMark([a.id], 'read');
+    const go = (page, sel, modal = null) => {
+      if (!C.pageAllowed(dept(), page)) return toast(T('nf.noPage'), 'bad');
+      ui.nf.back = true; ui.nf.hl = { sel, until: Date.now() + 8000, done: false }; ui.modal = modal;
+      if (location.hash !== `#/m/${page}`) location.hash = `#/m/${page}`; else render();
+    };
+    const missing = () => toast(T('nf.noItem'), 'bad');
+    if (l.to === 'job') {
+      const j = d.jobs.find((x) => x.id === l.id);
+      if (!j) return missing();
+      return go('wbs', '#modal-root .modal', { kind: 'job', draft: C.clone(j) });
+    }
+    if (l.to === 'ts') {
+      const e = C.empById(d, l.emp);
+      if (!e || !rvSees(e)) return missing();
+      Object.assign(ui.rv, { emp: e.id, anchor: l.date || today(), dec: {}, sel: [], reasonKey: '', reason: '', reopen: '' });
+      return go('approvals', `tr[data-day="${String(l.date || '').replace(/[^\d-]/g, '')}"]`);
+    }
+    if (l.to === 'leave') {
+      const x = (d.leaves || []).find((y) => y.id === l.id);
+      if (!x) return missing();
+      ui.crew.tab = 'leave';
+      return go('crew', '#modal-root .modal', { kind: 'leave', draft: C.clone(x) });
+    }
+    if (l.to === 'cert') {
+      const x = (d.crewCerts || []).find((y) => y.id === l.id);
+      if (!x) return missing();
+      ui.crew.tab = 'certs';
+      return go('crew', '#modal-root .modal', { kind: 'ccert', draft: C.clone(x) });
+    }
+    return missing();
   }
 
   // ---------------- dashboard
@@ -10081,7 +10388,7 @@ return qrcode;
       if (!u || !C.pinCheck(u, $('#login-pass').value)) { $('#login-pass').value = ''; return toast(T('role.badpin'), 'bad'); }
       if (u.pinMust) { ui.newPin = { user: u.id, err: '' }; render(); setTimeout(() => $('#np-1')?.focus(), 0); return; }
       setSession({ role: 'mgmt', level: u.level, name: u.name, userId: u.id, dept: C.deptOf(u), empId: u.emp || null });
-      ui.loginRole = null; location.hash = `#/m/${myPages()[0][0]}`; render();
+      ui.loginRole = null; location.hash = `#/m/${homePage()}`; render();
     },
     logout: () => { keepSession(null); ui.f.done = null; ui.pinOnce = null; ui.newPin = null; if (Live.sharing) Live.h?.broadcast('follow-end', { key: Live.key }); liveStop(); if (session?.cloud) Cloud.signOut(); ui.cloud = { memberships: null, busy: false, members: null, membersLoading: false, error: '' }; setSession(null); ui.modal = null; ui.editor = null; ui.sel = null; ui.coDraft = null; history.replaceState(null, '', location.pathname + location.search); render(); },
     'toggle-lang': () => { ui.wa.dirty = false; ui.waT.dirty = false; act('prefs/set', { lang: lang() === 'ar' ? 'en' : 'ar' }); },
@@ -10164,6 +10471,25 @@ return qrcode;
       const j = { id: C.uid('job'), client: cl?.code, contract: cl?.contracts?.[0]?.code, site: site?.id, sizes: [], status: 'Planned', start: today(), end: '', crew: [], equipment: [], notes: '', safety: '' };
       j.wbs = C.nextWbs(c, data(), j);
       ui.modal = { kind: 'job', isNew: true, draft: j }; renderModal();
+    },
+
+    'nf-day': (el) => {
+      const cur = ui.nf.day || today();
+      const v = el.dataset.v === 'today' ? today() : el.dataset.v === 'yesterday' ? C.D.add(today(), -1) : C.D.add(cur, Number(el.dataset.d) || 0);
+      ui.nf.day = v > today() ? today() : v < C.D.add(today(), -ui.nf.keep) ? C.D.add(today(), -ui.nf.keep) : v;
+      render(); nfLoad(ui.nf.day, { show: true });
+    },
+    'nf-group': (el) => { ui.nf.group = el.dataset.v; render(); },
+    'nf-quick': (el) => { const v = el.dataset.v; Object.assign(ui.nf.f, { type: ['progress', 'delay', 'safety'].includes(v) ? v : '', decide: v === 'decide', unread: v === 'unread' }); render(); },
+    'nf-read-all': () => { nfMark(nfFiltered(nfDay(ui.nf.day || today())).filter((a) => a.state === 'new').map((a) => a.id), 'read'); render(); },
+    'nf-handled': (el) => { nfMark([el.dataset.id], 'handled'); render(); },
+    'nf-open': (el) => { const a = nfDay(ui.nf.day || today()).find((x) => x.id === el.dataset.id); if (a) nfGo(a); },
+    'nf-back': () => { ui.nf.back = false; ui.nf.hl = null; ui.modal = null; renderModal(); location.hash = '#/m/notif'; },
+    'nf-csv': () => {
+      const day = ui.nf.day || today(), list = nfFiltered(nfDay(day));
+      const rows = [[T('nf.day'), T('nf.col.time'), T('nf.col.type'), T('nf.col.prio'), T('nf.col.emp'), T('nf.col.job'), T('nf.col.site'), T('nf.col.sum'), T('nf.col.state')],
+        ...list.map((a) => [day, nfTime(a.at), T(`nf.t.${a.type}`), T(`nf.p.${a.prio}`), nfEmp(a), a.wbs || '', a.site ? siteName(a.site) : '', nfText(a), T(`nf.s.${a.state}`)])];
+      download(`${slug()}_alerts_${day}.csv`, C.csv(rows), 'text/csv;charset=utf-8');
     },
     'job-open': (el) => { const j = data().jobs.find((x) => x.id === el.dataset.id); if (j) { ui.modal = { kind: 'job', draft: C.clone(j) }; renderModal(); } },
     'job-genwbs': () => { const j = ui.modal.draft; j.wbs = C.nextWbs(co(), { ...data(), jobs: data().jobs.filter((x) => x.id !== j.id) }, j); renderModal(); },
@@ -10680,7 +11006,7 @@ return qrcode;
       ui.newPin = null;
       setSession({ role: 'mgmt', level: u.level, name: u.name, userId: u.id, dept: C.deptOf(u), empId: u.emp || null });
       queueSync();
-      ui.loginRole = null; location.hash = `#/m/${myPages()[0][0]}`; render();
+      ui.loginRole = null; location.hash = `#/m/${homePage()}`; render();
     },
     'user-del': (el) => { const dr = draft(); if (dr.users.filter((u) => u.level === 'admin').length <= 1 && dr.users[el.dataset.i].level === 'admin') return toast('⚠ admin', 'bad'); dr.users.splice(Number(el.dataset.i), 1); render(); },
     'allow-add': () => {
@@ -10789,6 +11115,10 @@ return qrcode;
     if (/^(cloud-(email|password|url|key)|sync-(url|anon)|inv-(email|password|role|emp))$/.test(id)) { ui.form[id] = v; return; }
     if (el.dataset.rvSel !== undefined) { const sel = new Set(ui.rv.sel); if (v) sel.add(el.dataset.rvSel); else sel.delete(el.dataset.rvSel); ui.rv.sel = [...sel]; if (!live) render(); return; }
     if (el.dataset.rvd !== undefined) { if (!live && v) { ui.rv.dec[el.dataset.rvd] = { ...(ui.rv.dec[el.dataset.rvd] || {}), src: v }; render(); } return; }
+    if (el.dataset.nf) { ui.nf.f[el.dataset.nf] = v; if (!live || el.tagName === 'SELECT') render(); return; }
+    if (el.dataset.nfDay !== undefined) { if (!live && /^\d{4}-\d{2}-\d{2}$/.test(v)) { ui.nf.day = v > today() ? today() : v; render(); nfLoad(ui.nf.day, { show: true }); } return; }
+    if (el.dataset.nfRecv) { if (!live) { const off = new Set(nfPrefs().off); if (v) off.delete(el.dataset.nfRecv); else off.add(el.dataset.nfRecv); nfSetPrefs({ off: [...off] }); toast(T('nf.saved')); } return; }
+    if (el.dataset.nfPref) { if (!live) { nfSetPrefs({ [el.dataset.nfPref]: !!v }); if (el.dataset.nfPref === 'sound' && v) nfBeep(false); toast(T('nf.saved')); } return; }
     if (el.dataset.rvc !== undefined) { ui.rv.dec[el.dataset.rvc] = { ...(ui.rv.dec[el.dataset.rvc] || {}), c: v }; return; }
     if (el.dataset.rvn !== undefined) { ui.rv.dec[el.dataset.rvn] = { ...(ui.rv.dec[el.dataset.rvn] || {}), note: v }; return; }
     switch (id) {
@@ -10919,7 +11249,7 @@ return qrcode;
     delete ui.form['cloud-password'];
     setSession(sessionFor(m, user));
     if (m.role === 'tech') keepSession(session); // a technician's phone stays signed in (the server account is kept on it anyway)
-    location.hash = m.role === 'tech' ? '#/t/home' : `#/m/${myPages()[0][0]}`;
+    location.hash = m.role === 'tech' ? '#/t/home' : `#/m/${homePage()}`;
     render();
   }
   /** Office staff on a cloud company: employee number + own password (needs the company link on this device). */
@@ -11536,6 +11866,7 @@ return qrcode;
     const r = await sync.flush({ force, online: navigator.onLine });
     if (r.reason === 'auth') { ui.syncMsg = T('cloud.reauth'); if (force) toast(T('cloud.reauth'), 'bad'); render(); return; }
     if (r.ok) liveRooms(r.rooms);
+    if (r.ok && isMgmt()) nfLoad(today());
     if (r.ok && r.rejected?.length) toast(`⚠ ${T('cloud.rejected', { n: r.rejected.length })}`, 'bad');
     if (r.ok && session?.cloud && r.role) {
       const want = r.role === 'tech' ? 'tech' : 'mgmt';
@@ -11604,7 +11935,9 @@ return qrcode;
   }
   /** Signals from the server (cloud) or another tab (local): pull, then compare to find important events. */
   function liveSignals(sigs) {
-    const mine = sigs.filter((s) => s && s.dev !== deviceId);
+    const al = sigs.filter((s) => s?.module === 'alerts');
+    if (al.length) { const days = new Set(al.map((s) => s.day || today())); for (const dd of days) if (dd === today() || dd === ui.nf.day) nfLoad(dd); }
+    const mine = sigs.filter((s) => s && s.module !== 'alerts' && s.dev !== deviceId);
     if (!mine.length) return;
     for (const s of mine) Live.pending.push({ sig: s, before: C.liveRecord(data(), s) });
     clearTimeout(Live.pullT);

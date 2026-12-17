@@ -53,6 +53,13 @@ export function pgAdapter(env = Deno.env) {
     },
     getSnapshot: async (cid) => must(await sb.from('ops_snapshots').select('seq,snapshot').eq('company_id', cid).maybeSingle()),
     putSnapshot: async (cid, seq, snapshot, uid) => must(await sb.from('ops_snapshots').upsert({ company_id: cid, seq, snapshot, updated_by: uid, updated_at: new Date().toISOString() })),
+    // daily alerts (ops_alerts / ops_alert_states; migration 20261218120000_ops_alerts.sql)
+    insertAlerts: async (cid, rows) => must(await sb.from('ops_alerts').upsert(rows, { onConflict: 'company_id,id', ignoreDuplicates: true })),
+    listAlerts: async (cid, from, to) => must(await sb.from('ops_alerts').select('id,day,at,body').eq('company_id', cid).gte('day', from).lte('day', to).order('at').limit(2000)) || [],
+    getAlerts: async (cid, ids) => must(await sb.from('ops_alerts').select('id,body').eq('company_id', cid).in('id', ids)) || [],
+    pruneAlerts: async (cid, before) => must(await sb.from('ops_alerts').delete().eq('company_id', cid).lt('day', before)),
+    listAlertStates: async (cid, uid, ids) => must(await sb.from('ops_alert_states').select('alert_id,state').eq('company_id', cid).eq('user_id', uid).in('alert_id', ids)) || [],
+    putAlertStates: async (rows) => must(await sb.rpc('ops_alert_set_states', { p_rows: rows })),
     /** Supabase Realtime REST broadcast to private topics (server key; clients may only read these topics, see ops_rt_can). */
     async broadcast(messages) {
       if (!messages?.length) return;

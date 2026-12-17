@@ -727,7 +727,7 @@ describe('Step 6 — smart ops (UI)', () => {
     const [d1, d2] = await page.evaluate((t) => [OpsCore.D.add(t, -2), OpsCore.D.add(t, -1)], t);
     await page.evaluate(([a, b]) => { for (const date of [a, b]) window.__ops.store.dispatch({ type: 'ts/set', payload: { emp: 'emp_E1003', date, entry: null } }, { role: 'mgmt', level: 'admin' }); }, [d1, d2]);
     await go(page, '#/m/smart');
-    assert.ok(Number(await page.textContent('[data-testid=alert-bell] .bell-n')) >= 2);
+    assert.ok(await page.locator('[data-alert]').count() >= 2); // the bell now counts the daily alerts (alerts-e2e)
     const row = page.locator('[data-alert="missing:emp_E1003"]');
     assert.match(await row.textContent(), /E1003/);
     await row.locator('[data-action=alert-fill]').click();
@@ -1122,7 +1122,7 @@ describe('ERP stage 1 — departments, equipment & workshop, technician month (U
   test('a workshop user sees only the workshop section; other pages redirect; register, certificate, prep with blocking', async () => {
     const { ctx, page, errors } = await open();
     await loginMgmt(page, '4442', 'u_ws');
-    assert.deepEqual(await navPages(page), ['smart', 'approvals', 'equipment', 'workshop', 'settings']);
+    assert.deepEqual(await navPages(page), ['smart', 'notif', 'approvals', 'equipment', 'workshop', 'settings']);
     assert.match(page.url(), /#\/m\/smart$/);
     await go(page, '#/m/timesheet');
     assert.match(page.url(), /#\/m\/smart$/, 'timesheet is not in the workshop section');
@@ -1176,7 +1176,7 @@ describe('ERP stage 1 — departments, equipment & workshop, technician month (U
   test('HSE sees the compliance board and equipment read-only; operations has no equipment pages', async () => {
     const { ctx, page, errors } = await open();
     await loginMgmt(page, '4443', 'u_hse');
-    assert.deepEqual(await navPages(page), ['smart', 'crew', 'equipment', 'hse', 'settings']);
+    assert.deepEqual(await navPages(page), ['smart', 'notif', 'crew', 'equipment', 'hse', 'settings']);
     await go(page, '#/m/hse');
     assert.match(await page.textContent('[data-testid=hse-certs]'), /PT-002/);
     assert.ok(await page.$('[data-action=cert-renew]'), 'HSE may record a renewed certificate');
@@ -1200,7 +1200,7 @@ describe('ERP stage 1 — departments, equipment & workshop, technician month (U
     await page.waitForTimeout(100);
     await page.click('[data-action=logout]');
     await loginMgmt(page, '2222', 'u_sup');
-    assert.deepEqual(await navPages(page), ['timesheet', 'approvals', 'summary', 'analytics', 'clients', 'finance', 'payroll', 'settings']);
+    assert.deepEqual(await navPages(page), ['notif', 'timesheet', 'approvals', 'summary', 'analytics', 'clients', 'finance', 'payroll', 'settings']);
     assert.ok(await page.$('[data-action=ts-lock], [data-action=ts-unlock]'), 'finance closes periods');
     await page.click('table.matrix td.cell');
     await page.waitForTimeout(100);

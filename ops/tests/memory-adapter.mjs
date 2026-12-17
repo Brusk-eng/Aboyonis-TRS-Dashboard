@@ -11,6 +11,8 @@ export function memoryAdapter() {
   const actions = []; // {seq,...}
   const snapshots = new Map();
   const pins = new Map(); // `${cid}|${emp}` -> row
+  const alerts = new Map(); // `${cid}|${id}` -> row
+  const alertStates = new Map(); // `${cid}|${id}|${uid}` -> row
   let seq = 0;
   const broadcasts = []; // realtime messages the server sent (signals only)
   let broadcastFails = false;
@@ -57,5 +59,12 @@ export function memoryAdapter() {
     async pinAttempt(cid, emp) { const r = pins.get(`${cid}|${emp}`); if (!r) return null; r.fails += 1; return structuredClone(r); },
     async pinSession(uid) { const u = users.get(uid); const t = issue(u); return { access_token: t.token, refresh_token: t.refresh, token_type: 'bearer', expires_in: 3600, user: { id: u.id, email: u.email } }; },
     pinRow: (cid, emp) => pins.get(`${cid}|${emp}`),
+    alertRows: (cid) => [...alerts.values()].filter((r) => r.company_id === cid).map((r) => structuredClone(r)),
+    async insertAlerts(cid, rows) { for (const r of rows) if (!alerts.has(`${cid}|${r.id}`)) alerts.set(`${cid}|${r.id}`, structuredClone(r)); },
+    async listAlerts(cid, from, to) { return [...alerts.values()].filter((r) => r.company_id === cid && r.day >= from && r.day <= to).sort((a, b) => (a.at < b.at ? -1 : 1)).map((r) => structuredClone(r)); },
+    async getAlerts(cid, ids) { return ids.map((id) => alerts.get(`${cid}|${id}`)).filter(Boolean).map((r) => structuredClone(r)); },
+    async pruneAlerts(cid, before) { for (const [k, r] of alerts) if (r.company_id === cid && r.day < before) alerts.delete(k); },
+    async listAlertStates(cid, uid, ids) { return ids.map((id) => alertStates.get(`${cid}|${id}|${uid}`)).filter(Boolean).map((r) => structuredClone(r)); },
+    async putAlertStates(rows) { for (const r of rows) { const k = `${r.company_id}|${r.alert_id}|${r.user_id}`; const old = alertStates.get(k); if (old?.state === 'handled' && r.state === 'read') continue; alertStates.set(k, structuredClone(r)); } },
   };
 }
