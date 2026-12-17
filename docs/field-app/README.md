@@ -15,8 +15,7 @@ The technician app is a separate phone screen inside `ops/ops.html`. A technicia
 | | Arabic | English |
 |---|---|---|
 | Language (first time) | ![](ar-1-language.png) | ![](en-1-language.png) |
-| Find your name | ![](ar-2-find-name.png) | ![](en-2-find-name.png) |
-| 4-digit PIN | ![](ar-3-pin.png) | ![](en-3-pin.png) |
+| Employee number | ![](ar-2-employee-number.png) | ![](en-2-employee-number.png) |
 | Home | ![](ar-4-home.png) | ![](en-4-home.png) |
 | My job | ![](ar-5-my-job.png) | ![](en-5-my-job.png) |
 | Done ✓ | ![](ar-6-done.png) | ![](en-6-done.png) |
@@ -32,11 +31,11 @@ The technician app is a separate phone screen inside `ops/ops.html`. A technicia
 | Safety: photo (optional) | ![](ar-16-safety.png) | ![](en-16-safety.png) |
 | I need a tool or person | ![](ar-17-help.png) | ![](en-17-help.png) |
 | Sent ✓ | ![](ar-18-sent.png) | ![](en-18-sent.png) |
-| My days: change a day | ![](ar-19-change-day.png) | ![](en-19-change-day.png) |
-| Change a day: status | ![](ar-20-change-status.png) | ![](en-20-change-status.png) |
-| Change a day: check and send | ![](ar-21-change-review.png) | ![](en-21-change-review.png) |
-| Waiting for approval | ![](ar-22-waiting.png) | ![](en-22-waiting.png) |
-| Office: Day approvals | ![](ar-office-approvals.png) | ![](en-office-approvals.png) |
+| My days: one day (5 buttons + note) | ![](ar-19-change-day.png) | ![](en-19-change-day.png) |
+| Day saved | ![](ar-20-change-status.png) | ![](en-20-change-status.png) |
+| My days: send my month | ![](ar-21-change-review.png) | ![](en-21-change-review.png) |
+| Month sent: waiting for approval | ![](ar-22-waiting.png) | ![](en-22-waiting.png) |
+| Office: Timesheet review | ![](ar-office-approvals.png) | ![](en-office-approvals.png) |
 | Office dashboard: Today from the field | ![](ar-office-field-updates.png) | ![](en-office-field-updates.png) |
 
 The screenshots use the built-in demo data. The people, company and rigs are all fictional.

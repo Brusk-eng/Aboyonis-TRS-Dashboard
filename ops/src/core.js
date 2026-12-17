@@ -4199,7 +4199,7 @@ const OpsCore = (() => {
   // ---------------------------------------------------------------- seed (realistic, deterministic, relative to "now")
   function seed(now = new Date()) {
     const today = D.today(now);
-    const co = defaultCompany({ id: 'co_demo', name: { en: 'Aboyonis TRS', ar: 'أبويونس لخدمات تنزيل الأنابيب' }, tagline: { en: 'Tubular Running Services · Demo data', ar: 'خدمات تنزيل الأنابيب · بيانات تجريبية' }, colors: { primary: '#1F3A5F', accent: '#F59E0B' } });
+    const co = defaultCompany({ id: 'co_demo', name: { en: 'MoTTIS', ar: 'MoTTIS' }, tagline: { en: 'Tubular Running Services · Demo data', ar: 'خدمات تنزيل الأنابيب · بيانات تجريبية' }, colors: { primary: '#1F3A5F', accent: '#F59E0B' } });
     // Demo only: fictional clients, sites and codes so every screen has something to show. A new company starts empty.
     Object.assign(co.lists, {
       clients: [
@@ -4242,7 +4242,7 @@ const OpsCore = (() => {
       ['E1011', 'Employee 11', 'الموظف 11', 'Workshop', 'Direct', 'st_base', '', 'Saudi'],
       ['E1012', 'Employee 12', 'الموظف 12', 'Workshop', 'Consultant', 'st_base', '', 'Egyptian'],
       ['E1013', 'Employee 13', 'الموظف 13', 'Office', 'Direct', 'st_base', '', 'Saudi'],
-      ['E1014', 'Mohamed Aboyonis', 'محمد أبويونس', 'Office', 'Direct', 'st_base', '', 'Egyptian'],
+      ['E1014', 'Sophia Reed', 'صوفيا ريد', 'Office', 'Direct', 'st_base', '', 'Egyptian'],
     ];
     data.employees = people.map(([empNo, en, ar, role, type, site, client, nat], i) => ({
       id: `emp_${empNo}`, empNo, name: { en, ar }, role, type, site, client, nationality: nat, mobile: `+9665${String(50000000 + i * 1234567).slice(0, 8)}`, pinHash: pinHash('0000'), active: true, // demo PIN (fictional demo company only)

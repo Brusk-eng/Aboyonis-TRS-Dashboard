@@ -18,7 +18,7 @@ A white-label, bilingual (Arabic RTL / English LTR) operations system in **one H
 | Technicians · نسخة الفنيين | type the employee number (e.g. `E1001`) | none |
 
 **Demo data.** The demo workspace ships with fictional data, generated relative to today's date:
-- company *Aboyonis TRS*,
+- company *MoTTIS*,
 - clients **Client A / Client B / Client C** (codes `CLA`, `CLB`, `CLC`),
 - **Rig 101 / 205 / 310** (WBS `1001` / `1002` / `1003`) and a **Main Base**,
 - example allowance codes `B` (rig bonus), `F` (food) and the combination `BF` (both),
@@ -459,7 +459,7 @@ The request body:
 ```json
 POST <url>   Authorization: Bearer <token>
 { "app": "ops", "schema": 1, "target": "rest|webhook|powerautomate|sharepoint",
-  "companyId": "co_demo", "company": "Aboyonis TRS", "deviceId": "dev_…", "since": "<lastSync>", "sentAt": "…",
+  "companyId": "co_demo", "company": "MoTTIS", "deviceId": "dev_…", "since": "<lastSync>", "sentAt": "…",
   "actions": [ { "id": "act_…", "type": "ts/set", "payload": { "emp": "emp_E1001", "date": "2026-12-01", "entry": { "c": "P", "site": "st_rig101", "b": ["BONUS","FOOD"] } }, "at": "…", "by": "…", "deviceId": "…" } ] }
 ```
 
