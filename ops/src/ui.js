@@ -85,6 +85,7 @@
   const ui = {
     loginRole: null, drawer: false, modal: null, editor: null, sel: null,
     dash: { scope: 'period' },
+    rv: { anchor: today(), team: '', site: '', onlyDiff: false, notSent: false, emp: null, sel: [], dec: {}, reasonKey: '', reason: '', reopen: '' },
     ts: { type: null, anchor: today(), from: '', to: '', role: '', etype: '', site: '', client: '', q: '', brush: 'edit', brushWbs: '' },
     wbsView: sess.getItem('ops:wbsView') || 'board', wbsF: { client: '', site: '', status: '' },
     rng: { emp: '', from: '', to: '', code: 'P', wbs: '', size: '', rev: '', note: '' },
@@ -329,7 +330,7 @@
         <span class="badge role-badge hide-sm">${roleLabel}</span>
         ${liveButton()}
         ${syncPill()}
-        ${mg && C.pageAllowed(dept(), 'smart') ? (() => { const n = C.alertsForDept(C.alerts(co(), data(), today()), dept()).length; return `<a class="btn ghost icon bell" href="#/m/smart" data-testid="alert-bell" title="${esc(T('al.count', { n }))}" aria-label="${esc(T('al.count', { n }))}">🔔${n ? `<span class="bell-n">${n}</span>` : ''}</a>`; })() : ''}
+        ${mg && C.pageAllowed(dept(), 'smart') ? (() => { const n = myAlerts().length; return `<a class="btn ghost icon bell" href="#/m/smart" data-testid="alert-bell" title="${esc(T('al.count', { n }))}" aria-label="${esc(T('al.count', { n }))}">🔔${n ? `<span class="bell-n">${n}</span>` : ''}</a>`; })() : ''}
         <button class="btn ghost icon hide-sm" data-action="share-summary" title="${T('ui.share')}" aria-label="${T('ui.share')}">⤴</button>
         <button class="btn ghost icon hide-sm" data-action="print" title="${T('ui.print')}" aria-label="${T('ui.print')}">🖨</button>
         <button class="btn ghost icon" data-action="pdf" data-testid="pdf-top" title="${T('pdf.title')}" aria-label="${T('pdf.title')}">📄</button>
@@ -465,7 +466,7 @@
         ${kpi('jph', T('k.jph'), n1(k.jph), `${k.joints} ${T('f.joints')}`)}
         ${kpi('revenue', T('k.revenue'), money(k.revenue))}
       </section>
-      <section class="grid-cards">${alertsCard(C.alertsForDept(C.alerts(c, d, t), dept()), 5)}${fieldTodayCard()}</section>
+      <section class="grid-cards">${alertsCard(myAlerts(), 5)}${fieldTodayCard()}${tperCard()}</section>
       ${dashCrewFleet()}
       <section class="grid-cards">
         <div class="card"><div class="card-head"><h2>${T('k.byClient')}</h2></div>${bars(k.byClient, money)}</div>
@@ -1621,9 +1622,12 @@
   const aiCfg = () => { try { return JSON.parse(storage.getItem(AI_KEY) || 'null') || {}; } catch { return {}; } };
   const aiOn = () => /^sk-ant-/.test(aiCfg().key || '');
   const LEVEL_TONE = { bad: 'bad', warn: 'warn', info: 'info' };
+  /** My department's alerts; timesheet periods only of people I may see (the Workshop never sees field technicians). */
+  const myAlerts = () => C.alertsForDept(C.alerts(co(), data(), today()), dept()).filter((a) => a.kind !== 'tper' || (C.empById(data(), a.emp) && rvSees(C.empById(data(), a.emp))));
   function alertRow(a) {
     const act = a.kind === 'missing' && canEdit() ? `<button class="btn sm" data-action="alert-fill" data-emp="${esc(a.emp)}" data-from="${esc(a.dates[0])}" data-to="${esc(a.dates[a.dates.length - 1])}">✍ ${T('al.fill')}</button>`
       : a.kind === 'fleet' ? `<a class="btn sm" href="#/m/wbs" data-action="wbs-view" data-v="fleet">${T('al.open')}</a>`
+        : a.kind === 'tper' ? `<button class="btn sm" data-action="rv-open" data-emp="${esc(a.emp)}" data-from="${esc(a.vars.from)}">${T('rv.open')}</button>`
         : a.kind === 'ccert' || a.kind === 'leave' ? `<button class="btn sm" data-action="crew-goto" data-v="${a.kind === 'ccert' ? 'certs' : 'leave'}">${T('al.open')}</button>`
         : a.kind === 'invoice' ? `<button class="btn sm" data-action="fin-goto" data-v="${a.job ? 'uninvoiced' : 'invoices'}">${T('al.open')}</button>`
         : a.kind === 'contract' || a.kind === 'crm' ? `<button class="btn sm" data-action="cl-goto" data-v="${a.kind === 'crm' ? 'activities' : 'contracts'}">${T('al.open')}</button>`
@@ -1661,7 +1665,7 @@
     </section>`;
   }
   function viewSmart() {
-    const list = C.alertsForDept(C.alerts(co(), data(), today()), dept());
+    const list = myAlerts();
     const opsSide = ['mgmt', 'ops'].includes(dept()); // crew planning and the assistant read rota / timesheet data
     return `${pageHead(`✨ ${T('nav.smart')}`, esc(fmtDate(today())))}${alertsCard(list)}${opsSide ? crewPlanCard() + aiPanel() : ''}`;
   }
@@ -2320,24 +2324,130 @@
   }
 
   // ---------------- HSE section
-  /** Day-change requests from the technicians' phones: approve (the day changes) or reject with a reason. */
+  // ---------------- Timesheet review: the technician's record vs the office record, per period
+  // One row per person (period from the company settings, per employment type); open a person to compare both layers
+  // day by day, decide each difference, then approve (values → office record, period locked for him) or return.
+  /** A return reason is stored as "#key free text" so each side shows the preset in its own language. */
+  const rvReason = (r) => { const m = /^#(\w+)\s?([\s\S]*)$/.exec(String(r || '')); return m ? [T(`rv.rs.${m[1]}`) !== `rv.rs.${m[1]}` ? T(`rv.rs.${m[1]}`) : m[1], m[2]].filter(Boolean).join(': ') : String(r || ''); };
+  const rvTone = { draft: '', submitted: 'warn', approved: 'good', partial: 'info', returned: 'bad' };
+  const rvBadge = (st) => `<span class="badge ${rvTone[st] || ''}" data-rv-status="${st}">${esc(T(`rv.st.${st}`))}</span>`;
+  const rvCounts = (o) => (Object.keys(o).length ? Object.entries(o).sort().map(([k, n]) => `<span class="chip mono">${esc(k)} ${n}</span>`).join(' ') : '<span class="muted">—</span>');
+  const rvRO = () => !isMgmt() || level() === 'viewer' || C.pageReadOnly(dept(), 'approvals');
+  const rvSees = (e) => level() === 'admin' || C.seesPerson(actor(), e);
+  function rvRows() {
+    const c = co(), d = data(), f = ui.rv;
+    const onSite = (e, per) => !f.site || d.jobs.some((j) => j.site === f.site && j.status !== 'Cancelled' && (j.crew || []).some((x) => x.emp === e.id) && j.start <= per.to && (j.end || '9999') >= per.from) || per.days.some((x) => d.ts[e.id]?.[x]?.site === f.site);
+    return d.employees.filter((e) => e.active !== false && C.teamOf(e) !== 'office' && rvSees(e) && (!f.team || C.teamOf(e) === f.team))
+      .map((e) => { const per = C.periodForEmployee(c, e, f.anchor); const cmp = C.tperCompare(c, d, e.id, per); return { e, per, cmp, st: C.tperStatus(cmp.rec) }; })
+      .filter((x) => onSite(x.e, x.per) && (!f.onlyDiff || x.cmp.diffs) && (!f.notSent || !C.TPER_CLOSED.includes(x.st)))
+      .sort((a, b) => (b.st === 'submitted') - (a.st === 'submitted') || b.cmp.diffs - a.cmp.diffs || String(empName(a.e)).localeCompare(String(empName(b.e))));
+  }
+  const rvReasonFields = (idp) => `<select id="${idp}-key" class="rv-inline" aria-label="${esc(T('rv.reasonPick'))}">${opt('', T('rv.reasonPick'), ui.rv.reasonKey)}${C.RETURN_REASONS.map((k) => opt(k, T(`rv.rs.${k}`), ui.rv.reasonKey)).join('')}</select>
+    <input id="${idp}-text" class="rv-inline" value="${esc(ui.rv.reason)}" placeholder="${esc(T('rv.reason'))}" aria-label="${esc(T('rv.reason'))}" maxlength="250">`;
+  /** The reason typed for a return (preset + text), or '' when nothing was chosen. */
+  const rvReasonValue = () => { const k = ui.rv.reasonKey, t = String(ui.rv.reason || '').trim(); return k ? `#${k}${t ? ` ${t}` : ''}` : t; };
   function viewApprovals() {
-    const d = data(), a = actor(), list = (d.tsRequests || []).filter((r) => { const e = C.empById(d, r.emp); return e && (a.level === 'admin' || C.seesPerson(a, e)); });
-    const pend = list.filter((r) => r.status === 'Pending').sort((x, y) => String(x.at).localeCompare(String(y.at)));
-    const done = list.filter((r) => r.status !== 'Pending').sort((x, y) => String(y.decidedAt || y.updatedAt).localeCompare(String(x.decidedAt || x.updatedAt))).slice(0, 40);
-    const code = (en) => (en ? `<span class="mono">${esc(en.c)}</span>${en.start || en.end ? ` <span class="small muted" dir="ltr">${esc(en.start || '')}–${esc(en.end || '')}</span>` : ''}` : '<span class="muted">—</span>');
-    const tone = { Pending: 'warn', Approved: 'good', Rejected: 'bad', Cancelled: '' };
-    const person = (e) => `<b>${esc(empName(e))}</b> <span class="mono small muted">${esc(e.empNo)}</span><div class="micro muted">${esc(T(`team.${C.teamOf(e)}`))}${e.approver ? ` · ${T('tr.approver')}: ${esc(empName(C.empById(d, e.approver)) || e.approver)}` : ''}</div>`;
-    const row = (r) => {
-      const e = C.empById(d, r.emp), may = r.status === 'Pending' && C.canDecide(a, e);
-      return `<tr data-tsreq="${esc(r.id)}" data-status="${esc(r.status)}"><td>${person(e)}</td><td class="mono nowrap">${esc(r.date)}</td><td>${code(r.old)}</td><td>${code(r.entry)}</td>
-        <td><span class="badge ${tone[r.status] || ''}">${esc(T(`tr.st.${r.status}`))}</span><div class="micro muted">${esc(String(r.at || '').replace('T', ' ').slice(0, 16))}${r.decidedBy ? ` · ${esc(T('tr.by', { by: r.decidedBy, at: String(r.decidedAt || '').replace('T', ' ').slice(0, 16) }))}` : ''}</div>${r.decisionNote ? `<div class="small">${esc(r.decisionNote)}</div>` : ''}</td>
-        <td>${may ? `<div class="row nowrap"><input data-trnote="${esc(r.id)}" placeholder="${esc(T('tr.note'))}" aria-label="${esc(T('tr.note'))}" style="min-width:140px"><button class="btn sm primary" data-action="tr-decide" data-id="${esc(r.id)}" data-v="Approved" data-testid="tr-approve">✓ ${T('tr.approve')}</button><button class="btn sm danger" data-action="tr-decide" data-id="${esc(r.id)}" data-v="Rejected" data-testid="tr-reject">✕ ${T('tr.reject')}</button></div>` : r.status === 'Pending' ? `<span class="small muted">${esc(T('tr.noRight'))}</span>` : ''}</td></tr>`;
+    if (ui.rv.emp) return viewReviewPerson();
+    const c = co(), f = ui.rv, rows = rvRows(), ro = rvRO();
+    const selectable = (x) => !ro && C.canDecide(actor(), x.e) && !C.TPER_DONE.includes(x.st);
+    const sel = new Set(f.sel.filter((id) => rows.some((x) => x.e.id === id && selectable(x))));
+    const sites = c.lists.sites.filter((s) => s.kind !== 'Base');
+    const per0 = C.period(c.lists.periods.default || 'monthly', f.anchor);
+    const tools = `<button class="btn" data-action="rv-shift" data-d="-1" aria-label="${esc(T('rv.prev'))}">${lang() === 'ar' ? '→' : '←'}</button>
+      <label class="small">${T('rv.period')} <input type="date" id="rv-anchor" value="${esc(f.anchor)}"></label>
+      <button class="btn" data-action="rv-shift" data-d="1" aria-label="${esc(T('rv.next'))}">${lang() === 'ar' ? '←' : '→'}</button>
+      <select id="rv-team" aria-label="${esc(T('rv.team'))}">${opt('', `${T('rv.team')}: ${T('rv.all')}`, f.team)}${['operations', 'workshop'].map((t) => opt(t, T(`team.${t}`), f.team)).join('')}</select>
+      <select id="rv-site" aria-label="${esc(T('rv.rig'))}">${opt('', `${T('rv.rig')}: ${T('rv.all')}`, f.site)}${sites.map((s) => opt(s.id, L(s.name) || s.code, f.site)).join('')}</select>
+      <label class="check"><input type="checkbox" id="rv-diff" ${f.onlyDiff ? 'checked' : ''} data-testid="rv-only-diff"> ${T('rv.onlyDiff')}</label>
+      <label class="check"><input type="checkbox" id="rv-notsent" ${f.notSent ? 'checked' : ''} data-testid="rv-not-sent"> ${T('rv.notSent')}</label>`;
+    const row = (x) => {
+      const { e, per, cmp, st } = x, rec = cmp.rec, can = selectable(x);
+      return `<tr data-rv-emp="${esc(e.id)}" data-status="${st}" class="${cmp.diffs ? 'rv-has-diff' : ''}">
+        <td>${can ? `<input type="checkbox" data-rv-sel="${esc(e.id)}" ${sel.has(e.id) ? 'checked' : ''} aria-label="${esc(empName(e))}">` : ''}</td>
+        <td><b>${esc(empName(e))}</b> <span class="mono small muted">${esc(e.empNo)}</span><div class="micro muted">${esc(T(`team.${C.teamOf(e)}`))}${e.approver ? ` · ${T('tr.approver')}: ${esc(empName(C.empById(data(), e.approver)) || e.approver)}` : ''}</div></td>
+        <td class="mono nowrap small">${esc(per.from)}<br>${esc(per.to)}</td>
+        <td>${rvBadge(st)}${rec?.reason && ['returned'].includes(st) ? `<div class="micro">${esc(rvReason(rec.reason))}</div>` : ''}${rec?.submittedAt ? `<div class="micro muted">${T('rv.sent')} ${esc(String(rec.submittedAt).replace('T', ' ').slice(0, 16))}</div>` : ''}</td>
+        <td data-rv-office>${rvCounts(cmp.officeTotals)}</td><td data-rv-tech>${rvCounts(cmp.techTotals)}</td>
+        <td data-rv-diffs>${cmp.diffs ? `<span class="badge warn">${cmp.diffs}</span>` : '<span class="muted">0</span>'}</td>
+        <td><button class="btn sm ${st === 'submitted' ? 'primary' : ''}" data-action="rv-open" data-emp="${esc(e.id)}" data-testid="rv-open">${T('rv.open')}</button></td></tr>`;
     };
-    const table = (rows, tid) => (rows.length ? `<div class="table-wrap"><table data-testid="${tid}"><thead><tr><th>${T('tr.person')}</th><th>${T('tr.date')}</th><th>${T('tr.old')}</th><th>${T('tr.new')}</th><th>${T('tr.status')}</th><th></th></tr></thead><tbody>${rows.map(row).join('')}</tbody></table></div>` : `<div class="empty">${T('tr.none')}</div>`);
-    return `${pageHead(`📝 ${T('tr.title')}`, T('tr.sub'))}
-      <section class="card flush"><div class="card-head" style="padding:12px 16px"><h2>⏳ ${T('tr.pending')} (${pend.length})</h2></div>${table(pend, 'tr-pending')}</section>
-      <section class="card flush"><div class="card-head" style="padding:12px 16px"><h2>${T('tr.history')}</h2></div>${table(done, 'tr-history')}</section>`;
+    const bulk = ro ? '' : `<div class="row wrap" data-testid="rv-bulk" style="padding:10px 16px;gap:8px;border-bottom:1px solid var(--line)">
+      <label class="check"><input type="checkbox" id="rv-all" ${sel.size && sel.size === rows.filter(selectable).length ? 'checked' : ''} data-testid="rv-all"> ${T('rv.selAll')}</label><span class="small muted" data-testid="rv-sel-n">${T('rv.sel', { n: sel.size })}</span><span class="grow"></span>
+      <button class="btn primary sm" data-action="rv-bulk-approve" data-testid="rv-bulk-approve" ${sel.size ? '' : 'disabled'} title="${esc(T('rv.bulkHelp'))}">✓ ${T('rv.bulkApprove')}</button>
+      ${rvReasonFields('rv-bulk')}<button class="btn danger sm" data-action="rv-bulk-return" data-testid="rv-bulk-return" ${sel.size ? '' : 'disabled'}>↩ ${T('rv.bulkReturn')}</button></div><p class="micro muted" style="padding:4px 16px 0">${T('rv.bulkHelp')}</p>`;
+    return `${pageHead(`📝 ${T('rv.title')}`, `${T('rv.sub')}<br><span class="mono small">${esc(per0.from)} → ${esc(per0.to)}</span>`, tools)}
+      <section class="card flush" data-testid="rv-list">${bulk}
+        ${rows.length ? `<div class="table-wrap"><table data-testid="rv-table"><thead><tr><th></th><th>${T('rv.person')}</th><th>${T('rv.range')}</th><th>${T('rv.status')}</th><th>${T('rv.office')}</th><th>${T('rv.tech')}</th><th>${T('rv.diffs')}</th><th></th></tr></thead><tbody>${rows.map(row).join('')}</tbody></table></div>` : `<div class="empty">${T('rv.none')}</div>`}</section>`;
+  }
+  /** The decisions for one person's differing days → the tper/decide day list (undecided: the office value stays). */
+  function rvDays(cmp) {
+    const out = [];
+    for (const x of cmp.days.filter((y) => y.diff)) {
+      const dd = ui.rv.dec[x.date] || {}, note = String(dd.note || '').trim();
+      const c = dd.src === 'tech' ? x.tech.c : dd.src === 'other' ? dd.c || x.office?.c || '' : x.office?.c || '';
+      if (x.locked) continue; // a company lock (closed payroll) keeps the official record as it is
+      if (c !== (x.office?.c || '') || note) out.push({ date: x.date, c, ...(note ? { note } : {}) }); // undecided / kept without a note: nothing to send
+    }
+    return out;
+  }
+  function viewReviewPerson() {
+    const c = co(), d = data(), e = C.empById(d, ui.rv.emp);
+    if (!e || !rvSees(e)) { ui.rv.emp = null; return viewApprovals(); }
+    const per = C.periodForEmployee(c, e, ui.rv.anchor), cmp = C.tperCompare(c, d, e.id, per), rec = cmp.rec, st = C.tperStatus(rec);
+    const done = C.TPER_DONE.includes(st), may = !rvRO() && C.canDecide(actor(), e) && !done;
+    const codes = c.lists.attendanceCodes.map((x) => x.code);
+    const cell = (en, note) => (en?.c ? `<b class="mono">${esc(en.c)}</b>${en.wbs ? ` <span class="micro muted mono">${esc(en.wbs)}</span>` : ''}${note && en.note ? `<div class="micro">“${esc(en.note)}”</div>` : ''}` : '<span class="muted">—</span>');
+    const undecided = cmp.days.filter((x) => x.diff && !x.locked && !ui.rv.dec[x.date]?.src).length;
+    const decide = (x) => {
+      if (!x.diff) return x.tech ? '<span class="muted" aria-label="=">＝</span>' : '';
+      if (x.locked && may) return `<span class="small muted">🔒 ${T('rv.dayLocked')}</span>`;
+      if (!may) { const ch = (rec?.changes || []).find((y) => y.date === x.date); return ch ? `<span class="mono">${esc(ch.final || '—')}</span>${ch.note ? `<div class="micro">${esc(ch.note)}</div>` : ''}` : ''; }
+      const dd = ui.rv.dec[x.date] || {}, r = (v, label) => `<label class="check"><input type="radio" name="rvd-${x.date}" data-rvd="${x.date}" value="${v}" ${dd.src === v ? 'checked' : ''} data-testid="rvd-${v}-${x.date}"> ${label}</label>`;
+      return `<div class="row wrap" style="gap:6px">${r('tech', `${T('rv.takeTech')} <b class="mono">${esc(x.tech.c)}</b>`)}${r('office', `${T('rv.keepOff')} <b class="mono">${esc(x.office?.c || '—')}</b>`)}${r('other', T('rv.other'))}
+        ${dd.src === 'other' ? `<select data-rvc="${x.date}" aria-label="${esc(T('rv.other'))}" data-testid="rvc-${x.date}">${codes.map((k) => opt(k, k, dd.c || x.office?.c || x.tech.c)).join('')}</select>` : ''}</div>
+        ${dd.src && dd.src !== 'tech' ? `<input data-rvn="${x.date}" value="${esc(dd.note || '')}" placeholder="${esc(T('rv.note'))}" aria-label="${esc(T('rv.note'))}" maxlength="250" style="width:100%;margin-top:4px" data-testid="rvn-${x.date}">` : ''}`;
+    };
+    const rowsH = cmp.days.map((x) => `<tr data-day="${x.date}" class="${x.diff ? 'rv-diff' : ''}"><td class="mono nowrap">${esc(x.date)} <span class="micro muted">${esc(new Intl.DateTimeFormat(lang() === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { weekday: 'short', timeZone: 'UTC' }).format(C.D.parse(x.date)))}</span></td>
+      <td data-col="tech">${cell(x.tech, true)}${x.tech ? `<div class="micro muted">✎ ${T('rv.byMe')}</div>` : ''}</td><td data-col="office">${cell(x.office)}</td><td data-col="final">${decide(x)}</td></tr>`).join('');
+    const log = (rec?.log || []).slice().reverse().map((l) => `<li><b>${esc(T(`rv.act.${l.act}`))}</b> · ${esc(l.by || '')} · <span class="mono">${esc(String(l.at || '').replace('T', ' ').slice(0, 16))}</span>${l.note ? ` — ${esc(rvReason(l.note))}` : ''}</li>`).join('');
+    const isAdmin = level() === 'admin';
+    const actions = may ? `<div class="row wrap" style="gap:8px" data-testid="rv-actions">
+        <button class="btn" data-action="rv-accept-matching" data-testid="rv-accept-matching" title="${esc(T('rv.acceptMatchingHelp'))}">${T('rv.acceptMatching')}</button>
+        <button class="btn" data-action="rv-accept-tech" data-testid="rv-accept-tech">${T('rv.acceptTech')}</button>
+        <button class="btn" data-action="rv-keep-office" data-testid="rv-keep-office">${T('rv.keepOffice')}</button></div>
+      ${undecided ? `<p class="small muted" data-testid="rv-undecided">${T('rv.undecided', { n: undecided })}</p>` : ''}
+      <div class="row wrap" style="gap:8px;margin-top:8px"><button class="btn primary" data-action="rv-approve" data-testid="rv-approve">✓ ${T('rv.approve')}</button><span class="grow"></span>
+        ${st === 'submitted' ? `${rvReasonFields('rv-ret')}<button class="btn danger" data-action="rv-return" data-testid="rv-return">↩ ${T('rv.return')}</button>` : ''}</div>`
+      : done ? `<p class="small">🔒 ${T('rv.locked')}</p>${isAdmin && !rvRO() ? `<div class="row wrap" style="gap:8px"><input id="rv-reopen-text" class="rv-inline" value="${esc(ui.rv.reopen || '')}" placeholder="${esc(T('rv.reopenReason'))}" aria-label="${esc(T('rv.reopenReason'))}" maxlength="250" style="min-width:260px"><button class="btn" data-action="rv-reopen" data-testid="rv-reopen">🔓 ${T('rv.reopen')}</button></div>` : `<p class="micro muted">${T('rv.adminOnly')}</p>`}`
+      : !C.canDecide(actor(), e) ? `<p class="small muted">${esc(T('rv.noRight'))}</p>` : '';
+    return `${pageHead(`📝 ${esc(empName(e))} <span class="mono small muted">${esc(e.empNo)}</span>`, `${esc(T(`team.${C.teamOf(e)}`))} · <span class="mono">${esc(per.from)} → ${esc(per.to)}</span>`, `<button class="btn" data-action="rv-back" data-testid="rv-back">${lang() === 'ar' ? '→' : '←'} ${T('rv.back')}</button>
+        <button class="btn" data-action="rv-shift" data-d="-1" aria-label="${esc(T('rv.prev'))}">${lang() === 'ar' ? '→' : '←'}</button><button class="btn" data-action="rv-shift" data-d="1" aria-label="${esc(T('rv.next'))}">${lang() === 'ar' ? '←' : '→'}</button>`)}
+      <section class="card" data-testid="rv-person" data-status="${st}"><div class="row wrap" style="gap:12px;align-items:center">${rvBadge(st)}
+        ${rec?.reason ? `<span class="small" data-testid="rv-reason">${esc(rvReason(rec.reason))}</span>` : ''}<span class="grow"></span>
+        <span class="small">${T('rv.office')}: ${rvCounts(cmp.officeTotals)}</span><span class="small">${T('rv.tech')}: ${rvCounts(cmp.techTotals)}</span><span class="badge ${cmp.diffs ? 'warn' : 'good'}" data-testid="rv-diff-n">${T('rv.diffs')}: ${cmp.diffs}</span></div>
+        <div style="margin-top:10px">${actions}</div></section>
+      <section class="card flush"><div class="table-wrap"><table data-testid="rv-days"><thead><tr><th>${T('rv.day')}</th><th>${T('rv.tech')}</th><th>${T('rv.office')}</th><th>${T('rv.final')}</th></tr></thead><tbody>${rowsH}</tbody></table></div></section>
+      ${log ? `<section class="card"><h2>${T('rv.log')}</h2><ul class="small" data-testid="rv-log">${log}</ul></section>` : ''}`;
+  }
+  const rvPerson = () => { const c = co(), e = ui.rv.emp && C.empById(data(), ui.rv.emp); if (!e) return null; const per = C.periodForEmployee(c, e, ui.rv.anchor); return { e, per, cmp: C.tperCompare(c, data(), e.id, per) }; };
+  /** Decide every differing day at once: fn(day) → 'tech' | 'office' | null (leave as it is). */
+  function rvDecideAll(fn) {
+    const x = rvPerson();
+    if (!x) return;
+    for (const y of x.cmp.days.filter((z) => z.diff && !z.locked)) { const src = fn(y); if (src) ui.rv.dec[y.date] = { ...(ui.rv.dec[y.date] || {}), src }; }
+    render();
+  }
+  /** Dashboard: periods waiting, people late to send, differing days this period (people I may see). */
+  function tperCard() {
+    if (!isMgmt() || !C.pageAllowed(dept(), 'approvals')) return '';
+    const c = co(), d = data(), t = today();
+    const vis = d.employees.filter((e) => e.active !== false && C.teamOf(e) !== 'office' && rvSees(e)), ids = new Set(vis.map((e) => e.id));
+    const pend = C.pendingPeriods(d).filter((r) => ids.has(r.emp)).length;
+    const late = C.lateSubmitters(c, d, t, vis).length;
+    const diffs = vis.reduce((n, e) => n + C.tperCompare(c, d, e.id, C.periodForEmployee(c, e, t)).diffs, 0);
+    const box = (k, n, label, tone) => `<a class="kpi" href="#/m/approvals" data-wid="${k}" data-action="rv-goto" data-v="${k}"><div class="kpi-label">${label}</div><div class="kpi-value ${n && tone ? tone : ''}">${n}</div></a>`;
+    return `<div class="card" data-testid="tper-card"><div class="card-head"><h2>📝 ${T('wid.title')}</h2><a class="small" href="#/m/approvals">${T('al.open')}</a></div>
+      <div class="kpis" style="grid-template-columns:repeat(3,minmax(0,1fr))">${box('pending', pend, T('wid.pending'), 'warn')}${box('late', late, T('wid.late'), 'bad')}${box('diffs', diffs, T('wid.diffs'), 'warn')}</div></div>`;
   }
   function viewHse() {
     const d = data(), t = today(), cfg = C.smartCfg(co());
@@ -2721,12 +2831,65 @@
       const l = C.WA.link(e.mobile || '', crewBrief(j, e));
       window.open(l.missing ? `https://wa.me/?text=${encodeURIComponent(crewBrief(j, e))}` : l.url, '_blank', 'noopener');
     },
-    'tr-decide': (el) => {
-      const r = (data().tsRequests || []).find((x) => x.id === el.dataset.id);
-      if (!r) return;
-      const note = String($(`[data-trnote="${CSS.escape(r.id)}"]`)?.value || '').trim();
-      if (el.dataset.v === 'Rejected' && !note) { toast(T('tr.rejectNeedsNote'), 'bad'); $(`[data-trnote="${CSS.escape(r.id)}"]`)?.focus(); return; }
-      act('tsreq/decide', { id: r.id, emp: r.emp, date: r.date, status: el.dataset.v, ...(note ? { note } : {}) });
+    'rv-shift': (el) => {
+      const c = co(), e = ui.rv.emp && C.empById(data(), ui.rv.emp);
+      const per = e ? C.periodForEmployee(c, e, ui.rv.anchor) : C.period(c.lists.periods.default || 'monthly', ui.rv.anchor);
+      Object.assign(ui.rv, { anchor: Number(el.dataset.d) > 0 ? C.D.add(per.to, 1) : C.D.add(per.from, -1), dec: {}, sel: [] });
+      render();
+    },
+    'rv-open': (el) => {
+      Object.assign(ui.rv, { emp: el.dataset.emp, dec: {}, reasonKey: '', reason: '', reopen: '' });
+      if (el.dataset.from) ui.rv.anchor = el.dataset.from;
+      if (route().page !== 'approvals') location.hash = '#/m/approvals'; else render();
+      window.scrollTo?.(0, 0);
+    },
+    'rv-back': () => { Object.assign(ui.rv, { emp: null, dec: {}, reasonKey: '', reason: '' }); render(); },
+    'rv-goto': (el) => {
+      const c = co(), v = el.dataset.v;
+      Object.assign(ui.rv, { emp: null, sel: [], notSent: v === 'late', onlyDiff: v === 'diffs', anchor: v === 'late' ? C.D.add(C.period(c.lists.periods.default || 'monthly', today()).from, -1) : today() });
+    },
+    'rv-accept-matching': () => rvDecideAll((x) => (!x.office ? 'tech' : null)),
+    'rv-accept-tech': () => rvDecideAll(() => 'tech'),
+    'rv-keep-office': () => rvDecideAll(() => 'office'),
+    'rv-approve': () => {
+      const x = rvPerson();
+      if (!x) return;
+      const r = act('tper/decide', { id: C.tperId(x.e.id, x.per.from), emp: x.e.id, from: x.per.from, to: x.per.to, decision: 'approve', days: rvDays(x.cmp) });
+      if (r.ok) { ui.rv.dec = {}; toast(`✓ ${T('rv.approved')}`); render(); }
+    },
+    'rv-return': () => {
+      const x = rvPerson(), reason = rvReasonValue();
+      if (!x) return;
+      if (!reason) { toast(T('rv.needReason'), 'bad'); $('#rv-ret-key')?.focus(); return; }
+      const r = act('tper/decide', { id: C.tperId(x.e.id, x.per.from), emp: x.e.id, from: x.per.from, to: x.per.to, decision: 'return', reason });
+      if (r.ok) { Object.assign(ui.rv, { dec: {}, reasonKey: '', reason: '' }); toast(`↩ ${T('rv.returned')}`); render(); }
+    },
+    'rv-reopen': () => {
+      const x = rvPerson(), reason = String(ui.rv.reopen || '').trim();
+      if (!x) return;
+      if (!reason) { toast(T('rv.needReason'), 'bad'); $('#rv-reopen-text')?.focus(); return; }
+      if (!window.confirm(T('rv.confirmReopen'))) return;
+      const r = act('tper/reopen', { id: C.tperId(x.e.id, x.per.from), emp: x.e.id, from: x.per.from, to: x.per.to, reason });
+      if (r.ok) { ui.rv.reopen = ''; toast(`🔓 ${T('rv.reopened')}`); render(); }
+    },
+    'rv-bulk-approve': () => {
+      const rows = rvRows().filter((x) => ui.rv.sel.includes(x.e.id) && C.canDecide(actor(), x.e) && !C.TPER_DONE.includes(x.st));
+      if (!rows.length || !window.confirm(T('rv.confirmBulk', { n: rows.length }))) return;
+      let n = 0;
+      for (const x of rows) if (act('tper/decide', { id: C.tperId(x.e.id, x.per.from), emp: x.e.id, from: x.per.from, to: x.per.to, decision: 'approve', days: C.tperQuickDays(x.cmp) }).ok) n++;
+      ui.rv.sel = [];
+      if (n) toast(`✓ ${T('rv.approved')} (${n})`);
+      render();
+    },
+    'rv-bulk-return': () => {
+      const reason = rvReasonValue();
+      if (!reason) { toast(T('rv.needReason'), 'bad'); $('#rv-bulk-key')?.focus(); return; }
+      const rows = rvRows().filter((x) => ui.rv.sel.includes(x.e.id) && x.st === 'submitted' && C.canDecide(actor(), x.e));
+      let n = 0;
+      for (const x of rows) if (act('tper/decide', { id: C.tperId(x.e.id, x.per.from), emp: x.e.id, from: x.per.from, to: x.per.to, decision: 'return', reason }).ok) n++;
+      Object.assign(ui.rv, { sel: [], reasonKey: '', reason: '' });
+      if (n) toast(`↩ ${T('rv.returned')} (${n})`);
+      render();
     },
     'fu-done': (el) => { const u = (data().jobUpdates || []).find((x) => x.id === el.dataset.id); if (u) act('jobu/save', { ...u, status: 'Done' }); },
     'hsr-review': (el) => act('hsr/save', { id: el.dataset.id, status: 'Reviewed' }),
@@ -3022,7 +3185,19 @@
     if (el.dataset.userf) { const [i, k] = el.dataset.userf.split(':'); draft().users[Number(i)][k] = v; return; }
     if (el.dataset.check && !live) { const [jid, i] = el.dataset.check.split(':'); const checks = C.clone(st().prefs.checks || {}); (checks[jid] ??= {})[i] = el.checked; act('prefs/set', { checks }); return; }
     if (/^(cloud-(email|password|url|key)|sync-(url|anon)|inv-(email|password|role|emp))$/.test(id)) { ui.form[id] = v; return; }
+    if (el.dataset.rvSel !== undefined) { const sel = new Set(ui.rv.sel); if (v) sel.add(el.dataset.rvSel); else sel.delete(el.dataset.rvSel); ui.rv.sel = [...sel]; if (!live) render(); return; }
+    if (el.dataset.rvd !== undefined) { if (!live && v) { ui.rv.dec[el.dataset.rvd] = { ...(ui.rv.dec[el.dataset.rvd] || {}), src: v }; render(); } return; }
+    if (el.dataset.rvc !== undefined) { ui.rv.dec[el.dataset.rvc] = { ...(ui.rv.dec[el.dataset.rvc] || {}), c: v }; return; }
+    if (el.dataset.rvn !== undefined) { ui.rv.dec[el.dataset.rvn] = { ...(ui.rv.dec[el.dataset.rvn] || {}), note: v }; return; }
     switch (id) {
+      case 'rv-anchor': if (live || !v) return; ui.rv.anchor = v; ui.rv.sel = []; ui.rv.dec = {}; return render();
+      case 'rv-team': case 'rv-site': if (live) return; ui.rv[id.slice(3)] = v; ui.rv.sel = []; return render();
+      case 'rv-diff': if (live) return; ui.rv.onlyDiff = !!v; return render();
+      case 'rv-notsent': if (live) return; ui.rv.notSent = !!v; return render();
+      case 'rv-all': if (live) return; ui.rv.sel = v ? rvRows().filter((x) => !rvRO() && C.canDecide(actor(), x.e) && !C.TPER_DONE.includes(x.st)).map((x) => x.e.id) : []; return render();
+      case 'rv-bulk-key': case 'rv-ret-key': ui.rv.reasonKey = v; return;
+      case 'rv-bulk-text': case 'rv-ret-text': ui.rv.reason = v; return;
+      case 'rv-reopen-text': ui.rv.reopen = v; return;
       case 'co-primary': case 'co-accent': draft().colors[id === 'co-primary' ? 'primary' : 'accent'] = v.toUpperCase(); updateContrast(); return;
       case 'co-logo-file': if (!live && el.files[0]) readLogoFile(el.files[0]).then((lg) => { draft().logo = lg; refreshLogoPreview(); }).catch(() => toast('⚠ image', 'bad')); return;
       case 'dash-scope': ui.dash.scope = v; return render();
@@ -3283,8 +3458,8 @@
       const after = C.liveRecord(data(), sig);
       const ev = C.liveEvent(sig, before, after, td);
       Live.feed.unshift({ sig, ev, area: C.liveArea(sig) });
-      if (ev && !isMgmt()) { if (ev.kind === 'leave' && ['Approved', 'Rejected'].includes(ev.status)) toast(F(`alert.leave.${ev.status}`), ev.status === 'Approved' ? '' : 'bad'); else if (ev.kind === 'tsreqd') toast(F(`alert.tr.${ev.status}`, { date: ev.ref }), ev.status === 'Approved' ? '' : 'bad'); else if (ev.kind === 'cert') toast(F(ev.state === 'expired' ? 'alert.cert.expired' : 'alert.cert.soon', { kind: after?.kind || '', date: after?.expires || '' }), 'bad'); }
-      else if (ev && liveShows({ sig, ev, area: C.liveArea(sig) }, 'important')) toast(T(`live.ev.${ev.kind}`, { ref: ev.ref || '', by: sig.by || '', status: ev.status ? T(`lv.st.${ev.status}`) : '' }), ev.kind === 'hse' ? 'bad' : '');
+      if (ev && !isMgmt()) { if (ev.kind === 'tperd') toast(F(`per.toast.${ev.status}`), ['approved', 'partial'].includes(ev.status) ? '' : 'bad'); else if (ev.kind === 'leave' && ['Approved', 'Rejected'].includes(ev.status)) toast(F(`alert.leave.${ev.status}`), ev.status === 'Approved' ? '' : 'bad'); else if (ev.kind === 'cert') toast(F(ev.state === 'expired' ? 'alert.cert.expired' : 'alert.cert.soon', { kind: after?.kind || '', date: after?.expires || '' }), 'bad'); }
+      else if (ev && liveShows({ sig, ev, area: C.liveArea(sig) }, 'important')) toast(T(`live.ev.${ev.kind}`, { ref: ev.ref || '', by: sig.by || '', status: ev.status ? T(ev.kind === 'tperd' ? `rv.st.${ev.status}` : `lv.st.${ev.status}`) : '' }), ev.kind === 'hse' ? 'bad' : '');
       if (ed && sameRef(ed, sig)) Live.conflict = { ...sig };
     }
     Live.feed.length = Math.min(Live.feed.length, 100);

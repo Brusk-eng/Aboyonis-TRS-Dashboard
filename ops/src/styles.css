@@ -617,3 +617,25 @@ ul.plain { list-style: none; padding: 0; margin: 6px 0; display: grid; gap: 4px;
   .inv-grid { grid-template-columns: 1fr 1fr; gap: 8px; }
   .inv-card { border-color: #999; background: #fff; color: #000; }
 }
+/* timesheet review: technician record vs office record */
+tr.rv-diff > td { background: var(--warn-bg); }
+tr.rv-diff > td:first-child { box-shadow: inset 4px 0 0 var(--warn, #b45309); }
+[dir="rtl"] tr.rv-diff > td:first-child { box-shadow: inset -4px 0 0 var(--warn, #b45309); }
+[data-testid="tper-card"] a.kpi { text-decoration: none; color: inherit; }
+[data-testid="tper-card"] .kpi-value.warn { color: var(--warn, #b45309); }
+[data-testid="tper-card"] .kpi-value.bad { color: var(--bad, #b91c1c); }
+.chip.mono { width: auto; padding: 0 6px; background: var(--surface-raised); border-color: var(--line); }
+/* my days: my record vs the office record */
+button.f-day { font: inherit; cursor: pointer; position: relative; padding: 0; }
+.f-day { position: relative; }
+.f-day .f-mark { position: absolute; top: 2px; inset-inline-end: 4px; font: 900 12px/1 system-ui, sans-serif; font-style: normal; }
+.f-day .f-mark.diff { top: auto; bottom: 2px; color: var(--bad); }
+.f-day.differs { border-color: var(--bad); border-style: dashed; }
+.f-note.warn { background: var(--warn-bg); color: var(--warn); }
+.f-note.bad { background: var(--bad-bg); color: var(--bad); }
+.f-legend { text-align: center; }
+.f-label { display: block; font-weight: 700; margin: 8px 0 4px; }
+.f-input { width: 100%; box-sizing: border-box; font: inherit; font-size: 18px; padding: 12px; border-radius: 12px; border: 2px solid var(--border); background: var(--surface-card); color: inherit; }
+.f-cell { display: grid; }
+.f-cell > .f-day { width: 100%; }
+.rv-inline { width: auto; min-width: 180px; flex: 0 1 260px; }

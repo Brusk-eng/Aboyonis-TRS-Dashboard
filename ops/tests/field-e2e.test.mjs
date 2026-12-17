@@ -242,14 +242,14 @@ describe('Technician app accessibility', () => {
         for (const p of picks) { await page.click(`[data-testid=${p}]`); await check(`update ${k} → ${p}`); }
         await page.click('[data-testid=f-up-cancel]');
       }
-      // change a day: list → status → review
+      // my days: the period calendar, one day (five big buttons + note), the period card
       await go(page, '#/t/days');
       const td = await page.evaluate(() => OpsCore.D.today());
-      await page.click(`[data-testid=f-tr-day-${td}]`);
-      await check('day change: status');
-      await page.click('[data-action=f-tr-code] >> nth=0');
-      await check('day change: review');
-      await page.click('[data-action=f-tr-cancel]');
+      await page.click(`[data-testid=f-day-${td}]`);
+      await check('my day: five buttons + note');
+      await page.click('[data-testid=f-tr-cancel]');
+      assert.ok(await page.$('[data-testid=f-per-send]'), 'send my month');
+      await check('my days: period');
       const bad = screens.filter((s) => s.res.length || s.small.length || s.unlabelled.length);
       assert.deepEqual(bad, []);
       await ctx.close();

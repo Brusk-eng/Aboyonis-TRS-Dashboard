@@ -26,7 +26,7 @@
   function fAct(type, payload, doneKey, sub = '') {
     let r;
     try { r = store.dispatch({ type, payload }, actor()); } catch { r = { ok: false, error: 'storage' }; }
-    if (!r.ok) { toast(F(r.error === 'window' || r.error === 'locked' ? 'err.closed' : r.error === 'forbidden' ? 'err.notAllowed' : 'err.generic'), 'bad'); return false; }
+    if (!r.ok) { toast(F(r.error === 'window' || r.error === 'locked' || r.error === 'closed' ? 'err.closed' : r.error === 'forbidden' ? 'err.notAllowed' : 'err.generic'), 'bad'); return false; }
     queueSync();
     ui.f.done = { text: F(doneKey), sub: !navigator.onLine ? F('offline.later') : sub, hash: location.hash };
     render();
@@ -206,8 +206,15 @@
       if (s === 'expired') out.push({ kind: 'bad', text: F('alert.cert.expired', { kind: c.kind }), href: '#/t/certs' });
       else if (s === 'd7' || s === 'd30') out.push({ kind: 'warn', text: F('alert.cert.soon', { kind: c.kind, date: fDate(c.expires) }), href: '#/t/certs' });
     }
-    for (const r of (d.tsRequests || []).filter((x) => x.emp === e.id && ['Approved', 'Rejected'].includes(x.status) && x.decidedAt && !seen.includes(`${x.id}:${x.status}`) && C.D.diff(String(x.decidedAt).slice(0, 10), td) <= 14)) {
-      out.push({ kind: r.status === 'Approved' ? 'good' : 'bad', text: `${F(`alert.tr.${r.status}`, { date: fDate(r.date) })}${r.decisionNote ? ` · ${r.decisionNote}` : ''}`, seen: `${r.id}:${r.status}` });
+    for (const r of (d.tsPeriods || []).filter((x) => x.emp === e.id && ['approved', 'partial', 'returned'].includes(x.status) && x.decidedAt && C.D.diff(String(x.decidedAt).slice(0, 10), td) <= 30)) {
+      const key = `${r.id}:${r.status}:${r.decidedAt}`;
+      if (seen.includes(key)) continue;
+      const v = { from: fDate(r.from), to: fDate(r.to), n: (r.changes || []).length, reason: perReason(r.reason) };
+      out.push({ kind: r.status === 'returned' ? 'bad' : 'good', text: F(`per.alert.${r.status}`, v), seen: key, testid: `f-alert-per-${r.status}` });
+    }
+    { // the reminder: my period ends in 2 days or less and I have not sent it
+      const per = myPeriod(td), st = C.tperStatus(C.tperOf(d, e.id, per.from));
+      if (['draft', 'returned'].includes(st) && td >= C.D.add(per.to, -2)) out.push({ kind: 'warn', text: F('per.remind', { date: fDate(per.to, true) }), href: '#/t/days', testid: 'f-alert-remind' });
     }
     for (const l of (d.leaves || []).filter((x) => x.emp === e.id && ['Approved', 'Rejected'].includes(x.status) && x.decidedAt && !seen.includes(`${x.id}:${x.status}`) && C.D.diff(String(x.decidedAt).slice(0, 10), td) <= 30)) {
       out.push({ kind: l.status === 'Approved' ? 'good' : 'bad', text: `${F(`alert.leave.${l.status}`)} · ${fDate(l.from)} – ${fDate(l.to)}`, seen: `${l.id}:${l.status}` });
@@ -216,7 +223,7 @@
   }
   function fieldHome() {
     const e = me();
-    const alerts = fieldAlerts().map((a) => `<div class="f-alert ${a.kind}" role="status"><span class="grow">${esc(a.text)}</span>${a.seen ? `<button class="f-btn f-small" data-action="f-seen" data-seen="${esc(a.seen)}">${F('alert.ok')}</button>` : a.href ? `<a class="f-btn f-small" href="${a.href}">${backArrow() === '→' ? '←' : '→'}</a>` : ''}</div>`).join('');
+    const alerts = fieldAlerts().map((a) => `<div class="f-alert ${a.kind}" role="status"${a.testid ? ` data-testid="${a.testid}"` : ''}><span class="grow">${esc(a.text)}</span>${a.seen ? `<button class="f-btn f-small" data-action="f-seen" data-seen="${esc(a.seen)}">${F('alert.ok')}</button>` : a.href ? `<a class="f-btn f-small" href="${a.href}">${backArrow() === '→' ? '←' : '→'}</a>` : ''}</div>`).join('');
     const tile = (p, ico, label) => `<a class="f-tile" href="#/t/${p}" data-testid="f-tile-${p}"><span class="f-tile-ico" aria-hidden="true">${ico}</span><span>${label}</span></a>`;
     return `<h1 class="f-h1">👋 ${esc(F('hello', { name: firstName(e) }))}</h1>
       ${alerts ? `<div class="f-alerts" data-testid="f-alerts">${alerts}</div>` : ''}
@@ -314,48 +321,68 @@
   // ---------------------------------------------------------------- my days: colour calendar (read only)
   const DAY_KIND = { P: 'work', AL: 'leave', UL: 'leave', SL: 'sick', OFF: 'off', AB: 'absent' };
   function dayKind(c, en) { if (!en) return 'empty'; const def = C.codeDef(c, en.c); return DAY_KIND[en.c] || (def?.worked ? 'work' : def?.paid ? 'leave' : 'off'); }
-  // ---------------------------------------------------------------- change one of my days: a request my supervisor approves
-  const TR_CODES = ['P', 'SL', 'OFF', 'AB'];
+  // ---------------------------------------------------------------- my days: my own record of each day, sent once per period
+  // What I tap is MY record ("recorded by me"); it never changes the office timesheet. At the end of the period I send it;
+  // my supervisor approves (the office record takes the agreed values) or returns it with a reason.
+  const TR_ICON = { P: '🛠', AL: '🌴', SL: '🤒', OFF: '🏠', AB: '❌' };
   const trCode = (en) => (en?.c ? (F(`tr.code.${en.c}`) !== `tr.code.${en.c}` ? F(`tr.code.${en.c}`) : en.c) : F('tr.empty'));
+  /** A return reason "#key text" in my language. */
+  const perReason = (r) => { const m = /^#(\w+)\s?([\s\S]*)$/.exec(String(r || '')); return m ? [F(`rs.${m[1]}`) !== `rs.${m[1]}` ? F(`rs.${m[1]}`) : m[1], m[2]].filter(Boolean).join(': ') : String(r || ''); };
+  const myPeriod = (anchor = today()) => C.periodForEmployee(co(), me(), anchor);
   function fieldDayEdit() {
-    const c = co(), x = ui.f.dayEdit, old = data().ts[me().id]?.[x.date] || null;
-    const head = `<p class="f-kicker">${esc(fDate(x.date, true))}</p>`;
-    if (!x.code) {
-      const codes = TR_CODES.filter((k) => C.codeDef(c, k) && k !== old?.c);
-      return `${head}<h2 class="f-h2">${F('tr.pick')}</h2><p class="f-sub">${F('tr.was')}: <b>${esc(trCode(old))}</b></p>
-        <div class="f-stack">${codes.map((k) => `<button class="f-btn f-big" data-action="f-tr-code" data-code="${k}" data-testid="f-tr-code-${k}">${esc(F(`tr.code.${k}`))}</button>`).join('')}</div>
-        <button class="f-btn f-wide" data-action="f-tr-cancel" data-testid="f-tr-cancel">${F('up.cancel')}</button>`;
-    }
-    return `${head}<h2 class="f-h2">${F('tr.check')}</h2><section class="f-card" data-testid="f-tr-review"><p class="f-big-text">${F('tr.was')}: ${esc(trCode(old))}</p><p class="f-big-text">${F('tr.now')}: <b>${esc(trCode({ c: x.code }))}</b></p><p class="f-sub">${F('days.changeHint')}</p></section>
-      <button class="f-btn f-primary f-big" data-action="f-tr-send" data-testid="f-tr-send">📤 ${F('tr.send')}</button>
-      <button class="f-btn f-wide" data-action="f-tr-cancel">${F('up.cancel')}</button>`;
+    const c = co(), x = ui.f.dayEdit, e = me(), off = data().ts[e.id]?.[x.date] || null, mine = data().techTs?.[e.id]?.[x.date] || null;
+    const codes = C.TDAY_CODES.filter((k) => C.codeDef(c, k));
+    return `<p class="f-kicker">${esc(fDate(x.date, true))}</p><h2 class="f-h2">${F('day.q')}</h2>
+      <p class="f-sub" data-testid="f-day-office">${esc(F('day.office', { c: trCode(off) }))}${mine ? ` · ${esc(F('day.mineNow', { c: trCode(mine) }))}` : ''}</p>
+      <label class="f-label" for="f-day-note">${F('day.note')}</label><textarea id="f-day-note" class="f-input" rows="2" maxlength="300" data-testid="f-day-note">${esc(x.note ?? mine?.note ?? '')}</textarea>
+      <div class="f-stack">${codes.map((k) => `<button class="f-btn f-big ${mine?.c === k ? 'f-primary' : ''}" data-action="f-day-code" data-code="${k}" aria-pressed="${mine?.c === k}" data-testid="f-day-code-${k}"><span aria-hidden="true">${TR_ICON[k] || '•'}</span> ${esc(trCode({ c: k }))}</button>`).join('')}</div>
+      ${mine ? `<button class="f-btn f-wide" data-action="f-day-clear" data-testid="f-day-clear">🧹 ${F('day.clear')}</button>` : ''}
+      <button class="f-btn f-wide" data-action="f-tr-cancel" data-testid="f-tr-cancel">${F('up.cancel')}</button>`;
   }
-  function fieldDayChanges() {
-    const e = me(), win = co().techWindowDays ?? 2, td = today(), d = data();
-    const days = Array.from({ length: win + 1 }, (_, i) => C.D.add(td, -i)).filter((day) => !(d.locks || []).some((l) => day >= l.from && day <= l.to)); // a closed period cannot change
-    const pend = (day) => (d.tsRequests || []).find((x) => x.emp === e.id && x.date === day && x.status === 'Pending');
-    const mine = (d.tsRequests || []).filter((x) => x.emp === e.id && x.status !== 'Cancelled').sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 6);
-    const cls = { Pending: 'warn', Approved: 'good', Rejected: 'bad' };
-    return `<section class="f-card" data-testid="f-day-changes"><h2>✏ ${F('days.change')}</h2><p class="f-sub">${F('days.changeHint')}</p>
-      <div class="f-stack">${days.map((day) => { const en = d.ts[e.id]?.[day], p = pend(day); return `<button class="f-btn" data-action="f-tr-day" data-day="${day}" data-testid="f-tr-day-${day}"><span class="grow">${esc(fDate(day, true))}</span><span class="f-pill ${p ? 'warn' : ''}">${p ? `⏳ ${esc(trCode(p.entry))}` : esc(trCode(en))}</span></button>`; }).join('')}</div>
-      ${mine.length ? `<h2 class="f-h2">${F('tr.mine')}</h2><ul class="f-list" data-testid="f-tr-mine">${mine.map((r) => `<li class="f-row" data-tr="${esc(r.id)}" data-status="${esc(r.status)}"><span class="grow"><b>${esc(fDate(r.date, true))}</b> · ${esc(trCode(r.old))} → ${esc(trCode(r.entry))}${r.decisionNote ? `<br><span class="f-sub">${esc(r.decisionNote)}</span>` : ''}</span><span class="f-pill ${cls[r.status] || ''}">${esc(F(`tr.st.${r.status}`))}</span></li>`).join('')}</ul>` : ''}</section>`;
+  /** Status of my period with the reason, the days the office changed and the "send my month" button. */
+  function fieldPeriodCard(per, rec, open) {
+    const st = C.tperStatus(rec), td = today();
+    const tone = { draft: '', submitted: 'warn', approved: 'good', partial: 'good', returned: 'bad' }[st];
+    const ch = (rec?.changes || []).map((x) => `<li class="f-row" data-change="${x.date}"><span class="grow"><b>${esc(fDate(x.date, true))}</b> · ${esc(F('per.changeLine', { mine: trCode({ c: x.tech }), final: trCode({ c: x.final }) }))}${x.note ? `<br><span class="f-sub">${esc(x.note)}</span>` : ''}</span></li>`).join('');
+    const remind = open && td >= C.D.add(per.to, -2) && td <= C.D.add(per.to, 7);
+    return `<section class="f-card" data-testid="f-period" data-status="${st}">
+      <p class="f-kicker">${esc(F('per.range', { from: fDate(per.from), to: fDate(per.to) }))}</p>
+      <p class="f-big-text"><span class="f-pill ${tone}" data-testid="f-period-status">${esc(F(`per.st.${st}`))}</span></p>
+      ${st === 'returned' && rec?.reason ? `<p class="f-note bad" data-testid="f-period-reason">${esc(F('per.reason'))}: ${esc(perReason(rec.reason))}</p>` : ''}
+      ${remind ? `<p class="f-note warn" role="status" data-testid="f-period-remind">⏰ ${esc(F('per.remind', { date: fDate(per.to, true) }))}</p>` : ''}
+      ${ch ? `<h2 class="f-h2">${F('per.changes')}</h2><ul class="f-list" data-testid="f-period-changes">${ch}</ul>` : ''}
+      ${open ? `<p class="f-sub">${F('per.sendHelp')}</p><button class="f-btn f-primary f-big" data-action="f-per-send" data-testid="f-per-send">📤 ${F('per.send')}</button>` : `<p class="f-sub" data-testid="f-period-closed">🔒 ${F(st === 'submitted' ? 'per.waiting' : 'per.locked')}</p>`}</section>`;
+  }
+  /** Save my record of the day right away (an empty code removes it). */
+  function fieldDaySave(code) {
+    const x = ui.f.dayEdit, e = me();
+    if (!x) return;
+    const note = String($('#f-day-note')?.value ?? x.note ?? '').trim();
+    if (fAct('tday/set', { emp: e.id, date: x.date, c: code, ...(note && code ? { note } : {}) }, code ? 'day.savedOk' : 'day.clearedOk')) { ui.f.dayEdit = null; ui.f.done.back = '#/t/days'; }
   }
   function fieldDays() {
     if (ui.f.dayEdit) return fieldDayEdit();
-    const c = co(), e = me(), m = ui.f.days || today().slice(0, 7);
-    const tm = C.techMonth(c, data(), e.id, m);
+    const c = co(), e = me(), d = data(), per = myPeriod(ui.f.days || today());
+    const rec = C.tperOf(d, e.id, per.from), cmp = C.tperCompare(c, d, e.id, per);
+    const open = per.days.some((x) => C.tdayOpen(d, e.id, x));
     const weekStart = c.lists.periods?.weekStart ?? 0;
-    const lead = (C.D.dow(tm.from) - weekStart + 7) % 7;
+    const lead = (C.D.dow(per.from) - weekStart + 7) % 7;
     const count = { work: 0, leave: 0, sick: 0, off: 0, absent: 0 };
-    for (const r of tm.days) { const k = dayKind(c, r.entry); if (k in count) count[k]++; }
+    for (const r of cmp.days) { const k = dayKind(c, r.tech || r.office); if (k in count) count[k]++; }
     const label = { work: F('days.work'), leave: F('days.leave'), sick: F('days.sick'), off: F('days.off'), absent: F('days.absent'), empty: F('days.empty') };
-    const pend = new Set((data().tsRequests || []).filter((x) => x.emp === e.id && x.status === 'Pending').map((x) => x.date));
-    const cell = (r) => { const k = dayKind(c, r.entry), w = pend.has(r.date); return `<div class="f-day k-${k} ${r.date === today() ? 'today' : ''}${w ? ' pending' : ''}" data-day="${r.date}" role="listitem" aria-label="${esc(`${fDate(r.date, true)}: ${label[k]}${r.wbs ? ` · ${r.wbs}` : ''}${w ? ` · ${F('tr.st.Pending')}` : ''}`)}"><b>${Number(r.date.slice(8))}</b><span>${w ? '⏳' : k === 'empty' ? '' : esc(r.entry?.c || '')}</span></div>`; };
-    const dows = Array.from({ length: 7 }, (_, i) => `<div class="f-dow" aria-hidden="true">${esc(new Intl.DateTimeFormat(lang() === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { weekday: 'narrow', timeZone: 'UTC' }).format(C.D.parse(C.D.add(tm.from, i - lead))))}</div>`).join('');
-    const shift = (n) => { const [y, mo] = m.split('-').map(Number); const dt = new Date(Date.UTC(y, mo - 1 + n, 1)); return dt.toISOString().slice(0, 7); };
-    return `<div class="f-month"><button class="f-icon" data-action="f-days" data-m="${shift(-1)}" aria-label="${esc(F('days.prev'))}">${lang() === 'ar' ? '→' : '←'}</button><h2 data-testid="f-month">${esc(fMonth(m))}</h2><button class="f-icon" data-action="f-days" data-m="${shift(1)}" aria-label="${esc(F('days.next'))}">${lang() === 'ar' ? '←' : '→'}</button></div>
-      <div class="f-cal" role="list" data-testid="f-days">${dows}${'<div aria-hidden="true"></div>'.repeat(lead)}${tm.days.map(cell).join('')}</div>
-      ${fieldDayChanges()}
+    const cell = (r) => {
+      const en = r.tech || r.office, k = dayKind(c, en), can = open && C.tdayOpen(d, e.id, r.date);
+      const wbs = r.office?.wbs || '', aria = `${fDate(r.date, true)}: ${label[k]}${wbs ? ` · ${wbs}` : ''}${r.tech ? ` · ${F('per.mine')}` : ''}${r.diff ? ` · ${F('per.differs')}` : ''}`;
+      const inner = `<b>${Number(r.date.slice(8))}</b><span>${k === 'empty' ? '' : esc(en?.c || '')}</span>${r.tech ? '<i class="f-mark mine" aria-hidden="true">✎</i>' : ''}${r.diff ? '<i class="f-mark diff" aria-hidden="true">≠</i>' : ''}`;
+      return can ? `<div role="listitem" class="f-cell"><button class="f-day k-${k} ${r.date === today() ? 'today' : ''}${r.diff ? ' differs' : ''}" data-action="f-day" data-day="${r.date}" aria-label="${esc(aria)}" data-testid="f-day-${r.date}">${inner}</button></div>`
+        : `<div class="f-day k-${k} ${r.date === today() ? 'today' : ''}${r.diff ? ' differs' : ''}" data-day="${r.date}" role="listitem" aria-label="${esc(aria)}">${inner}</div>`;
+    };
+    const dows = Array.from({ length: 7 }, (_, i) => `<div class="f-dow" aria-hidden="true">${esc(new Intl.DateTimeFormat(lang() === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { weekday: 'narrow', timeZone: 'UTC' }).format(C.D.parse(C.D.add(per.from, i - lead))))}</div>`).join('');
+    return `<div class="f-month"><button class="f-icon" data-action="f-days" data-m="${C.D.add(per.from, -1)}" aria-label="${esc(F('per.prev'))}" data-testid="f-per-prev">${lang() === 'ar' ? '→' : '←'}</button><h2 data-testid="f-month">${esc(F('per.range', { from: fDate(per.from), to: fDate(per.to) }))}</h2><button class="f-icon" data-action="f-days" data-m="${C.D.add(per.to, 1)}" aria-label="${esc(F('per.next'))}" data-testid="f-per-next">${lang() === 'ar' ? '←' : '→'}</button></div>
+      ${open ? `<p class="f-sub">${F('per.tapDay')}</p>` : ''}
+      <div class="f-cal" role="list" data-testid="f-days">${dows}${'<div aria-hidden="true"></div>'.repeat(lead)}${cmp.days.map(cell).join('')}</div>
+      <p class="f-sub f-legend"><span>✎ ${F('per.mine')}</span> · <span>≠ ${F('per.differs')}</span></p>
+      ${fieldPeriodCard(per, rec, open)}
       <section class="f-card"><h2>${F('days.total')}</h2><ul class="f-totals" data-testid="f-totals">${Object.keys(count).map((k) => `<li class="k-${k}" data-total="${k}"><span class="f-sw" aria-hidden="true"></span><span class="grow">${label[k]}</span><b>${count[k]}</b></li>`).join('')}</ul></section>`;
   }
 
@@ -462,7 +489,7 @@
       render(); $(`.f-key[data-key="${k}"]`)?.focus();
     },
     'f-keep': () => { ui.f.keep = !ui.f.keep; render(); $('[data-testid=f-keep]')?.focus(); },
-    'f-done-ok': () => { ui.f.done = null; ui.f.leave = null; ui.f.certKind = null; ui.f.up = null; ui.f.dayEdit = null; location.hash = '#/t/home'; render(); },
+    'f-done-ok': () => { const back = ui.f.done?.back || '#/t/home'; ui.f.done = null; ui.f.leave = null; ui.f.certKind = null; ui.f.up = null; ui.f.dayEdit = null; if (location.hash === back) render(); else location.hash = back; },
     'f-seen': (el) => { try { const s = JSON.parse(storage.getItem('ops:fseen') || '[]'); s.push(el.dataset.seen); storage.setItem('ops:fseen', JSON.stringify(s.slice(-100))); } catch { /* ignore */ } render(); },
     'f-start': () => fieldStartFinish('start'),
     'f-finish': () => fieldStartFinish('finish'),
@@ -499,23 +526,20 @@
       render(); setTimeout(() => $('.field-main .f-btn, .field-main .f-key')?.focus(), 0);
     },
     'f-up-send': () => fieldUpSend(),
-    'f-tr-day': (el) => { ui.f.dayEdit = { date: el.dataset.day, code: '' }; render(); setTimeout(() => $('.field-main .f-btn')?.focus(), 0); },
-    'f-tr-code': (el) => { ui.f.dayEdit.code = el.dataset.code; render(); setTimeout(() => $('[data-testid=f-tr-send]')?.focus(), 0); },
+    'f-day': (el) => { ui.f.dayEdit = { date: el.dataset.day }; render(); setTimeout(() => $('.field-main .f-btn')?.focus(), 0); },
     'f-tr-cancel': () => { ui.f.dayEdit = null; render(); },
-    'f-tr-send': () => {
-      const x = ui.f.dayEdit, e = me();
-      if (!x?.code) return;
-      const old = data().ts[e.id]?.[x.date] || null;
-      const entry = C.codeDef(co(), x.code)?.worked ? { ...(old && C.codeDef(co(), old.c)?.worked ? old : {}), c: x.code, b: (old && C.codeDef(co(), old.c)?.worked ? old.b : []) || [] } : { c: x.code, b: [] };
-      delete entry.at; delete entry.by; delete entry.approvedBy;
-      if (fAct('tsreq/save', { id: C.uid('tr'), emp: e.id, date: x.date, old, entry, at: new Date().toISOString() }, 'tr.sentOk', F('tr.sentSub'))) ui.f.dayEdit = null;
+    'f-day-code': (el) => fieldDaySave(el.dataset.code),
+    'f-day-clear': () => fieldDaySave(''),
+    'f-per-send': () => {
+      const e = me(), per = myPeriod(ui.f.days || today());
+      if (fAct('tper/submit', { id: C.tperId(e.id, per.from), emp: e.id, from: per.from, to: per.to }, 'per.sentOk', F('per.sentSub'))) ui.f.done.back = '#/t/days';
     },
     'f-cert-new': () => { ui.f.certKind = 'pick'; render(); },
     'f-cert-kind': (el) => { ui.f.certKind = el.dataset.kind; render(); },
   });
   window.addEventListener('hashchange', () => { ui.f.leave = null; ui.f.certKind = null; ui.f.done = null; ui.f.up = null; ui.f.dayEdit = null; });
   // typing in the name search and the photo picker
-  document.addEventListener('input', (e) => { if (e.target.id === 'f-q') { ui.f.q = e.target.value; render(); } });
+  document.addEventListener('input', (e) => { if (e.target.id === 'f-q') { ui.f.q = e.target.value; render(); } else if (e.target.id === 'f-day-note' && ui.f.dayEdit) ui.f.dayEdit.note = e.target.value; });
   document.addEventListener('change', async (e) => {
     const el = e.target;
     if (el.dataset?.fHse !== undefined && session?.role === 'tech' && ui.f.up?.kind === 'hse') { // safety photo

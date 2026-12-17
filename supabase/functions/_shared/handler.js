@@ -8,7 +8,7 @@
 //          broadcast(messages) (optional: Supabase Realtime REST; failures never fail a sync)
 //          getPin(cid, empId) · listPins(cid) · putPin(row) · deletePin(cid, empId) · pinAttempt(cid, empId) (fails + 1, returns the row)
 //          pinSession(userId) (a new sign-in session for that account: { access_token, refresh_token, expires_in, user })
-import { planBatch, ROLES, MAX_BATCH, DEPTS, deptOf, viewAction, viewSnapshot, rtMessages, rtRoomsOf, teamsFromEmployees, workedCodesOf, PIN_FAILS_MAX, pinWeak, newPin, pinHashOf, pinMatches, pinEmail, randomHex, sameText } from './sync-logic.js';
+import { planBatch, ROLES, MAX_BATCH, DEPTS, deptOf, viewAction, viewSnapshot, rtMessages, rtRoomsOf, teamsFromEmployees, periodsFromData, workedCodesOf, PIN_FAILS_MAX, pinWeak, newPin, pinHashOf, pinMatches, pinEmail, randomHex, sameText } from './sync-logic.js';
 
 export const CORS = {
   'Access-Control-Allow-Origin': '*', // ops.html runs from file://, WebView2 virtual hosts and any intranet origin
@@ -54,9 +54,9 @@ export async function handleSync(db, req, { now = () => new Date() } = {}) {
     if (!snap || snap.app !== 'ops' || !snap.data || !snap.company || snap.company.id !== cid) return json(400, { error: 'bad-snapshot' });
     const seq = await db.maxSeq(cid);
     await db.putSnapshot(cid, seq, snap, user.id);
-    await db.setLocks(cid, (snap.data.locks || []).map((l) => ({ from: l.from, to: l.to })));
+    await db.setLocks(cid, (snap.data.locks || []).filter((l) => l && !l.emp).map((l) => ({ from: l.from, to: l.to }))); // a person's approved period: settings.periods
     // the team directory and working-day codes the server needs to check day requests (no names, no pay)
-    await db.updateCompany(cid, { name: snap.company.name, settings: { ...(company.settings || {}), techWindowDays: snap.company.techWindowDays ?? company.settings?.techWindowDays ?? 2, teams: teamsFromEmployees(snap.data.employees), workedCodes: workedCodesOf(snap.company) } });
+    await db.updateCompany(cid, { name: snap.company.name, settings: { ...(company.settings || {}), techWindowDays: snap.company.techWindowDays ?? company.settings?.techWindowDays ?? 2, teams: teamsFromEmployees(snap.data.employees), periods: periodsFromData(snap.data.tsPeriods), workedCodes: workedCodesOf(snap.company) } });
     return json(200, { ok: true, seq });
   }
 
@@ -64,15 +64,16 @@ export async function handleSync(db, req, { now = () => new Date() } = {}) {
   if (actions.length > MAX_BATCH) return json(413, { error: 'batch-too-large', max: MAX_BATCH });
   const today = isoDay(now());
   const teams = company.settings?.teams || {};
-  const plan = planBatch({ member, actions, locks: await db.getLocks(cid), today, techWindowDays: company.settings?.techWindowDays ?? 2, teams, workedCodes: company.settings?.workedCodes || ['P'] });
+  const periods = company.settings?.periods || {};
+  const plan = planBatch({ member, actions, locks: await db.getLocks(cid), today, techWindowDays: company.settings?.techWindowDays ?? 2, teams, workedCodes: company.settings?.workedCodes || ['P'], periods });
   if (plan.accepted.length) {
     const validAt = (x) => (typeof x === 'string' && !Number.isNaN(Date.parse(x)) ? x : now().toISOString());
     await db.insertActions(cid, plan.accepted.map((a) => ({ id: a.id, company_id: cid, device_id: String(body.deviceId || a.deviceId || ''), user_id: user.id, type: a.type, payload: a.payload, at: validAt(a.at), by_name: String(a.by || user.email || '').slice(0, 200) })));
     await db.setLocks(cid, plan.locks);
     const cs = plan.accepted.filter((a) => a.type === 'company/save').pop();
-    const teamsChanged = JSON.stringify(plan.teams) !== JSON.stringify(teams);
+    const teamsChanged = JSON.stringify(plan.teams) !== JSON.stringify(teams) || JSON.stringify(plan.periods) !== JSON.stringify(periods);
     if (cs || teamsChanged) {
-      const settings = { ...(company.settings || {}), teams: plan.teams };
+      const settings = { ...(company.settings || {}), teams: plan.teams, periods: plan.periods };
       if (cs) Object.assign(settings, { techWindowDays: cs.payload.techWindowDays ?? company.settings?.techWindowDays ?? 2, workedCodes: workedCodesOf(cs.payload) });
       await db.updateCompany(cid, { ...(cs ? { name: cs.payload.name } : {}), settings });
     }

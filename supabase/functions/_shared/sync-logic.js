@@ -17,6 +17,37 @@ export const HSR_STATUSES = ['Open', 'Reviewed', 'Closed'];
 // Day-edit approvals: a technician asks to change one of his days; his team's supervisor or direct approver decides.
 export const TSREQ_ACTIONS = ['tsreq/save', 'tsreq/decide'];
 export const TSREQ_STATUSES = ['Pending', 'Approved', 'Rejected', 'Cancelled'];
+// Period timesheet (same as OpsCore TPER_*): the technician's own record of his days (tday/set) never changes the
+// official record; he sends his period (tper/submit); his approver approves (values → official record, period locked
+// for him) or returns it with a reason (tper/decide); only an admin reopens an approved period (tper/reopen).
+// The server keeps each person's period states in ops_companies.settings.periods: { empId: { from: [status, to] } }.
+export const TPER_ACTIONS = ['tday/set', 'tper/submit', 'tper/decide', 'tper/reopen'];
+export const TPER_STATUSES = ['draft', 'submitted', 'approved', 'partial', 'returned'];
+const TPER_CLOSED = ['submitted', 'approved', 'partial'];
+const TPER_DONE = ['approved', 'partial'];
+const txtOk = (x, n = 300) => x === undefined || (typeof x === 'string' && x.length <= n);
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+const spanDays = (a, b) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86400000);
+export const tdayOk = (p) => !!p && typeof p.emp === 'string' && !!p.emp && ISO_DAY.test(p.date || '') && typeof p.c === 'string' && p.c.length <= 12 && txtOk(p.note);
+export const tperOk = (p) => !!p && typeof p.id === 'string' && typeof p.emp === 'string' && !!p.emp && ISO_DAY.test(p.from || '') && ISO_DAY.test(p.to || '') && p.from <= p.to && p.id === `${p.emp}:${p.from}` && spanDays(p.from, p.to) <= 62;
+export function tperDecideOk(p) {
+  if (!tperOk(p) || !['approve', 'return'].includes(p.decision) || !txtOk(p.reason)) return false;
+  if (p.decision === 'return' && !String(p.reason || '').trim()) return false;
+  if (p.days !== undefined && (!Array.isArray(p.days) || p.days.length > 63)) return false;
+  return (p.days || []).every((x) => x && ISO_DAY.test(x.date || '') && x.date >= p.from && x.date <= p.to && typeof x.c === 'string' && x.c.length <= 12 && txtOk(x.note));
+}
+export const tperReopenOk = (p) => tperOk(p) && typeof p.reason === 'string' && !!p.reason.trim() && p.reason.length <= 300;
+/** The period directory from saved period records (snapshot upload). */
+export const periodsFromData = (list) => {
+  const out = {};
+  for (const r of list || []) if (r && typeof r.emp === 'string' && ISO_DAY.test(r.from || '') && TPER_STATUSES.includes(r.status)) (out[r.emp] ??= {})[r.from] = [r.status, r.to];
+  return out;
+};
+const periodAt = (periods, emp, date) => { for (const [from, [st, to]] of Object.entries(periods?.[emp] || {})) if (date >= from && date <= to) return st; return 'draft'; };
+const periodState = (periods, emp, from) => periods?.[emp]?.[from]?.[0] || 'draft';
+/** Is this person's day closed by an approved period? */
+export const empLocked = (periods, emp, date) => TPER_DONE.includes(periodAt(periods, emp, date));
+const withPeriod = (periods, emp, from, to, st) => { const mine = { ...(periods[emp] || {}), [from]: [st, to] }; const keep = Object.keys(mine).sort().slice(-24); return { ...periods, [emp]: Object.fromEntries(keep.map((k) => [k, mine[k]])) }; };
 // Teams (same as OpsCore.TEAMS): field technicians belong to Operations; workshop technicians to Workshop AND Operations.
 export const TEAMS = ['operations', 'workshop', 'office'];
 export const teamOf = (e) => (TEAMS.includes(e?.team) ? e.team : e?.role === 'Workshop' ? 'workshop' : e?.role === 'Office' ? 'office' : 'operations');
@@ -59,9 +90,9 @@ export function canDecide(member, empId, teams) {
   const [, ap, ap2] = teams?.[empId] || [];
   if (member.emp_id && (ap === member.emp_id || ap2 === member.emp_id)) return true; // direct or backup approver
   const team = DEPT_TEAM[deptOf(member)];
-  return !!team && teamsOf(teamOfId(teams, empId)).includes(team);
+  return !!team && teamOfId(teams, empId) === team; // Operations approves field technicians, the Workshop its own staff
 }
-export const SYNCABLE = new Set(['emp/save', 'emp/delete', 'job/save', 'job/delete', 'job/thread', 'fleet/set', 'crew/status', 'job/tbm', 'ts/set', 'ts/bulk', 'lock/add', 'lock/remove', 'import/apply', 'company/save', ...WS_ACTIONS, ...CREW_ACTIONS, ...FIN_ACTIONS, ...CRM_ACTIONS, ...FIELD_ACTIONS, ...TSREQ_ACTIONS]);
+export const SYNCABLE = new Set([...TPER_ACTIONS, 'emp/save', 'emp/delete', 'job/save', 'job/delete', 'job/thread', 'fleet/set', 'crew/status', 'job/tbm', 'ts/set', 'ts/bulk', 'lock/add', 'lock/remove', 'import/apply', 'company/save', ...WS_ACTIONS, ...CREW_ACTIONS, ...FIN_ACTIONS, ...CRM_ACTIONS, ...FIELD_ACTIONS, ...TSREQ_ACTIONS]);
 const SUPERVISOR = ['emp/save', 'emp/delete', 'job/save', 'job/delete', 'job/thread', 'fleet/set', 'crew/status', 'job/tbm', 'ts/set', 'ts/bulk', 'lock/add', 'lock/remove', 'import/apply', ...WS_ACTIONS, ...CREW_ACTIONS, ...FIN_ACTIONS, ...CRM_ACTIONS, ...FIELD_ACTIONS];
 // Pay fields on an employee record: only payroll readers (HR, finance, management, admins) and the person himself receive them.
 /** A technician's certificate photo: a compressed image as a data URL (same check as OpsCore.certPhotoOk). */
@@ -92,11 +123,11 @@ export const DEPT_WRITE = {
   mgmt: '*',
 };
 export const DEPT_READ = {
-  ops: ['employees', 'jobs', 'ts', 'fleet', 'crewStatus', 'locks', 'preps', 'crewCerts', 'leaves', 'contracts', 'contacts', 'activities', 'jobUpdates', 'hseReports', 'tsRequests'],
-  workshop: ['employees', 'jobs', 'locks', 'assets', 'certs', 'maint', 'preps', 'jobUpdates', 'tsRequests'],
+  ops: ['employees', 'jobs', 'ts', 'fleet', 'crewStatus', 'locks', 'preps', 'crewCerts', 'leaves', 'contracts', 'contacts', 'activities', 'jobUpdates', 'hseReports', 'tsRequests', 'techTs', 'tsPeriods'],
+  workshop: ['employees', 'jobs', 'locks', 'assets', 'certs', 'maint', 'preps', 'jobUpdates', 'tsRequests', 'techTs', 'tsPeriods'],
   hse: ['employees', 'jobs', 'locks', 'assets', 'certs', 'maint', 'preps', 'crewCerts', 'jobUpdates', 'hseReports'],
-  hr: ['employees', 'jobs', 'ts', 'crewStatus', 'locks', 'crewCerts', 'leaves', 'payroll', 'tsRequests'],
-  finance: ['employees', 'jobs', 'ts', 'locks', 'contracts', 'invoices', 'payroll', 'contacts', 'activities', 'tsRequests'],
+  hr: ['employees', 'jobs', 'ts', 'crewStatus', 'locks', 'crewCerts', 'leaves', 'payroll', 'tsRequests', 'techTs', 'tsPeriods'],
+  finance: ['employees', 'jobs', 'ts', 'locks', 'contracts', 'invoices', 'payroll', 'contacts', 'activities', 'tsRequests', 'techTs', 'tsPeriods'],
   mgmt: '*',
 };
 // Collections a department reads only in part (same as OpsCore.DEPT_DEF[dept].limited): Operations sees who is away
@@ -106,8 +137,8 @@ export const DEPT_LIMITED = {
   ops: { crewCerts: ['id', 'emp', 'kind', 'expires'], leaves: ['id', 'emp', 'type', 'from', 'to', 'status'], contracts: ['id', 'client', 'code', 'name', 'start', 'end', 'status'] },
 };
 export const deptOf = (m) => (DEPTS.includes(m?.dept) ? m.dept : 'mgmt');
-const COLLECTION = { tsreq: 'tsRequests', jobu: 'jobUpdates', hsr: 'hseReports', emp: 'employees', job: 'jobs', ts: 'ts', fleet: 'fleet', crew: 'crewStatus', lock: 'locks', eq: 'assets', cert: 'certs', maint: 'maint', prep: 'preps', ccert: 'crewCerts', leave: 'leaves', contract: 'contracts', contact: 'contacts', activity: 'activities', invoice: 'invoices', payroll: 'payroll' };
-export const COLLECTIONS = ['employees', 'jobs', 'ts', 'fleet', 'crewStatus', 'locks', 'assets', 'certs', 'maint', 'preps', 'crewCerts', 'leaves', 'contracts', 'contacts', 'activities', 'invoices', 'payroll', 'jobUpdates', 'hseReports', 'tsRequests'];
+const COLLECTION = { tday: 'techTs', tper: 'tsPeriods', tsreq: 'tsRequests', jobu: 'jobUpdates', hsr: 'hseReports', emp: 'employees', job: 'jobs', ts: 'ts', fleet: 'fleet', crew: 'crewStatus', lock: 'locks', eq: 'assets', cert: 'certs', maint: 'maint', prep: 'preps', ccert: 'crewCerts', leave: 'leaves', contract: 'contracts', contact: 'contacts', activity: 'activities', invoice: 'invoices', payroll: 'payroll' };
+export const COLLECTIONS = ['employees', 'jobs', 'ts', 'fleet', 'crewStatus', 'locks', 'assets', 'certs', 'maint', 'preps', 'crewCerts', 'leaves', 'contracts', 'contacts', 'activities', 'invoices', 'payroll', 'jobUpdates', 'hseReports', 'tsRequests', 'techTs', 'tsPeriods'];
 const collectionOf = (type) => COLLECTION[String(type).split('/')[0]] || null;
 /** Full readers get the whole company (and may read the raw tables through RLS): admins and the management department. */
 export const isFullReader = (m) => m?.role === 'admin' || ((m?.role === 'supervisor' || m?.role === 'viewer') && deptOf(m) === 'mgmt');
@@ -119,7 +150,7 @@ const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const dayDiff = (a, b) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86400000);
 export const isLocked = (locks, date) => locks.some((l) => date >= l.from && date <= l.to);
 
-export function authorizeAction(member, a, { today, techWindowDays = 2, teams = {}, workedCodes = ['P'] } = {}) {
+export function authorizeAction(member, a, { today, techWindowDays = 2, teams = {}, workedCodes = ['P'], periods = {} } = {}) {
   if (!a || typeof a !== 'object' || typeof a.id !== 'string' || !a.id || typeof a.type !== 'string' || !a.payload || typeof a.payload !== 'object') return { ok: false, reason: 'invalid' };
   if (!SYNCABLE.has(a.type)) return { ok: false, reason: 'unsupported' };
   if (a.type === 'ts/set' && (!ISO.test(a.payload.date || '') || !a.payload.emp)) return { ok: false, reason: 'invalid' };
@@ -132,9 +163,22 @@ export function authorizeAction(member, a, { today, techWindowDays = 2, teams = 
   if (a.type === 'tsreq/save' && !tsReqOk(a.payload)) return { ok: false, reason: 'invalid' };
   if (a.type === 'tsreq/decide' && !tsDecideOk(a.payload)) return { ok: false, reason: 'invalid' };
   if (a.type === 'tsreq/decide') return canDecide(member, a.payload.emp, teams) ? { ok: true } : { ok: false, reason: 'forbidden' };
+  if (a.type === 'tday/set' && !tdayOk(a.payload)) return { ok: false, reason: 'invalid' };
+  if (a.type === 'tper/submit' && !tperOk(a.payload)) return { ok: false, reason: 'invalid' };
+  if (a.type === 'tper/decide') {
+    if (!tperDecideOk(a.payload)) return { ok: false, reason: 'invalid' };
+    if (!canDecide(member, a.payload.emp, teams)) return { ok: false, reason: 'forbidden' };
+    const st = periodState(periods, a.payload.emp, a.payload.from);
+    return TPER_DONE.includes(st) || (a.payload.decision === 'return' && st !== 'submitted') ? { ok: false, reason: 'stale' } : { ok: true };
+  }
+  if (a.type === 'tper/reopen') {
+    if (!tperReopenOk(a.payload)) return { ok: false, reason: 'invalid' };
+    if (member?.role !== 'admin') return { ok: false, reason: 'forbidden' };
+    return TPER_DONE.includes(periodState(periods, a.payload.emp, a.payload.from)) ? { ok: true } : { ok: false, reason: 'stale' };
+  }
   if ((a.type === 'leave/request' || a.type === 'leave/save') && (!a.payload.emp || !ISO.test(a.payload.from || '') || !ISO.test(a.payload.to || '') || a.payload.from > a.payload.to)) return { ok: false, reason: 'invalid' };
   switch (member?.role) {
-    case 'admin': return { ok: true };
+    case 'admin': return a.type === 'tday/set' || a.type === 'tper/submit' ? { ok: false, reason: 'forbidden' } : { ok: true }; // a technician's own record is his
     case 'supervisor': {
       const list = writeList(member);
       if (!list.includes(a.type)) return { ok: false, reason: 'forbidden' };
@@ -149,6 +193,18 @@ export function authorizeAction(member, a, { today, techWindowDays = 2, teams = 
       // ... and send updates from his own job (progress, delay, safety, help); only the office closes them
       if (a.type === 'jobu/save') return member.emp_id && a.payload.emp === member.emp_id && (!a.payload.status || a.payload.status === 'Open') ? { ok: true } : { ok: false, reason: 'forbidden' };
       const own = member.emp_id && a.payload.emp === member.emp_id;
+      // his own record of his days (never the official one) while his period is open; sending the period once
+      if (a.type === 'tday/set') {
+        if (!own) return { ok: false, reason: 'forbidden' };
+        const back = dayDiff(a.payload.date, today);
+        if (back < -45 || back > 75) return { ok: false, reason: 'window' };
+        return TPER_CLOSED.includes(periodAt(periods, member.emp_id, a.payload.date)) ? { ok: false, reason: 'closed' } : { ok: true };
+      }
+      if (a.type === 'tper/submit') {
+        if (!own) return { ok: false, reason: 'forbidden' };
+        return TPER_CLOSED.includes(periodState(periods, member.emp_id, a.payload.from)) ? { ok: false, reason: 'closed' } : { ok: true };
+      }
+      if (a.type === 'tsreq/save' && TPER_CLOSED.includes(periodAt(periods, member.emp_id, a.payload.date))) return { ok: false, reason: 'closed' };
       if (a.type === 'tsreq/save') { // a change to one of his days is only a request; his supervisor or approver decides
         if (!own) return { ok: false, reason: 'forbidden' };
         const back = dayDiff(a.payload.date, today);
@@ -166,27 +222,32 @@ export function authorizeAction(member, a, { today, techWindowDays = 2, teams = 
 }
 
 /** Decide which actions of a batch to store. Lock changes earlier in the batch apply to later actions. */
-export function planBatch({ member, actions, locks, today, techWindowDays = 2, teams = {}, workedCodes = ['P'] }) {
+export function planBatch({ member, actions, locks, today, techWindowDays = 2, teams = {}, workedCodes = ['P'], periods = {} }) {
   let cur = locks.map((l) => ({ from: l.from, to: l.to }));
-  let dir = { ...teams };
+  let dir = { ...teams }, per = { ...periods };
+  const closed = (emp, date) => isLocked(cur, date) || empLocked(per, emp, date);
   const accepted = [], rejected = [];
   for (const a of actions) {
-    const auth = authorizeAction(member, a, { today, techWindowDays, teams: dir, workedCodes });
+    const auth = authorizeAction(member, a, { today, techWindowDays, teams: dir, workedCodes, periods: per });
     if (!auth.ok) { rejected.push({ id: a?.id ?? null, reason: auth.reason }); continue; }
     let out = a;
-    if ((a.type === 'ts/set' || a.type === 'tsreq/save' || (a.type === 'tsreq/decide' && a.payload.status === 'Approved')) && isLocked(cur, a.payload.date)) { rejected.push({ id: a.id, reason: 'locked' }); continue; }
+    if ((a.type === 'ts/set' || a.type === 'tsreq/save' || a.type === 'tday/set' || (a.type === 'tsreq/decide' && a.payload.status === 'Approved')) && closed(a.payload.emp, a.payload.date)) { rejected.push({ id: a.id, reason: 'locked' }); continue; }
+    if (a.type === 'tper/decide' && a.payload.decision === 'approve' && (a.payload.days || []).some((x) => isLocked(cur, x.date))) { rejected.push({ id: a.id, reason: 'locked' }); continue; }
     if (a.type === 'ts/bulk') {
-      const items = (a.payload.items || []).filter((it) => it && ISO.test(it.date || '') && !isLocked(cur, it.date));
+      const items = (a.payload.items || []).filter((it) => it && ISO.test(it.date || '') && !closed(it.emp, it.date));
       if (!items.length) { rejected.push({ id: a.id, reason: 'locked' }); continue; }
       out = { ...a, payload: { ...a.payload, items } };
     }
-    if (a.type === 'import/apply') out = { ...a, payload: { ...a.payload, entries: (a.payload.entries || []).filter((it) => it && !isLocked(cur, it.date)) } };
+    if (a.type === 'import/apply') out = { ...a, payload: { ...a.payload, entries: (a.payload.entries || []).filter((it) => it && !closed(it.emp, it.date)) } };
+    if (a.type === 'tper/submit') per = withPeriod(per, a.payload.emp, a.payload.from, a.payload.to, 'submitted');
+    if (a.type === 'tper/decide') per = withPeriod(per, a.payload.emp, a.payload.from, a.payload.to, a.payload.decision === 'return' ? 'returned' : 'approved');
+    if (a.type === 'tper/reopen') per = withPeriod(per, a.payload.emp, a.payload.from, a.payload.to, 'returned');
     if (a.type === 'lock/add') { if (!ISO.test(a.payload.from || '') || !ISO.test(a.payload.to || '')) { rejected.push({ id: a.id, reason: 'invalid' }); continue; } cur = [...cur, { from: a.payload.from, to: a.payload.to }]; }
     if (a.type === 'lock/remove') cur = cur.filter((l) => !(l.from === a.payload.from && l.to === a.payload.to));
     dir = applyTeams(dir, out);
     accepted.push(out);
   }
-  return { accepted, rejected, locks: cur, teams: dir };
+  return { accepted, rejected, locks: cur, teams: dir, periods: per };
 }
 
 // ---------------------------------------------------------------- reads (what a member receives on pull)
@@ -227,7 +288,7 @@ function viewActionOf(member, a, ctx) {
       case 'job/save': return onCrew(p, me) ? { ...a, payload: techJob(p) } : null;
       case 'job/delete': case 'emp/delete': case 'lock/add': case 'lock/remove': return a;
       case 'emp/save': return p.id === me ? { ...a, payload: noPay(p) } : { ...a, payload: pick(p, EMP_PUBLIC) };
-      case 'tsreq/save': case 'tsreq/decide': case 'jobu/save': case 'ccert/save': case 'ccert/submit': case 'leave/request': case 'leave/save': case 'leave/decide': case 'leave/delete': return p.emp === me ? a : null;
+      case 'tday/set': case 'tper/submit': case 'tper/decide': case 'tper/reopen': case 'tsreq/save': case 'tsreq/decide': case 'jobu/save': case 'ccert/save': case 'ccert/submit': case 'leave/request': case 'leave/save': case 'leave/decide': case 'leave/delete': return p.emp === me ? a : null;
       case 'ccert/import': { const certs = (p.certs || []).filter((c) => c && c.emp === me); return certs.length ? { ...a, payload: { ...p, certs } } : null; }
       case 'ccert/delete': return a;
       case 'payroll/status': {
@@ -256,6 +317,7 @@ function viewActionOf(member, a, ctx) {
     return pay ? a : { ...a, payload: noPay(p) };
   }
   if (a.type.startsWith('tsreq/')) return read.includes('tsRequests') && seesPerson(member, p.emp, ctx.teams) ? a : null;
+  if (a.type.startsWith('tday/') || a.type.startsWith('tper/')) return read.includes('tsPeriods') && seesPerson(member, p.emp, ctx.teams) ? a : null;
   if (a.type === 'pay/import') return pay ? a : null;
   if (a.type === 'jobu/save') { // safety photos only for those who review safety reports
     if (!read.includes('jobUpdates')) return null;
@@ -293,8 +355,11 @@ function viewSnapshotOf(member, snap) {
   data.settings = { ...(d.settings || {}), sync: { enabled: false, target: 'rest', url: '', token: '' }, wa: { mgmt: d.settings?.wa?.mgmt || '', crew: {} } };
   if (member.role === 'tech') {
     const me = member.emp_id;
-    for (const k of COLLECTIONS) if (!['employees', 'jobs', 'ts', 'locks', 'crewCerts', 'leaves', 'jobUpdates', 'tsRequests'].includes(k)) data[k] = empty(k);
+    for (const k of COLLECTIONS) if (!['employees', 'jobs', 'ts', 'locks', 'crewCerts', 'leaves', 'jobUpdates', 'tsRequests', 'techTs', 'tsPeriods'].includes(k)) data[k] = empty(k);
     data.tsRequests = (d.tsRequests || []).filter((r) => r && r.emp === me);
+    data.techTs = d.techTs?.[me] ? { [me]: d.techTs[me] } : {};
+    data.tsPeriods = (d.tsPeriods || []).filter((r) => r && r.emp === me);
+    data.locks = (d.locks || []).filter((l) => l && (!l.emp || l.emp === me));
     data.jobUpdates = (d.jobUpdates || []).filter((u) => u && u.emp === me);
     data.payroll = (d.payroll || []).map((r) => ownRun(r, me)).filter(Boolean);
     data.crewCerts = (d.crewCerts || []).filter((c) => c && c.emp === me);
@@ -307,7 +372,10 @@ function viewSnapshotOf(member, snap) {
   const read = DEPT_READ[deptOf(member)];
   for (const k of COLLECTIONS) if (!read.includes(k) && d[k] !== undefined) data[k] = empty(k);
   for (const [k, keys] of Object.entries(DEPT_LIMITED[deptOf(member)] || {})) if (Array.isArray(d[k])) data[k] = d[k].map((x) => pick(x, keys));
-  if (Array.isArray(data.tsRequests)) { const dir = teamsFromEmployees(d.employees); data.tsRequests = data.tsRequests.filter((r) => r && seesPerson(member, r.emp, dir)); }
+  const dir = teamsFromEmployees(d.employees);
+  if (Array.isArray(data.tsRequests)) data.tsRequests = data.tsRequests.filter((r) => r && seesPerson(member, r.emp, dir));
+  if (Array.isArray(data.tsPeriods)) data.tsPeriods = data.tsPeriods.filter((r) => r && seesPerson(member, r.emp, dir));
+  if (data.techTs && typeof data.techTs === 'object' && !Array.isArray(data.techTs)) data.techTs = Object.fromEntries(Object.entries(data.techTs).filter(([emp]) => seesPerson(member, emp, dir)));
   if (deptOf(member) === 'workshop' && Array.isArray(data.employees)) data.employees = data.employees.map((e) => (teamsOf(teamOf(e)).includes('workshop') ? e : pick(e, EMP_PUBLIC)));
   if (!read.includes('payroll') && Array.isArray(data.employees)) data.employees = data.employees.map(noPay);
   if (deptOf(member) === 'ops') data.settings.wa = d.settings?.wa || data.settings.wa;
@@ -355,7 +423,7 @@ export function rtRoomsOf(member) {
 }
 const recordIdOf = (a) => {
   const p = a.payload || {};
-  if (a.type === 'ts/set') return `${p.emp || ''}:${p.date || ''}`;
+  if (a.type === 'ts/set' || a.type === 'tday/set') return `${p.emp || ''}:${p.date || ''}`;
   if (a.type === 'fleet/set') return p.site || '';
   if (a.type === 'crew/status') return p.emp || '';
   if (a.type === 'job/tbm' || a.type === 'job/thread') return p.jobId || '';

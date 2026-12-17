@@ -516,11 +516,12 @@ describe('Teams and day-change approvals — server rules', () => {
     assert.equal(seesPerson(sup('workshop'), 'w1', dir), true);
     assert.equal(seesPerson(sup('workshop'), 'x1', dir), true);
   });
-  test('who decides: admins, management, the direct approver, a supervisor of one of the person\'s teams — not viewers or other departments', () => {
+  test('who decides: admins, management, the direct approver, a supervisor of the person\'s own team — not viewers or other departments', () => {
     assert.equal(canDecide({ role: 'admin' }, 'f1', dir), true);
     assert.equal(canDecide(sup('mgmt'), 'f1', dir), true);
     assert.equal(canDecide(sup('ops'), 'f1', dir), true);
-    assert.equal(canDecide(sup('ops'), 'w1', dir), true, 'workshop technicians are also Operations');
+    assert.equal(canDecide(sup('ops'), 'w1', dir), false, 'workshop staff: the Workshop decides, Operations only sees them');
+    assert.equal(seesPerson(sup('ops'), 'w1', dir), true);
     assert.equal(canDecide(sup('workshop'), 'w1', dir), true);
     assert.equal(canDecide(sup('workshop'), 'f1', dir), false);
     assert.equal(canDecide(sup('hr'), 'f1', dir), false);
@@ -764,5 +765,91 @@ describe('Cloud PIN accounts (ops-admin)', () => {
     const m = (await call('ops-admin', admin.token, { action: 'members', companyId: 'co_demo' })).body.members.find((x) => x.emp_id === 'emp_E1020');
     assert.equal((await call('ops-admin', admin.token, { action: 'remove', companyId: 'co_demo', userId: m.user_id })).status, 200);
     assert.deepEqual((await call('ops-admin', null, { action: 'pin-roster', companyId: 'co_demo', join })).body.people.map((p) => p.empNo), ['E1001']);
+  });
+});
+
+describe('Period timesheet — server rules', () => {
+  const emps = [{ id: 'f1', empNo: 'F1', role: 'Field', approver2: 'bk1' }, { id: 'w1', empNo: 'W1', role: 'Workshop' }, { id: 'bk1', empNo: 'B1', role: 'Office' }];
+  const dir = teamsFromEmployees(emps);
+  const tech = { role: 'tech', emp_id: 'f1' };
+  const sup = (dept, extra = {}) => ({ role: 'supervisor', dept, ...extra });
+  const tday = (emp, date, c = 'SL') => act('tday/set', { emp, date, c });
+  const per = (type, emp, extra = {}) => act(type, { id: `${emp}:2026-11-16`, emp, from: '2026-11-16', to: '2026-12-15', ...extra });
+  const o = (m, a, periods = {}) => authorizeAction(m, a, { today: TODAY, teams: dir, periods });
+  test('a technician records and sends only his own period; nobody else writes his record', () => {
+    assert.equal(o(tech, tday('f1', '2026-11-30')).ok, true);
+    assert.equal(o(tech, tday('w1', '2026-11-30')).reason, 'forbidden');
+    assert.equal(o(tech, per('tper/submit', 'f1')).ok, true);
+    assert.equal(o(tech, per('tper/submit', 'w1')).reason, 'forbidden');
+    assert.equal(o(tech, per('tper/decide', 'f1', { decision: 'approve' })).reason, 'forbidden', 'a technician cannot approve');
+    assert.equal(o({ role: 'admin' }, tday('f1', '2026-11-30')).reason, 'forbidden', 'his record is his own');
+    assert.equal(o(sup('ops'), tday('f1', '2026-11-30')).reason, 'forbidden');
+    assert.equal(o(tech, act('tper/submit', { id: 'bad', emp: 'f1', from: '2026-11-16', to: '2026-12-15' })).reason, 'invalid', 'id must be emp:from');
+    assert.equal(o(tech, tday('f1', '2025-01-01')).reason, 'window');
+  });
+  test('routing: Operations decides field technicians, the Workshop its staff, the backup approver too; reopen is admin only', () => {
+    const dec = (emp, extra = {}) => per('tper/decide', emp, { decision: 'approve', ...extra });
+    assert.equal(o(sup('ops'), dec('f1')).ok, true);
+    assert.equal(o(sup('workshop'), dec('f1')).reason, 'forbidden');
+    assert.equal(o(sup('workshop'), dec('w1')).ok, true);
+    assert.equal(o(sup('ops'), dec('w1')).reason, 'forbidden');
+    assert.equal(o(sup('hr', { emp_id: 'bk1' }), dec('f1')).ok, true, 'backup approver');
+    assert.equal(o(sup('ops'), dec('f1', { decision: 'return', reason: '' })).reason, 'invalid', 'a return needs a reason');
+    assert.equal(o(sup('ops'), dec('f1', { decision: 'return', reason: 'missing' })).reason, 'stale', 'nothing sent yet');
+    const done = { f1: { '2026-11-16': ['approved', '2026-12-15'] } };
+    assert.equal(o(sup('ops'), dec('f1'), done).reason, 'stale', 'already approved');
+    assert.equal(o(sup('ops'), per('tper/reopen', 'f1', { reason: 'fix' }), done).reason, 'forbidden');
+    assert.equal(o({ role: 'admin' }, per('tper/reopen', 'f1', { reason: '' }), done).reason, 'invalid');
+    assert.equal(o({ role: 'admin' }, per('tper/reopen', 'f1', { reason: 'fix' }), done).ok, true);
+    assert.equal(o({ role: 'admin' }, per('tper/reopen', 'f1', { reason: 'fix' })).reason, 'stale');
+  });
+  test('planBatch: sent → closed for the technician; approved → locked for that person only; reopen opens again', () => {
+    const p1 = planBatch({ member: tech, actions: [tday('f1', '2026-11-30'), per('tper/submit', 'f1'), tday('f1', '2026-12-01')], locks: [], today: TODAY, teams: dir });
+    assert.deepEqual([p1.accepted.length, p1.rejected.map((x) => x.reason)], [2, ['closed']]);
+    assert.deepEqual(p1.periods.f1['2026-11-16'], ['submitted', '2026-12-15']);
+    const p2 = planBatch({ member: sup('ops'), actions: [per('tper/decide', 'f1', { decision: 'approve', days: [{ date: '2026-11-30', c: 'SL' }] }), act('ts/set', { emp: 'f1', date: '2026-11-20', entry: { c: 'AB' } }), act('ts/set', { emp: 'w1', date: '2026-11-20', entry: { c: 'AB' } }), act('ts/bulk', { items: [{ emp: 'f1', date: '2026-11-21', entry: { c: 'P' } }, { emp: 'w1', date: '2026-11-21', entry: { c: 'P' } }] })], locks: [], today: TODAY, teams: dir, periods: p1.periods });
+    assert.deepEqual(p2.rejected.map((x) => x.reason), ['locked']);
+    assert.deepEqual(p2.accepted.find((a) => a.type === 'ts/bulk').payload.items.map((x) => x.emp), ['w1']);
+    assert.equal(p2.periods.f1['2026-11-16'][0], 'approved');
+    const p3 = planBatch({ member: { role: 'admin' }, actions: [per('tper/reopen', 'f1', { reason: 'payroll fix' }), act('ts/set', { emp: 'f1', date: '2026-11-20', entry: { c: 'AB' } })], locks: [], today: TODAY, teams: dir, periods: p2.periods });
+    assert.deepEqual([p3.accepted.length, p3.periods.f1['2026-11-16'][0]], [2, 'returned']);
+    const p4 = planBatch({ member: sup('ops'), actions: [per('tper/decide', 'f1', { decision: 'approve', days: [{ date: '2026-11-30', c: 'SL' }] })], locks: [{ from: '2026-11-16', to: '2026-11-30' }], today: TODAY, teams: dir, periods: p1.periods });
+    assert.deepEqual(p4.rejected.map((x) => x.reason), ['locked'], 'a company lock blocks writing an approved value');
+  });
+  test('reads: a technician gets only his own records and periods; the workshop does not see field technicians', () => {
+    const snap = { app: 'ops', company: { id: 'co' }, data: { employees: emps, techTs: { f1: { '2026-11-30': { c: 'SL' } }, w1: { '2026-11-30': { c: 'P' } } }, tsPeriods: [{ id: 'f1:2026-11-16', emp: 'f1', from: '2026-11-16', to: '2026-12-15', status: 'submitted' }, { id: 'w1:2026-11-16', emp: 'w1', from: '2026-11-16', to: '2026-12-15', status: 'draft' }], locks: [{ from: '2026-11-16', to: '2026-12-15', emp: 'w1' }, { from: '2026-10-01', to: '2026-10-31' }] } };
+    const t = viewSnapshot(tech, snap).data;
+    assert.deepEqual(Object.keys(t.techTs), ['f1']);
+    assert.deepEqual(t.tsPeriods.map((r) => r.emp), ['f1']);
+    assert.deepEqual(t.locks.map((l) => l.emp || ''), [''], 'another person\'s lock is not his business');
+    const w = viewSnapshot(sup('workshop'), snap).data;
+    assert.deepEqual([Object.keys(w.techTs), w.tsPeriods.map((r) => r.emp)], [['w1'], ['w1']]);
+    const opsV = viewSnapshot(sup('ops'), snap).data;
+    assert.deepEqual(Object.keys(opsV.techTs).sort(), ['f1', 'w1']);
+    assert.equal(viewSnapshot(sup('hse'), snap).data.tsPeriods.length, 0, 'safety does not read timesheets');
+    assert.equal(viewAction(tech, tday('w1', '2026-11-30')), null);
+    assert.ok(viewAction(tech, per('tper/decide', 'f1', { decision: 'approve' })));
+    assert.equal(viewAction(sup('workshop'), per('tper/submit', 'f1')), null);
+    assert.ok(viewAction(sup('workshop'), per('tper/submit', 'w1'), { teams: dir }));
+    const rooms = rtRoomsFor('co', per('tper/decide', 'f1', { decision: 'return', reason: 'x' }), { teams: dir });
+    assert.ok(rooms.includes('ops:co:emp:f1') && rooms.includes('ops:co:dept:ops') && !rooms.includes('ops:co:dept:workshop') && !rooms.includes('ops:co:dept:hse'));
+    for (const k of ['techTs', 'tsPeriods']) assert.ok(COLLECTIONS.includes(k), k);
+  });
+  test('ops-sync keeps the period states: a sent period refuses later edits from the phone', async () => {
+    const { db, admin, call } = await setup();
+    await call('ops-admin', admin.token, { action: 'invite', companyId: 'co_demo', email: 'tech1@example.test', password: 'pw123456', role: 'tech', empId: 'f1' });
+    await call('ops-admin', admin.token, { action: 'invite', companyId: 'co_demo', email: 'sup1@example.test', password: 'pw123456', role: 'supervisor', dept: 'ops' });
+    const t = db.signIn('tech1@example.test', 'pw123456'), s = db.signIn('sup1@example.test', 'pw123456');
+    const r1 = await call('ops-sync', t.token, { companyId: 'co_demo', deviceId: 'ph', since: 0, actions: [tday('f1', '2026-11-30'), per('tper/submit', 'f1')] });
+    assert.equal(r1.body.accepted.length, 2, JSON.stringify(r1.body.rejected));
+    assert.deepEqual((await db.getCompany('co_demo')).settings.periods.f1['2026-11-16'], ['submitted', '2026-12-15']);
+    const r2 = await call('ops-sync', t.token, { companyId: 'co_demo', deviceId: 'ph', since: r1.body.cursor, actions: [tday('f1', '2026-12-01')] });
+    assert.deepEqual(r2.body.rejected.map((x) => x.reason), ['closed']);
+    const r3 = await call('ops-sync', s.token, { companyId: 'co_demo', deviceId: 'pc', since: 0, actions: [per('tper/decide', 'f1', { decision: 'return', reason: 'Days are missing' })] });
+    assert.equal(r3.body.accepted.length, 1, JSON.stringify(r3.body.rejected));
+    assert.ok(r3.body.actions.some((a) => a.type === 'tper/submit'), 'the supervisor receives the submission');
+    const r4 = await call('ops-sync', t.token, { companyId: 'co_demo', deviceId: 'ph', since: r2.body.cursor, actions: [tday('f1', '2026-12-01')] });
+    assert.equal(r4.body.accepted.length, 1, 'returned: he may correct');
+    assert.ok(r4.body.actions.some((a) => a.type === 'tper/decide' && a.payload.reason === 'Days are missing'), 'he receives the reason');
   });
 });
