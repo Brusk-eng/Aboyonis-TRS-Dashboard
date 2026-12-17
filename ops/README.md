@@ -441,6 +441,44 @@ The same rule is enforced twice: in the app, and by the RLS policy `ops_rt_can` 
 
 Until you deploy, everything keeps working as before. Devices simply use the normal 30 s sync.
 
+## Daily alerts (التنبيهات اليومية)
+
+Every technician event becomes one alert for the people who answer for that technician.
+
+**Events**
+- start of work, progress (with note and photo flag), delay, safety, "I need something", work finished;
+- a day of his timesheet changed, his period sent;
+- a leave request;
+- a certificate photo sent.
+
+**Who receives an alert.** The server checks this on every read in `ops-sync`, not only the app:
+- admins and management;
+- the technician's direct approver and backup approver (`approver` / `approver2`), in any department;
+- the department of his team: Operations for field technicians; the Workshop **and** Operations for workshop technicians;
+- HSE for safety alerts; HR for leave requests and certificates.
+
+Technicians receive no alerts. Nobody else receives them.
+
+**What an alert holds:** type, priority (safety = high; delay and requests = medium), technician, job / WBS / rig, time sent, a short summary, a link to the record, and the reader's own state (new / read / handled). It never holds a photo or pay data.
+
+**The page** (menu → 🔔 Daily alerts; the bell shows unread alerts of the last 7 days)
+- Opens on today. Previous / next day, a date picker, Today and Yesterday.
+- Counts at the top: all, progress, delays, safety, need a decision, unread. Each count is also a quick filter.
+- Group by time, job / rig, type or technician. Filters: type, priority, rig, technician, unread only, needs a decision.
+- Chronological order; safety and delays stand out in colour.
+- **Mark all read**, and **Handled** on each alert.
+- **Open** goes to the exact record and highlights it: the job in WBS & Jobs, the technician's day in Approvals, the leave request, or the certificate. A **Back to alerts** button stays on screen.
+- Export the day as **CSV** or **PDF**.
+- **My alert settings:** which types I receive, pop-up on/off, sound on/off. They are saved per user on this device.
+
+**Live.** A new alert sends only a pointer `{module: 'alerts', id, day, prio}` to the Realtime rooms of the people who receive it. The device then asks `ops-sync` (`kind: 'alerts'`) for the day, so the bell, a short pop-up and the optional sound update without a reload. Without Realtime, the normal 30 s sync brings them.
+
+**Storage and retention.** Alerts are stored per day in `ops_alerts`, and each person's read / handled state in `ops_alert_states` (migration `20261218120000_ops_alerts.sql`, additive, with RLS). They are kept for **90 days**: `ops-sync` deletes older ones from time to time, and `select public.ops_alert_prune(90);` does it for every company (for example from a nightly pg_cron job). On one device without the cloud, the app makes the alerts itself from the technician app's actions and keeps them 90 days on that device. A device's alerts never go into a backup or snapshot.
+
+### Deploying daily alerts (needs your OK; additive only)
+1. Apply `supabase/migrations/20261218120000_ops_alerts.sql`. It adds two tables, two functions and RLS policies, and changes no existing table or row.
+2. Redeploy `ops-sync` (with `--no-verify-jwt`). Until then the page shows only what this device made itself.
+
 ## Technician app
 
 Technicians get a separate, very simple bilingual phone app: four big buttons, one step per screen, a PIN keypad, offline saving and their own certificates, days and leave. It is described in [`docs/field-app/README.md`](../docs/field-app/README.md), which has Arabic and English screenshots and the list of what a technician intentionally cannot do.

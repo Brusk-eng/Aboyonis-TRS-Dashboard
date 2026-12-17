@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased: daily alerts
+
+- **New page 🔔 Daily alerts** (التنبيهات اليومية) for every office section, with an unread count on the menu and the bell. It lists, day by day, every event the technicians sent: start, progress, delay, safety, "I need something", finish, timesheet days and periods, leave requests and certificate photos.
+  - Counts at the top, grouping (time, job / rig, type, technician), filters, Mark all read, Handled per alert.
+  - **Open** lands on the exact record (job, timesheet day, leave, certificate) with a highlight and a Back to alerts button.
+  - CSV and PDF of the day; any day of the last 90 days can be opened.
+  - Pop-up and optional sound when a new alert arrives, with no reload. Per-user choice of the alert types received.
+- **Server routing and storage:** `ops-sync` makes the alerts from accepted technician actions and decides who receives each one: the approver, the backup approver, the team's department (workshop technicians: Workshop and Operations), HSE for safety, HR for leave and certificates, and admins / management. New request kinds are `alerts` (one day or a range of up to 31 days) and `alert-state` (read / handled). Realtime carries only a pointer.
+- **Migration `20261218120000_ops_alerts.sql`** (additive, RLS): `ops_alerts`, `ops_alert_states`, `ops_alert_set_states`, `ops_alert_prune`. Retention is 90 days.
+- **Tests:** `ops/tests/alerts.test.mjs` covers the rules, routing, states and signals, and that the app and server rules match. `ops/tests/alerts-e2e.test.mjs` runs a technician phone that sends 5+ kinds of events and a supervisor on another device who gets them live, filters, opens one and lands on it. It also checks that Finance and the Workshop (no right) receive none, on screen and from the server, and runs the same flow on one device without the cloud.
+
 ## Unreleased: four-role tests, privacy fix, release notes
 
 - **New test file `ops/tests/roles-e2e.test.mjs`** runs four roles in Arabic and English on the stand-in cloud, which uses the real server code:

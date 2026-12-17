@@ -5,10 +5,12 @@
 //          upsertMember(m) · listMembers(cid) · removeMember(cid, uid) · findOrCreateUser(email, password)
 //          getLocks(cid) · setLocks(cid, locks) · insertActions(cid, rows) · listActions(cid, afterSeq, limit) · maxSeq(cid)
 //          getSnapshot(cid) · putSnapshot(cid, seq, snapshot, uid)
+//          insertAlerts(cid, rows) · listAlerts(cid, fromDay, toDay) · getAlerts(cid, ids) · pruneAlerts(cid, beforeDay)
+//          listAlertStates(cid, uid, ids) · putAlertStates(rows)   (daily alerts; optional: without them there are no alerts)
 //          broadcast(messages) (optional: Supabase Realtime REST; failures never fail a sync)
 //          getPin(cid, empId) · listPins(cid) · putPin(row) · deletePin(cid, empId) · pinAttempt(cid, empId) (fails + 1, returns the row)
 //          pinSession(userId) (a new sign-in session for that account: { access_token, refresh_token, expires_in, user })
-import { planBatch, ROLES, MAX_BATCH, DEPTS, deptOf, viewAction, viewSnapshot, rtMessages, rtRoomsOf, teamsFromEmployees, periodsFromData, workedCodesOf, PIN_FAILS_MAX, passWeak, normNo, newPin, pinHashOf, pinMatches, pinEmail, randomHex, sameText } from './sync-logic.js';
+import { planBatch, ROLES, MAX_BATCH, DEPTS, deptOf, viewAction, viewSnapshot, rtMessages, rtRoomsOf, teamsFromEmployees, alertOf, alertSees, alertMessages, ALERT_STATES, ALERT_KEEP_DAYS, periodsFromData, workedCodesOf, PIN_FAILS_MAX, passWeak, normNo, newPin, pinHashOf, pinMatches, pinEmail, randomHex, sameText } from './sync-logic.js';
 
 export const CORS = {
   'Access-Control-Allow-Origin': '*', // ops.html runs from file://, WebView2 virtual hosts and any intranet origin
@@ -60,6 +62,8 @@ export async function handleSync(db, req, { now = () => new Date() } = {}) {
     return json(200, { ok: true, seq });
   }
 
+  if (body.kind === 'alerts' || body.kind === 'alert-state') return handleAlerts(db, { user, body, member, company, cid, now });
+
   const actions = Array.isArray(body.actions) ? body.actions : [];
   if (actions.length > MAX_BATCH) return json(413, { error: 'batch-too-large', max: MAX_BATCH });
   const today = isoDay(now());
@@ -77,9 +81,21 @@ export async function handleSync(db, req, { now = () => new Date() } = {}) {
       if (cs) Object.assign(settings, { techWindowDays: cs.payload.techWindowDays ?? company.settings?.techWindowDays ?? 2, workedCodes: workedCodesOf(cs.payload) });
       await db.updateCompany(cid, { ...(cs ? { name: cs.payload.name } : {}), settings });
     }
+    // daily alerts: a technician's events go to the people who answer for him (alertSees)
+    let alertMsgs = [];
+    if (member.role === 'tech' && db.insertAlerts) {
+      const alerts = plan.accepted.map((a) => alertOf({ ...a, at: validAt(a.at), by: String(a.by || member.display_name || '') })).filter(Boolean);
+      if (alerts.length) {
+        try {
+          await db.insertAlerts(cid, alerts.map((al) => ({ company_id: cid, id: al.id, day: al.day, at: al.at, type: al.type, prio: al.prio, emp_id: al.emp, job_id: al.jobId || null, body: al })));
+          alertMsgs = alertMessages(cid, alerts, await db.listMembers(cid), plan.teams);
+          if (db.pruneAlerts && Math.random() < 0.05) await db.pruneAlerts(cid, isoDay(new Date(now().getTime() - ALERT_KEEP_DAYS * 86400000)));
+        } catch { /* the change itself is stored; an alert is a convenience */ }
+      }
+    }
     // real-time: tell the rooms allowed to see each change that something changed (signals only, no data)
     if (db.broadcast) {
-      try { await db.broadcast(rtMessages(cid, plan.accepted.map((a) => ({ ...a, by: String(a.by || user.email || ''), deviceId: String(body.deviceId || a.deviceId || '') })), { teams: plan.teams })); } catch { /* polling still delivers the change */ }
+      try { await db.broadcast([...rtMessages(cid, plan.accepted.map((a) => ({ ...a, by: String(a.by || user.email || ''), deviceId: String(body.deviceId || a.deviceId || '') })), { teams: plan.teams }), ...alertMsgs]); } catch { /* polling still delivers the change */ }
     }
   }
 
@@ -100,6 +116,30 @@ export async function handleSync(db, req, { now = () => new Date() } = {}) {
     snapshot, actions: out.map((r) => ({ id: r.id, type: r.type, payload: r.payload, at: r.at, by: r.by_name, deviceId: r.device_id, seq: r.seq })),
     cursor: rows.length ? rows[rows.length - 1].seq : after, hasMore: rows.length === limit, serverTime: now().toISOString(),
   });
+}
+
+// ---------------------------------------------------------------- daily alerts (read, mark read / handled)
+//  { kind: 'alerts', day } or { kind: 'alerts', from, to } (at most 31 days) → the alerts this member receives, with his state
+//  { kind: 'alert-state', ids: [...], state: 'read' | 'handled' } → his state of those alerts (only alerts he receives)
+const ISO_D = /^\d{4}-\d{2}-\d{2}$/;
+async function handleAlerts(db, { user, body, member, company, cid, now }) {
+  if (member.role === 'tech') return json(403, { error: 'forbidden' });
+  if (!db.listAlerts) return json(200, { ok: true, alerts: [], keepDays: ALERT_KEEP_DAYS });
+  const teams = company.settings?.teams || {};
+  if (body.kind === 'alert-state') {
+    const ids = Array.isArray(body.ids) ? body.ids.filter((x) => typeof x === 'string' && x.length <= 120).slice(0, 500) : [];
+    if (!ids.length || !ALERT_STATES.includes(body.state)) return json(400, { error: 'invalid' });
+    const mine = (await db.getAlerts(cid, ids)).filter((r) => alertSees(member, r.body, teams));
+    const at = now().toISOString();
+    if (mine.length) await db.putAlertStates(mine.map((r) => ({ company_id: cid, alert_id: r.id, user_id: user.id, state: body.state, updated_at: at })));
+    return json(200, { ok: true, ids: mine.map((r) => r.id), state: body.state });
+  }
+  const from = String(body.from || body.day || isoDay(now())), to = String(body.to || body.day || from);
+  if (!ISO_D.test(from) || !ISO_D.test(to) || from > to || (Date.parse(to) - Date.parse(from)) / 86400000 > 31) return json(400, { error: 'invalid' });
+  const rows = (await db.listAlerts(cid, from, to)).filter((r) => alertSees(member, r.body, teams));
+  const states = rows.length ? await db.listAlertStates(cid, user.id, rows.map((r) => r.id)) : [];
+  const st = new Map(states.map((s) => [s.alert_id, s.state]));
+  return json(200, { ok: true, from, to, keepDays: ALERT_KEEP_DAYS, alerts: rows.slice(0, 2000).map((r) => ({ ...r.body, state: st.get(r.id) || 'new' })) });
 }
 
 // ---------------------------------------------------------------- sign-in without a session (one public company link)
