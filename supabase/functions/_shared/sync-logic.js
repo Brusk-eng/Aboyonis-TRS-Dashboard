@@ -9,10 +9,11 @@ export const FIN_ACTIONS = ['contract/save', 'contract/delete', 'contract/import
 export const CRM_ACTIONS = ['contact/save', 'contact/delete', 'contact/import', 'activity/save', 'activity/delete'];
 // Field updates from the job (same lists as OpsCore.FIELD_ACTIONS …): progress, delay, safety (opens an HSE report), help.
 export const FIELD_ACTIONS = ['jobu/save', 'hsr/save'];
-export const JOBU_KINDS = ['progress', 'delay', 'hse', 'help'];
+export const JOBU_KINDS = ['progress', 'delay', 'hse', 'help', 'start', 'finish'];
+export const PHASES = ['rigup', 'pickup', 'running', 'cementing', 'rigdown', 'other'];
 export const DELAY_REASONS = ['weather', 'rig', 'equipment', 'client', 'waiting', 'other'];
 export const HSE_TYPES = ['incident', 'nearMiss', 'observation'];
-export const HELP_ITEMS = { tool: ['tongs', 'elevator', 'slips', 'torque', 'spares', 'other'], person: ['supervisor', 'operator', 'mechanic', 'medic', 'other'] };
+export const HELP_ITEMS = { tool: ['tongs', 'elevator', 'slips', 'torque', 'spares', 'other'], spare: ['dies', 'seals', 'couplings', 'hoses', 'other'], person: ['supervisor', 'operator', 'mechanic', 'medic', 'other'] };
 export const HSR_STATUSES = ['Open', 'Reviewed', 'Closed'];
 // Day-edit approvals: a technician asks to change one of his days; his team's supervisor or direct approver decides.
 export const TSREQ_ACTIONS = ['tsreq/save', 'tsreq/decide'];
@@ -102,7 +103,14 @@ export const PAY_FIELDS = ['salary', 'dayRate', 'fixedAllow', 'bank', 'iban'];
 export function jobUpdateOk(p) {
   if (!p || typeof p.id !== 'string' || !p.id || typeof p.jobId !== 'string' || !p.jobId || typeof p.emp !== 'string' || !p.emp || !/^\d{4}-\d{2}-\d{2}$/.test(p.date || '') || !JOBU_KINDS.includes(p.kind)) return false;
   if (p.status !== undefined && !['Open', 'Done'].includes(p.status)) return false;
-  if (p.kind === 'progress') return Number.isInteger(p.joints) && p.joints >= 0 && p.joints <= 9999;
+  if (p.note !== undefined && p.note !== null && (typeof p.note !== 'string' || p.note.length > 300)) return false;
+  if (p.kind === 'start' || p.kind === 'finish') return true;
+  if (p.kind === 'progress') {
+    const joints = p.joints === undefined || p.joints === null || (Number.isInteger(p.joints) && p.joints >= 0 && p.joints <= 9999);
+    const phase = p.phase === undefined || PHASES.includes(p.phase);
+    const photo = p.photo === undefined || p.photo === null || certPhotoOk(p.photo);
+    return joints && phase && photo && (p.phase !== undefined || Number.isInteger(p.joints));
+  }
   if (p.kind === 'delay') return DELAY_REASONS.includes(p.reason) && Number.isInteger(p.minutes) && p.minutes >= 15 && p.minutes <= 1440;
   if (p.kind === 'hse') return HSE_TYPES.includes(p.type) && (p.photo === undefined || p.photo === null || certPhotoOk(p.photo));
   return Object.hasOwn(HELP_ITEMS, p.need) && HELP_ITEMS[p.need].includes(p.item);
@@ -313,9 +321,9 @@ function viewActionOf(member, a, ctx) {
   if (a.type.startsWith('tsreq/')) return read.includes('tsRequests') && seesPerson(member, p.emp, ctx.teams) ? a : null;
   if (a.type.startsWith('tday/') || a.type.startsWith('tper/')) return read.includes('tsPeriods') && seesPerson(member, p.emp, ctx.teams) ? a : null;
   if (a.type === 'pay/import') return pay ? a : null;
-  if (a.type === 'jobu/save') { // safety photos only for those who review safety reports
+  if (a.type === 'jobu/save') { // safety photos only for those who review safety reports (progress photos go to all job readers)
     if (!read.includes('jobUpdates')) return null;
-    return read.includes('hseReports') || !p.photo ? a : { ...a, payload: { ...p, photo: null } };
+    return p.kind !== 'hse' || read.includes('hseReports') || !p.photo ? a : { ...a, payload: { ...p, photo: null } };
   }
   const lim = DEPT_LIMITED[deptOf(member)] || {};
   if (a.type.startsWith('ccert/') || a.type.startsWith('leave/') || a.type.startsWith('contract/')) {

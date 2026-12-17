@@ -130,9 +130,11 @@ for (const lang of ['ar', 'en']) {
       await page.click('[data-testid=f-start]');
       await page.waitForSelector('[data-testid=f-done]');
       await page.click('[data-testid=f-done-ok]');
-      await page.click('[data-testid=f-tile-job]');
+      await page.waitForSelector('[data-testid=f-finish]'); // back on My job after "Done ✓"
+      assert.ok(await page.$('[data-testid=f-up-mine]'), 'the start shows in my last updates');
       await page.click('[data-testid=f-finish]');
       await page.click('[data-testid=f-done-ok]');
+      await go(page, '#/t/home');
       await synced(page);
       const ts = (await sb.db.listActions('co_demo', 0, 5000)).filter((r) => r.type === 'ts/set' && r.payload.emp === `emp_${T.emp}` && r.payload.date === d);
       assert.ok(ts.some((r) => r.payload.entry?.start) && ts.some((r) => r.payload.entry?.end), 'start and finish reached the cloud');

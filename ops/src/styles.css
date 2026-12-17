@@ -649,3 +649,8 @@ button.f-day { font: inherit; cursor: pointer; position: relative; padding: 0; }
 .qr-link { word-break: break-all; text-align: center; color: #444; }
 @media (max-width: 560px) { .qr-cols { grid-template-columns: 1fr; } }
 .f-empno { font-size: 1.6rem; text-align: center; letter-spacing: .08em; font-family: ui-monospace, monospace; padding: 14px; }
+
+.fu-photo { max-width: 160px; max-height: 120px; border-radius: 8px; margin-top: 4px; display: block; }
+.f-note-row { gap: 8px; align-items: stretch; }
+.f-mic { min-width: 56px; font-size: 1.4rem; }
+.f-mic.on { background: var(--bad, #b91c1c); color: #fff; }

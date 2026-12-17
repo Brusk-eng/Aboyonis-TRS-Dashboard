@@ -2100,6 +2100,49 @@ describe('Field job updates and certificate fixes', () => {
     assert.equal(C.liveEvent(sig('jobu/save', 'u4'), null, d().jobUpdates.find((u) => u.id === 'u4'), day).kind, 'help');
     assert.equal(C.liveEvent(sig('jobu/save', 'u4'), u4, d().jobUpdates.find((u) => u.id === 'u4'), day), null);
   });
+  test('my job: start / finish, progress by phase (joints optional) with a note and a photo, a spare part; same rules as the server', async () => {
+    const S = await import('../../supabase/functions/_shared/sync-logic.js');
+    const store = mk(), id = store.get().activeId, d = () => store.get().data[id];
+    const [a] = d().employees, tech = { role: 'tech', empId: a.id }, day = NOW.toISOString().slice(0, 10);
+    const base = { jobId: 'j1', wbs: 'W-1', emp: a.id, date: day };
+    const ok = [
+      { ...base, id: 'm1', kind: 'start' },
+      { ...base, id: 'm2', kind: 'progress', phase: 'rigup' },
+      { ...base, id: 'm3', kind: 'progress', phase: 'running', joints: 40, note: 'slow make-up on joint 12', photo: PNG },
+      { ...base, id: 'm4', kind: 'delay', reason: 'rig', minutes: 30, note: 'waiting for the derrick man' },
+      { ...base, id: 'm5', kind: 'help', need: 'spare', item: 'seals' },
+      { ...base, id: 'm6', kind: 'finish' },
+      { ...base, id: 'm7', kind: 'progress', joints: 3 }, // older phones: joints only
+    ];
+    const bad = [
+      { ...base, id: 'x1', kind: 'progress' }, // neither phase nor joints
+      { ...base, id: 'x2', kind: 'progress', phase: 'dancing' },
+      { ...base, id: 'x3', kind: 'progress', phase: 'running', joints: -1 },
+      { ...base, id: 'x4', kind: 'progress', phase: 'running', note: 'x'.repeat(301) },
+      { ...base, id: 'x5', kind: 'progress', phase: 'running', photo: 'http://example.com/a.png' },
+      { ...base, id: 'x6', kind: 'help', need: 'spare', item: 'tongs' },
+      { ...base, id: 'x7', kind: 'lunch' },
+    ];
+    for (const p of ok) { assert.equal(C.jobUpdateOk(p), true, p.id); assert.equal(S.jobUpdateOk(p), true, `server ${p.id}`); assert.equal(store.dispatch({ type: 'jobu/save', payload: p }, tech).ok, true, p.id); }
+    for (const p of bad) { assert.equal(C.jobUpdateOk(p), false, p.id); assert.equal(S.jobUpdateOk(p), false, `server ${p.id}`); }
+    assert.deepEqual(S.PHASES, C.PHASES); assert.deepEqual(S.HELP_ITEMS, C.HELP_ITEMS); assert.deepEqual(S.JOBU_KINDS, C.JOBU_KINDS);
+    const m3 = d().jobUpdates.find((u) => u.id === 'm3');
+    assert.equal(m3.photo, PNG, 'a progress photo stays with the update'); assert.equal(m3.note, 'slow make-up on joint 12');
+    assert.equal(d().hseReports.length, 0, 'only safety opens an HSE report');
+    const co = store.get().companies[id];
+    const en = C.fieldReportLines(co, d(), day, 'en').join('\n'), ar = C.fieldReportLines(co, d(), day, 'ar').join('\n');
+    assert.match(en, /Running · 3 joints/, "latest phase, latest count per person"); assert.match(en, /▶ .*Work started/); assert.match(en, /■ .*Work finished/); assert.match(en, /Spare part — Seals/);
+    assert.match(ar, /إنزال الأنابيب/); assert.match(ar, /بدأ العمل/);
+    const sig = (mid) => ({ module: 'jobUpdates', id: mid, action: 'jobu/save' });
+    const one = (mid) => d().jobUpdates.find((u) => u.id === mid);
+    assert.equal(C.liveEvent(sig('m1'), null, one('m1'), day).kind, 'jstart');
+    assert.equal(C.liveEvent(sig('m6'), null, one('m6'), day).kind, 'jfinish');
+    assert.equal(C.liveEvent(sig('m3'), null, one('m3'), day).kind, 'jprog');
+    // the server: a progress photo reaches the job readers; a safety photo only HSE
+    const opsM = { role: 'supervisor', dept: 'workshop' }; // reads job updates, not safety reports
+    assert.equal(S.viewAction(opsM, { id: 'a', type: 'jobu/save', payload: ok[2] }).payload.photo, PNG);
+    assert.equal(S.viewAction(opsM, { id: 'b', type: 'jobu/save', payload: { ...base, id: 'h', kind: 'hse', type: 'incident', photo: PNG } }).payload.photo, null);
+  });
   test('certificates: a renewal without expiry wins; an unchecked phone photo never hides a real certificate', () => {
     const data = { crewCerts: [
       { id: 'a', emp: 'e1', kind: 'H2S', expires: '2026-01-01', updatedAt: '1' },

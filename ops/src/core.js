@@ -136,6 +136,8 @@ const OpsCore = (() => {
       'live.saved': 'saved', 'live.deleted': 'deleted', 'live.changed': 'changed',
       'live.follow': 'Follow', 'live.following': 'Following {name}', 'live.stop': 'Stop following', 'live.share': 'Follow me (share my screen)', 'live.sharing': 'Others can follow your screen', 'live.shareStop': 'Stop sharing', 'live.ended': '{name} stopped sharing', 'live.sharingBadge': 'sharing',
       'live.editing': '{name} is editing this record too', 'live.conflict': '{name} changed this record while you were editing it ({at}). Saving will replace their change.', 'live.reloadRec': 'Load their version',
+      'fu.k.start': "Work started", 'fu.k.finish': "Work finished", 'fu.ph.rigup': "Rig up", 'fu.ph.pickup': "Picking up", 'fu.ph.running': "Running", 'fu.ph.cementing': "Cementing", 'fu.ph.rigdown': "Rig down", 'fu.ph.other': "Other work", 'fu.need.spare': "Spare part", 'fu.it.dies': "Dies", 'fu.it.seals': "Seals", 'fu.it.couplings': "Couplings", 'fu.it.hoses': "Hoses", 'fu.note': "Note",
+      'live.ev.jstart': "▶ Work started · {ref} · {by}", 'live.ev.jfinish': "■ Work finished · {ref} · {by}", 'live.ev.jprog': "📈 Progress · {ref} · {by}",
       'fu.title': "Field updates", 'fu.k.progress': "Progress", 'fu.k.delay': "Delay", 'fu.k.hse': "Safety", 'fu.k.help': "Help needed", 'fu.joints': "{n} joints", 'fu.min': "{h} h {m} min", 'fu.dr.weather': "Weather", 'fu.dr.rig': "Rig not ready", 'fu.dr.equipment': "Equipment problem", 'fu.dr.client': "Client decision", 'fu.dr.waiting': "Waiting on materials", 'fu.dr.other': "Other reason", 'fu.ht.incident': "Incident", 'fu.ht.nearMiss': "Near miss", 'fu.ht.observation': "Observation", 'fu.need.tool': "Tool", 'fu.need.person': "Person", 'fu.it.tongs': "Power tongs", 'fu.it.elevator': "Elevator", 'fu.it.slips': "Slips", 'fu.it.torque': "Torque gauge", 'fu.it.spares': "Spare parts", 'fu.it.other': "Something else", 'fu.it.supervisor': "Supervisor", 'fu.it.operator': "Operator", 'fu.it.mechanic': "Mechanic", 'fu.it.medic': "Medic", 'fu.open': "Open", 'fu.done': "Done", 'fu.markDone': "Mark done", 'fu.none': "No field updates today", 'fu.today': "Today from the field", 'fu.hse': "Safety reports from the field", 'fu.hseNone': "No open safety reports", 'fu.review': "Reviewed ✓", 'fu.st.Open': "Open", 'fu.st.Reviewed': "Reviewed", 'fu.st.Closed': "Closed", 'fu.photo': "Photo", 'al.k.tsreq': "Day change", 'al.k.tper': "Timesheet", 'al.tsreq': "{name} asks to change {date}: {from} → {to}", 'rep.tsreq': "Day changes waiting for approval: {n}", 'live.ev.tsreq': "📝 Day change request · {ref} · {by}", 'live.ev.tsreqd': "📝 Day change {status} · {ref}", 'live.mod.tsRequests': "day request", 'tr.title': "Day change approvals", 'tr.sub': "Technicians' changes to their own days wait here until their approver or team supervisor decides.", 'tr.person': "Person", 'tr.date': "Day", 'tr.old': "Was", 'tr.new': "Asks for", 'tr.status': "Status", 'tr.approve': "Approve", 'tr.reject': "Reject", 'tr.note': "Reason (shown to the technician)", 'tr.none': "No requests", 'tr.pending': "Waiting", 'tr.history': "Decided", 'tr.st.Pending': "Waiting", 'tr.st.Approved': "Approved", 'tr.st.Rejected': "Rejected", 'tr.st.Cancelled': "Replaced", 'tr.by': "{by} · {at}", 'tr.noRight': "Only {name}'s approver or team supervisor", 'tr.approver': "Approver", 'f.team': "Team", 'f.approver': "Direct approver", 'f.approver2': "Backup approver", 'login.id': "Employee no. (or user name)", 'login.pass': "Password", 'cloud.idOrEmail': "Employee no. or email", 'cloud.needLink': "Open the company link (QR) on this device first, then sign in with your employee number.", 'cloud.useNumber': "Technicians sign in with the employee number only: press “Technician sign-in”.", 'cloud.locked': "Locked after 5 wrong passwords. Ask the admin for a new temporary password.", 'cloud.left': "{n} tries left",
       'acc.techNote': "Technicians need no account: they scan the company QR and type their employee number.", 'acc.techOk': "Employee no. is enough",
       'qr.open': "Company QR", 'qr.title': "Company QR for the technician app", 'qr.sub': "One QR for everyone. Print it or send it on WhatsApp.", 'qr.s1': "Scan the QR with the phone camera", 'qr.s2': "Choose your language", 'qr.s3': "Type your employee number", 'qr.office': "Office staff: choose Office and use your employee number and password.", 'qr.loading': "Preparing the company link…", 'qr.copy': "Copy link", 'qr.wa': "Send on WhatsApp", 'qr.waText': "Our team app: open the link and type your employee number.", 'qr.priv': "The technician app shows no salary or bank data. Anyone with the link and an employee number can open that person's technician app.",
@@ -307,6 +309,8 @@ const OpsCore = (() => {
       'live.saved': 'حفظ', 'live.deleted': 'حذف', 'live.changed': 'عدّل',
       'live.follow': 'متابعة', 'live.following': 'تتابع شاشة {name}', 'live.stop': 'إيقاف المتابعة', 'live.share': 'تابعني (مشاركة شاشتي)', 'live.sharing': 'يمكن للآخرين متابعة شاشتك', 'live.shareStop': 'إيقاف المشاركة', 'live.ended': 'أوقف {name} المشاركة', 'live.sharingBadge': 'يشارك',
       'live.editing': '{name} يعدّل هذا السجل أيضًا', 'live.conflict': 'عدّل {name} هذا السجل أثناء تعديلك له ({at}). الحفظ سيستبدل تعديله.', 'live.reloadRec': 'تحميل نسخته',
+      'fu.k.start': "بدأ العمل", 'fu.k.finish': "انتهى العمل", 'fu.ph.rigup': "تركيب المعدات", 'fu.ph.pickup': "رفع الأنابيب", 'fu.ph.running': "إنزال الأنابيب", 'fu.ph.cementing': "التسميت", 'fu.ph.rigdown': "فك المعدات", 'fu.ph.other': "عمل آخر", 'fu.need.spare': "قطعة غيار", 'fu.it.dies': "أسنان الفك", 'fu.it.seals': "جوانات", 'fu.it.couplings': "وصلات", 'fu.it.hoses': "خراطيم", 'fu.note': "ملاحظة",
+      'live.ev.jstart': "▶ بدأ العمل · {ref} · {by}", 'live.ev.jfinish': "■ انتهى العمل · {ref} · {by}", 'live.ev.jprog': "📈 تقدم · {ref} · {by}",
       'fu.title': "تحديثات الموقع", 'fu.k.progress': "التقدم", 'fu.k.delay': "تأخير", 'fu.k.hse': "سلامة", 'fu.k.help': "طلب مساعدة", 'fu.joints': "{n} وصلة", 'fu.min': "{h} س {m} د", 'fu.dr.weather': "الطقس", 'fu.dr.rig': "الحفار غير جاهز", 'fu.dr.equipment': "مشكلة معدات", 'fu.dr.client': "قرار العميل", 'fu.dr.waiting': "انتظار مواد", 'fu.dr.other': "سبب آخر", 'fu.ht.incident': "حادثة", 'fu.ht.nearMiss': "شبه حادثة", 'fu.ht.observation': "ملاحظة", 'fu.need.tool': "أداة", 'fu.need.person': "شخص", 'fu.it.tongs': "مفتاح هيدروليكي", 'fu.it.elevator': "رافعة الأنابيب", 'fu.it.slips': "السلبس", 'fu.it.torque': "مقياس العزم", 'fu.it.spares': "قطع غيار", 'fu.it.other': "شيء آخر", 'fu.it.supervisor': "مشرف", 'fu.it.operator': "مشغّل", 'fu.it.mechanic': "ميكانيكي", 'fu.it.medic': "مسعف", 'fu.open': "مفتوح", 'fu.done': "تم", 'fu.markDone': "تم التنفيذ", 'fu.none': "لا توجد تحديثات من الموقع اليوم", 'fu.today': "اليوم من الموقع", 'fu.hse': "بلاغات السلامة من الموقع", 'fu.hseNone': "لا توجد بلاغات سلامة مفتوحة", 'fu.review': "تمت المراجعة ✓", 'fu.st.Open': "مفتوح", 'fu.st.Reviewed': "تمت المراجعة", 'fu.st.Closed': "مغلق", 'fu.photo': "صورة", 'al.k.tsreq': "تعديل يوم", 'al.k.tper': "كشف دوام", 'al.tsreq': "{name} يطلب تعديل {date}: {from} ← {to}", 'rep.tsreq': "تعديلات أيام بانتظار الاعتماد: {n}", 'live.ev.tsreq': "📝 طلب تعديل يوم · {ref} · {by}", 'live.ev.tsreqd': "📝 تعديل اليوم {status} · {ref}", 'live.mod.tsRequests': "طلب تعديل يوم", 'tr.title': "اعتماد تعديلات الأيام", 'tr.sub': "تعديلات الفنيين على أيامهم تنتظر هنا حتى يقرر المعتمِد المباشر أو مشرف الفريق.", 'tr.person': "الموظف", 'tr.date': "اليوم", 'tr.old': "كان", 'tr.new': "المطلوب", 'tr.status': "الحالة", 'tr.approve': "اعتماد", 'tr.reject': "رفض", 'tr.note': "السبب (يظهر للفني)", 'tr.none': "لا توجد طلبات", 'tr.pending': "بانتظار القرار", 'tr.history': "تم البت فيها", 'tr.st.Pending': "بانتظار القرار", 'tr.st.Approved': "معتمد", 'tr.st.Rejected': "مرفوض", 'tr.st.Cancelled': "استُبدل", 'tr.by': "{by} · {at}", 'tr.noRight': "فقط المعتمِد المباشر أو مشرف الفريق", 'tr.approver': "المعتمِد", 'f.team': "الفريق", 'f.approver': "المعتمِد المباشر", 'f.approver2': "المعتمِد البديل", 'login.id': "الرقم الوظيفي (أو اسم المستخدم)", 'login.pass': "كلمة المرور", 'cloud.idOrEmail': "الرقم الوظيفي أو البريد", 'cloud.needLink': "افتح رابط الشركة (الباركود) على هذا الجهاز أولًا، ثم ادخل برقمك الوظيفي.", 'cloud.useNumber': "الفنيون يدخلون بالرقم الوظيفي فقط: اضغط «دخول الفنيين».", 'cloud.locked': "مقفل بعد 5 محاولات خاطئة. اطلب من المدير كلمة مرور مؤقتة جديدة.", 'cloud.left': "متبقي {n} محاولات",
       'acc.techNote': "الفنيون لا يحتاجون حسابًا: يمسحون باركود الشركة ويكتبون رقمهم الوظيفي.", 'acc.techOk': "يكفي الرقم الوظيفي",
       'qr.open': "باركود الشركة", 'qr.title': "باركود الشركة لتطبيق الفنيين", 'qr.sub': "باركود واحد للجميع. اطبعه أو أرسله على واتساب.", 'qr.s1': "امسح الباركود بكاميرا الجوال", 'qr.s2': "اختر اللغة", 'qr.s3': "اكتب رقمك الوظيفي", 'qr.office': "موظفو المكتب: اختر «المكتب» وادخل برقمك الوظيفي وكلمة مرورك.", 'qr.loading': "جاري تجهيز رابط الشركة…", 'qr.copy': "نسخ الرابط", 'qr.wa': "إرسال على واتساب", 'qr.waText': "تطبيق فريقنا: افتح الرابط واكتب رقمك الوظيفي.", 'qr.priv': "تطبيق الفني لا يعرض أي راتب أو بيانات بنكية. أي شخص لديه الرابط ورقم وظيفي يستطيع فتح تطبيق الفني لهذا الشخص.",
@@ -947,8 +951,14 @@ const OpsCore = (() => {
     const who = (id) => { const e = (data.employees || []).find((x) => x.id === id); return e ? L(e.name, lang) : id; };
     const out = [], ref = (u) => `WBS ${iso2(u.wbs || u.jobId)}`;
     const groups = new Map();
-    for (const u of ups.filter((x) => x.kind === 'progress')) { const g = groups.get(u.jobId) || { u, emps: new Map() }; g.emps.set(u.emp, u.joints); groups.set(u.jobId, g); } // latest count per person
-    for (const { u, emps } of groups.values()) out.push(`📈 ${ref(u)}: ${tl('fu.joints', { n: [...emps.values()].reduce((a, b) => a + b, 0) })}`);
+    for (const u of ups.filter((x) => x.kind === 'progress')) { // latest phase, latest count per person
+      const g = groups.get(u.jobId) || { u, emps: new Map(), phase: '' };
+      if (Number.isInteger(u.joints)) g.emps.set(u.emp, u.joints);
+      if (u.phase) g.phase = u.phase;
+      groups.set(u.jobId, g);
+    }
+    for (const { u, emps, phase } of groups.values()) out.push(`📈 ${ref(u)}: ${[phase ? tl(`fu.ph.${phase}`) : '', emps.size ? tl('fu.joints', { n: [...emps.values()].reduce((a, b) => a + b, 0) }) : ''].filter(Boolean).join(' · ')}`);
+    for (const u of ups.filter((x) => x.kind === 'start' || x.kind === 'finish')) out.push(`${u.kind === 'start' ? '▶' : '■'} ${ref(u)}: ${tl(`fu.k.${u.kind}`)} · ${who(u.emp)} · ${String(u.at).slice(11, 16)}`);
     const delays = new Map();
     for (const u of ups.filter((x) => x.kind === 'delay')) { const k = `${u.jobId}|${u.reason}`; const g = delays.get(k) || { u, min: 0 }; g.min += u.minutes; delays.set(k, g); }
     for (const { u, min } of delays.values()) out.push(`⏳ ${ref(u)}: ${tl(`fu.dr.${u.reason}`)} · ${fmtMin(lang, min)}`);
@@ -1422,16 +1432,25 @@ const OpsCore = (() => {
   const CRM_ACTIONS = ['contact/save', 'contact/delete', 'contact/import', 'activity/save', 'activity/delete'];
   // Field updates from the job (technician app → office): progress, delay, safety, help. Safety ones open an HSE report.
   const FIELD_ACTIONS = ['jobu/save', 'hsr/save'];
-  const JOBU_KINDS = ['progress', 'delay', 'hse', 'help'];
+  const JOBU_KINDS = ['progress', 'delay', 'hse', 'help', 'start', 'finish'];
+  /** Job phases a technician reports with his progress. */
+  const PHASES = ['rigup', 'pickup', 'running', 'cementing', 'rigdown', 'other'];
   const DELAY_REASONS = ['weather', 'rig', 'equipment', 'client', 'waiting', 'other'];
   const HSE_TYPES = ['incident', 'nearMiss', 'observation'];
-  const HELP_ITEMS = { tool: ['tongs', 'elevator', 'slips', 'torque', 'spares', 'other'], person: ['supervisor', 'operator', 'mechanic', 'medic', 'other'] };
+  const HELP_ITEMS = { tool: ['tongs', 'elevator', 'slips', 'torque', 'spares', 'other'], spare: ['dies', 'seals', 'couplings', 'hoses', 'other'], person: ['supervisor', 'operator', 'mechanic', 'medic', 'other'] };
   const HSR_STATUSES = ['Open', 'Reviewed', 'Closed'];
   /** Same check as jobUpdateOk in supabase/functions/_shared/sync-logic.js. */
   function jobUpdateOk(p) {
     if (!p || typeof p.id !== 'string' || !p.id || typeof p.jobId !== 'string' || !p.jobId || typeof p.emp !== 'string' || !p.emp || !/^\d{4}-\d{2}-\d{2}$/.test(p.date || '') || !JOBU_KINDS.includes(p.kind)) return false;
     if (p.status !== undefined && !['Open', 'Done'].includes(p.status)) return false;
-    if (p.kind === 'progress') return Number.isInteger(p.joints) && p.joints >= 0 && p.joints <= 9999;
+    if (p.note !== undefined && p.note !== null && (typeof p.note !== 'string' || p.note.length > 300)) return false;
+    if (p.kind === 'start' || p.kind === 'finish') return true;
+    if (p.kind === 'progress') {
+      const joints = p.joints === undefined || p.joints === null || (Number.isInteger(p.joints) && p.joints >= 0 && p.joints <= 9999);
+      const phase = p.phase === undefined || PHASES.includes(p.phase);
+      const photo = p.photo === undefined || p.photo === null || certPhotoOk(p.photo);
+      return joints && phase && photo && (p.phase !== undefined || Number.isInteger(p.joints));
+    }
     if (p.kind === 'delay') return DELAY_REASONS.includes(p.reason) && Number.isInteger(p.minutes) && p.minutes >= 15 && p.minutes <= 1440;
     if (p.kind === 'hse') return HSE_TYPES.includes(p.type) && (p.photo === undefined || p.photo === null || certPhotoOk(p.photo));
     return Object.hasOwn(HELP_ITEMS, p.need) && HELP_ITEMS[p.need].includes(p.item);
@@ -1998,7 +2017,7 @@ const OpsCore = (() => {
         if (old && old.emp !== p.emp) return { ok: false, error: 'forbidden' };
         const { photo, ...rest } = p;
         const u = old ? { ...old, status: p.status || old.status, doneBy: p.status === 'Done' ? action.by : old.doneBy, doneAt: p.status === 'Done' ? at : old.doneAt, updatedAt: at }
-          : { ...rest, hasPhoto: !!photo, status: p.status || 'Open', at: p.at || at, by: action.by, updatedAt: at };
+          : { ...rest, ...(p.kind === 'progress' && photo ? { photo } : {}), hasPhoto: !!photo, status: p.status || 'Open', at: p.at || at, by: action.by, updatedAt: at };
         upsert(list, u);
         if (!old && p.kind === 'hse' && !(data.hseReports ??= []).some((r) => r.upd === p.id)) {
           data.hseReports.push({ id: `hsr_${p.id}`, upd: p.id, jobId: p.jobId, wbs: p.wbs || '', site: p.site || '', emp: p.emp, type: p.type, photo: photo || null, at: u.at, by: action.by, status: 'Open', updatedAt: at });
@@ -4417,6 +4436,8 @@ const OpsCore = (() => {
       if (after.kind === 'delay') return { kind: 'delay', ref: after.wbs || after.jobId, text: after.reason, minutes: after.minutes };
       if (after.kind === 'hse') return { kind: 'hse', ref: after.wbs || after.jobId, text: after.type };
       if (after.kind === 'help') return { kind: 'help', ref: after.wbs || after.jobId, text: `${after.need}:${after.item}` };
+      if (after.kind === 'start' || after.kind === 'finish') return { kind: `j${after.kind}`, ref: after.wbs || after.jobId, emp: after.emp };
+      if (after.kind === 'progress') return { kind: 'jprog', ref: after.wbs || after.jobId, text: after.phase || '', joints: after.joints ?? null, emp: after.emp };
       return null;
     }
     if (sig.action === 'job/save') {
@@ -4570,7 +4591,7 @@ const OpsCore = (() => {
     CONTRACT_COLUMNS, CONTACT_COLUMNS, INVOICE_COLUMNS, PAY_COLUMNS, unitOf, importContracts, importContacts, importInvoices, importPay, erpTemplate,
     liveSignal, liveArea, liveRecord, liveEvent, createLive, createLocalLive, certPhotoOk, CERT_PHOTO_MAX,
     TSREQ_ACTIONS, TSREQ_STATUSES, TDAY_CODES, TPER_ACTIONS, TPER_STATUSES, TPER_CLOSED, TPER_DONE, RETURN_REASONS, tperId, tdayOk, tperOk, tperDecideOk, tperReopenOk, tperOf, tperAt, tperStatus, tdayOpen, tperCompare, tperQuickDays, pendingPeriods, lateSubmitters, TEAMS, teamOf, teamsOf, tsReqOk, tsDecideOk, seesPerson, canDecide, pendingTsRequests,
-    FIELD_ACTIONS, JOBU_KINDS, DELAY_REASONS, HSE_TYPES, HELP_ITEMS, HSR_STATUSES, jobUpdateOk, fieldReportLines,
+    FIELD_ACTIONS, JOBU_KINDS, PHASES, DELAY_REASONS, HSE_TYPES, HELP_ITEMS, HSR_STATUSES, jobUpdateOk, fieldReportLines,
   };
 })();
 if (typeof window !== 'undefined') window.OpsCore = OpsCore;

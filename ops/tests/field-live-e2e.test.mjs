@@ -151,18 +151,24 @@ for (const [lang, email, emp] of [['ar', 'tech-ar@example.test', 'emp_E1001'], [
     const n0 = (await ups()).length;
     const timed = async (label, fn) => { const t = Date.now(); await fn(); const ms = Date.now() - t; console.log(`# ${lang} ${label}: ${ms} ms`); assert.ok(ms < 1000, `${label} after ${ms} ms`); };
 
-    // (a) today's progress: + + + → Send → "Done ✓"
+    // (a) progress: phase (running) → joints + + + − (optional) → a note → Send → "Done ✓"
     await go(phone, '#/t/job');
     await phone.click('[data-testid=f-up-progress]');
-    const start = Number(await phone.textContent('[data-testid=f-up-value]'));
+    await phone.click('[data-testid=f-up-phase-running]');
+    const v0 = (await phone.textContent('[data-testid=f-up-value]')).trim();
+    const start = /^\d+$/.test(v0) ? Number(v0) : 0;
     for (let i = 0; i < 3; i++) await phone.click('[data-testid=f-up-plus]');
     await phone.click('[data-testid=f-up-minus]');
     assert.equal(Number(await phone.textContent('[data-testid=f-up-value]')), start + 2);
+    await phone.fill('[data-testid=f-up-note]', 'joint 12 slow make-up');
     await phone.click('[data-testid=f-up-send]');
     await phone.waitForSelector('[data-testid=f-done]');
     assert.match(await phone.textContent('[data-testid=f-done]'), new RegExp(L.done));
     await timed('progress → board', () => storeHas(office, ([e, n]) => (window.__ops.store.data().jobUpdates || []).filter((u) => u.emp === e).length > n, [emp, n0]));
     await office.waitForFunction((re) => new RegExp(re).test(document.querySelector('[data-testid=field-updates]')?.textContent || ''), L.joints.source);
+    assert.match(await office.textContent('[data-testid=field-updates]'), /joint 12 slow make-up/, 'the note reaches the board');
+    const prog = (await ups()).find((u) => u.kind === 'progress' && u.note);
+    assert.equal(prog.phase, 'running');
     await phone.click('[data-testid=f-done-ok]');
 
     // (b) delay: reason → duration (+15 min) → Send
@@ -223,7 +229,7 @@ for (const [lang, email, emp] of [['ar', 'tech-ar@example.test', 'emp_E1001'], [
     await phoneCtx.setOffline(true);
     await go(phone, '#/t/job');
     await phone.click('[data-testid=f-up-progress]');
-    await phone.click('[data-testid=f-up-plus]');
+    await phone.click('[data-testid=f-up-phase-rigdown]');
     await phone.click('[data-testid=f-up-send]');
     await phone.waitForSelector('[data-testid=f-done]');
     const offCount = (await ups()).length;

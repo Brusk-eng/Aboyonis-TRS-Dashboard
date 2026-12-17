@@ -406,10 +406,12 @@
     return `<section class="card setup" data-testid="local-only" role="note"><p>📴 ${T('sync.localOnly')}</p><a class="btn primary sm" href="#/m/io" data-testid="local-only-connect">☁ ${T('sync.connect')}</a></section>`;
   }
   const readsCol = (col) => { const r = C.DEPT_DEF[C.deptOf({ dept: dept() })]?.read; return r === '*' || (r || []).includes(col); };
-  const FU_ICON = { progress: '📈', delay: '⏳', hse: '🦺', help: '🙋' };
+  const FU_ICON = { progress: '📈', delay: '⏳', hse: '🦺', help: '🙋', start: '▶', finish: '■' };
   function fuText(u) {
-    if (u.kind === 'progress') return T('fu.joints', { n: u.joints });
-    if (u.kind === 'delay') return `${T(`fu.dr.${u.reason}`)} · ${T('fu.min', { h: Math.floor(u.minutes / 60), m: u.minutes % 60 })}`;
+    const note = u.note ? ` · “${u.note}”` : '';
+    if (u.kind === 'start' || u.kind === 'finish') return T(`fu.k.${u.kind}`);
+    if (u.kind === 'progress') return [u.phase ? T(`fu.ph.${u.phase}`) : '', Number.isInteger(u.joints) ? T('fu.joints', { n: u.joints }) : ''].filter(Boolean).join(' · ') + note;
+    if (u.kind === 'delay') return `${T(`fu.dr.${u.reason}`)} · ${T('fu.min', { h: Math.floor(u.minutes / 60), m: u.minutes % 60 })}${note}`;
     if (u.kind === 'hse') return `${T(`fu.ht.${u.type}`)}${u.hasPhoto ? ' 📷' : ''}`;
     return `${T(`fu.need.${u.need}`)} — ${T(`fu.it.${u.item}`)}`;
   }
@@ -417,7 +419,7 @@
   function fuList(ups, withJob = true) {
     return `<ul class="crew-list fu-list">${ups.map((u) => {
       const help = u.kind === 'help', done = u.status === 'Done';
-      return `<li data-fu="${esc(u.id)}" data-kind="${esc(u.kind)}"><span>${FU_ICON[u.kind]} ${withJob ? `<span class="mono">${esc(u.wbs || '')}</span> · ` : ''}<b>${esc(T(`fu.k.${u.kind}`))}</b>: ${esc(fuText(u))}<br><span class="small muted">${esc(empName(C.empById(data(), u.emp)) || u.emp)} · <bdi dir="ltr">${esc(String(u.at || '').slice(11, 16))}</bdi>${u.date !== today() ? ` · ${esc(fmtDate(u.date))}` : ''}</span></span>
+      return `<li data-fu="${esc(u.id)}" data-kind="${esc(u.kind)}"><span>${FU_ICON[u.kind]} ${withJob ? `<span class="mono">${esc(u.wbs || '')}</span> · ` : ''}<b>${esc(T(`fu.k.${u.kind}`))}</b>${u.kind === 'start' || u.kind === 'finish' ? '' : `: ${esc(fuText(u))}`}${u.kind === 'progress' && u.photo ? `<br><img class="fu-photo" src="${esc(u.photo)}" alt="${esc(T('fu.photo'))}" loading="lazy" data-testid="fu-photo">` : ''}<br><span class="small muted">${esc(empName(C.empById(data(), u.emp)) || u.emp)} · <bdi dir="ltr">${esc(String(u.at || '').slice(11, 16))}</bdi>${u.date !== today() ? ` · ${esc(fmtDate(u.date))}` : ''}</span></span>
         ${help ? (done ? `<span class="badge good">✓ ${T('fu.done')}</span>` : can('jobu/save', u) ? `<button class="btn sm primary" data-action="fu-done" data-id="${esc(u.id)}" data-testid="fu-done">✓ ${T('fu.markDone')}</button>` : `<span class="badge warn">${T('fu.open')}</span>`) : ''}</li>`;
     }).join('')}</ul>`;
   }

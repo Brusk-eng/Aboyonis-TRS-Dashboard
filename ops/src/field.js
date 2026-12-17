@@ -202,20 +202,24 @@
       ${active ? fieldUpdButtons(j) : ''}`;
   }
   // ---------------------------------------------------------------- during the job: progress, delay, safety, help (one step per screen)
-  const UP_ICON = { progress: '📈', delay: '⏳', hse: '🦺', help: '🙋' };
+  const UP_ICON = { progress: '📈', delay: '⏳', hse: '🦺', help: '🙋', start: '▶', finish: '■' };
+  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+  let recog = null;
   const myUpdates = (j) => (data().jobUpdates || []).filter((u) => u.jobId === j.id && u.emp === me().id && u.date === today()).sort((a, b) => String(b.at).localeCompare(String(a.at)));
   const durText = (n) => F('up.dur', { h: Math.floor(n / 60), m: n % 60 });
   function upLine(u) {
-    if (u.kind === 'progress') return F('up.jointsN', { n: u.joints });
-    if (u.kind === 'delay') return `${F(`up.dr.${u.reason}`)} · ${durText(u.minutes)}`;
+    const note = u.note ? ` · “${u.note}”` : '';
+    if (u.kind === 'start' || u.kind === 'finish') return F(`up.k.${u.kind}`);
+    if (u.kind === 'progress') return [u.phase ? F(`up.ph.${u.phase}`).replace(/^\S+\s/, '') : '', Number.isInteger(u.joints) ? F('up.jointsN', { n: u.joints }) : '', u.hasPhoto ? '📷' : ''].filter(Boolean).join(' · ') + note;
+    if (u.kind === 'delay') return `${F(`up.dr.${u.reason}`)} · ${durText(u.minutes)}${note}`;
     if (u.kind === 'hse') return `${F(`up.ht.${u.type}`)}${u.hasPhoto ? ' 📷' : ''}`;
     return `${F(`up.it.${u.item}`)} · ${F(u.status === 'Done' ? 'up.st.Done' : 'up.st.Open')}`;
   }
   function fieldUpdButtons(j) {
     const b = (k, cls = '') => `<button class="f-btn f-big f-up ${cls}" data-action="f-up" data-kind="${k}" data-testid="f-up-${k}"><span aria-hidden="true">${UP_ICON[k]}</span> ${F(`up.${k}`)}</button>`;
-    const mine = myUpdates(j).slice(0, 6);
+    const mine = myUpdates(j).slice(0, 3);
     return `<h2 class="f-h2">${F('up.title')}</h2><div class="f-up-grid" data-testid="f-updates">${b('progress')}${b('delay')}${b('hse', 'f-stop')}${b('help')}</div>
-      ${mine.length ? `<h2 class="f-h2">${F('up.mine')}</h2><ul class="f-list" data-testid="f-up-mine">${mine.map((u) => `<li class="f-row" data-up="${esc(u.id)}"><span aria-hidden="true">${UP_ICON[u.kind]}</span><span class="grow">${esc(upLine(u))}</span><span class="f-sub" dir="ltr">${esc(String(u.at || '').slice(11, 16))}</span></li>`).join('')}</ul>` : ''}`;
+      ${mine.length ? `<h2 class="f-h2">${F('up.last')}</h2><ul class="f-list" data-testid="f-up-mine">${mine.map((u) => `<li class="f-row" data-up="${esc(u.id)}"><span aria-hidden="true">${UP_ICON[u.kind]}</span><span class="grow">${esc(upLine(u))}</span><span class="f-sub" dir="ltr">${esc(String(u.at || '').slice(11, 16))}</span></li>`).join('')}</ul>` : ''}`;
   }
   function fieldUpdate(j) {
     const u = ui.f.up, cancel = `<button class="f-btn f-wide" data-action="f-up-cancel" data-testid="f-up-cancel">${F('up.cancel')}</button>`;
@@ -224,22 +228,37 @@
       <output class="f-big-num" aria-live="polite" data-testid="f-up-value">${esc(val)}</output><button class="f-key f-step" data-action="f-up-step" data-d="${plus}" aria-label="${esc(F('up.plus'))}" data-testid="f-up-plus">＋</button></div>`;
     const send = `<button class="f-btn f-primary f-big" data-action="f-up-send" data-testid="f-up-send">📤 ${F('up.send')}</button>`;
     const pick = (list, key, attr) => `<div class="f-stack">${list.map((x) => `<button class="f-btn f-big" data-action="f-up-pick" data-${attr}="${x}" data-testid="f-up-${attr}-${x}">${F(`${key}.${x}`)}</button>`).join('')}</div>`;
-    if (u.kind === 'progress') return `${head(F('up.jointsQ'))}${stepper(u.joints, F('up.jointsQ'), -1, 1)}<div class="f-row f-quick">${[-10, 10].map((d) => `<button class="f-btn" data-action="f-up-step" data-d="${d}">${d > 0 ? '+' : '−'}10</button>`).join('')}</div>${send}${cancel}`;
-    if (u.kind === 'delay') return u.reason ? `${head(F('up.howLong'))}<p class="f-sub">${esc(F(`up.dr.${u.reason}`))}</p>${stepper(durText(u.minutes), F('up.howLong'), -15, 15)}${send}${cancel}` : `${head(F('up.why'))}${pick(C.DELAY_REASONS, 'up.dr', 'reason')}${cancel}`;
+    const note = () => {
+      const mic = SpeechRec ? `<button class="f-btn f-small f-mic ${ui.f.mic ? 'on' : ''}" data-action="f-up-mic" aria-pressed="${!!ui.f.mic}" aria-label="${esc(F(ui.f.mic ? 'up.micOn' : 'up.mic'))}" data-testid="f-up-mic">🎤</button>` : '';
+      return `<label class="f-label" for="f-up-note">${F('up.note')}</label><div class="f-row f-note-row"><textarea id="f-up-note" class="f-input grow" rows="2" maxlength="300" placeholder="${esc(F('up.notePh'))}" data-testid="f-up-note">${esc(u.note || '')}</textarea>${mic}</div>${ui.f.mic ? `<p class="f-sub" role="status">🎙 ${F('up.micOn')}</p>` : ''}`;
+    };
+    if (u.kind === 'progress') {
+      if (!u.phase) return `${head(F('up.phaseQ'))}${pick(C.PHASES, 'up.ph', 'phase')}${cancel}`;
+      const photo = ui.f.busy === 'prog' ? `<p class="f-note">${F('certs.busy')}</p>` : u.photo
+        ? `<div class="f-row"><span class="f-note good grow" data-testid="f-up-photo-ok">${F('up.photoAdded')}</span><button class="f-btn f-small" data-action="f-up-photo-del" aria-label="${esc(F('up.photoDel'))}">✕</button></div>`
+        : `<label class="f-btn f-wide f-photo" data-testid="f-up-photo"><input type="file" accept="image/*" capture="environment" data-f-prog="1" class="sr" aria-label="${esc(F('up.photoOpt'))}">${F('up.photoOpt')}</label>`;
+      return `${head(F(`up.ph.${u.phase}`))}<p class="f-label">${F('up.jointsOpt')}</p>${stepper(u.joints ?? F('up.jointsNone'), F('up.jointsOpt'), -1, 1)}
+        <div class="f-row f-quick">${[-10, 10].map((d) => `<button class="f-btn" data-action="f-up-step" data-d="${d}">${d > 0 ? '+' : '−'}10</button>`).join('')}${u.joints !== null ? `<button class="f-btn" data-action="f-up-nojoints" data-testid="f-up-nojoints">${F('up.jointsClear')}</button>` : ''}</div>
+        ${note()}${photo}${send}${cancel}`;
+    }
+    if (u.kind === 'delay') return u.reason ? `${head(F('up.howLong'))}<p class="f-sub">${esc(F(`up.dr.${u.reason}`))}</p>${stepper(durText(u.minutes), F('up.howLong'), -15, 15)}${note()}${send}${cancel}` : `${head(F('up.why'))}${pick(C.DELAY_REASONS, 'up.dr', 'reason')}${cancel}`;
     if (u.kind === 'hse') {
       if (!u.type) return `${head(F('up.whatHse'))}${pick(C.HSE_TYPES, 'up.ht', 'type')}${cancel}`;
       return `${head(F(`up.ht.${u.type}`))}<p class="f-sub">${F('up.photoQ')}</p>${ui.f.busy === 'hse' ? `<p class="f-note">${F('certs.busy')}</p>` : `<label class="f-btn f-wide f-photo" data-testid="f-up-photo"><input type="file" accept="image/*" capture="environment" data-f-hse="1" class="sr" aria-label="${esc(F('up.photo'))}">📷 ${F('up.photo')}</label>
         <button class="f-btn f-primary f-big" data-action="f-up-send" data-testid="f-up-send">📤 ${F('up.noPhoto')}</button>`}${cancel}`;
     }
     if (!u.need) return `${head(F('up.needQ'))}${pick(Object.keys(C.HELP_ITEMS), 'up.need', 'need')}${cancel}`;
-    return `${head(F(u.need === 'tool' ? 'up.whichTool' : 'up.whichPerson'))}${pick(C.HELP_ITEMS[u.need], 'up.it', 'item')}${cancel}`;
+    return `${head(F({ tool: 'up.whichTool', spare: 'up.whichSpare', person: 'up.whichPerson' }[u.need]))}${pick(C.HELP_ITEMS[u.need], 'up.it', 'item')}${cancel}`;
   }
   function fieldUpSend(extra = {}) {
     const x = fieldJobOf(), u = ui.f.up, e = me();
     if (!x?.active || !u) return;
     const base = { id: C.uid('ju'), jobId: x.job.id, wbs: x.job.wbs, site: x.job.site || '', emp: e.id, date: today(), at: new Date().toISOString(), kind: u.kind };
-    const p = u.kind === 'progress' ? { joints: u.joints } : u.kind === 'delay' ? { reason: u.reason, minutes: u.minutes } : u.kind === 'hse' ? { type: u.type, ...(extra.photo ? { photo: extra.photo } : {}) } : { need: u.need, item: extra.item };
-    if (fAct('jobu/save', { ...base, ...p }, `up.ok.${u.kind}`, u.kind === 'hse' ? F('up.sub.hse') : u.kind === 'help' ? F('up.sub.help') : '')) ui.f.up = null;
+    const text = String($('#f-up-note')?.value ?? u.note ?? '').trim().slice(0, 300);
+    micStop();
+    const p = u.kind === 'progress' ? { phase: u.phase, ...(u.joints !== null ? { joints: u.joints } : {}), ...(u.photo ? { photo: u.photo } : {}) } : u.kind === 'delay' ? { reason: u.reason, minutes: u.minutes } : u.kind === 'hse' ? { type: u.type, ...(extra.photo ? { photo: extra.photo } : {}) } : { need: u.need, item: extra.item };
+    if (text && (u.kind === 'progress' || u.kind === 'delay')) p.note = text;
+    if (fAct('jobu/save', { ...base, ...p }, `up.ok.${u.kind}`, u.kind === 'hse' ? F('up.sub.hse') : u.kind === 'help' ? F('up.sub.help') : '')) { ui.f.up = null; if (ui.f.done) ui.f.done.back = '#/t/job'; }
   }
   function fieldStartFinish(which) {
     const x = fieldJobOf(), e = me(), td = today();
@@ -249,7 +268,28 @@
     const entry = which === 'start'
       ? { ...(keep || {}), c: keep?.c || 'P', b: keep?.b || [], wbs: x.job.wbs, site: x.job.site, start: hhmm() }
       : { ...(en || { c: 'P', b: [], wbs: x.job.wbs, site: x.job.site }), end: hhmm() };
-    fAct('ts/set', { emp: e.id, date: td, entry }, which === 'start' ? 'job.startOk' : 'job.finishOk');
+    const ok = fAct('ts/set', { emp: e.id, date: td, entry }, which === 'start' ? 'job.startOk' : 'job.finishOk');
+    if (ok && ui.f.done) ui.f.done.back = '#/t/job';
+    if (ok) { try { store.dispatch({ type: 'jobu/save', payload: { id: C.uid('ju'), jobId: x.job.id, wbs: x.job.wbs, site: x.job.site || '', emp: e.id, date: td, at: new Date().toISOString(), kind: which } }, actor()); queueSync(); render(); } catch { /* the day is saved; the feed line is optional */ } }
+  }
+  // ---------------------------------------------------------------- dictation (browser speech recognition, when the phone has it)
+  function micStop() { if (recog) { try { recog.stop(); } catch { /* already stopped */ } } recog = null; ui.f.mic = false; }
+  function micToggle() {
+    if (!SpeechRec || !ui.f.up) return;
+    if (recog) { micStop(); return render(); }
+    const u = ui.f.up;
+    u.note = String($('#f-up-note')?.value ?? u.note ?? '');
+    const base = u.note ? `${u.note} ` : '';
+    try {
+      recog = new SpeechRec();
+      recog.lang = lang() === 'ar' ? 'ar-EG' : 'en-GB';
+      recog.interimResults = true; recog.continuous = false;
+      recog.onresult = (ev) => { const said = [...ev.results].map((r) => r[0].transcript).join(' '); u.note = `${base}${said}`.slice(0, 300); const t = $('#f-up-note'); if (t) t.value = u.note; };
+      recog.onend = () => { recog = null; ui.f.mic = false; render(); };
+      recog.onerror = () => { recog = null; ui.f.mic = false; render(); };
+      recog.start(); ui.f.mic = true;
+    } catch { recog = null; ui.f.mic = false; }
+    render();
   }
 
   // ---------------------------------------------------------------- my days: colour calendar (read only)
@@ -436,19 +476,22 @@
     'f-up': (el) => {
       const k = el.dataset.kind, x = fieldJobOf();
       const last = x ? myUpdates(x.job).find((u) => u.kind === 'progress') : null;
-      ui.f.up = { kind: k, joints: last?.joints || 0, minutes: 60, reason: '', type: '', need: '' };
+      ui.f.up = { kind: k, joints: Number.isInteger(last?.joints) ? last.joints : null, minutes: 60, reason: '', type: '', need: '', phase: '', note: '', photo: null };
       render(); setTimeout(() => $('.field-main .f-btn, .field-main .f-key')?.focus(), 0);
     },
-    'f-up-cancel': () => { ui.f.up = null; render(); },
+    'f-up-cancel': () => { micStop(); ui.f.up = null; render(); },
+    'f-up-mic': () => micToggle(),
+    'f-up-nojoints': () => { ui.f.up.joints = null; render(); },
+    'f-up-photo-del': () => { ui.f.up.photo = null; render(); },
     'f-up-step': (el) => {
       const u = ui.f.up, d = Number(el.dataset.d);
-      if (u.kind === 'progress') u.joints = Math.max(0, Math.min(9999, u.joints + d)); else u.minutes = Math.max(15, Math.min(1440, u.minutes + d));
+      if (u.kind === 'progress') u.joints = Math.max(0, Math.min(9999, (u.joints ?? 0) + d)); else u.minutes = Math.max(15, Math.min(1440, u.minutes + d));
       render(); $(`[data-action=f-up-step][data-d="${d}"]`)?.focus();
     },
     'f-up-pick': (el) => {
       const u = ui.f.up, ds = el.dataset;
       if (ds.item) return fieldUpSend({ item: ds.item });
-      if (ds.reason) u.reason = ds.reason; else if (ds.type) u.type = ds.type; else if (ds.need) u.need = ds.need;
+      if (ds.reason) u.reason = ds.reason; else if (ds.type) u.type = ds.type; else if (ds.need) u.need = ds.need; else if (ds.phase) u.phase = ds.phase;
       render(); setTimeout(() => $('.field-main .f-btn, .field-main .f-key')?.focus(), 0);
     },
     'f-up-send': () => fieldUpSend(),
@@ -463,10 +506,10 @@
     'f-cert-new': () => { ui.f.certKind = 'pick'; render(); },
     'f-cert-kind': (el) => { ui.f.certKind = el.dataset.kind; render(); },
   });
-  window.addEventListener('hashchange', () => { ui.f.leave = null; ui.f.certKind = null; ui.f.done = null; ui.f.up = null; ui.f.dayEdit = null; });
+  window.addEventListener('hashchange', () => { micStop(); ui.f.leave = null; ui.f.certKind = null; ui.f.done = null; ui.f.up = null; ui.f.dayEdit = null; });
   // typing in the name search and the photo picker
   document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'f-empno') { e.preventDefault(); fieldLoginTry(); } });
-  document.addEventListener('input', (e) => { if (e.target.id === 'f-empno') { ui.f.no = e.target.value; ui.f.err = ''; } else if (e.target.id === 'f-day-note' && ui.f.dayEdit) ui.f.dayEdit.note = e.target.value; });
+  document.addEventListener('input', (e) => { if (e.target.id === 'f-empno') { ui.f.no = e.target.value; ui.f.err = ''; } else if (e.target.id === 'f-day-note' && ui.f.dayEdit) ui.f.dayEdit.note = e.target.value; else if (e.target.id === 'f-up-note' && ui.f.up) ui.f.up.note = e.target.value; });
   document.addEventListener('change', async (e) => {
     const el = e.target;
     if (el.dataset?.fHse !== undefined && session?.role === 'tech' && ui.f.up?.kind === 'hse') { // safety photo
@@ -478,6 +521,17 @@
       ui.f.busy = false;
       if (!photo) { toast(F('certs.bad'), 'bad'); render(); return; }
       return fieldUpSend({ photo });
+    }
+    if (el.dataset?.fProg !== undefined && session?.role === 'tech' && ui.f.up?.kind === 'progress') { // progress photo (optional)
+      const file = el.files?.[0];
+      if (!file) return;
+      ui.f.up.note = String($('#f-up-note')?.value ?? ui.f.up.note ?? '');
+      ui.f.busy = 'prog'; render();
+      let photo = null;
+      try { photo = await compressPhoto(file); } catch { photo = null; }
+      ui.f.busy = false;
+      if (!photo || !C.certPhotoOk(photo)) { toast(F('up.photoBig'), 'bad'); return render(); }
+      ui.f.up.photo = photo; return render();
     }
     if (el.dataset?.fPhoto === undefined || session?.role !== 'tech') return;
     const file = el.files?.[0];
