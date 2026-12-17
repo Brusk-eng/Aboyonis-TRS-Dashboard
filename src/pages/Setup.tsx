@@ -57,7 +57,7 @@ export default function Setup() {
           </div>
         </div>
         <div className="grid2">
-          <Field label="Company name" span><input required value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Aboyonis TRS" /></Field>
+          <Field label="Company name" span><input required value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. MoTTIS" /></Field>
           <Field label="Company logo">
             <input type="file" accept="image/*" onChange={async (e) => e.target.files?.[0] && setLogo(await readImage(e.target.files[0]))} />
           </Field>

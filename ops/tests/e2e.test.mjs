@@ -147,14 +147,14 @@ describe('White-label branding (B1–B5)', () => {
     const grab = async (sel) => { const [d] = await Promise.all([page.waitForEvent('download'), page.click(sel)]); return { name: d.suggestedFilename(), text: readFileSync(await d.path(), 'utf8') }; };
     const xls = await grab('[data-export="summary:xls"]');
     assert.match(xls.name, /\.xls$/);
-    assert.ok(xls.text.includes('Aboyonis TRS') && xls.text.includes('أبويونس'));
+    assert.ok(xls.text.includes('MoTTIS'));
     const json = await grab('[data-export="snapshot:json"]');
     const snap = JSON.parse(json.text);
-    assert.equal(snap.meta.company.name.en, 'Aboyonis TRS');
+    assert.equal(snap.meta.company.name.en, 'MoTTIS');
     assert.ok(snap.meta.company.logo);
     const csv = await grab('[data-export="employees:csv"]');
     assert.equal(csv.text.charCodeAt(0), 0xfeff);
-    assert.ok(csv.text.includes('محمد أبويونس'));
+    assert.ok(csv.text.includes('صوفيا ريد'));
     await ctx.close();
   });
 });
@@ -574,7 +574,7 @@ describe('Step 4 — fleet, crew status, move days, TBM, daily report, vacation 
     await go(page, '#/m/dashboard');
     await page.click('[data-action=report-open]');
     const txt = await page.inputValue('#report-text');
-    assert.ok(txt.split('\n')[0].includes('أبويونس'));
+    assert.ok(txt.split('\n')[0].includes('MoTTIS'));
     assert.match(txt, /التقرير اليومي/);
     await page.click('[data-action=report-wa]');
     const wa = await page.evaluate(() => window.__opened.find((u) => u.includes('wa.me')));
@@ -927,7 +927,7 @@ describe('Two-way WhatsApp hub', () => {
     await page.selectOption('#wa-template', 'dispatch');
     const text = await page.inputValue('#wa-text');
     assert.ok(text.includes('CLA-C01-RIG101-001'), 'WBS in message');
-    assert.ok(text.split('\n')[0].includes('أبويونس'), 'company name on first line');
+    assert.ok(text.split('\n')[0].includes('MoTTIS'), 'company name on first line');
     assert.ok(text.includes('الموظف 1'), 'crew listed');
     await page.fill('#wa-text', `${text}\nExtra line`);
     await page.click('[data-action=wa-send]');
