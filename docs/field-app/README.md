@@ -44,8 +44,9 @@ The screenshots use the built-in demo data. The people, company and rigs are all
 ## What a technician can do
 
 ### Sign in
-- On a shared device: search the name list or type an employee number, then enter a 4-digit PIN on a large keypad.
-- On a phone connected to the cloud: sign in with their own account.
+- Scan the one company QR (People → **Company QR**), choose the language, type the employee number. No PIN and no name list.
+- The technician app shows no salary or bank data (payslips stay in the office), so the number alone is enough. A number that belongs to an office account is refused here.
+- Office staff choose **Office** and sign in with their employee number and their own password.
 - Tick **Keep me signed in** to stay signed in on that device.
 
 ### Use the app

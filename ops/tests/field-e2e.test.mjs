@@ -54,7 +54,7 @@ before(async () => {
   const admin = await ctx.newPage();
   await admin.goto(base);
   await admin.click('[data-testid=role-mgmt]');
-  await admin.fill('#login-pin', '1234');
+  await admin.fill('#login-id', 'Admin'); await admin.fill('#login-pass', '1234');
   await admin.click('[data-action=login-mgmt]');
   await go(admin, '#/m/io');
   await admin.selectOption('#sync-target', 'supabase');
@@ -82,7 +82,7 @@ after(async () => { await browser?.close(); web?.close(); sb?.close(); });
 for (const lang of ['ar', 'en']) {
   const T = TECHS[lang];
   describe(`Technician app at 390 px on a slow network (${lang})`, () => {
-    test(`${lang}: PIN sign-in from the name list, keep me signed in survives a reload`, async () => {
+    test(`${lang}: sign-in with the employee number only, keep me signed in survives a reload`, async () => {
       const { ctx, page, errors } = await phone();
       await page.goto(base);
       await page.click('[data-testid=role-tech]');
@@ -90,15 +90,16 @@ for (const lang of ['ar', 'en']) {
       await page.click(`[data-action=f-pick-lang][data-lang=${lang}]`);
       if (await page.$('[data-testid=f-install]')) await page.click('[data-testid=f-install-ok]');
       assert.equal(await page.getAttribute('html', 'dir'), lang === 'ar' ? 'rtl' : 'ltr');
-      await page.fill('#f-q', T.emp.slice(-2));
-      await page.click(`[data-f-emp=emp_${T.emp}]`);
-      await page.waitForSelector('[data-testid=f-pin]');
+      assert.equal(await page.$('[data-f-emp]'), null, 'no public name list');
       await page.click('[data-testid=f-keep]');
-      for (const d of '0001') await page.click(`.f-key[data-key="${d}"]`);
-      await page.waitForSelector('[role=alert]');
-      assert.equal(await page.$('.app[data-view=tech]'), null, 'wrong PIN does not sign in');
-      for (const d of '0000') await page.click(`.f-key[data-key="${d}"]`);
+      await page.fill('#f-empno', 'X0000');
+      await page.click('[data-testid=f-login-go]');
+      await page.waitForFunction(() => document.querySelector('[data-testid=f-login-err]')?.textContent.trim());
+      assert.equal(await page.$('.app[data-view=tech]'), null, 'an unknown number does not sign in');
+      await page.fill('#f-empno', ` ${T.emp.toLowerCase()} `);
+      await page.press('#f-empno', 'Enter');
       await page.waitForSelector('.app[data-view=tech]');
+      assert.equal(await page.$('[data-testid=f-tile-pay]'), null, 'no payslip in the technician app');
       for (const k of ['job', 'days', 'leave', 'certs']) assert.ok(await page.$(`[data-testid=f-tile-${k}]`), k);
       await page.reload();
       await page.waitForSelector('.app[data-view=tech]', { timeout: 20000 });
@@ -223,10 +224,11 @@ describe('Technician app accessibility', () => {
       await check('install help');
       await page.click('[data-testid=f-install-ok]');
       await check('lang/login');
-      await page.fill('#f-q', 'E1005');
-      await page.click('[data-f-emp=emp_E1005]');
-      await check('pin');
-      for (const k of '0000') await page.click(`.f-key[data-key="${k}"]`);
+      await page.fill('#f-empno', 'E9999');
+      await page.click('[data-testid=f-login-go]');
+      await check('login: unknown number');
+      await page.fill('#f-empno', 'E1005');
+      await page.click('[data-testid=f-login-go]');
       await page.waitForSelector('.app[data-view=tech]');
       for (const r of ROUTES) { await go(page, r); await check(r); }
       await go(page, '#/t/leave');
@@ -257,33 +259,30 @@ describe('Technician app accessibility', () => {
   }
 });
 
-test('sign-in search: Arabic letter forms, case, spaces and employee number; empty company message', async () => {
+test('sign-in by employee number: Arabic digits, case and spaces; unknown and office numbers refused; no name list', async () => {
   const ctx = await browser.newContext({ ...PHONE });
   const page = await ctx.newPage();
   const errors = errorsOf(page);
   await page.goto(base);
-  // give two demo people Arabic names with different letter forms (fictional)
+  // E1006 gets an office sign-in (fictional): the number alone must not open it
   await page.evaluate(() => {
-    const s = window.__ops.store, emp = (id) => s.data().employees.find((e) => e.id === id);
-    s.dispatch({ type: 'emp/save', payload: { ...emp('emp_E1002'), name: { en: 'Ahmad Test', ar: 'أحمد سالم' } } }, { role: 'mgmt', level: 'admin', name: 't' });
-    s.dispatch({ type: 'emp/save', payload: { ...emp('emp_E1003'), name: { en: 'Huda Test', ar: 'هدى الصغيرة' } } }, { role: 'mgmt', level: 'admin', name: 't' });
+    const s = window.__ops.store, c = structuredClone(s.get().companies[s.get().activeId]);
+    c.users.push({ id: 'u_off', name: 'Office Test', level: 'viewer', dept: 'ops', emp: 'emp_E1006', pinHash: OpsCore.pinHash('Rig-Ready 77') });
+    s.dispatch({ type: 'company/save', payload: c }, { role: 'mgmt', level: 'admin', name: 't' });
   });
   await page.click('[data-testid=role-tech]');
   await page.click('[data-action=f-pick-lang][data-lang=ar]');
   await page.click('[data-testid=f-install-ok]');
-  const found = async (q) => { await page.fill('#f-q', q); return page.$$eval('[data-f-emp]', (els) => els.map((e) => e.dataset.fEmp)); };
-  assert.deepEqual(await found('احمد'), ['emp_E1002'], 'ا finds أ');
-  assert.deepEqual(await found('  إحمد   سالم '), ['emp_E1002'], 'إ and extra spaces');
-  assert.deepEqual(await found('هدي الصغيره'), ['emp_E1003'], 'ي finds ى, ه finds ة');
-  assert.deepEqual(await found('AHMAD'), ['emp_E1002'], 'English name, any case');
-  assert.deepEqual(await found('e1003'), ['emp_E1003'], 'employee number, any case');
-  assert.deepEqual(await found('١٠٠٢'), ['emp_E1002'], 'Arabic digits');
-  await found('zzzz');
-  assert.ok(await page.$('[data-testid=f-login-none]'));
-  // a company without employees tells the technician what to do
-  await page.evaluate(() => { const s = window.__ops.store; for (const e of [...s.data().employees]) s.dispatch({ type: 'emp/delete', payload: { id: e.id } }, { role: 'mgmt', level: 'admin', name: 't' }); });
-  await page.fill('#f-q', '');
-  assert.match(await page.textContent('[data-testid=f-login-none]'), /اطلب من المكتب إضافتك/);
+  assert.equal(await page.$('[data-f-emp]'), null, 'nobody can browse the names');
+  const tryNo = async (no) => { await page.fill('#f-empno', no); await page.click('[data-testid=f-login-go]'); await page.waitForTimeout(80); return (await page.textContent('[data-testid=f-login-err]')).trim(); };
+  assert.match(await tryNo(''), /اكتب رقمك الوظيفي أولًا/);
+  assert.match(await tryNo('E9999'), /لا يوجد أحد بهذا الرقم/);
+  assert.match(await tryNo('E1006'), /حساب مكتب/);
+  await page.fill('#f-empno', ' e ١٠٠٢ ');
+  await page.click('[data-testid=f-login-go]');
+  await page.waitForSelector('.app[data-view=tech]');
+  const first = await page.evaluate(() => String(window.__ops.store.data().employees.find((e) => e.id === 'emp_E1002').name.ar).split(/\s+/)[0]);
+  assert.ok((await page.textContent('.f-h1')).includes(first), 'signed in as E1002');
   assert.deepEqual(errors, []);
   await ctx.close();
 });
@@ -296,9 +295,8 @@ test('office sees the certificate photo a technician sent and marks it checked',
   await page.click('[data-testid=role-tech]');
   await page.click('[data-action=f-pick-lang][data-lang=en]');
   if (await page.$('[data-testid=f-install]')) await page.click('[data-testid=f-install-ok]');
-  await page.fill('#f-q', 'E1005');
-  await page.click('[data-f-emp=emp_E1005]');
-  for (const k of '0000') await page.click(`.f-key[data-key="${k}"]`);
+  await page.fill('#f-empno', 'E1005');
+  await page.click('[data-testid=f-login-go]');
   await page.waitForSelector('.app[data-view=tech]');
   await go(page, '#/t/certs');
   const id = await page.getAttribute('[data-testid=f-certs] [data-f-photo] >> nth=0', 'data-f-photo');
@@ -311,7 +309,7 @@ test('office sees the certificate photo a technician sent and marks it checked',
   await page.setViewportSize({ width: 1366, height: 900 });
   await page.click('[data-action=f-office]').catch(() => {});
   await page.click('[data-testid=role-mgmt]');
-  await page.fill('#login-pin', '1234');
+  await page.fill('#login-id', 'Admin'); await page.fill('#login-pass', '1234');
   await page.click('[data-action=login-mgmt]');
   await page.waitForSelector('.app[data-view=mgmt]');
   await go(page, '#/m/crew');

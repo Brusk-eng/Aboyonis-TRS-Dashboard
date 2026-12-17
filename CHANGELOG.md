@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased: one company QR, simple sign-in
+
+- **One QR for everyone:** People → **Company QR**. It's a printable poster in Arabic and English with copy and WhatsApp buttons. On a cloud company the link carries the company's join key (new `ops-admin` action `join-key`, admin only).
+- **Technicians:** they type their employee number only. Arabic digits, spaces and letter case are ignored. There is no PIN and no public name list. On a cloud company the server makes the technician account on the first sign-in (`emp-login`). An office account is never opened by the number alone.
+- **Office staff:** they sign in with their employee number and their own password.
+  - The admin gives a temporary password on the invitation sheet.
+  - The person chooses their own password at the first sign-in: at least 6 characters, not 123456 and not the employee number.
+  - 5 wrong passwords lock the account.
+  - Local users can still use their user name.
+- **Privacy:** payslips are no longer shown in the technician app, and the server sends no payroll to technicians. The Settings switch for this is removed.
+- **Server:** the public `pin-roster` action is removed. `pin-login` now takes the employee number and password. `pin-change` takes the new password. There is no database migration.
+
+## Unreleased: period timesheet
+
+- Two layers per day, the technician's record and the office record (the official one).
+- Technicians send their month from the phone. The office reviews it, approves or returns it with a reason, and approval locks the person's period.
+- A dashboard widget and live notifications in both directions. The old per-day requests move into the new record.
+
 ## Unreleased: day-change approvals and teams
 
 - **Technician app:** My days → **Change a day** (inside the edit window, outside closed periods) sends a request; the day changes only after approval. Waiting requests show ⏳; decisions appear on Home with the reason. Start / Finish of today stay direct.

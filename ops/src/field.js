@@ -4,13 +4,13 @@
   const FT = /*@FIELD_I18N*/;
   const F = (k, v) => { const s = (FT[lang()] || FT.en)[k] ?? FT.en[k] ?? k; return v ? s.replace(/\{(\w+)\}/g, (_, x) => (v[x] ?? '')) : s; };
   const FPAGES = ['home', 'job', 'days', 'leave', 'certs', 'help', 'pay'];
-  ui.f = { install: false, done: null, q: '', pinEmp: '', pin: '', keep: false, wrong: false, np: null, npErr: '', roster: null, rosterErr: '', left: null, locked: false, cloudM: null, leave: null, days: '', certKind: null, busy: false, up: null, dayEdit: null };
+  ui.f = { install: false, done: null, no: '', err: '', keep: false, leave: null, days: '', certKind: null, busy: false, up: null, dayEdit: null };
   const KEEP = 'ops:keep';
   const fDate = (d, withDay = false) => { if (!d) return '—'; try { return new Intl.DateTimeFormat(lang() === 'ar' ? 'ar-EG-u-nu-latn-ca-gregory' : 'en-GB', { day: 'numeric', month: 'short', ...(withDay ? { weekday: 'short' } : {}), timeZone: 'UTC' }).format(C.D.parse(d)); } catch { return d; } };
   const fMonth = (m) => { try { return new Intl.DateTimeFormat(lang() === 'ar' ? 'ar-EG-u-nu-latn-ca-gregory' : 'en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(C.D.parse(`${m}-01`)); } catch { return m; } };
   const hhmm = () => { const n = new Date(); return `${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}`; };
   const firstName = (e) => String(empName(e) || e?.empNo || '').split(/\s+/).slice(0, 2).join(' ');
-  const fieldPayslip = () => !!co().fieldApp?.payslip;
+  const fieldPayslip = () => false; // sign-in is the employee number only: payslips stay in the office
   const backArrow = () => (lang() === 'ar' ? '→' : '←');
   /** Keep me signed in: the technician's session survives closing the browser on this phone. */
   function keepSession(s) { try { if (s) storage.setItem(KEEP, JSON.stringify({ ...s, co: st().activeId })); else storage.removeItem(KEEP); } catch { /* storage off */ } }
@@ -54,118 +54,52 @@
     return `<div class="field-app" data-testid="f-install"><header class="field-top"><div class="f-title"><span class="f-brand">${logo()}<span data-brand="name">${esc(L(co().name))}</span></span></div>${langBtn()}</header><main class="field-main">${body}
       <button class="f-btn f-big f-primary" data-action="f-install-ok" data-testid="f-install-ok">${F('inst.ok')} ✓</button></main></div>`;
   }
-  // Wrong PINs are counted on this phone per person and PIN (a new PIN from the office starts again at zero).
-  const FAILS_KEY = 'ops.pinFails';
-  const failKey = (e) => `${e.id}:${String(e.pinHash || e.pin || '').slice(-8)}`;
-  const failsAll = () => { try { return JSON.parse(localStorage.getItem(FAILS_KEY) || '{}') || {}; } catch { return {}; } };
-  const failsOf = (e) => Number(failsAll()[failKey(e)] || 0);
-  const failsSet = (e, n) => { try { const all = failsAll(); if (n) all[failKey(e)] = n; else Reflect.deleteProperty(all, failKey(e)); localStorage.setItem(FAILS_KEY, JSON.stringify(all)); } catch { /* private mode: nothing kept */ } };
-  const pinPad = () => {
-    const key = (d) => `<button class="f-key" data-action="f-key" data-key="${d}" aria-label="${esc(F('login.digit', { d }))}">${d}</button>`;
-    return `<div class="f-pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(key).join('')}<button class="f-key f-key-del" data-action="f-key" data-key="del" aria-label="${esc(F('login.del'))}">⌫</button>${key(0)}<span></span></div>`;
-  };
-  const pinDots = (n) => `<div class="f-dots" role="status" aria-live="polite" aria-label="${esc(F('login.dots', { n }))}">${Array.from({ length: 4 }, (_, i) => `<span class="f-dot ${i < n ? 'on' : ''}"></span>`).join('')}</div>`;
+  // One company QR / link for everyone: the technician types his employee number and is in. The technician app holds no
+  // salary, bank or other private data (payslips are never shown here), so no PIN is asked. Office staff use the office
+  // sign-in with their employee number and own password.
   function fieldLogin() {
     if (!st().prefs.langChosen) return fieldLangScreen();
     if (ui.f.install) return fieldInstall();
     const f = ui.f, c = co();
-    const top = `<header class="field-top"><button class="f-icon" data-action="${f.pinEmp ? 'f-login-back' : 'f-office'}" aria-label="${esc(f.pinEmp ? F('back') : F('login.office'))}">${backArrow()}</button><div class="f-title"><span class="f-brand">${logo()}<span data-brand="name">${esc(L(c.name))}</span></span></div>${langBtn()}</header>`;
-    const cloud = !!Cloud.cfg()?.pinJoin;
-    if (cloud && !f.roster && !f.rosterBusy) loadRoster();
-    if (!f.pinEmp) {
-      const all = cloud ? (f.roster || []) : data().employees.filter((e) => e.active !== false);
-      if (cloud && !f.roster) return `<div class="field-app" data-testid="f-login">${top}<main class="field-main f-center"><p class="f-sub" role="status">${f.rosterErr ? `❌ ${esc(f.rosterErr)}` : `⏳ ${F('login.loading')}`}</p>${f.rosterErr ? `<button class="f-btn f-big" data-action="f-roster-retry">↻ ${F('login.retry')}</button>` : ''}</main></div>`;
-      const people = all.filter((e) => C.personMatches(e, f.q));
-      return `<div class="field-app" data-testid="f-login">${top}<main class="field-main"><h1 class="f-h1">${F('login.who')}</h1>
-        <label class="f-search"><span class="sr">${F('login.search')}</span><input id="f-q" type="search" inputmode="search" autocomplete="off" placeholder="🔎 ${esc(F('login.search'))}" value="${esc(f.q)}"></label>
-        <ul class="f-list">${people.map((e) => `<li><button class="f-btn f-person" data-action="f-emp" data-f-emp="${esc(e.id)}"><b>${esc(empName(e))}</b><span class="f-mono">${esc(e.empNo)}</span></button></li>`).join('') || `<li class="f-muted" data-testid="f-login-none">${F(all.length ? 'login.none' : 'login.empty')}</li>`}</ul></main></div>`;
-    }
-    const e = cloud ? (f.roster || []).find((x) => x.id === f.pinEmp) : C.empById(data(), f.pinEmp);
-    if (!e) { f.pinEmp = ''; return fieldLogin(); }
-    if (!cloud && !C.hasPin(e)) return `<div class="field-app" data-testid="f-noacc">${top}<main class="field-main f-center"><h1 class="f-h1">${esc(empName(e))}</h1><p class="f-big-icon" aria-hidden="true">🔑</p><p class="f-sub">${F('pin.noAccount')}</p></main></div>`;
-    if (cloud ? f.locked : failsOf(e) >= C.PIN_FAILS_MAX) return `<div class="field-app" data-testid="f-locked">${top}<main class="field-main f-center"><h1 class="f-h1">${esc(empName(e))}</h1><p class="f-big-icon" aria-hidden="true">🔒</p><p class="f-error" role="alert">${F('pin.locked')}</p></main></div>`;
-    if (f.np) return `<div class="field-app" data-testid="f-newpin">${top}<main class="field-main f-center"><h1 class="f-h1">${F(f.np.step === 'new' ? 'pin.newTitle' : 'pin.again')}</h1><p class="f-sub">${F(f.np.step === 'new' ? 'pin.newHelp' : 'pin.againHelp')}</p>
-      ${pinDots(f.pin.length)}
-      ${f.npErr ? `<p class="f-error" role="alert">❌ ${F(f.npErr)}</p>` : ''}
-      ${pinPad()}</main></div>`;
-    const dots = Array.from({ length: 4 }, (_, i) => `<span class="f-dot ${i < f.pin.length ? 'on' : ''}"></span>`).join('');
-    const key = (d) => `<button class="f-key" data-action="f-key" data-key="${d}" aria-label="${esc(F('login.digit', { d }))}">${d}</button>`;
-    return `<div class="field-app" data-testid="f-pin">${top}<main class="field-main f-center"><h1 class="f-h1">${esc(empName(e))}</h1><p class="f-sub">${F('login.pin')}</p>
-      <div class="f-dots" role="status" aria-live="polite" aria-label="${esc(F('login.dots', { n: f.pin.length }))}">${dots}</div>
-      ${f.busy ? `<p class="f-sub" role="status">⏳</p>` : ''}${f.err ? `<p class="f-error" role="alert">❌ ${esc(f.err)}</p>` : ''}${f.wrong ? `<p class="f-error" role="alert">❌ ${F('login.wrong')} · ${F('pin.left', { n: cloud ? f.left ?? '' : C.PIN_FAILS_MAX - failsOf(e) })}</p>` : ''}
-      <div class="f-pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(key).join('')}<button class="f-key f-key-del" data-action="f-key" data-key="del" aria-label="${esc(F('login.del'))}">⌫</button>${key(0)}<span></span></div>
-      <button class="f-btn f-toggle" data-action="f-keep" aria-pressed="${f.keep}" data-testid="f-keep"><span class="f-check" aria-hidden="true">${f.keep ? '✓' : ''}</span>${F('login.keep')}</button></main></div>`;
-  }
-  /** Cloud: the people with a PIN account (needs the join key from the invitation link). */
-  async function loadRoster() {
-    const f = ui.f, c = Cloud.cfg();
-    f.rosterBusy = true; f.rosterErr = '';
-    try {
-      const r = await Cloud.pub('ops-admin', { action: 'pin-roster', companyId: c.pinCo, join: c.pinJoin });
-      if (r.status !== 200) throw new Error(F(r.body.error === 'bad-join' ? 'login.badLink' : 'login.offline'));
-      f.roster = r.body.people.map((p) => ({ id: p.empId, empNo: p.empNo, name: p.name }));
-    } catch (e) { f.rosterErr = e.message.startsWith('Failed') || e instanceof TypeError ? F('login.offline') : e.message; }
-    f.rosterBusy = false; render();
-  }
-  async function fieldCloudTry() {
-    const f = ui.f, c = Cloud.cfg(), pin = f.pin;
-    f.busy = true; f.err = ''; f.pin = ''; render();
-    try {
-      const r = await Cloud.pub('ops-admin', { action: 'pin-login', companyId: c.pinCo, join: c.pinJoin, empId: f.pinEmp, pin });
-      f.busy = false;
-      if (r.status === 423) { f.locked = true; return render(); }
-      if (r.status === 401) { f.wrong = true; f.left = r.body.left; return render(); }
-      if (r.status !== 200) throw new Error(r.body.error || `HTTP ${r.status}`);
-      Cloud.saveAuth(r.body.session);
-      ui.loginRole = 'tech'; // stay on the PIN screens while he chooses his own PIN
-      f.cloudM = r.body.membership; f.cloudUser = r.body.session.user;
-      if (r.body.mustChange) { f.np = { step: 'new', first: '' }; f.npErr = ''; f.wrong = false; render(); setTimeout(() => $('.f-key')?.focus(), 0); return; }
-      await fieldCloudEnter();
-    } catch (e) { f.busy = false; f.err = e instanceof TypeError ? F('login.offline') : e.message; render(); }
-  }
-  async function fieldCloudEnter() {
-    const f = ui.f, m = f.cloudM, user = f.cloudUser;
-    ui.f = { ...f, pinEmp: '', pin: '', wrong: false, q: '', np: null, npErr: '', left: null, locked: false, cloudM: null, cloudUser: null, busy: false };
-    ui.loginRole = null;
-    await enterCompany(m, user);
+    const top = `<header class="field-top"><button class="f-icon" data-action="f-office" aria-label="${esc(F('login.office'))}">${backArrow()}</button><div class="f-title"><span class="f-brand">${logo()}<span data-brand="name">${esc(L(c.name))}</span></span></div>${langBtn()}</header>`;
+    return `<div class="field-app" data-testid="f-login">${top}<main class="field-main"><h1 class="f-h1">🪪 ${F('login.no')}</h1><p class="f-sub">${F('login.noHelp')}</p>
+      <div class="f-stack"><label class="f-label" for="f-empno">${F('login.noLabel')}</label>
+        <input id="f-empno" class="f-input f-empno" dir="ltr" autocomplete="username" autocapitalize="characters" spellcheck="false" enterkeyhint="go" value="${esc(f.no || '')}" data-testid="f-empno" aria-describedby="f-login-msg">
+        <p id="f-login-msg" class="f-error" role="alert" data-testid="f-login-err">${f.err ? `❌ ${esc(f.err)}` : ''}</p>
+        <button class="f-btn f-big f-primary" data-action="f-login-go" data-testid="f-login-go" ${f.busy ? 'disabled aria-busy="true"' : ''}>${f.busy ? '⏳' : `${F('login.go')} ${backArrow() === '→' ? '←' : '→'}`}</button>
+        <button class="f-btn f-toggle" data-action="f-keep" aria-pressed="${f.keep}" data-testid="f-keep"><span class="f-check" aria-hidden="true">${f.keep ? '✓' : ''}</span>${F('login.keep')}</button>
+        <button class="f-btn f-wide" data-action="f-office" data-testid="f-office">🧭 ${F('login.office')}</button></div></main></div>`;
   }
   function fieldLoginTry() {
-    if (Cloud.cfg()?.pinJoin) return fieldCloudTry();
-    const f = ui.f, e = C.empById(data(), f.pinEmp);
-    if (!e) return;
-    if (!C.pinCheck(e, f.pin)) { failsSet(e, failsOf(e) + 1); f.wrong = true; f.pin = ''; render(); return; }
-    failsSet(e, 0);
-    if (e.pinMust) { f.np = { step: 'new', first: '' }; f.npErr = ''; f.pin = ''; f.wrong = false; render(); setTimeout(() => $('.f-key')?.focus(), 0); return; }
+    const f = ui.f, no = C.normNo($('#f-empno')?.value ?? f.no);
+    f.no = no; f.err = '';
+    if (!no) { f.err = F('login.noEmpty'); return render(); }
+    if (Cloud.cfg()?.pinJoin) return fieldCloudTry(no);
+    const e = C.empByNo(data(), no);
+    if (!e) { f.err = F('login.notFound'); render(); return $('#f-empno')?.focus(); }
+    if ((co().users || []).some((u) => u.emp === e.id)) { f.err = F('login.useOffice'); return render(); }
     fieldEnter(e);
   }
-  /** The first sign-in with a PIN from the office: the technician chooses his own (twice), saved hashed on this phone. */
-  function fieldNewPinKey() {
-    const f = ui.f, e = C.empById(data(), f.pinEmp);
-    if (f.np.step === 'new') {
-      if (C.pinWeak(f.pin)) { f.npErr = 'pin.weak'; f.pin = ''; return render(); }
-      f.np = { step: 'again', first: f.pin }; f.pin = ''; f.npErr = ''; return render();
-    }
-    if (f.pin !== f.np.first) { f.np = { step: 'new', first: '' }; f.npErr = 'pin.mismatch'; f.pin = ''; return render(); }
-    if (Cloud.cfg()?.pinJoin) {
-      const pin = f.pin; f.pin = ''; f.busy = true; render();
-      Cloud.fn('ops-admin', { action: 'pin-change', companyId: f.cloudM.company_id, pin })
-        .then(() => fieldCloudEnter())
-        .catch((err) => { f.busy = false; f.np = { step: 'new', first: '' }; f.npErr = err.message === 'weak-pin' ? 'pin.weak' : ''; f.err = err.message === 'weak-pin' ? '' : err.message; render(); });
-      return;
-    }
+  async function fieldCloudTry(no) {
+    const f = ui.f, c = Cloud.cfg();
+    f.busy = true; render();
+    try {
+      const r = await Cloud.pub('ops-admin', { action: 'emp-login', companyId: c.pinCo, join: c.pinJoin, empNo: no });
+      f.busy = false;
+      if (r.status === 404) { f.err = F('login.notFound'); render(); return $('#f-empno')?.focus(); }
+      if (r.status === 403) { f.err = F(r.body.error === 'office-account' ? 'login.useOffice' : r.body.error === 'bad-join' ? 'login.badLink' : 'err.notAllowed'); return render(); }
+      if (r.status !== 200) throw new Error(r.body.error || `HTTP ${r.status}`);
+      Cloud.saveAuth(r.body.session);
+      ui.f = { ...f, no: '', err: '', busy: false };
+      ui.loginRole = null;
+      await enterCompany(r.body.membership, r.body.session.user);
+    } catch (e) { f.busy = false; f.err = e instanceof TypeError ? F('login.offline') : e.message; render(); }
+  }
+  function fieldEnter(e) {
     const s = { role: 'tech', empId: e.id };
     setSession(s);
-    const r = act('pin/set', { emp: e.id, hash: C.pinHash(f.pin) });
-    if (!r?.ok) { setSession(null); f.np = { step: 'new', first: '' }; f.npErr = 'pin.weak'; f.pin = ''; return render(); }
-    f.np = null; f.npErr = '';
-    fieldEnter(e, true);
-  }
-  function fieldEnter(e, already) {
-    const f = ui.f;
-    const s = { role: 'tech', empId: e.id };
-    if (!already) setSession(s);
-    if (f.keep) keepSession(s);
-    ui.f = { ...ui.f, pinEmp: '', pin: '', wrong: false, q: '', done: null, np: null, npErr: '' };
+    if (ui.f.keep) keepSession(s);
+    ui.f = { ...ui.f, no: '', err: '', done: null };
     ui.loginRole = null;
     location.hash = '#/t/home';
     render();
@@ -453,7 +387,7 @@
 
   // ---------------------------------------------------------------- payslip (only when the company turns it on) and help
   function fieldPay() {
-    if (!fieldPayslip()) return `<p class="f-muted">${F('pay.none')}</p>`;
+    if (!fieldPayslip()) return `<p class="f-muted" data-testid="f-pay-off">${F('pay.off')}</p>`;
     const e = me();
     const runs = (data().payroll || []).filter((r) => ['Approved', 'Paid'].includes(r.status) && r.lines?.some((l) => l.emp === e.id)).sort((a, b) => String(b.from).localeCompare(String(a.from)));
     return `<ul class="f-list" data-testid="f-pay">${runs.map((r) => { const l = r.lines.find((x) => x.emp === e.id); return `<li class="f-card"><div class="f-row"><span class="grow"><b>${esc(fDate(r.from))} – ${esc(fDate(r.to))}</b><br><span class="f-sub">${F('pay.net')}: <b dir="ltr">${Math.round(l.net || 0).toLocaleString('en-US')} ${esc(currency())}</b></span></span></div>
@@ -479,15 +413,7 @@
     'f-install-ok': () => { ui.f.install = false; render(); },
     'f-lang': () => { store.dispatch({ type: 'prefs/set', payload: { lang: lang() === 'ar' ? 'en' : 'ar', langChosen: true } }); render(); },
     'f-office': () => { ui.loginRole = Cloud.cfg() ? 'mgmt' : null; render(); },
-    'f-roster-retry': () => { ui.f.roster = null; ui.f.rosterErr = ''; render(); },
-    'f-emp': (el) => { Object.assign(ui.f, { pinEmp: el.dataset.fEmp, pin: '', wrong: false, left: null, locked: false, err: '' }); render(); setTimeout(() => $('.f-key')?.focus(), 0); },
-    'f-login-back': () => { Object.assign(ui.f, { pinEmp: '', pin: '', wrong: false, np: null, npErr: '', left: null, locked: false, err: '' }); render(); },
-    'f-key': (el) => {
-      const k = el.dataset.key, f = ui.f;
-      if (k === 'del') f.pin = f.pin.slice(0, -1); else if (f.pin.length < 4) { f.pin += k; f.wrong = false; }
-      if (f.pin.length === 4) return f.np ? fieldNewPinKey() : fieldLoginTry();
-      render(); $(`.f-key[data-key="${k}"]`)?.focus();
-    },
+    'f-login-go': () => fieldLoginTry(),
     'f-keep': () => { ui.f.keep = !ui.f.keep; render(); $('[data-testid=f-keep]')?.focus(); },
     'f-done-ok': () => { const back = ui.f.done?.back || '#/t/home'; ui.f.done = null; ui.f.leave = null; ui.f.certKind = null; ui.f.up = null; ui.f.dayEdit = null; if (location.hash === back) render(); else location.hash = back; },
     'f-seen': (el) => { try { const s = JSON.parse(storage.getItem('ops:fseen') || '[]'); s.push(el.dataset.seen); storage.setItem('ops:fseen', JSON.stringify(s.slice(-100))); } catch { /* ignore */ } render(); },
@@ -539,7 +465,8 @@
   });
   window.addEventListener('hashchange', () => { ui.f.leave = null; ui.f.certKind = null; ui.f.done = null; ui.f.up = null; ui.f.dayEdit = null; });
   // typing in the name search and the photo picker
-  document.addEventListener('input', (e) => { if (e.target.id === 'f-q') { ui.f.q = e.target.value; render(); } else if (e.target.id === 'f-day-note' && ui.f.dayEdit) ui.f.dayEdit.note = e.target.value; });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'f-empno') { e.preventDefault(); fieldLoginTry(); } });
+  document.addEventListener('input', (e) => { if (e.target.id === 'f-empno') { ui.f.no = e.target.value; ui.f.err = ''; } else if (e.target.id === 'f-day-note' && ui.f.dayEdit) ui.f.dayEdit.note = e.target.value; });
   document.addEventListener('change', async (e) => {
     const el = e.target;
     if (el.dataset?.fHse !== undefined && session?.role === 'tech' && ui.f.up?.kind === 'hse') { // safety photo

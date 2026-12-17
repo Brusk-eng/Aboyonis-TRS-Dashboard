@@ -8,7 +8,7 @@
 //          broadcast(messages) (optional: Supabase Realtime REST; failures never fail a sync)
 //          getPin(cid, empId) · listPins(cid) · putPin(row) · deletePin(cid, empId) · pinAttempt(cid, empId) (fails + 1, returns the row)
 //          pinSession(userId) (a new sign-in session for that account: { access_token, refresh_token, expires_in, user })
-import { planBatch, ROLES, MAX_BATCH, DEPTS, deptOf, viewAction, viewSnapshot, rtMessages, rtRoomsOf, teamsFromEmployees, periodsFromData, workedCodesOf, PIN_FAILS_MAX, pinWeak, newPin, pinHashOf, pinMatches, pinEmail, randomHex, sameText } from './sync-logic.js';
+import { planBatch, ROLES, MAX_BATCH, DEPTS, deptOf, viewAction, viewSnapshot, rtMessages, rtRoomsOf, teamsFromEmployees, periodsFromData, workedCodesOf, PIN_FAILS_MAX, passWeak, normNo, newPin, pinHashOf, pinMatches, pinEmail, randomHex, sameText } from './sync-logic.js';
 
 export const CORS = {
   'Access-Control-Allow-Origin': '*', // ops.html runs from file://, WebView2 virtual hosts and any intranet origin
@@ -102,27 +102,76 @@ export async function handleSync(db, req, { now = () => new Date() } = {}) {
   });
 }
 
-// ---------------------------------------------------------------- PIN sign-in (no account session yet)
-// The phone holds the company's join key from the invitation link. Without it nobody gets the name list or may try a PIN.
-const PUBLIC_ADMIN = new Set(['pin-roster', 'pin-login']);
-const pinPublic = (r) => ({ empId: r.emp_id, empNo: r.emp_no, name: r.name || {} });
-async function handlePinPublic(db, body) {
+// ---------------------------------------------------------------- sign-in without a session (one public company link)
+// The phone holds the company's join key from the company QR / link. Without it nobody may try a number or a password.
+//  · emp-login: technicians type their employee number only (their app holds no salary, bank or other private data).
+//    The account is made on the first sign-in. People with an office account must use their password instead.
+//  · pin-login: office staff type their employee number and their own password (5 wrong tries lock the account).
+const PUBLIC_ADMIN = new Set(['emp-login', 'pin-login']);
+/** The company's people as the server knows them: the last snapshot plus the people changes logged after it. */
+async function peopleOf(db, cid) {
+  const s = await db.getSnapshot(cid);
+  const byId = new Map((s?.snapshot?.data?.employees || []).filter((e) => e && typeof e.id === 'string').map((e) => [e.id, e]));
+  let after = s?.seq ?? 0;
+  for (let page = 0; page < 20; page++) {
+    const rows = await db.listActions(cid, after, 1000);
+    for (const r of rows) {
+      const p = r.payload || {};
+      if (r.type === 'emp/save' && typeof p.id === 'string') byId.set(p.id, { ...(byId.get(p.id) || {}), ...p });
+      else if (r.type === 'emp/delete' && typeof p.id === 'string') byId.delete(p.id);
+      else if (r.type === 'import/apply') for (const e of p.employees || []) if (e && typeof e.id === 'string') byId.set(e.id, { ...(byId.get(e.id) || {}), ...e });
+    }
+    if (rows.length < 1000) break;
+    after = rows[rows.length - 1].seq;
+  }
+  return [...byId.values()];
+}
+async function handlePublic(db, body) {
   const cid = String(body.companyId || '');
   const company = cid && (await db.getCompany(cid));
   const key = company?.settings?.joinKey;
   if (!key || !sameText(key, String(body.join || ''))) return json(403, { error: 'bad-join' });
-  if (body.action === 'pin-roster') return json(200, { company: { id: cid, name: company.name || {} }, people: (await db.listPins(cid)).map(pinPublic) });
-  const empId = String(body.empId || '');
-  const row = empId && (await db.pinAttempt(cid, empId)); // counted before it is checked
-  if (!row) return json(404, { error: 'no-account' });
-  if (row.fails > PIN_FAILS_MAX) return json(423, { error: 'locked' });
-  if (!(await pinMatches(row.pin_hash, body.pin))) {
-    const left = Math.max(0, PIN_FAILS_MAX - row.fails);
-    return json(left ? 401 : 423, { error: left ? 'bad-pin' : 'locked', left });
+  const no = normNo(body.empNo);
+  if (!no || no.length > 40) return json(400, { error: 'no-number' });
+  const people = await peopleOf(db, cid);
+  const e = people.find((x) => x.active !== false && normNo(x.empNo) === no);
+  const pins = await db.listPins(cid);
+  if (body.action === 'emp-login') {
+    if (!e) return json(404, { error: 'not-found' });
+    const members = await db.listMembers(cid);
+    if (members.some((m) => m.emp_id === e.id && m.role !== 'tech')) return json(403, { error: 'office-account' });
+    let row = pins.find((r) => r.emp_id === e.id);
+    let member = row && (await db.getMember(cid, row.user_id));
+    const name = { en: String(e.name?.en || e.name || '').slice(0, 120), ar: String(e.name?.ar || e.name || '').slice(0, 120) };
+    if (!row || !member) {
+      const u = await db.findOrCreateUser(await pinEmail(cid, e.id), `${randomHex(24)}Aa1!`);
+      if (!u) return json(500, { error: 'user-create-failed' });
+      member = await db.getMember(cid, u.id);
+      if (member && member.role !== 'tech') return json(403, { error: 'office-account' });
+      if (!member) {
+        await db.upsertMember({ company_id: cid, user_id: u.id, role: 'tech', emp_id: e.id, dept: 'mgmt', display_name: name.en || name.ar || e.id, email: null });
+        member = await db.getMember(cid, u.id);
+      }
+      // No PIN for technicians: a random secret nobody knows fills the column.
+      row = { company_id: cid, emp_id: e.id, user_id: u.id, emp_no: String(e.empNo || '').slice(0, 40), name, pin_hash: await pinHashOf(randomHex(16)), fails: 0, must_change: false, updated_at: new Date().toISOString() };
+      await db.putPin(row);
+    }
+    const session = await db.pinSession(row.user_id);
+    return json(200, { session, membership: { ...member, company_name: company.name || null } });
   }
-  await db.putPin({ ...row, fails: 0, updated_at: new Date().toISOString() });
+  // pin-login: office staff, employee number + own password
+  const row0 = pins.find((r) => (e && r.emp_id === e.id) || normNo(r.emp_no) === no);
+  const row = row0 && (await db.pinAttempt(cid, row0.emp_id)); // counted before it is checked
+  if (!row) return json(404, { error: 'no-account' });
   const member = await db.getMember(cid, row.user_id);
   if (!member) return json(403, { error: 'not-a-member' });
+  if (member.role === 'tech') return json(403, { error: 'use-number' });
+  if (row.fails > PIN_FAILS_MAX) return json(423, { error: 'locked' });
+  if (!(await pinMatches(row.pin_hash, body.password))) {
+    const left = Math.max(0, PIN_FAILS_MAX - row.fails);
+    return json(left ? 401 : 423, { error: left ? 'bad-password' : 'locked', left });
+  }
+  await db.putPin({ ...row, fails: 0, updated_at: new Date().toISOString() });
   const session = await db.pinSession(row.user_id);
   return json(200, { session, mustChange: !!row.must_change, membership: { ...member, company_name: company.name || null } });
 }
@@ -131,7 +180,7 @@ async function handlePinPublic(db, body) {
 export async function handleAdmin(db, req) {
   if (req.method === 'POST') {
     const peek = await readBody(req.clone());
-    if (peek && PUBLIC_ADMIN.has(peek.action)) return handlePinPublic(db, peek);
+    if (peek && PUBLIC_ADMIN.has(peek.action)) return handlePublic(db, peek);
   }
   const g = await guard(db, req);
   if (g.res) return g.res;
@@ -179,13 +228,21 @@ export async function handleAdmin(db, req) {
       }
       return json(200, { ok: true, accounts, join });
     }
-    case 'pin-change': { // the signed-in person chooses his own PIN
+    case 'join-key': { // the company link / QR for everyone (made once, kept)
+      if (!(await requireAdmin(body.companyId))) return json(403, { error: 'forbidden' });
+      const cid = String(body.companyId);
+      const company = await db.getCompany(cid);
+      let join = company?.settings?.joinKey;
+      if (!join) { join = randomHex(16); await db.updateCompany(cid, { settings: { ...(company?.settings || {}), joinKey: join } }); }
+      return json(200, { join });
+    }
+    case 'pin-change': { // the signed-in office person chooses his own password
       const cid = String(body.companyId || '');
       const m = cid && (await db.getMember(cid, user.id));
       const row = m?.emp_id && (await db.getPin(cid, m.emp_id));
       if (!row || row.user_id !== user.id) return json(403, { error: 'forbidden' });
-      if (pinWeak(body.pin)) return json(400, { error: 'weak-pin' });
-      await db.putPin({ ...row, pin_hash: await pinHashOf(String(body.pin)), must_change: false, fails: 0, updated_at: new Date().toISOString() });
+      if (passWeak(body.password, row.emp_no)) return json(400, { error: 'weak-password' });
+      await db.putPin({ ...row, pin_hash: await pinHashOf(String(body.password)), must_change: false, fails: 0, updated_at: new Date().toISOString() });
       return json(200, { ok: true });
     }
     case 'invite': {

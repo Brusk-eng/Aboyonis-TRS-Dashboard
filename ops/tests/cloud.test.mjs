@@ -2,7 +2,7 @@
 // Run: npm run test:ops
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { canDecide, seesPerson, teamsFromEmployees, applyTeams, authorizeAction, planBatch, isLocked, DEPTS, DEPT_WRITE, DEPT_READ, DEPT_LIMITED, WS_ACTIONS, CREW_ACTIONS, FIN_ACTIONS, CRM_ACTIONS, PAY_FIELDS, COLLECTIONS, SYNCABLE, viewAction, viewSnapshot, isFullReader, rtCanJoin, rtRoomsOf, rtRoomsFor, rtMessages, signalOf, rtParse, pinWeak } from '../../supabase/functions/_shared/sync-logic.js';
+import { canDecide, seesPerson, teamsFromEmployees, applyTeams, authorizeAction, planBatch, isLocked, DEPTS, DEPT_WRITE, DEPT_READ, DEPT_LIMITED, WS_ACTIONS, CREW_ACTIONS, FIN_ACTIONS, CRM_ACTIONS, PAY_FIELDS, COLLECTIONS, SYNCABLE, viewAction, viewSnapshot, isFullReader, rtCanJoin, rtRoomsOf, rtRoomsFor, rtMessages, signalOf, rtParse } from '../../supabase/functions/_shared/sync-logic.js';
 import { loadCore } from './load-core.mjs';
 import { handleSync, handleAdmin } from '../../supabase/functions/_shared/handler.js';
 import { memoryAdapter } from './memory-adapter.mjs';
@@ -458,17 +458,15 @@ describe('Finance, payroll and CRM — server rules (ERP stage 3)', () => {
     assert.equal(fin.employees[0].iban, 'SA00DEMO'); assert.equal(fin.invoices.length, 1); assert.equal(fin.contracts[0].value, 900000);
     assert.deepEqual(viewSnapshot({ role: 'supervisor' }, snap), snap);
   });
-  test('a technician receives only his own line of approved or paid payroll runs — no salary, bank, IBAN or job revenue, not even his own', () => {
+  test('a technician receives no payroll at all (he signs in with the employee number only) — no salary, bank, IBAN or job revenue, not even his own', () => {
     const me = { role: 'tech', emp_id: 'e1' };
     const v = viewSnapshot(me, snap).data;
-    assert.deepEqual(v.payroll.map((r) => [r.id, r.lines.map((l) => l.emp)]), [['r1', ['e1']]]);
+    assert.deepEqual(v.payroll, []);
     for (const k of ['salary', 'dayRate', 'fixedAllow', 'bank', 'iban']) assert.ok(!(k in v.employees.find((e) => e.id === 'e1')), k);
     assert.ok(!('salary' in v.employees.find((e) => e.id === 'e2')));
     assert.deepEqual(v.invoices, []); assert.deepEqual(v.contracts, []); assert.deepEqual(v.contacts, []);
-    const st = viewAction(me, act('payroll/status', { id: 'r2', status: 'Approved', run: run('Draft') }));
-    assert.deepEqual(st.payload.run.lines, [{ emp: 'e1', net: 100 }]); assert.equal(st.payload.run.status, 'Approved');
-    assert.equal(viewAction(me, act('payroll/status', { id: 'r3', status: 'Paid', run: run('Approved', [{ emp: 'e2', net: 5 }]) })), null);
-    assert.deepEqual(viewAction(me, act('payroll/status', { id: 'r2', status: 'Draft', run: run('Approved') })).payload, { id: 'r2', status: 'Draft' });
+    assert.equal(viewAction(me, act('payroll/status', { id: 'r2', status: 'Approved', run: run('Draft') })), null);
+    assert.equal(viewAction(me, act('payroll/status', { id: 'r2', status: 'Draft', run: run('Approved') })), null);
     for (const t of ['payroll/save', 'payroll/delete', 'invoice/save', 'contract/save', 'activity/save']) assert.equal(viewAction(me, act(t, { id: 'x', lines: [{ emp: 'e1' }] })), null, t);
     assert.equal(viewAction(me, act('pay/import', { items: [{ emp: 'e1', salary: 1 }, { emp: 'e2', salary: 2 }] })), null);
     assert.ok(!('salary' in viewAction(me, act('emp/save', emp('e1'))).payload));
@@ -706,65 +704,79 @@ describe('Sign-in PINs never leave the office', () => {
   });
 });
 
-describe('Cloud PIN accounts (ops-admin)', () => {
-  const people = [{ empId: 'emp_E1001', empNo: 'E1001', name: { en: 'Field One', ar: 'فني واحد' }, kind: 'tech' }, { empId: 'emp_E1020', empNo: 'E1020', name: { en: 'Office One', ar: 'مكتب' }, kind: 'office' }];
-  const accounts = async (call, token, list = people) => call('ops-admin', token, { action: 'accounts', companyId: 'co_demo', people: list });
-  test('only the admin creates accounts; PINs come back once, are strong and unique, and are stored only hashed', async () => {
-    const { db, admin, call } = await setup();
-    const r = await accounts(call, admin.token);
+describe('Sign-in with one company link: technicians by employee number, office by employee number + own password', () => {
+  const office = [{ empId: 'emp_E1020', empNo: 'E1020', name: { en: 'Office One', ar: 'مكتب' }, kind: 'office' }];
+  const accounts = async (call, token, list = office) => call('ops-admin', token, { action: 'accounts', companyId: 'co_demo', people: list });
+  /** The company with three people on the server (logged by the admin) and its join key. */
+  async function company() {
+    const x = await setup();
+    const emps = [{ id: 'emp_E1001', empNo: 'E1001', name: { en: 'Field One', ar: 'فني واحد' }, role: 'Operator' }, { id: 'emp_E1020', empNo: 'E1020', name: { en: 'Office One', ar: 'مكتب' }, role: 'Office' }, { id: 'emp_E1030', empNo: 'E1030', name: { en: 'Gone', ar: 'غادر' }, role: 'Operator', active: false }];
+    const s = await x.call('ops-sync', x.admin.token, { companyId: 'co_demo', deviceId: 'pc', since: 0, actions: emps.map((e) => act('emp/save', e)) });
+    assert.equal(s.status, 200, JSON.stringify(s.body));
+    const j = await x.call('ops-admin', x.admin.token, { action: 'join-key', companyId: 'co_demo' });
+    assert.equal(j.status, 200); assert.match(j.body.join, /^[0-9a-f]{32}$/);
+    assert.equal((await x.call('ops-admin', x.admin.token, { action: 'join-key', companyId: 'co_demo' })).body.join, j.body.join, 'one key, kept');
+    return { ...x, join: j.body.join };
+  }
+  const empLogin = (call, join, empNo) => call('ops-admin', null, { action: 'emp-login', companyId: 'co_demo', join, empNo });
+  test('a technician types his employee number (Arabic digits, spaces and case do not matter) and gets his own account only', async () => {
+    const { db, admin, call, join } = await company();
+    assert.equal((await empLogin(call, 'wrong', 'E1001')).status, 403, 'needs the company link');
+    assert.equal((await empLogin(call, join, 'E9999')).status, 404);
+    assert.equal((await empLogin(call, join, 'E1030')).status, 404, 'inactive people cannot sign in');
+    assert.equal((await empLogin(call, join, '')).status, 400);
+    const r = await empLogin(call, join, ' e١٠٠١ ');
     assert.equal(r.status, 200, JSON.stringify(r.body));
-    assert.equal(r.body.accounts.length, 2);
-    for (const a of r.body.accounts) assert.ok(/^\d{4}$/.test(a.pin) && !pinWeak(a.pin));
-    assert.notEqual(r.body.accounts[0].pin, r.body.accounts[1].pin);
-    assert.match(r.body.join, /^[0-9a-f]{32}$/);
-    const row = db.pinRow('co_demo', 'emp_E1001');
-    assert.ok(row.pin_hash.startsWith('p1$') && !JSON.stringify(row).includes(`"${r.body.accounts[0].pin}"`) && row.must_change === true);
-    const members = await call('ops-admin', admin.token, { action: 'members', companyId: 'co_demo' });
-    assert.deepEqual(members.body.members.filter((m) => m.emp_id).map((m) => [m.emp_id, m.role]).sort(), [['emp_E1001', 'tech'], ['emp_E1020', 'viewer']]);
-    assert.ok(!JSON.stringify(members.body).includes('p1$'), 'no hash to the office either');
-    // a technician cannot create accounts
-    const t = await call('ops-admin', null, { action: 'pin-login', companyId: 'co_demo', join: r.body.join, empId: 'emp_E1001', pin: r.body.accounts[0].pin });
-    assert.equal((await accounts(call, t.body.session.access_token)).status, 403);
-  });
-  test('roster and sign-in need the join key; first sign-in must change the PIN; weak PINs refused', async () => {
-    const { admin, call } = await setup();
-    const { body: { accounts: [a], join } } = await accounts(call, admin.token);
-    assert.equal((await call('ops-admin', null, { action: 'pin-roster', companyId: 'co_demo', join: 'wrong' })).status, 403);
-    const roster = await call('ops-admin', null, { action: 'pin-roster', companyId: 'co_demo', join });
-    assert.deepEqual(roster.body.people.map((p) => p.empNo).sort(), ['E1001', 'E1020']);
-    assert.ok(!JSON.stringify(roster.body).includes('p1$') && !JSON.stringify(roster.body).includes('user'));
-    assert.equal((await call('ops-admin', null, { action: 'pin-login', companyId: 'co_demo', join: 'nope', empId: 'emp_E1001', pin: a.pin })).status, 403);
-    const ok = await call('ops-admin', null, { action: 'pin-login', companyId: 'co_demo', join, empId: 'emp_E1001', pin: a.pin });
-    assert.equal(ok.status, 200);
-    assert.equal(ok.body.mustChange, true);
-    assert.equal(ok.body.membership.role, 'tech');
-    const tok = ok.body.session.access_token;
-    assert.equal((await call('ops-admin', tok, { action: 'pin-change', companyId: 'co_demo', pin: '1234' })).status, 400);
-    assert.equal((await call('ops-admin', tok, { action: 'pin-change', companyId: 'co_demo', pin: '4827' })).status, 200);
-    const again = await call('ops-admin', null, { action: 'pin-login', companyId: 'co_demo', join, empId: 'emp_E1001', pin: '4827' });
-    assert.equal(again.status, 200); assert.equal(again.body.mustChange, false);
-    // his session syncs as himself only
-    const s = await call('ops-sync', again.body.session.access_token, { companyId: 'co_demo', deviceId: 'ph', since: 0, actions: [] });
+    assert.equal(r.body.membership.role, 'tech'); assert.equal(r.body.membership.emp_id, 'emp_E1001');
+    const again = await empLogin(call, join, 'E1001');
+    assert.equal(again.body.session.user.id, r.body.session.user.id, 'the same account every time');
+    assert.equal((await call('ops-admin', admin.token, { action: 'members', companyId: 'co_demo' })).body.members.filter((m) => m.emp_id === 'emp_E1001').length, 1);
+    assert.ok(db.pinRow('co_demo', 'emp_E1001').pin_hash.startsWith('p1$'), 'an unknown secret, never a PIN he could type');
+    // his session syncs as himself only, and cannot make accounts, approve or read others
+    const tok = again.body.session.access_token;
+    const s = await call('ops-sync', tok, { companyId: 'co_demo', deviceId: 'ph', since: 0, actions: [] });
     assert.equal(s.status, 200); assert.equal(s.body.role, 'tech'); assert.equal(s.body.empId, 'emp_E1001');
+    assert.equal((await accounts(call, tok)).status, 403);
+    assert.equal((await call('ops-admin', tok, { action: 'join-key', companyId: 'co_demo' })).status, 403);
+    assert.equal((await call('ops-admin', null, { action: 'pin-roster', companyId: 'co_demo', join })).status, 401, 'no public name list any more');
   });
-  test('5 wrong PINs lock the account (even the right PIN then fails) until the admin gives a new PIN', async () => {
-    const { admin, call } = await setup();
-    const { body: { accounts: [a], join } } = await accounts(call, admin.token);
-    const wrong = a.pin === '9481' ? '9482' : '9481';
+  test('an office account is never opened by the number alone; office staff use their password and choose their own the first time', async () => {
+    const { admin, call, join } = await company();
+    const r = await accounts(call, admin.token);
+    assert.equal(r.status, 200); const temp = r.body.accounts[0].pin;
+    assert.equal((await empLogin(call, join, 'E1020')).status, 403, 'office account: number only is refused');
+    const pl = (empNo, password, j = join) => call('ops-admin', null, { action: 'pin-login', companyId: 'co_demo', join: j, empNo, password });
+    assert.equal((await pl('E1020', temp, 'nope')).status, 403);
+    const ok = await pl('e1020', temp);
+    assert.equal(ok.status, 200, JSON.stringify(ok.body)); assert.equal(ok.body.mustChange, true); assert.equal(ok.body.membership.role, 'viewer');
+    const tok = ok.body.session.access_token;
+    for (const weak of ['12345', '123456', 'aaaaaaa', 'E1020', 'e 1020']) assert.equal((await call('ops-admin', tok, { action: 'pin-change', companyId: 'co_demo', password: weak })).status, 400, weak);
+    assert.equal((await call('ops-admin', tok, { action: 'pin-change', companyId: 'co_demo', password: 'Rig-Ready 77' })).status, 200);
+    assert.equal((await pl('E1020', temp)).status, 401, 'the temporary password stops working');
+    const again = await pl('E1020', 'Rig-Ready 77');
+    assert.equal(again.status, 200); assert.equal(again.body.mustChange, false);
+    // a technician cannot use the password door
+    await empLogin(call, join, 'E1001');
+    assert.equal((await pl('E1001', 'anything')).status, 403);
+  });
+  test('5 wrong passwords lock the office account (even the right one then fails) until the admin gives a new temporary password', async () => {
+    const { admin, call, join } = await company();
+    const temp = (await accounts(call, admin.token)).body.accounts[0].pin;
+    const pl = (password) => call('ops-admin', null, { action: 'pin-login', companyId: 'co_demo', join, empNo: 'E1020', password });
     const lefts = [];
-    for (let i = 0; i < 5; i++) { const r = await call('ops-admin', null, { action: 'pin-login', companyId: 'co_demo', join, empId: 'emp_E1001', pin: wrong }); lefts.push([r.status, r.body.left]); }
+    for (let i = 0; i < 5; i++) { const r = await pl('wrong-pass'); lefts.push([r.status, r.body.left]); }
     assert.deepEqual(lefts, [[401, 4], [401, 3], [401, 2], [401, 1], [423, 0]]);
-    assert.equal((await call('ops-admin', null, { action: 'pin-login', companyId: 'co_demo', join, empId: 'emp_E1001', pin: a.pin })).status, 423);
-    assert.equal((await call('ops-admin', admin.token, { action: 'members', companyId: 'co_demo' })).body.pins.find((p) => p.empId === 'emp_E1001').locked, true);
-    const fresh = (await accounts(call, admin.token, [people[0]])).body.accounts[0].pin;
-    assert.equal((await call('ops-admin', null, { action: 'pin-login', companyId: 'co_demo', join, empId: 'emp_E1001', pin: fresh })).status, 200);
+    assert.equal((await pl(temp)).status, 423);
+    assert.equal((await call('ops-admin', admin.token, { action: 'members', companyId: 'co_demo' })).body.pins.find((p) => p.empId === 'emp_E1020').locked, true);
+    const fresh = (await accounts(call, admin.token)).body.accounts[0].pin;
+    assert.equal((await pl(fresh)).status, 200);
   });
-  test('removing the member removes the PIN account from the sign-in list', async () => {
-    const { admin, call } = await setup();
-    const { body: { join } } = await accounts(call, admin.token);
+  test('removing the member removes the office sign-in', async () => {
+    const { admin, call, join } = await company();
+    const temp = (await accounts(call, admin.token)).body.accounts[0].pin;
     const m = (await call('ops-admin', admin.token, { action: 'members', companyId: 'co_demo' })).body.members.find((x) => x.emp_id === 'emp_E1020');
     assert.equal((await call('ops-admin', admin.token, { action: 'remove', companyId: 'co_demo', userId: m.user_id })).status, 200);
-    assert.deepEqual((await call('ops-admin', null, { action: 'pin-roster', companyId: 'co_demo', join })).body.people.map((p) => p.empNo), ['E1001']);
+    assert.equal((await call('ops-admin', null, { action: 'pin-login', companyId: 'co_demo', join, empNo: 'E1020', password: temp })).status, 404);
   });
 });
 

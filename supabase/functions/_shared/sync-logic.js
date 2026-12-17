@@ -255,10 +255,8 @@ const EMP_PUBLIC = ['id', 'empNo', 'name', 'role', 'position', 'active'];
 const pick = (o, keys) => Object.fromEntries(keys.filter((k) => o && o[k] !== undefined).map((k) => [k, o[k]]));
 const onCrew = (job, empId) => (job?.crew || []).some((c) => c && c.emp === empId);
 const noPay = (e) => (e && typeof e === 'object' ? Object.fromEntries(Object.entries(e).filter(([k]) => !PAY_FIELDS.includes(k))) : e);
-/** A payroll run reduced to one person's line (technicians see their own payslip of approved / paid runs only). */
 /** A job as a technician sees it: no money (revenue). */
 const techJob = (j) => { if (!j || typeof j !== 'object') return j; const { revenue: _r, ...rest } = j; return rest; };
-const ownRun = (r, me) => { const lines = (r?.lines || []).filter((l) => l && l.emp === me); return lines.length && ['Approved', 'Paid'].includes(r.status) ? { ...r, lines } : null; };
 
 /** The part of one logged action a member may see, or null. Technicians: own day entries, own jobs, own record (others reduced to name/no.). */
 // Sign-in codes (PIN hashes) of people and office users reach only full readers (admins and management).
@@ -291,11 +289,7 @@ function viewActionOf(member, a, ctx) {
       case 'tday/set': case 'tper/submit': case 'tper/decide': case 'tper/reopen': case 'tsreq/save': case 'tsreq/decide': case 'jobu/save': case 'ccert/save': case 'ccert/submit': case 'leave/request': case 'leave/save': case 'leave/decide': case 'leave/delete': return p.emp === me ? a : null;
       case 'ccert/import': { const certs = (p.certs || []).filter((c) => c && c.emp === me); return certs.length ? { ...a, payload: { ...p, certs } } : null; }
       case 'ccert/delete': return a;
-      case 'payroll/status': {
-        if (p.status === 'Draft') return { ...a, payload: { id: p.id, status: p.status } };
-        const run = p.run ? ownRun({ ...p.run, status: p.status }, me) : null;
-        return run ? { ...a, payload: { ...p, run } } : null;
-      }
+      case 'payroll/status': return null; // no payslips on the phone (sign-in with the employee number only)
       case 'pay/import': return null; // pay fields never reach a phone (his payslip comes with the approved run)
       case 'import/apply': {
         const out = { employees: (p.employees || []).map((e) => (e?.id === me ? noPay(e) : pick(e, EMP_PUBLIC))), jobs: (p.jobs || []).filter((j) => onCrew(j, me)).map(techJob), entries: (p.entries || []).filter((it) => it && it.emp === me) };
@@ -361,7 +355,7 @@ function viewSnapshotOf(member, snap) {
     data.tsPeriods = (d.tsPeriods || []).filter((r) => r && r.emp === me);
     data.locks = (d.locks || []).filter((l) => l && (!l.emp || l.emp === me));
     data.jobUpdates = (d.jobUpdates || []).filter((u) => u && u.emp === me);
-    data.payroll = (d.payroll || []).map((r) => ownRun(r, me)).filter(Boolean);
+    data.payroll = []; // technicians sign in with the employee number only: no payslips on the phone
     data.crewCerts = (d.crewCerts || []).filter((c) => c && c.emp === me);
     data.leaves = (d.leaves || []).filter((l) => l && l.emp === me);
     data.jobs = (d.jobs || []).filter((j) => onCrew(j, me)).map(techJob);
@@ -489,8 +483,21 @@ export function sameText(a, b) {
 }
 export async function pinMatches(hash, pin) {
   const [tag, salt, h] = String(hash || '').split('$');
-  if (tag !== 'p1' || !salt || !h || !/^\d{4}$/.test(String(pin ?? ''))) return false;
+  const p = String(pin ?? '');
+  if (tag !== 'p1' || !salt || !h || !p || p.length > 128) return false;
   return sameText(await sha256Hex(`${salt}:${pin}`), h);
+}
+/** Office passwords (chosen by the person): 6 to 64 characters, not one repeated character, not the employee number,
+ *  not a well-known sequence. Same rule as OpsCore.passWeak. */
+export function passWeak(pw, empNo = '') {
+  const s = String(pw ?? '');
+  if (s.length < 6 || s.length > 64 || /^(.)\1+$/.test(s)) return true;
+  if (empNo && normNo(s) === normNo(empNo)) return true;
+  return ['123456', '1234567', '12345678', '123456789', '654321', 'password', 'qwerty', '111111', '000000'].includes(s.toLowerCase());
+}
+/** An employee number as typed on a phone: Arabic digits to Western, no spaces, upper case. Same as OpsCore.normNo. */
+export function normNo(s) {
+  return String(s ?? '').replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x660)).replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x6F0)).replace(/\s+/g, '').toUpperCase();
 }
 /** The sign-in e-mail of a PIN account (never shown; no mail is ever sent to it). */
 export const pinEmail = async (cid, empId) => `pin-${(await sha256Hex(`${cid}\n${empId}`)).slice(0, 32)}@ops-pin.example.com`;

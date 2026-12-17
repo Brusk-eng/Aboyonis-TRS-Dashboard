@@ -41,19 +41,18 @@ async function open(ctxOpts = {}, url = base) {
 }
 async function loginMgmt(page, pin = '1234', user = 'u_admin') {
   await page.click('[data-testid=role-mgmt]');
-  await page.selectOption('#login-user', user);
-  await page.fill('#login-pin', pin);
+  await page.fill('#login-id', await page.evaluate((id) => window.__ops.store.co().users.find((u) => u.id === id)?.name || id, user));
+  await page.fill('#login-pass', pin);
   await page.click('[data-action=login-mgmt]');
   await page.waitForSelector('.app[data-view=mgmt]');
 }
-// technician app sign-in: language (first time) → find yourself → 4-digit PIN on the numpad
-async function loginTech(page, empNo = 'E1003', pin = '0000', langPick = 'ar') {
+// technician app sign-in: language (first time) → type the employee number (no PIN)
+async function loginTech(page, empNo = 'E1003', _pin = '', langPick = 'ar') {
   await page.click('[data-testid=role-tech]');
   if (await page.$('[data-testid=f-lang]')) await page.click(`[data-action=f-pick-lang][data-lang=${langPick}]`);
   if (await page.$('[data-testid=f-install]')) await page.click('[data-testid=f-install-ok]');
-  await page.fill('#f-q', empNo);
-  await page.click(`[data-f-emp=emp_${empNo}]`);
-  if (await page.$('[data-testid=f-pin]')) for (const d of pin) await page.click(`.f-key[data-key="${d}"]`);
+  await page.fill('#f-empno', empNo);
+  await page.click('[data-testid=f-login-go]');
   await page.waitForSelector('.app[data-view=tech]');
 }
 const go = (page, hash) => page.evaluate((h) => { location.hash = h; }, hash).then(() => page.waitForTimeout(150));
@@ -1534,7 +1533,7 @@ describe('ERP stage 3 — clients & contracts, finance & invoicing, payroll (UI)
     await ctx.close();
   });
 
-  test('payroll: HR prepares from the timesheet, finance approves and pays, exports and bank file; the technician sees his payslip', async () => {
+  test('payroll: HR prepares from the timesheet, finance approves and pays, exports and bank file; no payslip in the technician app', async () => {
     const { ctx, page, errors } = await open();
     page.on('dialog', (d) => d.accept());
     await loginMgmt(page, '4444', 'u_hr');
@@ -1565,14 +1564,13 @@ describe('ERP stage 3 — clients & contracts, finance & invoicing, payroll (UI)
     assert.match(b.suggestedFilename(), /_bank_transfer_.*\.xlsx$/);
     await page.click('[data-action=logout]');
     await loginTech(page);
-    assert.equal(await page.$('[data-testid=f-tile-pay]'), null, 'no payslip button until the company turns it on');
+    // technicians sign in with the employee number only, so payslips never show in their app (even if an old setting says so)
     await page.evaluate(() => { const s = window.__ops.store; s.dispatch({ type: 'company/save', payload: { ...s.co(), fieldApp: { payslip: true } } }, { role: 'mgmt', level: 'admin' }); });
     await go(page, '#/t/home');
-    await page.click('[data-testid=f-tile-pay]');
-    await page.waitForSelector('[data-testid=f-pay]');
-    assert.ok((await page.$$('[data-testid=f-pay] [data-action=pr-slip]')).length >= 1);
-    const [s] = await Promise.all([page.waitForEvent('download'), page.click('[data-testid=f-pay] [data-action=pr-slip] >> nth=0')]);
-    assert.match(s.suggestedFilename(), /_payslip_E1003_/);
+    assert.equal(await page.$('[data-testid=f-tile-pay]'), null, 'no payslip button in the technician app');
+    await go(page, '#/t/pay');
+    await page.waitForSelector('[data-testid=f-pay-off]');
+    assert.equal(await page.$('[data-testid=f-pay]'), null);
     assert.deepEqual(errors, []);
     await ctx.close();
   });
