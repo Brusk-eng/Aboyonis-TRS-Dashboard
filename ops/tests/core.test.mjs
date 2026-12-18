@@ -2320,3 +2320,101 @@ describe('Period timesheet: technician record vs office record', () => {
     assert.ok(C.lateSubmitters(co, store.get().data[id], later).some((x) => x.e.id === tech.id));
   });
 });
+
+describe('HSE register (incidents, near misses, observations), corrective actions and the monthly report', () => {
+  const mk = () => C.createStore({ storage: memoryStorage(), deviceId: 'dev-1', now: () => NOW, initial: () => C.seed(NOW) });
+  const admin = { role: 'mgmt', level: 'admin', name: 'Admin' };
+  const day = NOW.toISOString().slice(0, 10);
+  const inc = (over = {}) => ({ id: 'hsr_o1', type: 'incident', date: day, time: '10:30', severity: 'high', category: 'pinch', injury: 'lostTime', lostDays: 2, description: 'Finger caught in the tong jaws', status: 'Open', ref: 'HSE-2026-001',
+    actions: [{ id: 'a1', text: 'Hand placement refresher for the crew', owner: 'Crew lead', due: '2026-11-25', done: false }], ...over });
+  test('the report check is the same in the app and on the server', async () => {
+    const S = await import('../../supabase/functions/_shared/sync-logic.js');
+    for (const k of ['HSE_ACTIONS', 'HSE_SEVERITY', 'HSE_CATS', 'HSE_INJURY', 'HSE_OBS']) assert.deepEqual(S[k], C[k], k);
+    const ok = [inc(), inc({ type: 'nearMiss', injury: undefined, lostDays: undefined }), inc({ type: 'observation', obs: 'unsafeAct', actions: [] }), inc({ status: 'Closed', actions: [{ id: 'a1', text: 'x', done: true }] }), inc({ severity: '', category: '', time: null, ref: null })];
+    const bad = [inc({ type: 'fire' }), inc({ date: '01/12/2026' }), inc({ severity: 'huge' }), inc({ category: 'aliens' }), inc({ injury: 'scratch' }), inc({ lostDays: -1 }), inc({ lostDays: 1.5 }), inc({ time: '25h' }),
+      inc({ description: 'x'.repeat(2001) }), inc({ status: 'Closed' }), inc({ actions: [{ id: 'a1', text: '' }] }), inc({ actions: [{ id: 'a1', text: 'x' }, { id: 'a1', text: 'y' }] }), inc({ actions: [{ id: 'a1', text: 'x', due: 'tomorrow' }] }), inc({ photo: 'http://x/a.png' }), inc({ status: 'Pending' })];
+    for (const p of ok) { assert.equal(C.hsrOk(p), true, JSON.stringify(p).slice(0, 90)); assert.equal(S.hsrOk(p), true, `server ${JSON.stringify(p).slice(0, 90)}`); }
+    for (const p of bad) { assert.equal(C.hsrOk(p), false, JSON.stringify(p).slice(0, 120)); assert.equal(S.hsrOk(p), false, `server ${JSON.stringify(p).slice(0, 120)}`); }
+    assert.equal(S.hsrReviewOk({ id: 'x', status: 'Reviewed' }), true); assert.equal(S.hsrReviewOk({ id: 'x', status: 'Reviewed', type: 'incident' }), false);
+  });
+  test('the office writes a report with corrective actions; it closes only when every action is done; field reports stay on record', () => {
+    const store = mk(), id = store.get().activeId, d = () => store.get().data[id];
+    assert.equal(C.nextHseRef(d(), day), 'HSE-2026-001');
+    assert.equal(store.dispatch({ type: 'hsr/save', payload: inc() }, admin).ok, true);
+    assert.equal(C.nextHseRef(d(), day), 'HSE-2026-002');
+    let r = d().hseReports.find((x) => x.id === 'hsr_o1');
+    assert.equal(r.source, 'office'); assert.equal(r.by, 'Admin'); assert.equal(r.lostDays, 2); assert.equal(C.hsrRef(r), 'HSE-2026-001');
+    // a near miss carries no injury
+    assert.equal(store.dispatch({ type: 'hsr/save', payload: inc({ id: 'hsr_o2', type: 'nearMiss', ref: 'HSE-2026-002', actions: [] }) }, admin).ok, true);
+    assert.equal(d().hseReports.find((x) => x.id === 'hsr_o2').injury, undefined);
+    // close is refused while an action is open (full save and review alike)
+    assert.equal(store.dispatch({ type: 'hsr/save', payload: { ...inc(), status: 'Closed' } }, admin).error, 'open-actions');
+    assert.equal(store.dispatch({ type: 'hsr/save', payload: { id: 'hsr_o1', status: 'Closed' } }, admin).error, 'open-actions');
+    // an emptied field is removed
+    assert.equal(store.dispatch({ type: 'hsr/save', payload: inc({ category: '', time: null }) }, admin).ok, true);
+    r = d().hseReports.find((x) => x.id === 'hsr_o1');
+    assert.equal(r.category, undefined); assert.equal(r.time, undefined);
+    const done = inc({ status: 'Closed', category: '', actions: [{ ...inc().actions[0], done: true }] });
+    assert.equal(store.dispatch({ type: 'hsr/save', payload: done }, admin).ok, true);
+    r = d().hseReports.find((x) => x.id === 'hsr_o1');
+    assert.equal(r.status, 'Closed'); assert.equal(r.closedBy, 'Admin'); assert.equal(r.reviewedBy, 'Admin'); assert.equal(r.actions[0].doneBy, 'Admin'); assert.ok(r.actions[0].doneAt);
+    // reopening clears the close stamp
+    assert.equal(store.dispatch({ type: 'hsr/save', payload: { ...done, status: 'Reviewed' } }, admin).ok, true);
+    assert.equal(d().hseReports.find((x) => x.id === 'hsr_o1').closedBy, undefined);
+    // a technician's report: the office edits it, the photo and reporter stay, it cannot be deleted
+    const [a] = d().employees, tech = { role: 'tech', empId: a.id };
+    const PNG = `data:image/jpeg;base64,${'A'.repeat(400)}`;
+    assert.equal(store.dispatch({ type: 'jobu/save', payload: { id: 'u9', jobId: 'j1', wbs: 'W-1', emp: a.id, date: day, kind: 'hse', type: 'nearMiss', note: 'loose sling', photo: PNG } }, tech).ok, true);
+    const f = d().hseReports.find((x) => x.upd === 'u9');
+    assert.equal(f.source, 'field'); assert.equal(f.description, 'loose sling');
+    assert.equal(store.dispatch({ type: 'hsr/save', payload: { id: f.id, type: 'nearMiss', date: day, severity: 'medium', category: 'lifting', emp: 'someone-else', description: 'Loose sling on the elevator', status: 'Reviewed', actions: [] } }, admin).ok, true);
+    const f2 = d().hseReports.find((x) => x.id === f.id);
+    assert.equal(f2.photo, PNG); assert.equal(f2.emp, a.id); assert.equal(f2.upd, 'u9'); assert.equal(f2.category, 'lifting');
+    assert.equal(store.dispatch({ type: 'hsr/delete', payload: { id: f.id } }, admin).error, 'field');
+    assert.equal(store.dispatch({ type: 'hsr/delete', payload: { id: 'hsr_o2' } }, admin).ok, true);
+    assert.equal(store.dispatch({ type: 'hsr/delete', payload: { id: 'hsr_o2' } }, admin).error, 'missing');
+    // who may write: HSE yes, operations and finance no, technicians never
+    const sup = (dept) => ({ role: 'mgmt', level: 'supervisor', dept, name: dept });
+    assert.equal(C.canDo(sup('hse'), 'hsr/save', inc()), true); assert.equal(C.canDo(sup('hse'), 'hsr/delete', { id: 'x' }), true);
+    for (const dpt of ['ops', 'finance', 'hr', 'workshop']) assert.equal(C.canDo(sup(dpt), 'hsr/delete', { id: 'x' }), false, dpt);
+    assert.equal(C.canDo(tech, 'hsr/save', inc()), false);
+  });
+  test('monthly figures, LTIF / TRIR from the timesheets, days without a lost-time injury, overdue actions as alerts, the Excel workbook', () => {
+    const store = mk(), id = store.get().activeId, d = () => store.get().data[id], co = () => store.get().companies[id];
+    assert.equal(C.daysSinceLti(d(), day), null);
+    store.dispatch({ type: 'hsr/save', payload: inc({ date: '2026-11-20' }) }, admin);
+    store.dispatch({ type: 'hsr/save', payload: inc({ id: 'hsr_o3', ref: 'HSE-2026-002', date: '2026-11-22', injury: 'firstAid', lostDays: undefined, severity: 'low', actions: [] }) }, admin);
+    store.dispatch({ type: 'hsr/save', payload: inc({ id: 'hsr_o4', ref: 'HSE-2026-003', date: '2026-11-23', type: 'observation', obs: 'good', injury: undefined, lostDays: undefined, severity: '', actions: [] }) }, admin);
+    assert.equal(C.daysSinceLti(d(), day), 11);
+    const s = C.hseStats(co(), d(), '2026-11-01', '2026-11-30');
+    assert.equal(s.total, 3); assert.equal(s.byType.incident, 2); assert.equal(s.byType.observation, 1);
+    assert.equal(s.lti, 1); assert.equal(s.recordable, 1); assert.equal(s.firstAid, 1); assert.equal(s.lostDays, 2); assert.equal(s.byObs.good, 1);
+    assert.equal(C.smartCfg(co()).shiftHours, 12);
+    assert.ok(s.manDays > 0, 'the demo timesheets have worked days'); assert.equal(s.manHours, s.manDays * 12);
+    assert.equal(s.ltif, Math.round((1e6 / s.manHours) * 100) / 100); assert.equal(s.trir, Math.round((2e5 / s.manHours) * 100) / 100);
+    assert.equal(C.hseStats(co(), { ...d(), ts: {} }, '2026-11-01', '2026-11-30').ltif, null, 'no hours, no rate');
+    // alerts: the overdue action and the open incidents
+    const al = C.alerts(co(), d(), day).filter((x) => x.kind === 'hse');
+    assert.ok(al.some((x) => x.key === 'al.hseOverdue' && x.level === 'bad' && x.vars.ref === 'HSE-2026-001' && x.vars.n === 6));
+    assert.equal(al.filter((x) => x.key === 'al.hseOpen').length, 2, 'open incidents wait for review; a good-practice observation does not');
+    assert.ok(C.alertsForDept(C.alerts(co(), d(), day), 'hse').some((x) => x.kind === 'hse'));
+    assert.equal(C.alertsForDept(C.alerts(co(), d(), day), 'finance').some((x) => x.kind === 'hse'), false);
+    for (const lang of ['en', 'ar']) for (const x of al) assert.doesNotMatch(C.t(lang, x.key, x.vars), /\{|al\.hse/, lang);
+    // workbook
+    for (const lang of ['en', 'ar']) {
+      const wb = C.hseWorkbook(co(), d(), '2026-11', lang, day);
+      assert.deepEqual(wb.map((x) => x.name), ['Summary', 'Register', 'Actions']);
+      assert.equal(wb[1].rows.length, 4); assert.equal(wb[2].rows.length, 2);
+      assert.match(wb[2].rows[1][4], lang === 'en' ? /Overdue/ : /متأخر/);
+      assert.ok(wb.flatMap((x) => x.rows).flat().every((v) => !/^hsx\.|^fu\./.test(String(v))), `${lang}: every label is translated`);
+      assert.ok(C.Xlsx.write(wb).length > 1000);
+    }
+    // a new incident is live news
+    const r = d().hseReports.find((x) => x.id === 'hsr_o1');
+    assert.equal(C.liveEvent({ module: 'hseReports', id: r.id, action: 'hsr/save' }, null, r, day).kind, 'hse');
+  });
+  test('every HSE label exists in English and Arabic', () => {
+    const keys = [...C.HSE_SEVERITY.map((k) => `hsx.sev.${k}`), ...C.HSE_CATS.map((k) => `hsx.cat.${k}`), ...C.HSE_INJURY.map((k) => `hsx.inj.${k}`), ...C.HSE_OBS.map((k) => `hsx.obs.${k}`), 'al.k.hse', 'al.hseOverdue', 'al.hseOpen', 'sm.shiftHours', 'hsx.err.openActions', 'hsx.err.field'];
+    for (const k of keys) { assert.notEqual(C.t('en', k), k, k); assert.notEqual(C.t('ar', k), C.t('en', k), `ar ${k}`); }
+  });
+});

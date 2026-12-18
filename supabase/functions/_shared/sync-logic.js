@@ -15,6 +15,33 @@ export const DELAY_REASONS = ['weather', 'rig', 'equipment', 'client', 'waiting'
 export const HSE_TYPES = ['incident', 'nearMiss', 'observation'];
 export const HELP_ITEMS = { tool: ['tongs', 'elevator', 'slips', 'torque', 'spares', 'other'], spare: ['dies', 'seals', 'couplings', 'hoses', 'other'], person: ['supervisor', 'operator', 'mechanic', 'medic', 'other'] };
 export const HSR_STATUSES = ['Open', 'Reviewed', 'Closed'];
+// ERP stage 3: the HSE register (same lists and checks as OpsCore.HSE_* / hsrOk in ops/src/core.js; a test keeps them equal).
+export const HSE_ACTIONS = ['hsr/save', 'hsr/delete'];
+export const HSE_SEVERITY = ['low', 'medium', 'high', 'critical'];
+export const HSE_CATS = ['pinch', 'dropped', 'lifting', 'pressure', 'slips', 'handTools', 'ppe', 'housekeeping', 'vehicle', 'h2s', 'electrical', 'fire', 'environment', 'health', 'other'];
+export const HSE_INJURY = ['none', 'firstAid', 'medical', 'restricted', 'lostTime', 'fatality'];
+export const HSE_OBS = ['unsafeAct', 'unsafeCondition', 'good'];
+const HSR_TEXT = { title: 120, location: 120, description: 2000, immediate: 1000, rootCause: 2000, note: 500, reportedBy: 80, ref: 40, jobId: 80, wbs: 80, site: 80, emp: 80, time: 5 };
+const strOk = (x, n) => x === undefined || x === null || (typeof x === 'string' && x.length <= n);
+export const hsaOk = (a) => !!a && typeof a.id === 'string' && !!a.id && a.id.length <= 80 && typeof a.text === 'string' && !!a.text.trim() && a.text.length <= 300
+  && strOk(a.owner, 80) && (a.due === undefined || a.due === '' || /^\d{4}-\d{2}-\d{2}$/.test(a.due)) && (a.done === undefined || typeof a.done === 'boolean') && strOk(a.doneAt, 40) && strOk(a.doneBy, 80);
+/** A whole HSE report written or edited in the office (hsr/save with a type). */
+export function hsrOk(p) {
+  if (!p || typeof p.id !== 'string' || !p.id || p.id.length > 80 || !HSE_TYPES.includes(p.type) || !/^\d{4}-\d{2}-\d{2}$/.test(p.date || '')) return false;
+  if (!HSR_STATUSES.includes(p.status || 'Open')) return false;
+  for (const [k, n] of Object.entries(HSR_TEXT)) if (!strOk(p[k], n)) return false;
+  if (p.time && !/^\d{2}:\d{2}$/.test(p.time)) return false;
+  if (p.severity !== undefined && p.severity !== '' && !HSE_SEVERITY.includes(p.severity)) return false;
+  if (p.category !== undefined && p.category !== '' && !HSE_CATS.includes(p.category)) return false;
+  if (p.injury !== undefined && p.injury !== '' && !HSE_INJURY.includes(p.injury)) return false;
+  if (p.obs !== undefined && p.obs !== '' && !HSE_OBS.includes(p.obs)) return false;
+  if (p.lostDays !== undefined && p.lostDays !== null && !(Number.isInteger(p.lostDays) && p.lostDays >= 0 && p.lostDays <= 3650)) return false;
+  if (p.actions !== undefined && !(Array.isArray(p.actions) && p.actions.length <= 30 && p.actions.every(hsaOk) && new Set(p.actions.map((a) => a.id)).size === p.actions.length)) return false;
+  if (p.photo !== undefined && p.photo !== null && !certPhotoOk(p.photo)) return false;
+  return p.status !== 'Closed' || (p.actions || []).every((a) => a.done);
+}
+/** A review of a report: status (and a note) only. */
+export const hsrReviewOk = (p) => !!p && typeof p.id === 'string' && !!p.id && HSR_STATUSES.includes(p.status) && strOk(p.note, 500) && p.type === undefined;
 // Day-edit approvals: a technician asks to change one of his days; his team's supervisor or direct approver decides.
 export const TSREQ_ACTIONS = ['tsreq/save', 'tsreq/decide'];
 export const TSREQ_STATUSES = ['Pending', 'Approved', 'Rejected', 'Cancelled'];
@@ -93,8 +120,8 @@ export function canDecide(member, empId, teams) {
   const team = DEPT_TEAM[deptOf(member)];
   return !!team && teamOfId(teams, empId) === team; // Operations approves field technicians, the Workshop its own staff
 }
-export const SYNCABLE = new Set([...TPER_ACTIONS, 'emp/save', 'emp/delete', 'job/save', 'job/delete', 'job/thread', 'fleet/set', 'crew/status', 'job/tbm', 'ts/set', 'ts/bulk', 'lock/add', 'lock/remove', 'import/apply', 'company/save', ...WS_ACTIONS, ...CREW_ACTIONS, ...FIN_ACTIONS, ...CRM_ACTIONS, ...FIELD_ACTIONS, ...TSREQ_ACTIONS]);
-const SUPERVISOR = ['emp/save', 'emp/delete', 'job/save', 'job/delete', 'job/thread', 'fleet/set', 'crew/status', 'job/tbm', 'ts/set', 'ts/bulk', 'lock/add', 'lock/remove', 'import/apply', ...WS_ACTIONS, ...CREW_ACTIONS, ...FIN_ACTIONS, ...CRM_ACTIONS, ...FIELD_ACTIONS];
+export const SYNCABLE = new Set([...TPER_ACTIONS, 'emp/save', 'emp/delete', 'job/save', 'job/delete', 'job/thread', 'fleet/set', 'crew/status', 'job/tbm', 'ts/set', 'ts/bulk', 'lock/add', 'lock/remove', 'import/apply', 'company/save', ...WS_ACTIONS, ...CREW_ACTIONS, ...FIN_ACTIONS, ...CRM_ACTIONS, ...FIELD_ACTIONS, 'hsr/delete', ...TSREQ_ACTIONS]);
+const SUPERVISOR = ['emp/save', 'emp/delete', 'job/save', 'job/delete', 'job/thread', 'fleet/set', 'crew/status', 'job/tbm', 'ts/set', 'ts/bulk', 'lock/add', 'lock/remove', 'import/apply', ...WS_ACTIONS, ...CREW_ACTIONS, ...FIN_ACTIONS, ...CRM_ACTIONS, ...FIELD_ACTIONS, 'hsr/delete'];
 // Pay fields on an employee record: only payroll readers (HR, finance, management, admins) and the person himself receive them.
 /** A technician's certificate photo: a compressed image as a data URL (same check as OpsCore.certPhotoOk). */
 export const certPhotoOk = (x) => typeof x === 'string' && x.length <= 450000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(x);
@@ -125,7 +152,7 @@ export const DEPTS = ['ops', 'workshop', 'hse', 'hr', 'finance', 'mgmt'];
 export const DEPT_WRITE = {
   ops: ['job/save', 'job/delete', 'job/thread', 'job/tbm', 'fleet/set', 'crew/status', 'ts/set', 'ts/bulk', 'lock/add', 'lock/remove', 'import/apply', 'wa/save', ...CRM_ACTIONS, 'jobu/save'],
   workshop: [...WS_ACTIONS, 'jobu/save'],
-  hse: ['cert/save', 'cert/delete', 'job/tbm', 'ccert/save', 'ccert/import', 'hsr/save'],
+  hse: ['cert/save', 'cert/delete', 'job/tbm', 'ccert/save', 'ccert/import', ...HSE_ACTIONS],
   hr: ['emp/save', 'emp/delete', 'crew/status', 'import/apply', ...CREW_ACTIONS, 'payroll/save', 'payroll/delete', 'pay/import'], // import/apply: people lists only (importAllowed); HR prepares payroll, finance approves and pays
   finance: ['lock/add', 'lock/remove', ...FIN_ACTIONS, ...CRM_ACTIONS],
   mgmt: '*',
@@ -133,7 +160,7 @@ export const DEPT_WRITE = {
 export const DEPT_READ = {
   ops: ['employees', 'jobs', 'ts', 'fleet', 'crewStatus', 'locks', 'preps', 'crewCerts', 'leaves', 'contracts', 'contacts', 'activities', 'jobUpdates', 'hseReports', 'tsRequests', 'techTs', 'tsPeriods'],
   workshop: ['employees', 'jobs', 'locks', 'assets', 'certs', 'maint', 'preps', 'jobUpdates', 'tsRequests', 'techTs', 'tsPeriods'],
-  hse: ['employees', 'jobs', 'locks', 'assets', 'certs', 'maint', 'preps', 'crewCerts', 'jobUpdates', 'hseReports'],
+  hse: ['employees', 'jobs', 'ts', 'locks', 'assets', 'certs', 'maint', 'preps', 'crewCerts', 'jobUpdates', 'hseReports'], // ts: worked days → man-hours for LTIF / TRIR
   hr: ['employees', 'jobs', 'ts', 'crewStatus', 'locks', 'crewCerts', 'leaves', 'payroll', 'tsRequests', 'techTs', 'tsPeriods'],
   finance: ['employees', 'jobs', 'ts', 'locks', 'contracts', 'invoices', 'payroll', 'contacts', 'activities', 'tsRequests', 'techTs', 'tsPeriods'],
   mgmt: '*',
@@ -167,7 +194,8 @@ export function authorizeAction(member, a, { today, techWindowDays = 2, teams = 
   if (a.type === 'pay/import' && !Array.isArray(a.payload.items)) return { ok: false, reason: 'invalid' };
   if (a.type === 'ccert/submit' && (!a.payload.id || !a.payload.emp || !String(a.payload.kind || '').trim() || !certPhotoOk(a.payload.photo))) return { ok: false, reason: 'invalid' };
   if (a.type === 'jobu/save' && !jobUpdateOk(a.payload)) return { ok: false, reason: 'invalid' };
-  if (a.type === 'hsr/save' && (!a.payload.id || !HSR_STATUSES.includes(a.payload.status))) return { ok: false, reason: 'invalid' };
+  if (a.type === 'hsr/save' && !(a.payload.type === undefined ? hsrReviewOk(a.payload) : hsrOk(a.payload))) return { ok: false, reason: 'invalid' };
+  if (a.type === 'hsr/delete' && (typeof a.payload.id !== 'string' || !a.payload.id)) return { ok: false, reason: 'invalid' };
   if (a.type === 'tsreq/save' && !tsReqOk(a.payload)) return { ok: false, reason: 'invalid' };
   if (a.type === 'tsreq/decide' && !tsDecideOk(a.payload)) return { ok: false, reason: 'invalid' };
   if (a.type === 'tsreq/decide') return canDecide(member, a.payload.emp, teams) ? { ok: true } : { ok: false, reason: 'forbidden' };

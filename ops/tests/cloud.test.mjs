@@ -612,6 +612,22 @@ describe('Field job updates (progress, delay, safety, help) — server rules', (
     assert.equal(authorizeAction(sup('ops'), act('hsr/save', { id: 'hsr_ju1', status: 'Reviewed' }), { today: TODAY }).reason, 'forbidden');
     assert.equal(authorizeAction(sup('finance'), act('jobu/save', up()), { today: TODAY }).reason, 'forbidden');
   });
+  test('the HSE register on the server: HSE writes and deletes whole reports, a review still works, bad reports and other departments are refused', () => {
+    const full = { id: 'hsr_o1', type: 'incident', date: TODAY, severity: 'high', category: 'pinch', injury: 'firstAid', status: 'Open', ref: 'HSE-2026-001', actions: [{ id: 'a1', text: 'Refresher', owner: 'Lead', due: TODAY, done: false }] };
+    assert.equal(authorizeAction(sup('hse'), act('hsr/save', full), { today: TODAY }).ok, true);
+    assert.equal(authorizeAction(sup('hse'), act('hsr/delete', { id: 'hsr_o1' }), { today: TODAY }).ok, true);
+    assert.equal(authorizeAction({ role: 'admin' }, act('hsr/delete', { id: 'hsr_o1' }), { today: TODAY }).ok, true);
+    assert.equal(authorizeAction(sup('hse'), act('hsr/save', { id: 'hsr_ju1', status: 'Closed' }), { today: TODAY }).ok, true);
+    for (const bad of [{ ...full, type: 'fire' }, { ...full, status: 'Closed' }, { ...full, severity: 'huge' }, { ...full, description: 'x'.repeat(2001) }]) assert.equal(authorizeAction(sup('hse'), act('hsr/save', bad), { today: TODAY }).reason, 'invalid', JSON.stringify(bad).slice(0, 80));
+    assert.equal(authorizeAction(sup('hse'), act('hsr/delete', {}), { today: TODAY }).reason, 'invalid');
+    for (const d of ['ops', 'workshop', 'hr', 'finance']) { assert.equal(authorizeAction(sup(d), act('hsr/save', full), { today: TODAY }).reason, 'forbidden', d); assert.equal(authorizeAction(sup(d), act('hsr/delete', { id: 'x' }), { today: TODAY }).reason, 'forbidden', d); }
+    assert.equal(authorizeAction(tech, act('hsr/save', full), { today: TODAY }).reason, 'forbidden');
+    assert.equal(authorizeAction(tech, act('hsr/delete', { id: 'x' }), { today: TODAY }).reason, 'forbidden');
+    // the register reaches HSE and management, never technicians or finance
+    assert.ok(viewAction(sup('hse'), act('hsr/delete', { id: 'x' })));
+    assert.equal(viewAction(tech, act('hsr/save', full)), null);
+    assert.equal(viewAction(sup('finance'), act('hsr/save', full)), null);
+  });
   test('what each member receives: own updates for technicians, no safety photo for the workshop, nothing for finance', () => {
     const hse = act('jobu/save', up({ kind: 'hse', type: 'nearMiss', photo: PNG }));
     assert.ok(viewAction(tech, hse));

@@ -138,7 +138,7 @@ describe('Realtime load', () => {
       const emp = `emp_L${k}`;
       const s0 = Date.now();
       await post('ops-sync', admin.token, { companyId: CID, deviceId: 'dev_admin', since: 0, actions: [act('ts/set', { emp, date: C.D.today(), entry: { c: 'P' } })] });
-      const want = users.filter((c) => c.member.role === 'admin' || (c.member.dept === 'mgmt' && c.member.role !== 'tech') || ['ops', 'hr', 'finance'].includes(c.member.dept) || c.member.emp_id === emp);
+      const want = users.filter((c) => c.member.role === 'admin' || (c.member.dept === 'mgmt' && c.member.role !== 'tech') || ['ops', 'hse', 'hr', 'finance'].includes(c.member.dept) || c.member.emp_id === emp); // hse reads timesheet days for the man-hours of its monthly report
       await waitFor(() => want.every((c) => c.signals.some((s) => s.id.startsWith(`${emp}:`))), 1000, `change ${k} within 1 s`);
       for (const c of want) lats.push(c.signals.find((s) => s.id.startsWith(`${emp}:`)).rx - s0);
       const notWanted = users.filter((c) => !want.includes(c));
