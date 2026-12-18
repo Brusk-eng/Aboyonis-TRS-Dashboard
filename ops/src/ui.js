@@ -97,7 +97,7 @@
     waT: { template: 'status', date: today(), hours: '', reason: '', kind: 'Equipment', details: '', text: '', dirty: false },
     ci: { date: today(), draft: null, forDate: null },
     hist: { anchor: today() },
-    eq: { q: '', status: '', tab: 'assets' }, crew: { q: '', status: '', tab: 'leave', year: '' }, cl: { tab: 'clients', q: '', client: '' }, fin: { tab: 'uninvoiced', sel: [], q: '', status: '' }, pr: { from: '', to: '', run: '' }, tm: { month: today().slice(0, 7) },
+    eq: { q: '', status: '', tab: 'assets' }, crew: { q: '', status: '', tab: 'leave', year: '' }, hse: { tab: 'overview', q: '', type: '', status: '', sev: '', month: today().slice(0, 7) }, cl: { tab: 'clients', q: '', client: '' }, fin: { tab: 'uninvoiced', sel: [], q: '', status: '' }, pr: { from: '', to: '', run: '' }, tm: { month: today().slice(0, 7) },
     ticket: { file: null, busy: false, status: '', draft: null },
     ai: { busy: false, q: '', answer: '', error: '' },
     io: { kind: 'timesheet', layout: 'matrix', mode: 'merge', file: null, preview: null, year: Number(today().slice(0, 4)) },
@@ -141,6 +141,7 @@
       const r = store.dispatch({ type, payload }, actor());
       if (!r.ok && r.error === 'blocked-asset') toast(T('ws.blocked', { why: (r.issues || []).map(issueText).join(' · ') }), 'bad');
       else if (!r.ok && r.error === 'duplicate') toast(`⚠ ${T('ws.dup')}`, 'bad');
+      else if (!r.ok && type.startsWith('hsr/') && ['open-actions', 'field', 'invalid'].includes(r.error)) toast(`⚠ ${T({ 'open-actions': 'hsx.err.openActions', field: 'hsx.err.field', invalid: 'hsx.err.invalid' }[r.error])}`, 'bad');
       else if (!r.ok) toast(r.error === 'locked' ? T('ci.locked') : r.error === 'window' ? T('ci.window', { n: co().techWindowDays }) : r.error === 'forbidden' ? T('ci.forbidden') : `⚠ ${r.error}`, 'bad');
       else if (type !== 'prefs/set') queueSync();
       return r;
@@ -621,9 +622,9 @@
     if (!readsCol('hseReports')) return '';
     const list = (data().hseReports || []).filter((r) => r.status === 'Open' || C.D.diff(String(r.reviewedAt || r.at).slice(0, 10), today()) <= 7).sort((a, b) => String(b.at).localeCompare(String(a.at)));
     const tone = { Open: 'bad', Reviewed: 'good', Closed: '' };
-    return `<section class="card" data-testid="hse-reports"><h2>📲 ${T('fu.hse')}</h2>${list.length ? `<ul class="crew-list">${list.map((r) => `<li data-hsr="${esc(r.id)}"><span>🦺 <span class="mono">${esc(r.wbs)}</span> · <b>${esc(T(`fu.ht.${r.type}`))}</b><br><span class="small muted">${esc(empName(C.empById(data(), r.emp)) || r.emp)} · <bdi dir="ltr">${esc(String(r.at || '').replace('T', ' ').slice(0, 16))}</bdi></span></span>
+    return `<section class="card" data-testid="hse-reports"><h2>📲 ${T('fu.hse')}</h2>${list.length ? `<ul class="crew-list">${list.map((r) => `<li data-hsr="${esc(r.id)}"><span>🦺 <span class="mono">${esc(C.hsrRef(r))}</span>${r.wbs ? ` · <span class="mono">${esc(r.wbs)}</span>` : ''} · <b>${esc(T(`fu.ht.${r.type}`))}</b>${r.severity ? ` <span class="badge ${SEV_TONE[r.severity]}">${esc(T(`hsx.sev.${r.severity}`))}</span>` : ''}<br><span class="small muted">${esc(empName(C.empById(data(), r.emp)) || r.emp)} · <bdi dir="ltr">${esc(String(r.at || '').replace('T', ' ').slice(0, 16))}</bdi></span></span>
       ${r.photo ? `<img src="${esc(r.photo)}" alt="${esc(T('fu.photo'))}" class="hsr-photo" style="max-width:96px;max-height:96px;border-radius:8px" data-testid="hsr-photo">` : ''}
-      <span class="badge ${tone[r.status] || ''}">${esc(T(`fu.st.${r.status}`))}</span>${r.status === 'Open' && can('hsr/save') ? `<button class="btn sm primary" data-action="hsr-review" data-id="${esc(r.id)}" data-testid="hsr-review">${T('fu.review')}</button>` : ''}</li>`).join('')}</ul>` : `<p class="muted small">${T('fu.hseNone')}</p>`}</section>`;
+      <span class="badge ${tone[r.status] || ''}">${esc(T(`fu.st.${r.status}`))}</span>${r.status === 'Open' && can('hsr/save') ? `<button class="btn sm primary" data-action="hsr-review" data-id="${esc(r.id)}" data-testid="hsr-review">${T('fu.review')}</button>` : ''}<button class="btn sm" data-action="hsr-open" data-id="${esc(r.id)}">${T('al.open')}</button></li>`).join('')}</ul>` : `<p class="muted small">${T('fu.hseNone')}</p>`}</section>`;
   }
   function viewDashboard() {
     const c = co(), d = data(), t = today();
@@ -2658,20 +2659,104 @@
     return `<div class="card" data-testid="tper-card"><div class="card-head"><h2>📝 ${T('wid.title')}</h2><a class="small" href="#/m/approvals">${T('al.open')}</a></div>
       <div class="kpis" style="grid-template-columns:repeat(3,minmax(0,1fr))">${box('pending', pend, T('wid.pending'), 'warn')}${box('late', late, T('wid.late'), 'bad')}${box('diffs', diffs, T('wid.diffs'), 'warn')}</div></div>`;
   }
-  function viewHse() {
+  const SEV_TONE = { low: '', medium: 'warn', high: 'bad', critical: 'bad' };
+  const HSR_TONE = { Open: 'bad', Reviewed: 'warn', Closed: 'good' };
+  const hsrStatusBadge = (r) => `<span class="badge ${HSR_TONE[r.status || 'Open'] || ''}">${esc(T(`fu.st.${r.status || 'Open'}`))}</span>`;
+  const hsrSiteName = (r) => (r.site ? siteName(r.site) : '');
+  /** Equipment compliance: certificates expired or expiring, equipment out of service, toolbox talks on open jobs. */
+  function hseCompliance() {
     const d = data(), t = today(), cfg = C.smartCfg(co());
     const rows = (d.assets || []).filter((a) => a.status !== 'Retired').flatMap((a) => C.currentCerts(d, a.id).map((c) => ({ a, c, st: C.certState(c, t, cfg.certWarnDays) }))).filter((x) => x.st !== 'ok').sort((x, y) => (x.c.expires || '').localeCompare(y.c.expires || ''));
     const out = (d.assets || []).filter((a) => ['In maintenance', 'Quarantine'].includes(a.status));
     const open = d.jobs.filter(isOpenJob);
     const canCert = can('cert/save');
-    return `${pageHead(`🦺 ${T('hse.title')}`, T('hse.sub'), `<button class="btn" data-action="pdf" title="${T('pdf.title')}">📄</button>`)}
-      <div class="kpis">${kpi('expired', T('ws.cs.expired'), rows.filter((x) => x.st === 'expired').length)}${kpi('soon', T('ws.cs.soon'), rows.filter((x) => x.st === 'soon').length)}${kpi('out', T('hse.out'), out.length)}</div>
-      <section class="card flush"><div class="card-head" style="padding:12px 16px"><h2>📜 ${T('ws.certs')}</h2></div>${rows.length ? `<div class="table-wrap"><table data-testid="hse-certs"><thead><tr><th>${T('ws.assetNo')}</th><th>${T('ws.type')}</th><th>${T('ws.kind')}</th><th>${T('ws.number')}</th><th>${T('ws.expires')}</th><th>${T('ws.status')}</th><th>${T('ws.files')}</th><th></th></tr></thead><tbody>
+    return { rows, out, html: `<section class="card flush"><div class="card-head" style="padding:12px 16px"><h2>📜 ${T('ws.certs')}</h2></div>${rows.length ? `<div class="table-wrap"><table data-testid="hse-certs"><thead><tr><th>${T('ws.assetNo')}</th><th>${T('ws.type')}</th><th>${T('ws.kind')}</th><th>${T('ws.number')}</th><th>${T('ws.expires')}</th><th>${T('ws.status')}</th><th>${T('ws.files')}</th><th></th></tr></thead><tbody>
         ${rows.map(({ a, c, st }) => `<tr data-hse-cert="${esc(c.id)}"><td class="mono">${esc(a.assetNo)}</td><td>${esc(a.type || '')}</td><td>${esc(T(`ws.ck.${c.kind}`))}</td><td class="mono">${esc(c.number || '')}</td><td class="mono">${esc(c.expires)}</td><td><span class="badge ${CS_TONE[st]}">${T(`ws.cs.${st}`)}</span></td><td>${filesLinks(c.files)}</td><td>${canCert ? `<button class="btn sm" data-action="cert-renew" data-id="${esc(c.id)}">↻ ${T('ws.addCert')}</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : `<p class="muted small" style="padding:0 16px 16px">${T('al.none')}</p>`}</section>
-      ${hseReportsCard()}
       <section class="card"><h2>⛔ ${T('hse.out')}</h2>${out.length ? `<ul class="crew-list">${out.map((a) => `<li><span class="mono">${esc(a.assetNo)}</span><span>${esc(a.type || '')}</span>${stBadge(a.status)}</li>`).join('')}</ul>` : `<p class="muted small">${T('ui.none')}</p>`}</section>
-      <section class="card"><h2>🦺 ${T('hse.tbm')}</h2>${open.length ? `<ul class="crew-list">${open.map((j) => `<li><span class="mono">${esc(j.wbs)}</span><span>${esc(siteName(j.site))}</span><button class="btn sm" data-action="tbm-new" data-id="${esc(j.id)}">🦺 TBM${(j.tbm || []).length ? ` · ${j.tbm.length}` : ''}</button></li>`).join('')}</ul>` : `<p class="muted small">${T('ui.none')}</p>`}</section>`;
+      <section class="card"><h2>🦺 ${T('hse.tbm')}</h2>${open.length ? `<ul class="crew-list">${open.map((j) => `<li><span class="mono">${esc(j.wbs)}</span><span>${esc(siteName(j.site))}</span><button class="btn sm" data-action="tbm-new" data-id="${esc(j.id)}">🦺 TBM${(j.tbm || []).length ? ` · ${j.tbm.length}` : ''}</button></li>`).join('')}</ul>` : `<p class="muted small">${T('ui.none')}</p>`}</section>` };
   }
+  /** Open corrective actions, overdue first. */
+  function hseActionsCard(t) {
+    const list = C.hseOpenActions(data(), t);
+    return `<section class="card" data-testid="hse-actions"><h2>🛠 ${T('hsx.openActions')}</h2>${list.length ? `<ul class="crew-list">${list.slice(0, 20).map(({ r, a, overdue, days }) => `<li data-hsa="${esc(a.id)}"><span><span class="mono">${esc(C.hsrRef(r))}</span> · ${esc(a.text)}<br><span class="small muted">${esc(a.owner || '—')}${a.due ? ` · <bdi dir="ltr">${esc(a.due)}</bdi>` : ''}</span></span>${overdue ? `<span class="badge bad">${T('hsx.overdue')} · ${days}</span>` : ''}<button class="btn sm" data-action="hsr-open" data-id="${esc(r.id)}">${T('al.open')}</button></li>`).join('')}</ul>` : `<p class="muted small">${T('hsx.noActions')}</p>`}</section>`;
+  }
+  function hseRegisterTable(list) {
+    if (!list.length) return `<p class="muted small" style="padding:16px">${T('hsx.none')}</p>`;
+    return `<div class="table-wrap"><table data-testid="hse-register"><thead><tr><th>${T('hsx.ref')}</th><th>${T('hsx.date')}</th><th>${T('hsx.type')}</th><th>${T('hsx.severity')}</th><th>${T('hsx.category')}</th><th>${T('hsx.site')}</th><th>${T('hsx.person')}</th><th>${T('hsx.actions')}</th><th>${T('hsx.status')}</th><th></th></tr></thead><tbody>
+      ${list.map((r) => { const acts = r.actions || [], done = acts.filter((a) => a.done).length; return `<tr data-hsr-row="${esc(r.id)}"><td class="mono">${esc(C.hsrRef(r))}</td><td class="mono">${esc(C.hsrDate(r))}</td><td>${r.type === 'incident' ? '🚨' : r.type === 'nearMiss' ? '⚠️' : '👁'} ${esc(T(`fu.ht.${r.type}`))}${r.type === 'incident' && r.injury && r.injury !== 'none' ? `<br><span class="small muted">${esc(T(`hsx.inj.${r.injury}`))}</span>` : ''}</td><td>${r.severity ? `<span class="badge ${SEV_TONE[r.severity]}">${esc(T(`hsx.sev.${r.severity}`))}</span>` : '—'}</td><td>${r.category ? esc(T(`hsx.cat.${r.category}`)) : '—'}</td><td>${esc(hsrSiteName(r))}${r.wbs ? ` <span class="mono small muted">${esc(r.wbs)}</span>` : ''}</td><td>${esc(empName(C.empById(data(), r.emp)) || r.emp || '')}</td><td class="num">${acts.length ? `${done}/${acts.length}` : '—'}</td><td>${hsrStatusBadge(r)}</td><td><button class="btn sm" data-action="hsr-open" data-id="${esc(r.id)}">${T('al.open')}</button></td></tr>`; }).join('')}</tbody></table></div>`;
+  }
+  function viewHse() {
+    const c = co(), d = data(), t = today(), s = ui.hse, readsR = readsCol('hseReports');
+    const tabs = readsR ? ['overview', 'register', 'report'] : ['overview'];
+    if (!tabs.includes(s.tab)) s.tab = 'overview';
+    const reports = readsR ? (d.hseReports || []) : [];
+    const newBtn = readsR && can('hsr/save') ? `<button class="btn primary" data-action="hsr-new" data-testid="hsr-new">＋ ${T('hsx.new')}</button>` : '';
+    let body = '', tools = '';
+    if (s.tab === 'overview') {
+      const comp = hseCompliance();
+      const month = t.slice(0, 7), ms = C.hseStats(c, d, `${month}-01`, t);
+      const lti = C.daysSinceLti(d, t), acts = C.hseOpenActions(d, t);
+      const hseAl = C.alertsForDept(C.alerts(c, d, t), dept()).filter((a) => a.kind === 'hse');
+      tools = `${newBtn}<button class="btn" data-action="pdf" title="${T('pdf.title')}">📄</button>`;
+      body = `<div class="kpis">${readsR ? `${kpi('daysLti', T('hsx.k.daysLti'), lti === null ? '—' : lti, lti === null ? T('hsx.noLti') : '')}${kpi('open', T('hsx.k.open'), reports.filter((r) => (r.status || 'Open') === 'Open').length)}${kpi('overdue', T('hsx.k.overdue'), acts.filter((x) => x.overdue).length, `${T('hsx.k.openActions')}: ${acts.length}`)}${kpi('month', T('hsx.k.month'), ms.total, C.HSE_TYPES.map((k) => `${T(`fu.ht.${k}`)} ${ms.byType[k]}`).join(' · '))}` : ''}${kpi('expired', T('ws.cs.expired'), comp.rows.filter((x) => x.st === 'expired').length)}${kpi('soon', T('ws.cs.soon'), comp.rows.filter((x) => x.st === 'soon').length)}${kpi('out', T('hse.out'), comp.out.length)}</div>
+      ${hseAl.length ? `<section class="grid-cards">${alertsCard(hseAl, 6)}</section>` : ''}
+      ${readsR ? `<section class="grid-cards">${hseReportsCard()}${hseActionsCard(t)}</section>` : ''}
+      ${comp.html}`;
+    } else if (s.tab === 'register') {
+      const q = s.q.toLowerCase();
+      const list = reports.filter((r) => (!s.type || r.type === s.type) && (!s.status || (r.status || 'Open') === s.status) && (!s.sev || r.severity === s.sev)
+        && (!q || [C.hsrRef(r), r.wbs, r.title, r.description, r.location, r.reportedBy, hsrSiteName(r), empName(C.empById(d, r.emp))].some((x) => String(x || '').toLowerCase().includes(q))))
+        .sort((a, b) => C.hsrDate(b).localeCompare(C.hsrDate(a)) || String(b.at || '').localeCompare(String(a.at || '')));
+      tools = `<input id="hse-q" type="search" placeholder="${T('ui.search')}" value="${esc(s.q)}"><select id="hse-type" aria-label="${T('hsx.type')}">${opt('', T('hsx.all'), s.type)}${C.HSE_TYPES.map((k) => opt(k, T(`fu.ht.${k}`), s.type)).join('')}</select><select id="hse-status" aria-label="${T('hsx.status')}">${opt('', T('hsx.all'), s.status)}${C.HSR_STATUSES.map((k) => opt(k, T(`fu.st.${k}`), s.status)).join('')}</select><select id="hse-sev" aria-label="${T('hsx.severity')}">${opt('', T('hsx.all'), s.sev)}${C.HSE_SEVERITY.map((k) => opt(k, T(`hsx.sev.${k}`), s.sev)).join('')}</select>${newBtn}`;
+      body = `<section class="card flush">${hseRegisterTable(list)}</section>`;
+    } else {
+      const month = /^\d{4}-\d{2}$/.test(s.month) ? s.month : t.slice(0, 7);
+      const from = `${month}-01`, to = C.D.add(C.D.add(from, 32).slice(0, 8) + '01', -1), r = C.hseStats(c, d, from, to);
+      const bars = (keys, counts, label) => { const max = Math.max(1, ...keys.map((k) => counts[k] || 0)); const rows = keys.filter((k) => counts[k]); return rows.length ? `<ul class="crew-list">${rows.map((k) => `<li><span>${esc(label(k))}</span><span style="flex:1;margin:0 8px;height:8px;border-radius:4px;background:var(--line,#ddd)"><span style="display:block;height:8px;border-radius:4px;background:var(--accent,#2563eb);width:${Math.round((counts[k] / max) * 100)}%"></span></span><b>${counts[k]}</b></li>`).join('')}</ul>` : `<p class="muted small">${T('ui.none')}</p>`; };
+      const openList = C.hseOpenActions({ hseReports: r.list }, t);
+      tools = `<label class="row small">${T('hsx.month')} <input type="month" id="hse-month" value="${esc(month)}"></label><button class="btn" data-action="hse-xlsx" data-testid="hse-xlsx">⬇ Excel</button><button class="btn" data-action="pdf" title="${T('pdf.title')}">📄 ${T('pdf.btn')}</button>`;
+      body = `<div class="kpis" data-testid="hse-month-kpis">${kpi('manHours', T('hsx.k.manHours'), r.manHours.toLocaleString(), `${T('hsx.k.manDays')}: ${r.manDays}`)}${kpi('lti', T('hsx.k.lti'), r.lti)}${kpi('recordable', T('hsx.k.recordable'), r.recordable)}${kpi('firstAid', T('hsx.k.firstAid'), r.firstAid)}${kpi('lostDays', T('hsx.k.lostDays'), r.lostDays)}${kpi('ltif', T('hsx.k.ltif'), r.ltif ?? '—')}${kpi('trir', T('hsx.k.trir'), r.trir ?? '—')}${kpi('actions', T('hsx.k.actions'), r.actions ? `${r.actionsDone}/${r.actions}` : '—')}</div>
+        <p class="small muted">${esc(T('hsx.manHelp', { h: C.smartCfg(c).shiftHours }))}</p>
+        <section class="grid-cards"><section class="card"><h2>${T('hsx.byType')}</h2>${bars(C.HSE_TYPES, r.byType, (k) => T(`fu.ht.${k}`))}</section><section class="card"><h2>${T('hsx.bySev')}</h2>${bars(C.HSE_SEVERITY, r.bySeverity, (k) => T(`hsx.sev.${k}`))}</section>
+        <section class="card"><h2>${T('hsx.byCat')}</h2>${bars(C.HSE_CATS, r.byCategory, (k) => T(`hsx.cat.${k}`))}</section><section class="card"><h2>${T('hsx.byInj')}</h2>${bars(C.HSE_INJURY, r.byInjury, (k) => T(`hsx.inj.${k}`))}</section></section>
+        <section class="card flush"><div class="card-head" style="padding:12px 16px"><h2>${T('hsx.rep.title')} · ${esc(month)}</h2></div>${hseRegisterTable(r.list.slice().sort((a, b) => C.hsrDate(a).localeCompare(C.hsrDate(b))))}</section>
+        <section class="card"><h2>🛠 ${T('hsx.openActions')}</h2>${openList.length ? `<ul class="crew-list">${openList.map(({ r: x, a, overdue }) => `<li><span><span class="mono">${esc(C.hsrRef(x))}</span> · ${esc(a.text)} <span class="small muted">${esc(a.owner || '')}${a.due ? ` · ${esc(a.due)}` : ''}</span></span>${overdue ? `<span class="badge bad">${T('hsx.overdue')}</span>` : ''}</li>`).join('')}</ul>` : `<p class="muted small">${T('hsx.noActions')}</p>`}</section>`;
+    }
+    const tabBtns = tabs.length > 1 ? `<div class="seg no-print" role="group">${tabs.map((k) => `<button type="button" data-action="hse-tab" data-v="${k}" aria-pressed="${s.tab === k}" data-testid="hse-tab-${k}">${T(`hsx.tab.${k}`)}</button>`).join('')}</div>` : '';
+    return `${pageHead(`🦺 ${T('hse.title')}`, T('hse.sub'), tools)}${tabBtns}<div data-testid="hse-body">${body}</div>`;
+  }
+  function hsrModal(m) {
+    const c = co(), d = data(), x = m.draft, ro = !can('hsr/save');
+    const dis = ro ? 'disabled' : '';
+    const f = (k, label, type = 'text', extra = '') => `<label class="field"><span>${label}</span><input type="${type}" id="hsr-${k}" data-m="${k}" value="${esc(x[k] ?? '')}" ${extra} ${dis}></label>`;
+    const ta = (k, label, max) => `<label class="field span-all"><span>${label}</span><textarea id="hsr-${k}" data-m="${k}" maxlength="${max}" rows="3" ${dis}>${esc(x[k] || '')}</textarea></label>`;
+    const sel = (k, label, keys, lab, extra = '') => `<label class="field"><span>${label}</span><select id="hsr-${k}" data-m="${k}" ${extra} ${dis}>${opt('', '—', x[k])}${keys.map((v) => opt(v, lab(v), x[k])).join('')}</select></label>`;
+    const jobs = d.jobs.filter((j) => isOpenJob(j) || j.id === x.jobId).sort((a, b) => String(a.wbs).localeCompare(String(b.wbs)));
+    const people = d.employees.filter((p) => p.active !== false || p.id === x.emp);
+    const field = !!x.upd;
+    const acts = x.actions || [];
+    return `<div class="modal" role="dialog" data-testid="hsr-modal"><div class="card-head"><h2>🦺 ${esc(m.isNew ? T('hsx.new') : `${T('hsx.edit')} · ${C.hsrRef(x)}`)}</h2><button class="btn ghost icon" data-action="modal-close">✕</button></div>
+      ${field ? `<p class="small muted">📲 ${T('hsx.src.field')} · ${esc(empName(C.empById(d, x.emp)) || x.emp || '')} · <bdi dir="ltr">${esc(String(x.at || '').replace('T', ' ').slice(0, 16))}</bdi></p>` : ''}
+      ${x.photo ? `<img src="${esc(x.photo)}" alt="${esc(T('hsx.photo'))}" style="max-width:220px;max-height:220px;border-radius:8px" data-testid="hsr-modal-photo">` : ''}
+      <div class="grid3">${sel('type', T('hsx.type'), C.HSE_TYPES, (k) => T(`fu.ht.${k}`), 'data-rerender')}${f('date', T('hsx.date'), 'date', 'required')}${f('time', T('hsx.time'), 'time')}
+        ${x.type === 'observation' ? sel('obs', T('hsx.obs'), C.HSE_OBS, (k) => T(`hsx.obs.${k}`)) : ''}${sel('severity', T('hsx.severity'), C.HSE_SEVERITY, (k) => T(`hsx.sev.${k}`))}${sel('category', T('hsx.category'), C.HSE_CATS, (k) => T(`hsx.cat.${k}`))}
+        <label class="field"><span>${T('hsx.job')}</span><select id="hsr-jobId" data-m="jobId" data-rerender ${dis}>${opt('', '—', x.jobId)}${jobs.map((j) => opt(j.id, `${j.wbs} · ${siteName(j.site)}`, x.jobId)).join('')}</select></label>
+        ${x.jobId ? '' : `<label class="field"><span>${T('hsx.site')}</span><select id="hsr-site" data-m="site" ${dis}>${opt('', '—', x.site)}${(c.lists.sites || []).map((st) => opt(st.id || st.code, siteName(st.id || st.code), x.site)).join('')}</select></label>`}
+        ${f('location', T('hsx.location'), 'text', 'maxlength="120"')}
+        ${field ? '' : `<label class="field"><span>${T('hsx.person')}</span><select id="hsr-emp" data-m="emp" ${dis}>${opt('', '—', x.emp)}${people.map((p) => opt(p.id, `${p.empNo} · ${empName(p)}`, x.emp)).join('')}</select></label>`}
+        ${f('reportedBy', T('hsx.reportedBy'), 'text', 'maxlength="80"')}
+        ${x.type === 'incident' ? `${sel('injury', T('hsx.injury'), C.HSE_INJURY, (k) => T(`hsx.inj.${k}`))}${f('lostDays', T('hsx.lostDays'), 'number', 'min="0" max="3650" step="1" data-num')}` : ''}
+        ${f('title', T('hsx.title'), 'text', 'maxlength="120"')}
+        ${ta('description', T('hsx.desc'), 2000)}${ta('immediate', T('hsx.immediate'), 1000)}${ta('rootCause', T('hsx.rootCause'), 2000)}</div>
+      <fieldset class="stack" data-testid="hsr-actions"><legend>🛠 ${T('hsx.actions')}</legend>
+        <datalist id="hsr-people">${people.map((p) => `<option value="${esc(empName(p))}">`).join('')}</datalist>
+        ${acts.map((a, i) => `<div class="row" data-hsa-row="${i}" style="align-items:flex-end;flex-wrap:wrap"><label class="field" style="flex:3;min-width:180px"><span>${T('hsx.action')}</span><input data-m="actions.${i}.text" maxlength="300" value="${esc(a.text || '')}" ${dis}></label><label class="field" style="flex:2;min-width:120px"><span>${T('hsx.owner')}</span><input data-m="actions.${i}.owner" list="hsr-people" maxlength="80" value="${esc(a.owner || '')}" ${dis}></label><label class="field"><span>${T('hsx.due')}</span><input type="date" data-m="actions.${i}.due" value="${esc(a.due || '')}" ${dis}></label><label class="check"><input type="checkbox" data-m="actions.${i}.done" ${a.done ? 'checked' : ''} ${dis}> ${T('hsx.done')}</label>${ro ? '' : `<button type="button" class="btn sm ghost" data-action="hsr-act-del" data-i="${i}" aria-label="${T('ui.delete')}">✕</button>`}</div>`).join('')}
+        ${ro || acts.length >= 30 ? '' : `<div><button type="button" class="btn sm" data-action="hsr-act-add" data-testid="hsr-act-add">＋ ${T('hsx.addAction')}</button></div>`}</fieldset>
+      <div class="grid3">${sel('status', T('hsx.status'), C.HSR_STATUSES, (k) => T(`fu.st.${k}`))}${f('note', T('hsx.note'), 'text', 'maxlength="500"')}</div>
+      ${x.reviewedBy ? `<p class="small muted">${esc(T('hsx.reviewed', { by: x.reviewedBy, at: String(x.reviewedAt || '').replace('T', ' ').slice(0, 16) }))}${x.closedBy ? ` · ${esc(T('hsx.closedBy', { by: x.closedBy, at: String(x.closedAt || '').replace('T', ' ').slice(0, 16) }))}` : ''}</p>` : ''}
+      <div class="row" style="justify-content:space-between">${!m.isNew && !field && can('hsr/delete') ? `<button class="btn danger" data-action="hsr-delete">${T('hsx.del')}</button>` : '<span></span>'}<div class="row"><button class="btn" data-action="modal-close">${T('ui.cancel')}</button>${ro ? '' : `<button class="btn primary" data-action="hsr-save" data-testid="hsr-save">${T('ui.save')}</button>`}</div></div></div>`;
+  }
+
 
   // ---------------- technician: my month
 
@@ -2681,7 +2766,7 @@
     const m = ui.modal;
     if (!m || !session) { root.innerHTML = ''; return; }
     const c = capture();
-    const body = { job: jobModal, emp: empModal, fleet: fleetModal, tbm: tbmModal, report: reportModal, asset: assetModal, cert: certModal, maint: maintModal, prep: prepModal, imp: importModal, leave: leaveModal, ccert: ccertModal, contract: contractModal, contact: contactModal, activity: activityModal, invoice: invoiceModal, accounts: accountsModal }[m.kind] || empModal;
+    const body = { job: jobModal, emp: empModal, fleet: fleetModal, tbm: tbmModal, report: reportModal, asset: assetModal, cert: certModal, maint: maintModal, prep: prepModal, imp: importModal, leave: leaveModal, ccert: ccertModal, hsr: hsrModal, contract: contractModal, contact: contactModal, activity: activityModal, invoice: invoiceModal, accounts: accountsModal }[m.kind] || empModal;
     root.innerHTML = `<div class="modal-bg" data-action="modal-bg">${body(m)}</div>`;
     if (Live.modalObj !== m) { Live.modalObj = m; Live.conflict = null; }
     const note = liveEditNote();
@@ -3131,6 +3216,29 @@
     },
     'fu-done': (el) => { const u = (data().jobUpdates || []).find((x) => x.id === el.dataset.id); if (u) act('jobu/save', { ...u, status: 'Done' }); },
     'hsr-review': (el) => act('hsr/save', { id: el.dataset.id, status: 'Reviewed' }),
+    'hse-tab': (el) => { ui.hse.tab = el.dataset.v; render(); },
+    'hsr-new': () => { const t = today(); ui.modal = { kind: 'hsr', isNew: true, draft: { id: C.uid('hsr'), type: 'observation', date: t, time: new Date().toTimeString().slice(0, 5), status: 'Open', actions: [], reportedBy: session?.name || '' } }; renderModal(); },
+    'hsr-open': (el) => { const r = (data().hseReports || []).find((x) => x.id === el.dataset.id); if (!r) return; const x = C.clone(r); x.date = C.hsrDate(r); x.status = x.status || 'Open'; x.actions = x.actions || []; if (x.type === 'incident' && !x.injury) x.injury = ''; ui.modal = { kind: 'hsr', draft: x }; renderModal(); },
+    'hsr-act-add': () => { const x = ui.modal?.draft; if (!x) return; (x.actions ??= []).push({ id: C.uid('hsa'), text: '', owner: '', due: '', done: false }); renderModal(); },
+    'hsr-act-del': (el) => { const x = ui.modal?.draft; if (!x) return; x.actions.splice(Number(el.dataset.i), 1); renderModal(); },
+    'hsr-save': () => {
+      const m = ui.modal, x = m.draft, d = data();
+      if (!C.D.valid(x.date)) return toast(`⚠ ${T('hsx.date')}`, 'bad');
+      // an emptied field is sent as null (text) or '' (lists), so the saved report loses it too
+      const clean = (v) => { const s2 = String(v ?? '').trim(); return s2 || null; };
+      const job = x.jobId ? d.jobs.find((j) => j.id === x.jobId) : null;
+      const p = { id: x.id, type: x.type, date: x.date, status: x.status || 'Open' };
+      for (const k of ['time', 'location', 'reportedBy', 'title', 'description', 'immediate', 'rootCause', 'note']) p[k] = clean(x[k]);
+      for (const k of ['severity', 'category', 'obs', 'injury']) p[k] = x[k] || '';
+      if (!x.upd) p.emp = clean(x.emp);
+      if (job) Object.assign(p, { jobId: job.id, wbs: job.wbs || null, site: job.site || null }); else Object.assign(p, { jobId: null, wbs: x.upd ? x.wbs || null : null, site: clean(x.site) });
+      p.lostDays = x.type === 'incident' && x.lostDays !== undefined && x.lostDays !== '' && x.lostDays !== null ? Math.min(3650, Math.max(0, Math.round(Number(x.lostDays) || 0))) : null;
+      p.ref = x.ref || (x.upd ? null : C.nextHseRef(d, x.date));
+      p.actions = (x.actions || []).filter((a) => String(a.text || '').trim()).map((a) => ({ id: a.id, text: String(a.text).trim().slice(0, 300), owner: String(a.owner || '').trim().slice(0, 80), due: a.due || '', done: !!a.done }));
+      if (act('hsr/save', p).ok) { toast(T('hsx.saved')); ui.modal = null; render(); }
+    },
+    'hsr-delete': () => { const m = ui.modal; if (confirm(`${T('hsx.del')}?`) && act('hsr/delete', { id: m.draft.id }).ok) { ui.modal = null; render(); } },
+    'hse-xlsx': () => { const l = lang(), month = /^\d{4}-\d{2}$/.test(ui.hse.month) ? ui.hse.month : today().slice(0, 7); download(`${slug()}_HSE_${month}.xlsx`, C.Xlsx.write(C.hseWorkbook(co(), data(), month, l, today()).map((sh) => ({ ...sh, rtl: l === 'ar' }))), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); },
     'dp-toggle': (el) => { const j = data().jobs.find((x) => x.id === el.dataset.id); if (j) act('job/save', { ...j, status: isOpenJob(j) ? 'Completed' : 'In Progress', end: isOpenJob(j) ? today() : '' }); },
     'rig-add': () => { rigDraft().push({ id: C.uid('st'), code: '', name: { en: '', ar: '' }, kind: 'Rig', group: 'Rig', country: co().homeCountry || 'SA', client: '', wbs: '' }); render(); },
     'rigs-save': () => {
@@ -3494,6 +3602,11 @@
       case 'pr-to': ui.pr.to = v; return;
       case 'inv-pay-date': case 'inv-pay-amount': case 'inv-pay-ref': if (ui.modal?.kind === 'invoice') { ui.modal.pay = { ...(ui.modal.pay || {}), [id.slice(8)]: v }; } return;
       case 'crew-status': ui.crew.status = v; return render();
+      case 'hse-q': ui.hse.q = v; return render();
+      case 'hse-type': ui.hse.type = v; return render();
+      case 'hse-status': ui.hse.status = v; return render();
+      case 'hse-sev': ui.hse.sev = v; return render();
+      case 'hse-month': if (!live && /^\d{4}-\d{2}$/.test(v)) { ui.hse.month = v; render(); } return;
       case 'crew-year': if (!live) { ui.crew.year = v; render(); } return;
       case 'dp-end': ui.dp.end = v; if (!live) render(); return;
       case 'set-leave-days': if (!live) draft().lists.leaveDays = Math.max(0, Number(v) || 0); return;

@@ -205,7 +205,7 @@ const OpsCore = (() => {
       'ws.ps.Requested': 'Requested', 'ws.ps.In prep': 'In prep', 'ws.ps.Ready': 'Ready', 'ws.ps.Dispatched': 'Dispatched', 'ws.ps.Returned': 'Returned',
       'ws.cs.expired': 'Expired', 'ws.cs.soon': 'Expiring', 'ws.cs.ok': 'Valid', 'ws.fl.OVERDUE': 'Overdue', 'ws.fl.DUE_SOON': 'Due soon', 'ws.fl.OK': 'OK', 'ws.fl.NONE': 'No plan',
       'ws.i.status': '{asset} is {status}', 'ws.i.certExpired': '{asset}: {kind} expired {date}', 'ws.i.certSoon': '{asset}: {kind} expires {date}', 'ws.i.maintDue': '{asset}: maintenance due {date}', 'ws.i.busy': '{asset} is already on prep for {job}', 'ws.i.missing': 'Equipment not found',
-      'hse.title': 'HSE compliance', 'hse.sub': 'Certificates and inspections that are expired or expiring, and equipment out of service.', 'hse.out': 'Out of service', 'hse.tbm': 'Toolbox talks on open jobs',
+      'hse.title': 'HSE', 'hse.sub': 'Incidents, near misses and observations, corrective actions, monthly figures and equipment compliance.', 'hse.out': 'Out of service', 'hse.tbm': 'Toolbox talks on open jobs',
       'ws.cl.0': 'Visual inspection', 'ws.cl.1': 'Function test', 'ws.cl.2': 'Certificates attached', 'ws.cl.3': 'Spares & consumables', 'ws.cl.4': 'Packed & tagged',
       'tm.title': 'My month', 'tm.days': 'Days', 'tm.jobs': 'Jobs this month', 'tm.totals': 'Month totals', 'tm.noJobs': 'No job days logged this month.', 'tm.wbs': 'WBS / job', 'tm.dayN': '{n} days', 'tm.log': 'Log a day',
       'ts.brush': 'Brush', 'ts.brushEdit': 'Edit (popup)', 'ts.brushCycle': 'Cycle codes', 'ts.brushClear': 'Clear', 'ts.brushWbs': 'Brush WBS', 'ts.wbsRow': 'WBS',
@@ -378,7 +378,7 @@ const OpsCore = (() => {
       'ws.ps.Requested': 'مطلوب', 'ws.ps.In prep': 'قيد التجهيز', 'ws.ps.Ready': 'جاهز', 'ws.ps.Dispatched': 'تم الإرسال', 'ws.ps.Returned': 'عاد',
       'ws.cs.expired': 'منتهية', 'ws.cs.soon': 'قاربت على الانتهاء', 'ws.cs.ok': 'سارية', 'ws.fl.OVERDUE': 'متأخرة', 'ws.fl.DUE_SOON': 'قريبًا', 'ws.fl.OK': 'سليمة', 'ws.fl.NONE': 'بلا خطة',
       'ws.i.status': '{asset} حالتها {status}', 'ws.i.certExpired': '{asset}: {kind} منتهية {date}', 'ws.i.certSoon': '{asset}: {kind} تنتهي {date}', 'ws.i.maintDue': '{asset}: صيانة مستحقة {date}', 'ws.i.busy': '{asset} مخصصة لتجهيز {job}', 'ws.i.missing': 'المعدة غير موجودة',
-      'hse.title': 'امتثال السلامة', 'hse.sub': 'الشهادات والفحوصات المنتهية أو القريبة من الانتهاء، والمعدات خارج الخدمة.', 'hse.out': 'خارج الخدمة', 'hse.tbm': 'اجتماعات السلامة للمهام المفتوحة',
+      'hse.title': 'السلامة (HSE)', 'hse.sub': 'الحوادث وشبه الحوادث والملاحظات، الإجراءات التصحيحية، أرقام الشهر وامتثال المعدات.', 'hse.out': 'خارج الخدمة', 'hse.tbm': 'اجتماعات السلامة للمهام المفتوحة',
       'ws.cl.0': 'فحص بصري', 'ws.cl.1': 'اختبار التشغيل', 'ws.cl.2': 'إرفاق الشهادات', 'ws.cl.3': 'قطع الغيار والمستهلكات', 'ws.cl.4': 'تغليف ووضع البطاقات',
       'tm.title': 'شهري', 'tm.days': 'الأيام', 'tm.jobs': 'مهام هذا الشهر', 'tm.totals': 'إجماليات الشهر', 'tm.noJobs': 'لا توجد أيام عمل مسجلة هذا الشهر.', 'tm.wbs': 'WBS / المهمة', 'tm.dayN': '{n} يوم', 'tm.log': 'تسجيل يوم',
       'ts.brush': 'الفرشاة', 'ts.brushEdit': 'تعديل (نافذة)', 'ts.brushCycle': 'تدوير الرموز', 'ts.brushClear': 'مسح', 'ts.brushWbs': 'WBS للفرشاة', 'ts.wbsRow': 'WBS',
@@ -482,6 +482,54 @@ const OpsCore = (() => {
     'emp.pay': 'الراتب (خاص: الموارد البشرية والمالية والمسؤولون فقط)', 'emp.salary': 'الراتب الشهري', 'emp.dayRate': 'الأجر اليومي', 'emp.fixedAllow': 'بدل شهري ثابت', 'emp.bank': 'البنك',
     'emp.payHelp': 'استخدم الأجر اليومي للاستشاريين المدفوع لهم عن كل يوم ميداني، أو الراتب الشهري. الأقسام الأخرى لا تستلم هذه الحقول أبدًا.',
     'set.finance': 'المالية والرواتب', 'set.taxRate': 'ضريبة القيمة المضافة % (افتراضي للفواتير)', 'set.invPrefix': 'بادئة رقم الفاتورة', 'set.payDays': 'مدة السداد (أيام)', 'set.monthDays': 'أيام الشهر (للراتب)', 'set.uninvDays': 'تنبيه عند عدم فوترة عمل مكتمل بعد (أيام)', 'set.bankDetails': 'البيانات البنكية في الفواتير',
+  });
+
+  // HSE register (incidents, near misses, observations), corrective actions and the monthly report
+  Object.assign(I18N.en, {
+    'hsx.tab.overview': 'Overview', 'hsx.tab.register': 'Register', 'hsx.tab.report': 'Monthly report', 'hsx.tab.compliance': 'Equipment compliance',
+    'hsx.new': 'New report', 'hsx.edit': 'HSE report', 'hsx.ref': 'Ref', 'hsx.date': 'Date', 'hsx.time': 'Time', 'hsx.type': 'Type', 'hsx.severity': 'Severity', 'hsx.category': 'Category',
+    'hsx.injury': 'Injury', 'hsx.lostDays': 'Lost days', 'hsx.site': 'Rig / site', 'hsx.job': 'Job', 'hsx.person': 'Person involved', 'hsx.reportedBy': 'Reported by', 'hsx.location': 'Exact place',
+    'hsx.title': 'Short title', 'hsx.desc': 'What happened', 'hsx.immediate': 'Immediate action taken', 'hsx.rootCause': 'Root cause', 'hsx.status': 'Status', 'hsx.note': 'Review note',
+    'hsx.actions': 'Corrective actions', 'hsx.action': 'Action', 'hsx.owner': 'Owner', 'hsx.due': 'Due', 'hsx.done': 'Done', 'hsx.overdue': 'Overdue', 'hsx.addAction': 'Add action', 'hsx.obs': 'Observation kind',
+    'hsx.src.field': 'From the field', 'hsx.src.office': 'Office', 'hsx.photo': 'Photo from the field', 'hsx.reviewed': 'Reviewed by {by} · {at}', 'hsx.closedBy': 'Closed by {by} · {at}',
+    'hsx.sev.low': 'Low', 'hsx.sev.medium': 'Medium', 'hsx.sev.high': 'High', 'hsx.sev.critical': 'Critical',
+    'hsx.cat.pinch': 'Pinch points / hands', 'hsx.cat.dropped': 'Dropped object', 'hsx.cat.lifting': 'Lifting / rigging', 'hsx.cat.pressure': 'Pressure / hydraulics', 'hsx.cat.slips': 'Slips, trips & falls',
+    'hsx.cat.handTools': 'Hand / power tools', 'hsx.cat.ppe': 'PPE', 'hsx.cat.housekeeping': 'Housekeeping', 'hsx.cat.vehicle': 'Driving / vehicle', 'hsx.cat.h2s': 'H2S / gas', 'hsx.cat.electrical': 'Electrical',
+    'hsx.cat.fire': 'Fire', 'hsx.cat.environment': 'Environment / spill', 'hsx.cat.health': 'Health / heat', 'hsx.cat.other': 'Other',
+    'hsx.inj.none': 'No injury', 'hsx.inj.firstAid': 'First aid', 'hsx.inj.medical': 'Medical treatment', 'hsx.inj.restricted': 'Restricted work', 'hsx.inj.lostTime': 'Lost time injury', 'hsx.inj.fatality': 'Fatality',
+    'hsx.obs.unsafeAct': 'Unsafe act', 'hsx.obs.unsafeCondition': 'Unsafe condition', 'hsx.obs.good': 'Good practice',
+    'hsx.k.daysLti': 'Days without a lost-time injury', 'hsx.k.open': 'Open reports', 'hsx.k.overdue': 'Overdue actions', 'hsx.k.openActions': 'Open actions', 'hsx.k.month': 'This month',
+    'hsx.k.manHours': 'Man-hours', 'hsx.k.manDays': 'Worked man-days', 'hsx.k.lti': 'Lost-time injuries', 'hsx.k.recordable': 'Recordable injuries', 'hsx.k.firstAid': 'First-aid cases', 'hsx.k.lostDays': 'Lost days',
+    'hsx.k.ltif': 'LTIF (per 1,000,000 h)', 'hsx.k.trir': 'TRIR (per 200,000 h)', 'hsx.k.actions': 'Actions done',
+    'hsx.rep.title': 'HSE monthly report', 'hsx.month': 'Month', 'hsx.byType': 'By type', 'hsx.byCat': 'By category', 'hsx.bySev': 'By severity', 'hsx.byInj': 'Incidents by injury',
+    'hsx.openActions': 'Open corrective actions', 'hsx.none': 'No reports', 'hsx.noActions': 'No open actions', 'hsx.all': 'All', 'hsx.noLti': 'No lost-time injury recorded yet',
+    'hsx.manHelp': 'Man-hours = worked days in the timesheets × shift length ({h} h, in Settings › Smart rules).', 'hsx.del': 'Delete report', 'hsx.saved': 'Report saved', 'hsx.latest': 'Latest reports',
+    'hsx.err.openActions': 'Mark every corrective action done before closing the report', 'hsx.err.field': 'Reports sent from the field cannot be deleted; close them instead', 'hsx.err.invalid': 'Check the type, date and text lengths',
+    'al.k.hse': 'Safety', 'al.hseOverdue': '{ref}: corrective action "{text}" was due {date} ({n} days late)', 'al.hseOpen': '{ref}: safety report from {date} waits for review',
+    'sm.shiftHours': 'Shift length for man-hours (hours)',
+  });
+  Object.assign(I18N.ar, {
+    'hsx.tab.overview': 'نظرة عامة', 'hsx.tab.register': 'سجل البلاغات', 'hsx.tab.report': 'التقرير الشهري', 'hsx.tab.compliance': 'امتثال المعدات',
+    'hsx.new': 'بلاغ جديد', 'hsx.edit': 'بلاغ سلامة', 'hsx.ref': 'الرقم', 'hsx.date': 'التاريخ', 'hsx.time': 'الوقت', 'hsx.type': 'النوع', 'hsx.severity': 'الخطورة', 'hsx.category': 'التصنيف',
+    'hsx.injury': 'الإصابة', 'hsx.lostDays': 'أيام الغياب', 'hsx.site': 'الحفار / الموقع', 'hsx.job': 'المهمة', 'hsx.person': 'الشخص المعني', 'hsx.reportedBy': 'المُبلّغ', 'hsx.location': 'المكان بالتحديد',
+    'hsx.title': 'عنوان مختصر', 'hsx.desc': 'ماذا حدث', 'hsx.immediate': 'الإجراء الفوري', 'hsx.rootCause': 'السبب الجذري', 'hsx.status': 'الحالة', 'hsx.note': 'ملاحظة المراجعة',
+    'hsx.actions': 'الإجراءات التصحيحية', 'hsx.action': 'الإجراء', 'hsx.owner': 'المسؤول', 'hsx.due': 'الموعد', 'hsx.done': 'تم', 'hsx.overdue': 'متأخر', 'hsx.addAction': 'إضافة إجراء', 'hsx.obs': 'نوع الملاحظة',
+    'hsx.src.field': 'من الموقع', 'hsx.src.office': 'من المكتب', 'hsx.photo': 'صورة من الموقع', 'hsx.reviewed': 'راجعه {by} · {at}', 'hsx.closedBy': 'أغلقه {by} · {at}',
+    'hsx.sev.low': 'منخفضة', 'hsx.sev.medium': 'متوسطة', 'hsx.sev.high': 'عالية', 'hsx.sev.critical': 'حرجة',
+    'hsx.cat.pinch': 'نقاط الانحشار / اليدين', 'hsx.cat.dropped': 'سقوط أجسام', 'hsx.cat.lifting': 'الرفع والتعليق', 'hsx.cat.pressure': 'الضغط / الهيدروليك', 'hsx.cat.slips': 'الانزلاق والتعثر والسقوط',
+    'hsx.cat.handTools': 'العدد اليدوية والكهربائية', 'hsx.cat.ppe': 'معدات الوقاية الشخصية', 'hsx.cat.housekeeping': 'النظافة والترتيب', 'hsx.cat.vehicle': 'القيادة / المركبات', 'hsx.cat.h2s': 'H2S / الغازات', 'hsx.cat.electrical': 'الكهرباء',
+    'hsx.cat.fire': 'الحريق', 'hsx.cat.environment': 'البيئة / التسرب', 'hsx.cat.health': 'الصحة / الإجهاد الحراري', 'hsx.cat.other': 'أخرى',
+    'hsx.inj.none': 'بدون إصابة', 'hsx.inj.firstAid': 'إسعافات أولية', 'hsx.inj.medical': 'علاج طبي', 'hsx.inj.restricted': 'عمل مقيّد', 'hsx.inj.lostTime': 'إصابة مضيعة للوقت (LTI)', 'hsx.inj.fatality': 'وفاة',
+    'hsx.obs.unsafeAct': 'تصرف غير آمن', 'hsx.obs.unsafeCondition': 'وضع غير آمن', 'hsx.obs.good': 'ممارسة جيدة',
+    'hsx.k.daysLti': 'أيام بدون إصابة مضيعة للوقت', 'hsx.k.open': 'بلاغات مفتوحة', 'hsx.k.overdue': 'إجراءات متأخرة', 'hsx.k.openActions': 'إجراءات مفتوحة', 'hsx.k.month': 'هذا الشهر',
+    'hsx.k.manHours': 'ساعات العمل', 'hsx.k.manDays': 'أيام العمل الفعلية', 'hsx.k.lti': 'إصابات مضيعة للوقت', 'hsx.k.recordable': 'إصابات مسجّلة', 'hsx.k.firstAid': 'حالات إسعاف أولي', 'hsx.k.lostDays': 'أيام الغياب',
+    'hsx.k.ltif': 'LTIF (لكل 1,000,000 ساعة)', 'hsx.k.trir': 'TRIR (لكل 200,000 ساعة)', 'hsx.k.actions': 'الإجراءات المنفذة',
+    'hsx.rep.title': 'تقرير السلامة الشهري', 'hsx.month': 'الشهر', 'hsx.byType': 'حسب النوع', 'hsx.byCat': 'حسب التصنيف', 'hsx.bySev': 'حسب الخطورة', 'hsx.byInj': 'الحوادث حسب الإصابة',
+    'hsx.openActions': 'الإجراءات التصحيحية المفتوحة', 'hsx.none': 'لا توجد بلاغات', 'hsx.noActions': 'لا توجد إجراءات مفتوحة', 'hsx.all': 'الكل', 'hsx.noLti': 'لم تُسجّل إصابة مضيعة للوقت بعد',
+    'hsx.manHelp': 'ساعات العمل = أيام العمل في سجل الدوام × طول الوردية ({h} ساعة، من الإعدادات › القواعد الذكية).', 'hsx.del': 'حذف البلاغ', 'hsx.saved': 'تم حفظ البلاغ', 'hsx.latest': 'أحدث البلاغات',
+    'hsx.err.openActions': 'علّم كل الإجراءات التصحيحية كمنفذة قبل إغلاق البلاغ', 'hsx.err.field': 'بلاغات الموقع لا تُحذف؛ أغلقها بدلًا من ذلك', 'hsx.err.invalid': 'تحقق من النوع والتاريخ وطول النصوص',
+    'al.k.hse': 'السلامة', 'al.hseOverdue': '{ref}: الإجراء التصحيحي "{text}" كان موعده {date} (متأخر {n} يوم)', 'al.hseOpen': '{ref}: بلاغ سلامة بتاريخ {date} بانتظار المراجعة',
+    'sm.shiftHours': 'طول الوردية لحساب ساعات العمل (ساعات)',
   });
   const t = (lang, key, vars) => {
     let s = (I18N[lang] && I18N[lang][key]) ?? I18N.en[key] ?? key;
@@ -1008,7 +1056,7 @@ const OpsCore = (() => {
   }
 
   // ---------------------------------------------------------------- Step 6: smart ops — alerts, crew planning, smart fill-in, AI context
-  const SMART_DEFAULTS = { dueSoonDays: 3, lookbackDays: 7, rotationDays: 28, rotationWarnDays: 3, minRestDays: 7, fairWindowDays: 60, certWarnDays: 30, maintWarnDays: 7 };
+  const SMART_DEFAULTS = { dueSoonDays: 3, lookbackDays: 7, rotationDays: 28, rotationWarnDays: 3, minRestDays: 7, fairWindowDays: 60, certWarnDays: 30, maintWarnDays: 7, shiftHours: 12 };
   function smartCfg(co) {
     const s = { ...SMART_DEFAULTS };
     for (const k of Object.keys(s)) { const v = Number(co.smart?.[k]); if (Number.isFinite(v) && v >= 0) s[k] = v; }
@@ -1101,8 +1149,11 @@ const OpsCore = (() => {
       const e = empById(data, r.emp);
       if (e) out.push({ id: `tper:${r.id}`, kind: 'tper', level: 'warn', key: 'al.tper', vars: { name: e.name, emp: e.empNo, from: r.from, to: r.to }, emp: e.id, tper: r.id });
     }
+    // HSE: corrective actions past their due date; serious reports nobody has reviewed yet
+    for (const x of hseOpenActions(data, today).filter((y) => y.overdue)) out.push({ id: `hse:${x.r.id}:${x.a.id}`, kind: 'hse', level: 'bad', key: 'al.hseOverdue', vars: { ref: hsrRef(x.r), text: x.a.text, date: x.a.due, n: -x.days }, hsr: x.r.id });
+    for (const r of (data.hseReports || []).filter((y) => (y.status || 'Open') === 'Open' && (y.type === 'incident' || ['high', 'critical'].includes(y.severity)))) out.push({ id: `hseopen:${r.id}`, kind: 'hse', level: 'warn', key: 'al.hseOpen', vars: { ref: hsrRef(r), date: hsrDate(r) }, hsr: r.id });
     out.push(...erpAlerts(co, data, today)); // invoices, contracts, CRM follow-ups
-    const rank = { bad: 0, warn: 1, info: 2 }, kinds = { fleet: 0, rotation: 1, missing: 2, cert: 3, maint: 4, ccert: 5, leave: 6, invoice: 7, contract: 8, crm: 9, tper: 10 };
+    const rank = { bad: 0, warn: 1, info: 2 }, kinds = { fleet: 0, rotation: 1, missing: 2, cert: 3, maint: 4, ccert: 5, leave: 6, invoice: 7, contract: 8, crm: 9, tper: 10, hse: 11 };
     return out.sort((a, b) => rank[a.level] - rank[b.level] || kinds[a.kind] - kinds[b.kind] || String(a.id).localeCompare(String(b.id)));
   }
   function alertText(a, lang = 'en') {
@@ -1439,6 +1490,100 @@ const OpsCore = (() => {
   const HSE_TYPES = ['incident', 'nearMiss', 'observation'];
   const HELP_ITEMS = { tool: ['tongs', 'elevator', 'slips', 'torque', 'spares', 'other'], spare: ['dies', 'seals', 'couplings', 'hoses', 'other'], person: ['supervisor', 'operator', 'mechanic', 'medic', 'other'] };
   const HSR_STATUSES = ['Open', 'Reviewed', 'Closed'];
+  // ERP stage 3: the HSE register. Every safety report (from a technician's phone or written in the office) is one record
+  // in hseReports: what happened, how serious, the investigation, corrective actions and its status
+  // (Open → Reviewed → Closed). Same checks on the server (supabase/functions/_shared/sync-logic.js).
+  const HSE_ACTIONS = ['hsr/save', 'hsr/delete'];
+  const HSE_SEVERITY = ['low', 'medium', 'high', 'critical'];
+  const HSE_CATS = ['pinch', 'dropped', 'lifting', 'pressure', 'slips', 'handTools', 'ppe', 'housekeeping', 'vehicle', 'h2s', 'electrical', 'fire', 'environment', 'health', 'other'];
+  const HSE_INJURY = ['none', 'firstAid', 'medical', 'restricted', 'lostTime', 'fatality'];
+  const HSE_OBS = ['unsafeAct', 'unsafeCondition', 'good'];
+  /** Injury classes that count as recordable (TRIR) and as lost time (LTIF). */
+  const HSE_RECORDABLE = ['medical', 'restricted', 'lostTime', 'fatality'];
+  const HSE_LTI = ['lostTime', 'fatality'];
+  const HSR_TEXT = { title: 120, location: 120, description: 2000, immediate: 1000, rootCause: 2000, note: 500, reportedBy: 80, ref: 40, jobId: 80, wbs: 80, site: 80, emp: 80, time: 5 };
+  const strOk = (x, n) => x === undefined || x === null || (typeof x === 'string' && x.length <= n);
+  /** A corrective action inside a report. */
+  const hsaOk = (a) => !!a && typeof a.id === 'string' && !!a.id && a.id.length <= 80 && typeof a.text === 'string' && !!a.text.trim() && a.text.length <= 300
+    && strOk(a.owner, 80) && (a.due === undefined || a.due === '' || /^\d{4}-\d{2}-\d{2}$/.test(a.due)) && (a.done === undefined || typeof a.done === 'boolean') && strOk(a.doneAt, 40) && strOk(a.doneBy, 80);
+  /** A whole HSE report written or edited in the office (hsr/save with a type). Same check as hsrOk in sync-logic.js. */
+  function hsrOk(p) {
+    if (!p || typeof p.id !== 'string' || !p.id || p.id.length > 80 || !HSE_TYPES.includes(p.type) || !/^\d{4}-\d{2}-\d{2}$/.test(p.date || '')) return false;
+    if (!HSR_STATUSES.includes(p.status || 'Open')) return false;
+    for (const [k, n] of Object.entries(HSR_TEXT)) if (!strOk(p[k], n)) return false;
+    if (p.time && !/^\d{2}:\d{2}$/.test(p.time)) return false;
+    if (p.severity !== undefined && p.severity !== '' && !HSE_SEVERITY.includes(p.severity)) return false;
+    if (p.category !== undefined && p.category !== '' && !HSE_CATS.includes(p.category)) return false;
+    if (p.injury !== undefined && p.injury !== '' && !HSE_INJURY.includes(p.injury)) return false;
+    if (p.obs !== undefined && p.obs !== '' && !HSE_OBS.includes(p.obs)) return false;
+    if (p.lostDays !== undefined && p.lostDays !== null && !(Number.isInteger(p.lostDays) && p.lostDays >= 0 && p.lostDays <= 3650)) return false;
+    if (p.actions !== undefined && !(Array.isArray(p.actions) && p.actions.length <= 30 && p.actions.every(hsaOk) && new Set(p.actions.map((a) => a.id)).size === p.actions.length)) return false;
+    if (p.photo !== undefined && p.photo !== null && !certPhotoOk(p.photo)) return false;
+    return p.status !== 'Closed' || (p.actions || []).every((a) => a.done);
+  }
+  /** A review of a report: status (and a note) only. */
+  const hsrReviewOk = (p) => !!p && typeof p.id === 'string' && !!p.id && HSR_STATUSES.includes(p.status) && strOk(p.note, 500) && p.type === undefined;
+  /** The day a report happened (office reports carry `date`; field reports the time they were sent). */
+  const hsrDate = (r) => (/^\d{4}-\d{2}-\d{2}$/.test(r?.date || '') ? r.date : String(r?.at || '').slice(0, 10));
+  /** Reference shown on screens and in reports: the office number, or one made from the field report's id. */
+  const hsrRef = (r) => r?.ref || `F-${String(r?.upd || r?.id || '').replace(/^hsr_/, '').slice(-6).toUpperCase()}`;
+  /** Next office reference for a year: HSE-2026-007. */
+  function nextHseRef(data, date) {
+    const y = String(date || '').slice(0, 4) || '0000', re = new RegExp(`^HSE-${y}-(\\d+)$`);
+    const n = (data.hseReports || []).reduce((m, r) => { const x = re.exec(r.ref || ''); return x ? Math.max(m, Number(x[1])) : m; }, 0);
+    return `HSE-${y}-${String(n + 1).padStart(3, '0')}`;
+  }
+  /** Corrective actions not done: [{ r, a, overdue, days }] — oldest due date first. */
+  function hseOpenActions(data, today) {
+    const out = [];
+    for (const r of data.hseReports || []) for (const a of r.actions || []) if (!a.done) {
+      const overdue = !!a.due && a.due < today;
+      out.push({ r, a, overdue, days: a.due ? D.diff(today, a.due) : null });
+    }
+    return out.sort((x, y) => String(x.a.due || '9999').localeCompare(String(y.a.due || '9999')));
+  }
+  /** Days since the last lost-time injury (null if none recorded). */
+  function daysSinceLti(data, today) {
+    const last = (data.hseReports || []).filter((r) => r.type === 'incident' && HSE_LTI.includes(r.injury)).map(hsrDate).filter((d) => d && d <= today).sort().pop();
+    return last ? D.diff(last, today) : null;
+  }
+  /**
+   * HSE figures for a date range: counts by type / severity / category / injury, man-hours from the worked days of the
+   * official timesheet (× smart.shiftHours), LTIF (per 1,000,000 h) and TRIR (per 200,000 h).
+   */
+  function hseStats(co, data, from, to) {
+    const list = (data.hseReports || []).filter((r) => { const d = hsrDate(r); return d >= from && d <= to; });
+    const count = (keys, f) => Object.fromEntries(keys.map((k) => [k, list.filter((r) => f(r) === k).length]));
+    const inc = list.filter((r) => r.type === 'incident');
+    let manDays = 0;
+    for (const row of Object.values(data.ts || {})) for (const [d, en] of Object.entries(row || {})) if (d >= from && d <= to && isWorked(co, en)) manDays++;
+    const manHours = manDays * smartCfg(co).shiftHours;
+    const recordable = inc.filter((r) => HSE_RECORDABLE.includes(r.injury)).length, lti = inc.filter((r) => HSE_LTI.includes(r.injury)).length;
+    const rate = (n, base) => (manHours ? Math.round((n * base / manHours) * 100) / 100 : null);
+    const acts = list.flatMap((r) => r.actions || []);
+    return {
+      from, to, list, total: list.length, byType: count(HSE_TYPES, (r) => r.type), bySeverity: count(HSE_SEVERITY, (r) => r.severity || ''),
+      byCategory: count(HSE_CATS, (r) => r.category || ''), byInjury: count(HSE_INJURY, (r) => (r.type === 'incident' ? r.injury || 'none' : '')),
+      byObs: count(HSE_OBS, (r) => (r.type === 'observation' ? r.obs || '' : '')), byStatus: count(HSR_STATUSES, (r) => r.status || 'Open'),
+      firstAid: inc.filter((r) => r.injury === 'firstAid').length, recordable, lti, lostDays: inc.reduce((n, r) => n + (Number(r.lostDays) || 0), 0),
+      manDays, manHours, ltif: rate(lti, 1e6), trir: rate(recordable, 2e5), actions: acts.length, actionsDone: acts.filter((a) => a.done).length,
+    };
+  }
+  /** The monthly HSE workbook (summary, register, corrective actions) → sheets for Xlsx.write. */
+  function hseWorkbook(co, data, month, lang = 'en', today = D.today()) {
+    const from = `${month}-01`, to = D.add(D.add(from, 32).slice(0, 8) + '01', -1), s = hseStats(co, data, from, to), tl = (k) => t(lang, k);
+    const name = (x) => (x && typeof x === 'object' ? L(x, lang) : x || '');
+    const emp = (id) => name(empById(data, id)?.name) || id || '';
+    const summary = [[tl('hsx.rep.title'), `${from} → ${to}`], [], [tl('hsx.k.manHours'), s.manHours], [tl('hsx.k.manDays'), s.manDays], [tl('hsx.k.lti'), s.lti], [tl('hsx.k.recordable'), s.recordable], [tl('hsx.k.firstAid'), s.firstAid], [tl('hsx.k.lostDays'), s.lostDays],
+      ['LTIF', s.ltif ?? '—'], ['TRIR', s.trir ?? '—'], [], ...HSE_TYPES.map((k) => [tl(`fu.ht.${k}`), s.byType[k]]), [], ...HSE_SEVERITY.map((k) => [tl(`hsx.sev.${k}`), s.bySeverity[k]]), [],
+      ...HSE_CATS.filter((k) => s.byCategory[k]).map((k) => [tl(`hsx.cat.${k}`), s.byCategory[k]])];
+    const reg = [[tl('hsx.ref'), tl('hsx.date'), tl('hsx.type'), tl('hsx.severity'), tl('hsx.category'), tl('hsx.injury'), tl('hsx.lostDays'), 'WBS', tl('hsx.site'), tl('hsx.person'), tl('hsx.desc'), tl('hsx.rootCause'), tl('hsx.status')],
+      ...s.list.slice().sort((a, b) => hsrDate(a).localeCompare(hsrDate(b))).map((r) => [hsrRef(r), hsrDate(r), tl(`fu.ht.${r.type}`), r.severity ? tl(`hsx.sev.${r.severity}`) : '', r.category ? tl(`hsx.cat.${r.category}`) : '',
+        r.type === 'incident' && r.injury ? tl(`hsx.inj.${r.injury}`) : '', r.lostDays ?? '', r.wbs || '', name(siteOf(co, r.site)?.name) || r.site || '', emp(r.emp), r.description || r.title || '', r.rootCause || '', tl(`fu.st.${r.status || 'Open'}`)])];
+    const acts = [[tl('hsx.ref'), tl('hsx.action'), tl('hsx.owner'), tl('hsx.due'), tl('hsx.status')],
+      ...s.list.flatMap((r) => (r.actions || []).map((a) => [hsrRef(r), a.text, emp(a.owner), a.due || '', a.done ? tl('hsx.done') : a.due && a.due < today ? tl('hsx.overdue') : tl('fu.st.Open')]))];
+    return [{ name: 'Summary', rows: summary, bold: [0] }, { name: 'Register', rows: reg, bold: [0], freeze: { rows: 1, cols: 1 } }, { name: 'Actions', rows: acts, bold: [0], freeze: { rows: 1, cols: 1 } }];
+  }
   /** Same check as jobUpdateOk in supabase/functions/_shared/sync-logic.js. */
   function jobUpdateOk(p) {
     if (!p || typeof p.id !== 'string' || !p.id || typeof p.jobId !== 'string' || !p.jobId || typeof p.emp !== 'string' || !p.emp || !/^\d{4}-\d{2}-\d{2}$/.test(p.date || '') || !JOBU_KINDS.includes(p.kind)) return false;
@@ -1689,7 +1834,7 @@ const OpsCore = (() => {
   const DEPT_DEF = {
     ops: { pages: ['notif', 'dashboard', 'smart', 'wbs', 'pob', 'timesheet', 'approvals', 'summary', 'analytics', 'whatsapp', 'io', 'crew', 'clients', 'settings'], readOnly: ['crew'], write: ['job/save', 'job/delete', 'job/thread', 'job/tbm', 'fleet/set', 'crew/status', 'ts/set', 'ts/bulk', 'lock/add', 'lock/remove', 'import/apply', 'wa/save', ...CRM_ACTIONS, 'jobu/save'], read: ['employees', 'jobs', 'ts', 'fleet', 'crewStatus', 'locks', 'preps', 'crewCerts', 'leaves', 'contracts', 'contacts', 'activities', 'jobUpdates', 'hseReports', 'tsRequests', 'techTs', 'tsPeriods'], limited: { crewCerts: ['id', 'emp', 'kind', 'expires'], leaves: ['id', 'emp', 'type', 'from', 'to', 'status'], contracts: ['id', 'client', 'code', 'name', 'start', 'end', 'status'] }, alerts: ['fleet', 'rotation', 'missing', 'ccert', 'leave', 'contract', 'crm', 'tper'] },
     workshop: { pages: ['notif', 'equipment', 'workshop', 'approvals', 'smart', 'settings'], readOnly: [], write: [...WS_ACTIONS, 'jobu/save'], read: ['employees', 'jobs', 'locks', 'assets', 'certs', 'maint', 'preps', 'jobUpdates', 'tsRequests', 'techTs', 'tsPeriods'], alerts: ['cert', 'maint', 'tper'] },
-    hse: { pages: ['notif', 'hse', 'equipment', 'crew', 'smart', 'settings'], readOnly: ['equipment'], write: ['cert/save', 'cert/delete', 'job/tbm', 'ccert/save', 'ccert/import', 'hsr/save'], read: ['employees', 'jobs', 'locks', 'assets', 'certs', 'maint', 'preps', 'crewCerts', 'jobUpdates', 'hseReports'], alerts: ['cert', 'ccert'] },
+    hse: { pages: ['notif', 'hse', 'equipment', 'crew', 'smart', 'settings'], readOnly: ['equipment'], write: ['cert/save', 'cert/delete', 'job/tbm', 'ccert/save', 'ccert/import', ...HSE_ACTIONS], read: ['employees', 'jobs', 'ts', 'locks', 'assets', 'certs', 'maint', 'preps', 'crewCerts', 'jobUpdates', 'hseReports'], alerts: ['cert', 'ccert', 'hse'] },
     hr: { pages: ['notif', 'people', 'crew', 'payroll', 'timesheet', 'approvals', 'summary', 'settings'], readOnly: ['timesheet', 'summary', 'approvals'], write: ['emp/save', 'emp/delete', 'crew/status', 'import/apply', ...CREW_ACTIONS, 'payroll/save', 'payroll/delete', 'pay/import'], read: ['employees', 'jobs', 'ts', 'crewStatus', 'locks', 'crewCerts', 'leaves', 'payroll', 'tsRequests', 'techTs', 'tsPeriods'], alerts: ['ccert', 'leave'] },
     finance: { pages: ['notif', 'finance', 'clients', 'payroll', 'summary', 'analytics', 'timesheet', 'approvals', 'settings'], readOnly: ['summary', 'analytics', 'approvals'], write: ['lock/add', 'lock/remove', ...FIN_ACTIONS, ...CRM_ACTIONS], read: ['employees', 'jobs', 'ts', 'locks', 'contracts', 'invoices', 'payroll', 'contacts', 'activities', 'tsRequests', 'techTs', 'tsPeriods'], alerts: ['invoice', 'contract', 'crm'] },
     mgmt: { pages: '*', readOnly: [], write: '*', read: '*', alerts: '*' },
@@ -1707,7 +1852,7 @@ const OpsCore = (() => {
     if (actor.level === 'admin') return null;
     if (actor.level !== 'supervisor') return [];
     const w = deptDef(deptOf(actor)).write;
-    return w === '*' ? [...MGMT_WRITE.supervisor, ...WS_ACTIONS, ...CREW_ACTIONS, ...FIN_ACTIONS, ...CRM_ACTIONS, ...FIELD_ACTIONS] : w;
+    return w === '*' ? [...MGMT_WRITE.supervisor, ...WS_ACTIONS, ...CREW_ACTIONS, ...FIN_ACTIONS, ...CRM_ACTIONS, ...FIELD_ACTIONS, 'hsr/delete'] : w;
   }
   /** An import carries employees, jobs and day entries; each part needs its own right. */
   const importAllowed = (list, p = {}) => (!(p.employees || []).length || list.includes('emp/save')) && (!(p.jobs || []).length || list.includes('job/save')) && (!(p.entries || []).length || list.includes('ts/set') || list.includes('ts/bulk'));
@@ -2105,14 +2250,46 @@ const OpsCore = (() => {
           : { ...rest, ...(p.kind === 'progress' && photo ? { photo } : {}), hasPhoto: !!photo, status: p.status || 'Open', at: p.at || at, by: action.by, updatedAt: at };
         upsert(list, u);
         if (!old && p.kind === 'hse' && !(data.hseReports ??= []).some((r) => r.upd === p.id)) {
-          data.hseReports.push({ id: `hsr_${p.id}`, upd: p.id, jobId: p.jobId, wbs: p.wbs || '', site: p.site || '', emp: p.emp, type: p.type, photo: photo || null, at: u.at, by: action.by, status: 'Open', updatedAt: at });
+          data.hseReports.push({ id: `hsr_${p.id}`, upd: p.id, source: 'field', jobId: p.jobId, wbs: p.wbs || '', site: p.site || '', emp: p.emp, type: p.type, ...(p.note ? { description: String(p.note).slice(0, 2000) } : {}), photo: photo || null, at: u.at, by: action.by, status: 'Open', updatedAt: at });
         }
         return { ok: true };
       }
-      case 'hsr/save': { // HSE review of a report from the field
-        const r = (data.hseReports || []).find((x) => x.id === p.id);
-        if (!r || !HSR_STATUSES.includes(p.status)) return { ok: false, error: 'invalid' };
-        Object.assign(r, { status: p.status, note: String(p.note ?? r.note ?? '').slice(0, 500), reviewedBy: action.by, reviewedAt: at, updatedAt: at });
+      case 'hsr/save': {
+        const list = (data.hseReports ??= []), r = list.find((x) => x.id === p.id);
+        const openActs = (x) => (x.actions || []).some((a) => !a.done);
+        if (p.type === undefined) { // a review: status (and note) only
+          if (!r || !hsrReviewOk(p)) return { ok: false, error: 'invalid' };
+          if (p.status === 'Closed' && openActs(r)) return { ok: false, error: 'open-actions' };
+          Object.assign(r, { status: p.status, note: String(p.note ?? r.note ?? '').slice(0, 500), reviewedBy: action.by, reviewedAt: at, updatedAt: at, ...(p.status === 'Closed' ? { closedBy: action.by, closedAt: at } : {}) });
+          return { ok: true };
+        }
+        // the whole report, written or edited in the office (the HSE register)
+        if (!hsrOk(p)) return { ok: false, error: p.status === 'Closed' && openActs(p) ? 'open-actions' : 'invalid' };
+        const KEEP = ['upd', 'source', 'emp', 'photo', 'at', 'by'];
+        const fromField = !!r?.upd;
+        const status = p.status || r?.status || 'Open';
+        const acts = (p.actions || []).map((a) => {
+          const was = (r?.actions || []).find((x) => x.id === a.id);
+          const done = !!a.done;
+          return { id: a.id, text: String(a.text).trim(), owner: a.owner || '', due: a.due || '', done, ...(done ? { doneAt: was?.done ? was.doneAt || at : at, doneBy: was?.done ? was.doneBy || action.by : action.by } : {}) };
+        });
+        const next = { ...(r || {}), ...p, actions: acts, status, updatedAt: at, updatedBy: action.by };
+        for (const k of ['ref', 'title', 'location', 'description', 'immediate', 'rootCause', 'note', 'reportedBy', 'jobId', 'wbs', 'site', 'emp', 'time', 'severity', 'category', 'injury', 'obs', 'lostDays']) if (next[k] === undefined || next[k] === null || next[k] === '') delete next[k];
+        if (next.type !== 'incident') { delete next.injury; delete next.lostDays; }
+        if (next.type !== 'observation') delete next.obs;
+        if (r) { if (fromField) for (const k of KEEP) { if (r[k] === undefined) delete next[k]; else next[k] = r[k]; } }
+        else Object.assign(next, { source: 'office', at, by: action.by, photo: p.photo || null });
+        if (status !== 'Open' && (!r || r.status === 'Open')) Object.assign(next, { reviewedBy: action.by, reviewedAt: at });
+        if (status === 'Closed' && r?.status !== 'Closed') Object.assign(next, { closedBy: action.by, closedAt: at });
+        if (status !== 'Closed') { delete next.closedBy; delete next.closedAt; }
+        upsert(list, next);
+        return { ok: true };
+      }
+      case 'hsr/delete': { // only reports written in the office; a technician's report stays on record
+        const list = data.hseReports || [], r = list.find((x) => x.id === p.id);
+        if (!r) return { ok: false, error: 'missing' };
+        if (r.upd) return { ok: false, error: 'field' };
+        data.hseReports = list.filter((x) => x.id !== p.id);
         return { ok: true };
       }
       case 'ccert/import': {
@@ -2295,7 +2472,7 @@ const OpsCore = (() => {
   // ---------------------------------------------------------------- store (localStorage-compatible + broadcast)
   const KEY_GLOBAL = 'ops:v1:global';
   const keyCo = (id) => `ops:v1:co:${id}`;
-  const SYNCED = new Set([...TPER_ACTIONS, 'emp/save', 'emp/delete', 'job/save', 'job/delete', 'job/thread', 'fleet/set', 'crew/status', 'job/tbm', 'ts/set', 'ts/bulk', 'lock/add', 'lock/remove', 'import/apply', 'company/save', ...WS_ACTIONS, ...CREW_ACTIONS, ...FIN_ACTIONS, ...CRM_ACTIONS, ...FIELD_ACTIONS, ...TSREQ_ACTIONS]);
+  const SYNCED = new Set([...TPER_ACTIONS, 'emp/save', 'emp/delete', 'job/save', 'job/delete', 'job/thread', 'fleet/set', 'crew/status', 'job/tbm', 'ts/set', 'ts/bulk', 'lock/add', 'lock/remove', 'import/apply', 'company/save', ...WS_ACTIONS, ...CREW_ACTIONS, ...FIN_ACTIONS, ...CRM_ACTIONS, ...FIELD_ACTIONS, 'hsr/delete', ...TSREQ_ACTIONS]);
 
   function readState(storage) {
     const g = storage.getItem(KEY_GLOBAL);
@@ -4516,6 +4693,7 @@ const OpsCore = (() => {
       return m ? { kind: 'hse', ref: after.wbs || after.id, text: m.text } : null;
     }
     if (sig.action === 'crew/status') return { kind: 'crew', ref: sig.id };
+    if (sig.action === 'hsr/save' && !before && after.type === 'incident') return { kind: 'hse', ref: after.wbs || hsrRef(after), text: after.type };
     if (sig.action === 'tper/submit') return after.status === 'submitted' && before?.status !== 'submitted' ? { kind: 'tpers', ref: `${after.from} → ${after.to}`, emp: after.emp } : null;
     if ((sig.action === 'tper/decide' || sig.action === 'tper/reopen') && before?.status !== after.status) return { kind: 'tperd', ref: `${after.from} → ${after.to}`, status: after.status, reason: after.reason || '', n: (after.changes || []).length, emp: after.emp };
     if (sig.action === 'tsreq/save') return before ? null : { kind: 'tsreq', ref: after.date, emp: after.emp };
@@ -4681,6 +4859,7 @@ const OpsCore = (() => {
     liveSignal, liveArea, liveRecord, liveEvent, createLive, createLocalLive, certPhotoOk, CERT_PHOTO_MAX,
     TSREQ_ACTIONS, TSREQ_STATUSES, TDAY_CODES, TPER_ACTIONS, TPER_STATUSES, TPER_CLOSED, TPER_DONE, RETURN_REASONS, tperId, tdayOk, tperOk, tperDecideOk, tperReopenOk, tperOf, tperAt, tperStatus, tdayOpen, tperCompare, tperQuickDays, pendingPeriods, lateSubmitters, TEAMS, teamOf, teamsOf, tsReqOk, tsDecideOk, seesPerson, canDecide, pendingTsRequests,
     FIELD_ACTIONS, JOBU_KINDS, PHASES, DELAY_REASONS, HSE_TYPES, HELP_ITEMS, HSR_STATUSES, jobUpdateOk, fieldReportLines,
+    HSE_ACTIONS, HSE_SEVERITY, HSE_CATS, HSE_INJURY, HSE_OBS, HSE_RECORDABLE, HSE_LTI, hsrOk, hsaOk, hsrReviewOk, hsrDate, hsrRef, nextHseRef, hseOpenActions, daysSinceLti, hseStats, hseWorkbook,
     ALERT_TYPES, ALERT_PRIOS, ALERT_STATES, ALERT_KEEP_DAYS, alertOf, alertSees, alertSeesActor, teamsDir, alertsOfDay, alertsUnread, alertCounts,
   };
 })();
